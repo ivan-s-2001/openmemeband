@@ -1,0 +1,138 @@
+package club.touchtech.openmemeband.ui.nutrition
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import club.touchtech.openmemeband.features
+import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.adjustNutritionWater
+import club.touchtech.openmemeband.health.currentHealthProfile
+import club.touchtech.openmemeband.health.logNutritionFood
+import club.touchtech.openmemeband.health.nutritionDay
+import club.touchtech.openmemeband.health.nutritionDayTargets
+import club.touchtech.openmemeband.health.nutritionFoods
+import club.touchtech.openmemeband.health.nutritionSettings
+import club.touchtech.openmemeband.health.nutritionWater
+import club.touchtech.openmemeband.health.removeNutritionEntry
+import club.touchtech.openmemeband.health.saveNutritionFood
+import club.touchtech.openmemeband.health.saveNutritionSettings
+import club.touchtech.openmemeband.health.updateNutritionEntry
+import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
+import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
+import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.NutritionActivity
+import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
+import club.touchtech.openmemeband.protocol.nutrition.NutritionProfileInput
+import club.touchtech.openmemeband.protocol.nutrition.NutritionReferenceSex
+import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
+import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
+import club.touchtech.openmemeband.protocol.nutrition.NutritionWeightGoal
+import java.time.LocalDate
+import java.time.Period
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class NutritionProfileContext(
+    val input: NutritionProfileInput? = null,
+    val activity: NutritionActivity? = null,
+    val direction: NutritionWeightGoal? = null,
+    val paceKgPerWeek: Double? = null,
+    val targetWeightKg: Double? = null,
+) {
+    fun effective(settings: NutritionSettings): NutritionTargets = settings.effective(input, activity, direction, paceKgPerWeek, targetWeightKg)
+    fun estimate(settings: NutritionSettings): NutritionTargets? = settings.estimate(input, activity, direction, paceKgPerWeek, targetWeightKg)
+}
+
+class NutritionViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = HealthStore.get(application)
+    private val _date = MutableStateFlow(LocalDate.now())
+    val date = _date.asStateFlow()
+    val diary: StateFlow<NutritionDay?> = combine(date, store.changes) { day, _ -> store.nutritionDay(day) }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val products: StateFlow<List<FoodProduct>?> = store.changes.map { store.nutritionFoods() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val settings: StateFlow<NutritionSettings> = store.changes.map { store.nutritionSettings() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionSettings())
+    val profile: StateFlow<NutritionProfileContext> = combine(application.features.state, store.changes) { feature, _ ->
+        val shared = store.currentHealthProfile(feature.profile)
+        val user = shared.user
+        val sex = when (user?.sex) {
+            1 -> NutritionReferenceSex.MALE
+            2 -> NutritionReferenceSex.FEMALE
+            else -> null
+        }
+        val weight = shared.currentWeightKg
+        val input = if (user != null && sex != null && weight != null)
+            NutritionProfileInput(Period.between(user.birthday, LocalDate.now()).years, sex, user.heightCm, weight)
+        else null
+        val activity = when (feature.lifestyleGoals.activityLevel?.name) {
+            "SEDENTARY" -> NutritionActivity.SEDENTARY
+            "LIGHT" -> NutritionActivity.LOW_ACTIVE
+            "MODERATE" -> NutritionActivity.ACTIVE
+            "ACTIVE" -> NutritionActivity.VERY_ACTIVE
+            else -> null
+        }
+        val direction = NutritionWeightGoal.entries.firstOrNull { it.name == feature.lifestyleGoals.bodyDirection?.name }
+        NutritionProfileContext(input, activity, direction, feature.lifestyleGoals.paceKgPerWeek, feature.lifestyleGoals.targetWeightKg)
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionProfileContext())
+
+    val effectiveTargets: StateFlow<NutritionTargets> = combine(settings, profile) { config, context -> context.effective(config) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionTargets())
+
+    val targets: StateFlow<NutritionTargets> = combine(date, store.changes, effectiveTargets) { day, _, current ->
+        if (day == LocalDate.now()) current else store.nutritionDayTargets(day) ?: NutritionTargets()
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionTargets())
+
+    val water: StateFlow<Int?> = combine(date, store.changes) { day, _ -> store.nutritionWater(day) }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _busy = MutableStateFlow(false)
+    val busy = _busy.asStateFlow()
+    private val _failed = MutableStateFlow(false)
+    val failed = _failed.asStateFlow()
+
+    fun shift(days: Long) {
+        _date.value = _date.value.plusDays(days).coerceAtMost(LocalDate.now())
+    }
+
+    fun today() { _date.value = LocalDate.now() }
+    fun clearError() { _failed.value = false }
+
+    fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food) }, done)
+    fun log(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
+        mutate({ store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value) }) { done() }
+
+    fun edit(entry: FoodEntry, grams: Double, meal: Meal, done: () -> Unit) =
+        mutate({ store.updateNutritionEntry(entry, grams, meal) }) { done() }
+
+    fun remove(entry: FoodEntry, done: () -> Unit) =
+        mutate({ store.removeNutritionEntry(entry.id) }) { done() }
+
+    fun adjustWater(deltaMl: Int) {
+        val day = date.value
+        mutate({ store.adjustNutritionWater(day, deltaMl, effectiveTargets.value) }) {}
+    }
+
+    fun saveSettings(settings: NutritionSettings, done: () -> Unit) =
+        mutate({ store.saveNutritionSettings(settings, profile.value.effective(settings)) }) { done() }
+
+    private fun <T> mutate(work: () -> T, done: (T) -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        _failed.value = false
+        viewModelScope.launch {
+            try { done(withContext(Dispatchers.IO) { work() }) } catch (e: CancellationException) { throw e } catch (_: Exception) { _failed.value = true } finally { _busy.value = false }
+        }
+    }
+}

@@ -23,7 +23,7 @@ OpenMemeBand is an independent project. It is not made by, endorsed by or affili
 - **Phone alerts**: notifications with app icons, calls, find band and find phone, silent mode.
 - **On the band**: weather, music control, alarms, tasks, world clocks, calendar and favourite contacts, watch faces and band apps.
 - **Health**: activity, heart rate, sleep and workouts synced from the band, with trends such as training load, HRV and a daily readiness score.
-- **Your data stays yours**: stored on the phone, with export to Health Connect and GPX/TCX, and import of a Mi Fitness personal-data export. No accounts, ads or tracking. Only two things go online: weather, which sends the place's coordinates (rounded to about 1 km) to [Open-Meteo](https://open-meteo.com), and the update check, which downloads the latest release's details and APK from GitHub (once a day while the app is open; it can be turned off). A later version will offer anonymous crash reports, only if you agree. See the [privacy policy](PRIVACY.md).
+- **Your data stays yours**: stored on the phone, with export to Health Connect and GPX/TCX, and import of a Mi Fitness personal-data export. No accounts, ads or tracking. Optional online features are weather from [Open-Meteo](https://open-meteo.com), the fork's update check on GitHub, and explicit product lookup via Open Food Facts (no profile or diary data sent). A later version will offer anonymous crash reports, only if you agree. See the [privacy policy](PRIVACY.md).
 - **Band apps**: Navigate (turn-by-turn directions on the band) and QR codes, installed from the app.
 
 ## Install
@@ -83,3 +83,11 @@ OpenMemeBand is free and open source. If you find it useful and want to support 
 ## Licence
 
 [MIT](LICENSE). Fonts are under the SIL Open Font License ([licence](docs/licenses/fonts-OFL.txt)), the app's icons are Material Symbols by Google under the Apache License 2.0 ([licence](docs/licenses/material-symbols-Apache-2.0.txt)), and world clock city data comes partly from [GeoNames](https://www.geonames.org/) under CC BY 4.0 ([notice](docs/licenses/geonames-CC-BY-4.0.txt)). Xiaomi, Mi and Smart Band are trademarks of their owners and are used here only to say which device the app works with.
+
+## This fork
+
+This independent fork keeps OpenMemeBand's native Android UI, band protocol and MIT ownership notices. It uses its own Android application ID (`app.falseheat.openmemeband`) and update repository; an original upstream installation is not overwritten. Use the original app's **Settings → Data → Back up**, then restore the file from the fork. Pair the band again (the backup intentionally contains no authentication key). Disconnect or close the original companion before connecting the fork: only one app can talk to the band at a time.
+
+The local health diary adds manually recorded body weight, optional body composition, blood pressure, nutrition, and manual training records. These records live in the existing health.db alongside band data and are included in backups. No cloud account is required; Bluetooth imports are opt-in and device-specific. A scale's body-composition estimate is not a clinical measurement.
+
+See [the unified health profile specification](docs/unified-health-profile.md). Main-branch CI uploads an installable debug APK without requiring private signing keys. Debug APKs from different CI runs may have different signing certificates; back up before replacing a debug build. Stable/nightly updates require the fork owner's release signing secrets and repository variable `APK_RELEASE_CERT_SHA256` for the fork certificate, not the upstream key.

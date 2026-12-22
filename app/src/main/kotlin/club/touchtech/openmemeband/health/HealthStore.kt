@@ -19,6 +19,7 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Everything synced off the band, kept only on this phone. Raw files are kept so a better parser
@@ -26,12 +27,19 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class HealthStore private constructor(context: Context) : SQLiteOpenHelper(context, "health.db", null, VERSION) {
     private val _changes = MutableStateFlow(0L)
+    private val _bodyChanges = MutableStateFlow(0L)
+    val bodyChanges: StateFlow<Long> = _bodyChanges.asStateFlow()
+
+    internal fun notifyBodyChanged() {
+        _bodyChanges.update { it + 1 }
+        notifyChanged()
+    }
 
     /** Bumps whenever data changes, so screens can reload. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
     fun notifyChanged() {
-        _changes.value = System.currentTimeMillis()
+        _changes.update { maxOf(System.currentTimeMillis(), it + 1) }
     }
 
     /**
@@ -88,6 +96,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         )
         db.execSQL(VO2_TABLE)
         db.execSQL(HRV_TABLE)
+        createLifestyleTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -120,6 +129,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
                     "FROM minutes WHERE ts >= summaries.ts AND ts < summaries.ts + 86400) * 2)",
             )
         }
+        if (oldVersion < 6) createLifestyleTables(db)
     }
 
     // --- raw files ---
@@ -980,8 +990,14 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         }
     }
 
+    private fun createLifestyleTables(db: SQLiteDatabase) {
+        createBodyMeasurementTables(db)
+        createNutritionTables(db)
+        createManualTrainingTables(db)
+    }
+
     companion object {
-        private const val VERSION = 5
+        private const val VERSION = 6
 
         /** The database schema this build reads; a backup from a newer one can't be restored. */
         const val SCHEMA_VERSION = VERSION

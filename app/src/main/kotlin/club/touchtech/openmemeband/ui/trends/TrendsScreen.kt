@@ -104,7 +104,8 @@ fun TrendsTab() {
     var range by rememberSaveable { mutableStateOf(TrendRange.WEEK) }
     val today = LocalDate.now()
     val goals = settings.dailyGoals
-    val stepGoal = goals.firstOrNull { it.kind == GoalKind.STEPS }?.target ?: settings.profile?.goalSteps ?: 8_000
+    val stepGoal = settings.activityTargets[GoalKind.STEPS] ?: settings.profile?.goalSteps ?: 8_000
+    val sleepGoal = settings.activityTargets[GoalKind.SLEEP] ?: 8
 
     Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars)) {
         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
@@ -131,6 +132,7 @@ fun TrendsTab() {
                     syncLine = syncLine,
                     goals = goals,
                     stepGoal = stepGoal,
+                    sleepGoal = sleepGoal,
                     onShift = { d -> scope.launch { pager.animateScrollToPage((p + d).coerceIn(0, count - 1)) } },
                 )
             }
@@ -139,7 +141,7 @@ fun TrendsTab() {
 }
 
 @Composable
-private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: String, goals: List<DailyGoal>, stepGoal: Int, onShift: (Int) -> Unit) {
+private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: String, goals: List<DailyGoal>, stepGoal: Int, sleepGoal: Int, onShift: (Int) -> Unit) {
     val vm: TrendsViewModel = viewModel()
     val navigator = nav
     val data by remember(range, end) { vm.page(range, end) }.collectAsStateWithLifecycle()
@@ -152,14 +154,13 @@ private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: S
         item(key = "period") { PeriodRow(range, end, back, syncLine, onShift) }
         val page = data ?: return@LazyColumn
         val t = page.trends
-        val empty = t.days.all { it.steps == null && it.sleepMin == null && it.restingHr == null && it.avgStress == null && it.avgSpo2 == null && it.activeKcal == null }
+        val empty = t.days.all { it.steps == null && it.sleepMin == null && it.restingHr == null && it.avgStress == null && it.avgSpo2 == null && it.activeKcal == null } && page.workouts.all { it == 0 }
         if (empty) {
             item(key = "empty") { EmptyCard() }
             return@LazyColumn
         }
         if (goals.isNotEmpty()) item(key = "goals") { GoalsCard(goalDays(goals, page), t.range) }
-        val sleepGoalH = goals.firstOrNull { it.kind == GoalKind.SLEEP }?.target ?: 8
-        item(key = "sleep") { SleepTrendCard(t, page.sleepScores, sleepGoalH) { navigator.push(Route.Sleep) } }
+        item(key = "sleep") { SleepTrendCard(t, page.sleepScores, sleepGoal) { navigator.push(Route.Sleep) } }
         item(key = "row1") {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StepsTile(t, stepGoal, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STEPS)) }

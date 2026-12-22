@@ -117,7 +117,7 @@ fun SleepScreen(sleepVm: SleepViewModel = viewModel()) {
     val connected = bandConnected()
     LaunchedEffect(connected) { if (connected) health.syncIfStale() }
     val navigator = nav
-    val goalHours = settings.dailyGoals.firstOrNull { it.kind == GoalKind.SLEEP }?.target ?: 8
+    val goalHours = settings.activityTargets[GoalKind.SLEEP] ?: 8
     val title = stringResource(R.string.sleep_title)
     val syncSubtitle = syncText(sync, lower = false)
     var period by rememberSaveable { mutableStateOf(Period.DAY) }

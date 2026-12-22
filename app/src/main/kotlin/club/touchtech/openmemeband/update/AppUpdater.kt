@@ -354,7 +354,7 @@ class AppUpdater(private val context: Context) {
     private class BadFile(what: String) : Exception(what)
 
     companion object {
-        const val REPO = "https://github.com/TouchTechClub/openmemeband"
+        const val REPO = "https://github.com/ivan-s-2001/openmemeband"
         private const val ASSET_PREFIX = "$REPO/releases/download/"
         private const val CHECK_EVERY_MS = 20 * 60 * 60 * 1000L
         private const val MAX_APK_BYTES = 200L * 1024 * 1024

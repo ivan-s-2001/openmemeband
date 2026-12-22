@@ -11,6 +11,7 @@ import club.touchtech.openmemeband.health.NightScore
 import club.touchtech.openmemeband.health.ReadinessCalc
 import club.touchtech.openmemeband.health.ReadinessDay
 import club.touchtech.openmemeband.health.SleepScores
+import club.touchtech.openmemeband.health.trainingCounts
 import club.touchtech.openmemeband.protocol.activity.DailyTotals
 import club.touchtech.openmemeband.protocol.activity.FitnessFatigue
 import club.touchtech.openmemeband.protocol.activity.NightlyHrv
@@ -176,10 +177,7 @@ class TrendsViewModel(application: Application) : AndroidViewModel(application) 
         // first night's predecessor (sleep score regularity).
         val sleeps = store.sleeps(from - 2 * 86_400L, to)
         val nights = sleeps.filter { !it.nap }.groupBy(::endDay)
-        val perDayWorkouts = store.workouts(limit = 5_000)
-            .filter { it.start in from until to }
-            .groupingBy { Instant.ofEpochSecond(it.start).atZone(zone).toLocalDate() }
-            .eachCount()
+        val perDayWorkouts = store.trainingCounts(from, to, zone)
         val summaries = days.associateWith(::summary)
         val trendDays = days.map { date ->
             val start = startOf(date)

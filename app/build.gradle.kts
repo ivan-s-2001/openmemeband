@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "club.touchtech.openmemeband"
+        applicationId = "app.falseheat.openmemeband"
         minSdk = 29
         targetSdk = 37
         // CI numbers nightly and stable builds alike by commit count, so either channel updates the other.
@@ -81,6 +81,7 @@ android {
 
 dependencies {
     implementation(project(":protocol"))
+    testImplementation("junit:junit:4.13.2")
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

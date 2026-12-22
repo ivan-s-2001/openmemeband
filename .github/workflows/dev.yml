@@ -107,7 +107,7 @@ jobs:
   build:
     name: Dev build
     needs: contributors
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: signing
     outputs:
@@ -202,6 +202,7 @@ jobs:
       - uses: ./.ci/.github/actions/check-apk
         with:
           apk: app/build/outputs/apk/release/app-release.apk
+          expected-certificate: ${{ vars.APK_RELEASE_CERT_SHA256 }}
 
       - name: APK, update.json and notes
         env:
@@ -242,7 +243,7 @@ jobs:
   publish:
     name: Publish dev pre-release
     needs: build
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write

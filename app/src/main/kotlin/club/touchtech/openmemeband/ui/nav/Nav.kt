@@ -36,6 +36,9 @@ enum class SettingsPage {
 sealed interface Route {
     // Health
     data object Sleep : Route
+    data object BodyMeasurements : Route
+    data object BloodPressure : Route
+    data object Nutrition : Route
     data class MetricDetail(val metric: Metric) : Route
     data class Workout(val start: Long) : Route
 

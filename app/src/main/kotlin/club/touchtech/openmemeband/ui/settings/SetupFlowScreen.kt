@@ -192,7 +192,13 @@ fun SetupFlowScreen(asRoot: Boolean, setup: SetupViewModel = viewModel(), settin
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (step) {
-                1 -> StepOne(state, setup, totalSteps, asRoot, onChosen = { choosing = false }, onSkip = { navigator.finishSetup() })
+                1 -> StepOne(state, setup, totalSteps, asRoot, onChosen = { choosing = false }, onSkip = {
+                    scope.launch {
+                        club.touchtech.openmemeband.features.FeatureSettings(context.applicationContext)
+                            .update { it.copy(standaloneHealth = true) }
+                        navigator.finishSetup()
+                    }
+                })
                 2 -> StepTwo(state, setup, totalSteps, onChange = { choosing = true })
                 else -> SetupStepThree(state = state, setup = setup, settingsVm = settingsVm, onEditKey = { onFinishStep = false })
             }
@@ -347,7 +353,7 @@ private fun StepOne(state: SetupUiState, setup: SetupViewModel, totalSteps: Int,
                     }
                 }
             }
-            PillButton(stringResource(R.string.settings_setup_skip), onSkip, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            PillButton(stringResource(R.string.lifestyle_without_band), onSkip, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
         }
         Spacer(Modifier.height(16.dp))
     }

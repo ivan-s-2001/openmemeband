@@ -21,31 +21,16 @@ concurrency:
 permissions:
   contents: read
 
-# Runners: our own pushes and same-repo pull requests use Blacksmith (lint on flex scheduling, which
-# can start up to 24 hours later at a lower price). Pull requests from forks and from Dependabot use
-# GitHub's free runners. A fork's pull request runs its own copy of this file, so these labels are
-# only a default: never approve a fork's run when its pull request changes anything in .github/.
-#
-# Signing keys live in the "signing" environment, which only serves runs on main; only the build job
-# of a scheduled or manual nightly on main uses it. Pushes and pull requests are built with
-# throwaway debug keys, and only the publish job can write.
-#
-# Scheduled runs at 12:23 AM IST (18:53 UTC) and manual workflow_dispatch runs on main cut a release
-# APK (same app as a stable release, release key, versionCode = highest published release + 1) and publish it to the
-# rolling "nightly" pre-release with an update.json (including a changelog) whenever app/code files
-# changed since the last nightly. Pushes to main, pull requests, other branches and docs-only runs
-# lint, test and compile a debug build to check it, but publish nothing, upload no APK or band apps,
-# and never get an alpha version.
-#
-# The debug build here only checks that the app compiles and is never handed to anyone. When someone
-# asks for a dev build to test on their phone, they mean dev.yml, not this debug APK and not a local
-# assembleDebug.
+# Fork builds use GitHub-hosted runners. Pushes and PRs build a separate debug APK
+# (throwaway signature; use backup/restore for repeat installs until a fork release key is set).
+# A nightly is published only after the owner configures the fork's release certificate
+# and signing environment. No upstream APK or certificate is trusted.
 
 jobs:
   lint:
     name: Lint
     if: github.event_name != 'schedule'
-    runs-on: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]')) && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,7 +60,7 @@ jobs:
 
   build:
     name: Test and build
-    runs-on: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]')) && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') && 'signing' || '' }}
     outputs:
@@ -96,9 +81,10 @@ jobs:
         env:
           SHOULD_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true }}
+          RELEASE_CERT: ${{ vars.APK_RELEASE_CERT_SHA256 }}
         run: |
           publish=false
-          if [ "$SHOULD_NIGHTLY" = "true" ]; then
+          if [ "$SHOULD_NIGHTLY" = "true" ] && [ -n "$RELEASE_CERT" ]; then
             prev=$(git rev-parse --verify refs/tags/nightly 2>/dev/null || true)
             if [ "$FORCE" = "true" ] || [ -z "$prev" ]; then
               publish=true
@@ -201,13 +187,22 @@ jobs:
           OMB_RELEASE_KEY_ALIAS: openmemeband # the key's alias isn't secret (as a secret it would mask every "openmemeband" in logs and outputs)
           OMB_RELEASE_KEY_PASSWORD: ${{ steps.plan.outputs.publish == 'true' && secrets.APK_RELEASE_KEY_PASSWORD || '' }}
         run: |
-          ./gradlew --no-configuration-cache :protocol:test ":app:assemble${VARIANT^}"
+          ./gradlew --no-configuration-cache :protocol:test :app:testDebugUnitTest ":app:assemble${VARIANT^}"
           rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Upload installable debug APK
+        if: steps.plan.outputs.publish != 'true' && github.event_name != 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openmemeband-fork-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
       - uses: ./.github/actions/check-apk
         if: steps.plan.outputs.publish == 'true'
         with:
           apk: app/build/outputs/apk/release/app-release.apk
+          expected-certificate: ${{ vars.APK_RELEASE_CERT_SHA256 }}
 
       - name: Name the APK and write update.json
         id: apk
@@ -271,7 +266,7 @@ jobs:
     name: Publish nightly
     needs: build
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write

@@ -13,11 +13,11 @@ import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.ReadinessCalc
 import club.touchtech.openmemeband.health.ReadinessDay
+import club.touchtech.openmemeband.health.trainingCounts
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.activity.DailyTotals
 import club.touchtech.openmemeband.protocol.features.GoalAlertSettings
 import club.touchtech.openmemeband.protocol.features.SettingKind
-import club.touchtech.openmemeband.protocol.features.UserProfile
 import club.touchtech.openmemeband.starNudge
 import club.touchtech.openmemeband.ui.health.DayCache
 import club.touchtech.openmemeband.ui.health.SleepNight
@@ -128,7 +128,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     /** The target for [kind]: the daily goal if set, else the band profile's, else the default. */
     fun target(kind: GoalKind): Int {
         val s = settings.value
-        s.dailyGoals.firstOrNull { it.kind == kind }?.let { return it.target }
+        s.activityTargets[kind]?.let { return it }
         val p = s.profile
         return when (kind) {
             GoalKind.STEPS -> p?.goalSteps
@@ -152,12 +152,10 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
      * [buzz] is written to the band's goal alert when it differs from what the band has.
      */
     fun saveGoals(goals: List<DailyGoal>, sendToBand: Boolean, buzz: Boolean?): SaveResult {
-        val profile = settings.value.profile
-        val changesProfile = sendToBand && profile != null && profile.withGoals(goals) != profile
-        hub.update { s ->
-            val p = s.profile
-            s.copy(dailyGoals = goals, sendGoalsToBand = sendToBand, profile = if (sendToBand && p != null) p.withGoals(goals) else p)
-        }
+        val before = settings.value
+        val changesProfile = sendToBand && before.profile != null &&
+            (!before.sendGoalsToBand || goals.any { it.target != before.activityTargets[it.kind] })
+        hub.update { s -> s.copy(dailyGoals = goals, sendGoalsToBand = sendToBand) }
         val raw = bandSettings.value[SettingKind.GOAL_ALERT]
         var wrote = false
         if (buzz != null && raw != null && GoalAlertSettings.read(raw).enabled != buzz) {
@@ -168,15 +166,6 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             connection.isReady -> SaveResult.SENT
             else -> SaveResult.SEND_LATER
         }
-    }
-
-    private fun UserProfile.withGoals(goals: List<DailyGoal>): UserProfile {
-        fun t(kind: GoalKind) = goals.firstOrNull { it.kind == kind }?.target
-        return copy(
-            goalSteps = t(GoalKind.STEPS) ?: goalSteps,
-            goalCalories = t(GoalKind.CALORIES) ?: goalCalories,
-            goalStandingHours = t(GoalKind.STANDING) ?: goalStandingHours,
-        )
     }
 
     // ------------------------------------------------------------------ Loading
@@ -193,15 +182,15 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val first = end.minusDays(6)
         val from = start(first)
         val to = start(end.plusDays(1))
-        val workouts = store.workouts(200).filter { it.start in from until to }
+        val workouts = store.trainingCounts(from, to, zone)
         val sleeps = store.sleeps(from - 86_400, to)
         return (0L..6L).map { i ->
             val d = first.plusDays(i)
-            StripDay(d, inputs(d, store.minutes(start(d), start(d.plusDays(1))), workouts, sleeps))
+            StripDay(d, inputs(d, store.minutes(start(d), start(d.plusDays(1))), workouts[d] ?: 0, sleeps))
         }
     }
 
-    private fun inputs(date: LocalDate, minutes: List<HealthStore.Minute>, workouts: List<HealthStore.Workout>, sleeps: List<HealthStore.Sleep>): GoalInputs {
+    private fun inputs(date: LocalDate, minutes: List<HealthStore.Minute>, workoutCount: Int, sleeps: List<HealthStore.Sleep>): GoalInputs {
         val s = start(date)
         val e = start(date.plusDays(1))
         val summary = store.summary(s - 3 * 3600, s + 3 * 3600)
@@ -214,7 +203,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         return GoalInputs(
             activeKcal = activity.activeKcal,
             sleepMin = nights.takeIf { it.isNotEmpty() }?.sumOf { asleep(it) },
-            workouts = workouts.count { it.start in s until e },
+            workouts = workoutCount,
             steps = activity.steps,
             standingHours = summary?.standingHours,
             distanceM = sumOf { it.distance },
@@ -260,7 +249,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val nightData = night?.let { SleepNight(it, store.stages(it.start)) }
         return DayExtras(
             date = date,
-            inputs = inputs(date, minutes, allWorkouts, sleeps),
+            inputs = inputs(date, minutes, store.trainingCounts(s, e, zone)[date] ?: 0, sleeps),
             hourlyKcal = hourly,
             workouts = allWorkouts.filter { it.start in s until e }.sortedBy { it.start },
             night = nightData,

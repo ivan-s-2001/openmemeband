@@ -64,7 +64,11 @@ data class FeatureState(
     /** Up to three daily goals shown on Today (the goal card and the dots under each day). */
     val dailyGoals: List<DailyGoal> = DailyGoal.DEFAULTS,
     /** Steps, calories, standing and moving goals also go to the band (inside the saved profile). */
-    val sendGoalsToBand: Boolean = true,
+    val sendGoalsToBand: Boolean = false,
+    /** Explicitly use the local health diary even without a paired band. */
+    val standaloneHealth: Boolean = false,
+    val lifestyleGoals: HealthLifestyleGoals = HealthLifestyleGoals(),
+    val activityTargets: Map<GoalKind, Int> = emptyMap(),
 ) {
     fun ruleFor(packageName: String): AppRule = appRules[packageName] ?: AppRule()
 
@@ -82,7 +86,19 @@ class FeatureSettings(private val context: Context) {
     suspend fun update(change: (FeatureState) -> FeatureState) {
         context.featureStore.edit { p ->
             val old = read(p)
-            val new = change(old)
+            val proposed = change(old)
+            val targets = (initialActivityTargets(old.profile, old.dailyGoals) + proposed.activityTargets).toMutableMap()
+            // Changing visible rings never deletes the goals of hidden rings.
+            if (proposed.dailyGoals != old.dailyGoals) proposed.dailyGoals.forEach { targets[it.kind] = it.target }
+            val before = old.profile
+            val after = proposed.profile
+            if (after != null) {
+                if (before?.goalSteps != after.goalSteps) targets[GoalKind.STEPS] = after.goalSteps
+                if (before?.goalCalories != after.goalCalories) targets[GoalKind.CALORIES] = after.goalCalories
+                if (before?.goalStandingHours != after.goalStandingHours) targets[GoalKind.STANDING] = after.goalStandingHours
+            }
+            val new = proposed.copy(activityTargets = targets,
+                dailyGoals = proposed.dailyGoals.map { it.copy(target = targets[it.kind] ?: it.target) })
             p[NOTIFICATIONS] = new.notificationsOn
             p[ALLOWED] = new.allowedApps
             p[SKIP_SCREEN_ON] = new.skipWhenScreenOn
@@ -110,6 +126,9 @@ class FeatureSettings(private val context: Context) {
             p[THEME_MODE] = new.themeMode.name
             p[DAILY_GOALS] = DailyGoal.encode(new.dailyGoals)
             p[SEND_GOALS] = new.sendGoalsToBand
+            p[STANDALONE_HEALTH] = new.standaloneHealth
+            p[LIFESTYLE_GOALS] = HealthLifestyleGoals.encode(new.lifestyleGoals)
+            p[ACTIVITY_TARGETS] = encodeActivityTargets(new.activityTargets)
         }
     }
 
@@ -138,7 +157,14 @@ class FeatureSettings(private val context: Context) {
         appRules = NotificationRules.decode(p[APP_RULES]),
         themeMode = p[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         dailyGoals = p[DAILY_GOALS]?.let(DailyGoal::decode) ?: DailyGoal.DEFAULTS,
-        sendGoalsToBand = p[SEND_GOALS] != false,
+        // Preserve explicitly stored settings, and retain legacy opt-in for a
+        // profile previously saved by the original app (which always sent it).
+        sendGoalsToBand = p[SEND_GOALS] ?: (p[PROFILE] != null),
+        standaloneHealth = p[STANDALONE_HEALTH] == true,
+        lifestyleGoals = p[LIFESTYLE_GOALS]?.let(HealthLifestyleGoals::decode) ?: HealthLifestyleGoals(),
+        activityTargets = initialActivityTargets(p[PROFILE]?.let(::decodeProfile),
+            p[DAILY_GOALS]?.let(DailyGoal::decode) ?: DailyGoal.DEFAULTS) +
+            p[ACTIVITY_TARGETS]?.let(::decodeActivityTargets).orEmpty(),
     )
 
     private fun encodeProfile(u: UserProfile) = listOf(
@@ -197,5 +223,8 @@ class FeatureSettings(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DAILY_GOALS = stringPreferencesKey("daily_goals")
         val SEND_GOALS = booleanPreferencesKey("send_goals_to_band")
+        val STANDALONE_HEALTH = booleanPreferencesKey("standalone_health")
+        val LIFESTYLE_GOALS = stringPreferencesKey("lifestyle_goals")
+        val ACTIVITY_TARGETS = stringPreferencesKey("activity_targets")
     }
 }

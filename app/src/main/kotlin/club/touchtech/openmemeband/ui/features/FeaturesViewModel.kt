@@ -4,17 +4,26 @@ import android.app.Application
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.bandManager
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.FeatureState
 import club.touchtech.openmemeband.features.WeatherFeed
 import club.touchtech.openmemeband.features.WeatherPlace
+import club.touchtech.openmemeband.health.HealthProfile
+import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.protocol.features.UserProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -32,6 +41,12 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     private val connection = application.bandManager.connection
 
     val settings: StateFlow<FeatureState> = hub.state
+    val profileSyncStatus = hub.profileSyncStatus
+    val healthProfile: StateFlow<HealthProfile> = combine(
+        hub.state.map { it.profile }.distinctUntilChanged(), hub.health.store.bodyChanges,
+    ) { profile, _ ->
+        try { hub.health.store.currentHealthProfile(profile) } catch (e: CancellationException) { throw e } catch (_: Exception) { HealthProfile(profile, null) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HealthProfile(null, null))
     val recentApps = hub.notifications.recentApps
     val wearingMode = hub.find.wearingMode
     val weather = hub.weather.snapshot
@@ -134,8 +149,16 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun saveProfile(profile: UserProfile) {
-        update { it.copy(profile = profile) }
-        _toast.value = if (connection.isReady) "Profile and goals sent to the band." else "Saved; sent when the band connects."
+        viewModelScope.launch {
+            try {
+                hub.saveHealthProfile(profile)
+                _toast.value = getApplication<Application>().getString(R.string.lifestyle_profile_saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _toast.value = getApplication<Application>().getString(R.string.lifestyle_error)
+            }
+        }
     }
 
     fun toastShown() {

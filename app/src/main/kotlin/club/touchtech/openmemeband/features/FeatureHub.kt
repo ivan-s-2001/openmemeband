@@ -10,23 +10,35 @@ import club.touchtech.openmemeband.data.BandManager
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.health.HealthHub
+import club.touchtech.openmemeband.health.currentHealthProfile
+import club.touchtech.openmemeband.health.recordBodyMeasurement
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.features.DeviceSettings
 import club.touchtech.openmemeband.protocol.features.Incoming
 import club.touchtech.openmemeband.protocol.features.SettingKind
+import club.touchtech.openmemeband.protocol.features.UserProfile
 import java.io.File
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Owns every band feature beyond the link itself, routes what the band sends to the right one,
@@ -91,10 +103,62 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         if (bandSettings.matchPhoneLanguage() != null) update { it.copy(bandLanguage = code) }
     }
 
-    /** Sends the saved profile and goals (never anything before the user has saved one). */
-    fun sendProfile(): Boolean {
-        val profile = state.value.profile ?: return false
-        return connection.send(DeviceSettings.userInfo(profile), "profile and goals")
+    enum class ProfileSyncStatus { OFF, WAITING, REQUESTED, UNSUPPORTED_WEIGHT }
+    private val _profileSyncStatus = MutableStateFlow(ProfileSyncStatus.OFF)
+    val profileSyncStatus = _profileSyncStatus.asStateFlow()
+    private val profileSyncMutex = Mutex()
+    private var lastProfilePacket: ByteArray? = null
+
+    /** Sync strictly when the existing profile-and-goals sharing switch is enabled.
+     * The wire payload is a projection; a measured weight never overwrites the local baseline.
+     * Suppress repeated identical writes during the same authenticated connection. */
+    private suspend fun sendProfile(): Boolean = profileSyncMutex.withLock {
+        val snapshot = store.current()
+        if (!snapshot.sendGoalsToBand) {
+            _profileSyncStatus.value = ProfileSyncStatus.OFF
+            lastProfilePacket = null
+            return@withLock false
+        }
+        if (!connection.isReady || snapshot.profile == null) {
+            _profileSyncStatus.value = ProfileSyncStatus.WAITING
+            return@withLock false
+        }
+        val projection = try {
+            health.store.currentHealthProfile(snapshot.profile).forBand(snapshot.activityTargets)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _profileSyncStatus.value = ProfileSyncStatus.WAITING
+            return@withLock false
+        }
+        if (projection == null) {
+            _profileSyncStatus.value = ProfileSyncStatus.UNSUPPORTED_WEIGHT
+            return@withLock false
+        }
+        // Settings can have changed during the local disk read.
+        val latestSettings = store.current()
+        if (latestSettings.profile != snapshot.profile || !latestSettings.sendGoalsToBand ||
+            latestSettings.activityTargets != snapshot.activityTargets) return@withLock false
+        val packet = DeviceSettings.userInfo(projection)
+        if (lastProfilePacket?.contentEquals(packet) == true) return@withLock true
+        val sent = connection.send(packet, "profile and goals")
+        if (sent) lastProfilePacket = packet
+        _profileSyncStatus.value = if (sent) ProfileSyncStatus.REQUESTED else ProfileSyncStatus.WAITING
+        sent
+    }
+
+    /** Local profile edit plus an actual manual measurement when weight changes.
+     * Hold the projection gate until both local stores are up to date; no intermediate
+     * Bluetooth write with old demographics and new weight. */
+    suspend fun saveHealthProfile(profile: UserProfile) = profileSyncMutex.withLock {
+        val existing = store.current().profile
+        val current = health.store.currentHealthProfile(existing)
+        current.manualWeightChange(profile.weightKg.toDouble(), Instant.now().epochSecond)?.let { measurement ->
+            withContext(Dispatchers.IO) { health.store.recordBodyMeasurement(measurement) }
+        }
+        store.update { state ->
+            state.copy(profile = profile.copy(weightKg = state.profile?.weightKg ?: profile.weightKg))
+        }
     }
 
     fun start() {
@@ -144,6 +208,10 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         scope.launch {
             manager.link.collect {
                 if (it !is LinkState.Connected) {
+                    profileSyncMutex.withLock {
+                        lastProfilePacket = null
+                        _profileSyncStatus.value = if (state.value.sendGoalsToBand) ProfileSyncStatus.WAITING else ProfileSyncStatus.OFF
+                    }
                     alarms.onDisconnected()
                     schedule.onDisconnected()
                     files.onDisconnected()
@@ -183,8 +251,9 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
             state.distinctUntilChangedBy { it.favouritesOn }.drop(1).collect { contacts.refresh() }
         }
         scope.launch {
-            // Profile edited in the app: send it right away.
-            state.distinctUntilChangedBy { it.profile }.drop(1).collect { if (connection.isReady) sendProfile() }
+            // Body writes have their own revision; ordinary band-health syncs do not re-read/re-send profile.
+            val projectionInputs = state.map { Triple(it.profile, it.sendGoalsToBand, it.activityTargets) }.distinctUntilChanged()
+            combine(projectionInputs, health.store.bodyChanges) { _, _ -> Unit }.collect { sendProfile() }
         }
         scope.launch {
             // Profile no longer male: cycle tracking may send again (it stops by itself the other way).

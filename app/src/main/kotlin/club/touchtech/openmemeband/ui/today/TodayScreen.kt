@@ -24,10 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +53,8 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.health.HealthViewModel
+import club.touchtech.openmemeband.ui.nav.Route
+import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -88,7 +87,6 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
     LaunchedEffect(connected) { if (connected) health.syncIfStale() }
     val today = LocalDate.now()
     LiveWatch(health, connected && day == today)
-    var editing by rememberSaveable { mutableStateOf(false) }
 
     TabScreen {
         item(key = "header") {
@@ -121,7 +119,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                     val inputs = if (isToday) stored.withLive(dayLive) else stored
                     val progress = inputs.progress(settings.dailyGoals)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GoalCard(progress, goalHeadline(progress, isToday, inputs.hasData || dayLive != null), onEdit = { editing = true })
+                        GoalCard(progress, goalHeadline(progress, isToday, inputs.hasData || dayLive != null), onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) })
                         when {
                             d == null -> Unit
                             !d.hasData && dayLive == null && dayExtras?.night == null -> EmptyDay()
@@ -132,8 +130,10 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                 }
             }
         }
+        item(key = "lifestyle") {
+            club.touchtech.openmemeband.ui.measurements.LifestyleDashboard()
+        }
     }
-    if (editing) DailyGoalsSheet(vm, onDismiss = { editing = false })
 }
 
 /** Lets the pager run to the screen edges past the list's [gutter], so pages slide in from the edge. */

@@ -7,6 +7,9 @@ inputs:
   apk:
     description: Path to the APK.
     required: true
+  expected-certificate:
+    description: Fork release certificate SHA-256 digest (not an upstream signing key).
+    required: true
 
 runs:
   using: composite
@@ -15,9 +18,19 @@ runs:
       env:
         APK: ${{ inputs.apk }}
         # SHA-256 of the release certificate (public; it's on every published APK).
-        EXPECTED: 561d537b625802131f3c063b1064d0732f2c199bc653717b0614d0f7ce21956b
+        EXPECTED: ${{ inputs.expected-certificate }}
       run: |
+        EXPECTED=$(printf '%s' "$EXPECTED" | tr '[:upper:]' '[:lower:]')
+        if [[ ! "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]; then
+          echo "::error::Set the fork's APK_RELEASE_CERT_SHA256 repository variable"
+          exit 1
+        fi
         tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+        package=$("$tools/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+        if [ "$package" != "app.falseheat.openmemeband" ]; then
+          echo "::error::Release APK package does not match the fork"
+          exit 1
+        fi
         digests=$("$tools/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: *//p' | sort -u)
         echo "Signer certificates: ${digests}"
         if [ "$digests" != "$EXPECTED" ]; then

@@ -108,7 +108,7 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GoalKind.entries.filter { k -> goals.none { it.kind == k } }.forEach { kind ->
                     GoalChip(kind) {
-                        val goal = DailyGoal(kind, DailyGoal.defaultTarget(kind))
+                        val goal = DailyGoal(kind, settings.activityTargets[kind] ?: DailyGoal.defaultTarget(kind))
                         if (goals.size < DailyGoal.MAX) goals += goal else goals[goals.lastIndex] = goal
                     }
                 }
@@ -118,7 +118,7 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
             val hasProfile = settings.profile != null
             ToggleRow(
                 R.drawable.ic_nav_band,
-                stringResource(R.string.today_goals_send),
+                stringResource(R.string.lifestyle_sync_profile),
                 stringResource(if (hasProfile) R.string.today_goals_send_sub else R.string.today_goals_send_no_profile),
                 checked = send && hasProfile,
                 enabled = hasProfile,

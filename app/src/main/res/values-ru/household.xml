@@ -1,0 +1,24 @@
+<resources>
+    <string name="household_scale_import">Считать весы Xiaomi по Bluetooth</string>
+    <string name="household_scale_title">Mi Body Composition Scale 2</string>
+    <string name="household_wake_scale">Активируйте весы и дождитесь поиска по Bluetooth. Браслет останется подключён.</string>
+    <string name="household_choose_scale">Выберите свои весы. Если устройств несколько, активируйте только ваши.</string>
+    <string name="household_step_on">Сойдите с весов, затем взвесьтесь босиком. Дождитесь стабильного результата.</string>
+    <string name="household_no_scale">Совместимые весы не найдены. Проверьте Bluetooth, активируйте весы и повторите поиск.</string>
+    <string name="household_no_reading">Стабильный результат не получен. Активируйте весы и взвесьтесь снова.</string>
+    <string name="household_bluetooth_error">Не удалось считать показания. Проверьте Bluetooth и разрешения или внесите данные вручную.</string>
+    <string name="household_permission_error">Для считывания весов необходимо разрешение Bluetooth.</string>
+    <string name="household_confirm">Вес: %1$.2f кг</string>
+    <string name="household_impedance">Импеданс: %1$.0f Ом</string>
+    <string name="household_no_fat">Оценка жира недоступна: нужны корректный профиль взрослого и измеренный весами импеданс.</string>
+    <string name="household_phone_time">Время весов неизвестно, использовано время телефона. Сохраните этот замер только один раз.</string>
+    <string name="household_read_time">Время измерения: %1$s</string>
+    <string name="household_confirm_own">Сверьте показания с дисплеем весов и убедитесь, что измерение ваше.</string>
+    <string name="household_save_own">Сохранить в мои измерения</string>
+    <string name="household_retry">Повторить</string>
+    <string name="household_cancel">Отмена</string>
+    <string name="household_estimated_fat">Жир (оценка): %1$.1f%% (%2$.1f кг)</string>
+    <string name="household_estimate_caveat">Расчёт по открытому алгоритму для этих весов, вашему профилю и импедансу. Не медицинское измерение.</string>
+    <string name="household_save_without_fat">Сохранить без оценки жира</string>
+    <string name="household_bia_warning">Следуйте инструкции весов. Не используйте биоимпеданс при противопоказаниях (например, при беременности или кардиостимуляторе). Вес можно внести вручную.</string>
+</resources>

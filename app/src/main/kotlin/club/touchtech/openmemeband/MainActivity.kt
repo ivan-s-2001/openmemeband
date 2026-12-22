@@ -23,7 +23,10 @@ class MainActivity : ComponentActivity() {
         // First run (no band or key yet) opens on Setup; afterwards on Today.
         // A small local read, done once before the first frame so the wrong tab never flashes.
         val needsSetup = runCatching {
-            runBlocking { bandManager.settings.settings.first().let { it.band == null || it.authKey == null } }
+            runBlocking {
+                val paired = bandManager.settings.settings.first().let { it.band != null && it.authKey != null }
+                !paired && !club.touchtech.openmemeband.features.FeatureSettings(applicationContext).current().standaloneHealth
+            }
         }.getOrDefault(true)
         setContent {
             val features: FeaturesViewModel = viewModel()

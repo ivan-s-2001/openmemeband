@@ -96,7 +96,7 @@ fun SettingsScreen(
             }
             row {
                 SettingsNavRow(
-                    stringResource(R.string.settings_profile),
+                    stringResource(R.string.lifestyle_profile_goals),
                     profileSummary(s.profile),
                     icon = R.drawable.ic_accessibility,
                     iconContainer = Omb.colors.primaryContainer,

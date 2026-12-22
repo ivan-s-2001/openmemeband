@@ -369,6 +369,9 @@ fun AppShell(startOnSetup: Boolean) {
 private fun RouteScreen(route: Route) {
     when (route) {
         Route.Sleep -> SleepScreen()
+        Route.BodyMeasurements -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true)
+        Route.BloodPressure -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = false)
+        Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen()
         is Route.MetricDetail -> MetricDetailScreen(route.metric)
         is Route.Workout -> WorkoutDetailScreen(route.start)
         Route.Alarms -> AlarmsScreen()

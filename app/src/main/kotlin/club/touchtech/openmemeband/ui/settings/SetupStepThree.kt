@@ -82,6 +82,7 @@ internal fun SetupStepThree(
     val scope = rememberCoroutineScope()
     val tick = rememberSettingsResumeTick()
     val featuresSettings by features.settings.collectAsStateWithLifecycle()
+    val healthProfile by features.healthProfile.collectAsStateWithLifecycle()
 
     var askNearby by remember { mutableStateOf(false) }
     var askHc by remember { mutableStateOf(false) }
@@ -254,6 +255,8 @@ internal fun SetupStepThree(
                 editingProfile = false
             },
             onDismiss = { editingProfile = false },
+            observedWeightKg = healthProfile.latestBody?.weightKg,
+            activityTargets = featuresSettings.activityTargets,
         )
     }
 }

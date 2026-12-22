@@ -60,6 +60,7 @@ import club.touchtech.openmemeband.health.PhoneGps
 import club.touchtech.openmemeband.health.RouteExport
 import club.touchtech.openmemeband.health.SportCodes
 import club.touchtech.openmemeband.health.Sports
+import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
@@ -75,6 +76,7 @@ import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.today.LiveWatch
 import kotlinx.coroutines.delay
 
 /** No card open (the user closed it). */
@@ -82,9 +84,20 @@ private const val NONE = -1L
 
 /** The default: the newest workout in the list is open. */
 private const val NEWEST = 0L
+private const val MANUAL_TYPE = "__gym_log"
+
+private sealed interface WorkoutHistoryItem {
+    val atMillis: Long
+    data class Band(val workout: HealthStore.Workout) : WorkoutHistoryItem {
+        override val atMillis get() = workout.start * 1000
+    }
+    data class Gym(val session: GymSession) : WorkoutHistoryItem {
+        override val atMillis get() = session.startMillis
+    }
+}
 
 @Composable
-fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = viewModel()) {
+fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = viewModel(), manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
     val context = LocalContext.current
     val workouts by health.workouts.collectAsStateWithLifecycle()
@@ -93,6 +106,11 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
     val link by context.bandManager.link.collectAsStateWithLifecycle()
     val connected = link is LinkState.Connected
     LaunchedEffect(connected) { if (connected) health.syncIfStale() }
+    val manualState by manual.state.collectAsStateWithLifecycle()
+    val manualBusy by manual.busy.collectAsStateWithLifecycle()
+    val manualFailed by manual.failed.collectAsStateWithLifecycle()
+    val live by health.live.collectAsStateWithLifecycle()
+    LiveWatch(health, connected && manualState?.draft != null)
 
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var openKey by rememberSaveable { mutableLongStateOf(NEWEST) }
@@ -101,9 +119,17 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
     val all = workouts
     // Each type once, with its sport for the icon and group; groups in the table's order.
     val sports = remember(all) { all.orEmpty().map { Sports.of(it) }.distinctBy { it.name } }
-    val types = remember(sports) { sports.map { it.name } }
+    val manualHistory = manualState?.history.orEmpty()
+    val types = remember(sports, manualHistory.isNotEmpty()) {
+        sports.map { it.name } + if (manualHistory.isNotEmpty()) listOf(MANUAL_TYPE) else emptyList()
+    }
     val active = filter?.takeIf { it in types }
     val shown = remember(all, active) { all?.filter { active == null || Sports.of(it).name == active } }
+    val timeline = remember(shown, manualHistory, active) {
+        (shown.orEmpty().map { WorkoutHistoryItem.Band(it) } +
+            manualHistory.takeIf { active == null || active == MANUAL_TYPE }.orEmpty().map { WorkoutHistoryItem.Gym(it) })
+            .sortedByDescending { it.atMillis }
+    }
     val open = when (openKey) {
         NONE -> null
         NEWEST -> shown?.firstOrNull()?.start
@@ -115,27 +141,39 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
             TabHeader(
                 title = stringResource(R.string.tab_workouts),
                 subtitle = syncedText(sync),
-                trailing = { if (types.size > 1) FilterChip(active ?: stringResource(R.string.workouts_filter_all)) { picking = true } },
+                trailing = {
+                    if (types.size > 1) FilterChip(if (active == MANUAL_TYPE) stringResource(R.string.gym_title)
+                    else active ?: stringResource(R.string.workouts_filter_all)) { picking = true }
+                },
             )
         }
         if (gps.active) item(key = "live") { LiveCard(gps) }
+        item(key = "manual_training") {
+            ManualTrainingPanel(manualState, manualBusy, manualFailed,
+                live?.heartRate?.takeIf { connected }, manual::act, manual::reload)
+        }
         when {
-            all == null || shown == null -> Unit
-            all.isEmpty() -> item(key = "empty") { EmptyCard() }
-            else -> shown.forEachIndexed { i, w ->
-                item(key = w.start) {
-                    val isOpen = w.start == open
-                    val previousIsRow = i > 0 && shown[i - 1].start != open
-                    WorkoutCard(
-                        w = w,
-                        open = isOpen,
-                        tight = !isOpen && previousIsRow,
-                        vm = vm,
-                        onExpand = { openKey = w.start },
-                        onCollapse = { openKey = NONE },
-                        onOpen = { n.push(Route.Workout(w.start)) },
-                        onShare = health::shareRoute,
-                    )
+            all == null && timeline.isEmpty() -> Unit
+            timeline.isEmpty() -> item(key = "empty") { EmptyCard() }
+            else -> {
+                item(key = "timeline_title") { SectionTitle(stringResource(R.string.gym_history_title)) }
+                timeline.forEachIndexed { i, entry ->
+                    when (entry) {
+                        is WorkoutHistoryItem.Gym -> item(key = "manual:${entry.session.id}") { ManualTrainingHistoryCard(entry.session) }
+                        is WorkoutHistoryItem.Band -> {
+                            val w = entry.workout
+                            item(key = w.start) {
+                                val isOpen = w.start == open
+                                val previous = timeline.getOrNull(i - 1) as? WorkoutHistoryItem.Band
+                                val previousIsRow = previous != null && previous.workout.start != open
+                                WorkoutCard(
+                                    w = w, open = isOpen, tight = !isOpen && previousIsRow, vm = vm,
+                                    onExpand = { openKey = w.start }, onCollapse = { openKey = NONE },
+                                    onOpen = { n.push(Route.Workout(w.start)) }, onShare = health::shareRoute,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -148,6 +186,15 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
                 row {
                     TypeOption(stringResource(R.string.workouts_filter_all), null, selected = active == null) {
                         filter = null
+                        openKey = NEWEST
+                        picking = false
+                    }
+                }
+            }
+            if (manualHistory.isNotEmpty()) RowGroup {
+                row {
+                    TypeOption(stringResource(R.string.gym_title), R.drawable.ic_nav_workouts, selected = active == MANUAL_TYPE) {
+                        filter = MANUAL_TYPE
                         openKey = NEWEST
                         picking = false
                     }
