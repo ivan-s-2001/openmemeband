@@ -16,6 +16,7 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionMacroStrategy
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeIngredient
+import club.touchtech.openmemeband.protocol.nutrition.decodeCatalogLabel
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
@@ -73,6 +74,10 @@ internal fun Cursor.catalogText(column: String): String? = getColumnIndexOrThrow
     if (isNull(it)) null else getString(it)
 }
 
+/** Normalize legacy escaped API text when read, without rewriting historical diary facts or IDs. */
+internal fun catalogDisplayLabel(value: String): String = decodeCatalogLabel(value).trim().ifBlank { value }
+internal fun Cursor.catalogLabel(column: String): String? = catalogText(column)?.let(::catalogDisplayLabel)
+
 internal fun ContentValues.putCatalog(brand: String?, source: String?, sourceId: String?) {
     put("brand", brand)
     put("catalog_source", source)
@@ -106,8 +111,8 @@ internal fun HealthStore.nutritionFoods(): List<FoodProduct> {
                     val recipe = c.nullableNumber("cooked_grams")?.let { weight ->
                         FoodRecipe(requireNotNull(ingredients[id]), weight)
                     }
-                    add(FoodProduct(id, c.text("name"), recipe?.facts ?: c.facts(), c.getString(c.getColumnIndexOrThrow("barcode")), recipe,
-                        c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
+                    add(FoodProduct(id, catalogDisplayLabel(c.text("name")), recipe?.facts ?: c.facts(), c.getString(c.getColumnIndexOrThrow("barcode")), recipe,
+                        c.catalogLabel("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
                 }
             }
         }
@@ -127,7 +132,7 @@ private fun writeNutritionFood(db: SQLiteDatabase, food: FoodProduct): FoodProdu
         }
     }
     val values = ContentValues().apply {
-        put("name", nutritionName(food.name)); put("barcode", food.barcode); putFacts(food.facts)
+        put("name", nutritionName(catalogDisplayLabel(food.name))); put("barcode", food.barcode); putFacts(food.facts)
         put("cooked_grams", food.recipe?.cookedGrams)
         putCatalog(food.brand, food.catalogSource, food.catalogSourceId)
     }
@@ -141,7 +146,7 @@ private fun writeNutritionFood(db: SQLiteDatabase, food: FoodProduct): FoodProdu
             putFacts(ingredient.facts)
         })
     }
-    return food.copy(id = id)
+    return food.copy(id = id, name = catalogDisplayLabel(food.name), brand = food.brand?.let(::catalogDisplayLabel))
 }
 
 internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
@@ -187,9 +192,9 @@ internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
             while (c.moveToNext()) {
                 val foodIndex = c.getColumnIndexOrThrow("food_id")
                 add(FoodEntry(c.getLong(c.getColumnIndexOrThrow("id")), date, Meal.valueOf(c.text("meal")),
-                    if (c.isNull(foodIndex)) null else c.getLong(foodIndex), c.text("name"), c.facts(), c.number("grams"),
+                    if (c.isNull(foodIndex)) null else c.getLong(foodIndex), catalogDisplayLabel(c.text("name")), c.facts(), c.number("grams"),
                     c.getColumnIndexOrThrow("batch_id").let { if (c.isNull(it)) null else c.getLong(it) },
-                    c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
+                    c.catalogLabel("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
             }
         }
     }
@@ -199,7 +204,7 @@ internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
 private fun SQLiteDatabase.insertNutritionEntry(entry: FoodEntry): Long =
     insertOrThrow("nutrition_entries", null, ContentValues().apply {
         put("day", entry.day.toString()); put("meal", entry.meal.name); put("food_id", entry.productId)
-        put("name", entry.name); put("grams", entry.grams); putFacts(entry.facts)
+        put("name", catalogDisplayLabel(entry.name)); put("grams", entry.grams); putFacts(entry.facts)
         putCatalog(entry.brand, entry.catalogSource, entry.catalogSourceId)
     })
 

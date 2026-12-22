@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.backup.AppBackup
 import club.touchtech.openmemeband.ui.LocalSnackbar
@@ -56,7 +57,7 @@ internal fun BackupRow() {
         iconContainer = Omb.colors.mintContainer,
         iconContent = Omb.colors.onMintContainer,
         enabled = !busy,
-    ) { create.launch("openmemeband-backup-${LocalDate.now()}.zip") }
+    ) { create.launch("${if (BuildConfig.NUTRITION_ONLY) "nutrition" else "openmemeband"}-backup-${LocalDate.now()}.zip") }
 }
 
 /** Settings → Data: pick a backup, see what's in it, then restart into it. */

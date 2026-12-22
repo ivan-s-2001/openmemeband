@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.BodyGoalDirection
 import club.touchtech.openmemeband.features.DailyGoal
@@ -137,7 +138,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                 row {
                     SettingsNavRow(stringResource(R.string.assessment_title),
                         reference?.let { stringResource(R.string.assessment_bmi_value, assessmentNumber(it.bmi)) }
-                            ?: stringResource(R.string.assessment_intro_short),
+                            ?: stringResource(if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight else R.string.assessment_intro_short),
                         R.drawable.ic_monitor_heart, c.primaryContainer, c.onPrimaryContainer) { open(SettingsPage.PROFILE_ASSESSMENT) }
                 }
             }
@@ -154,7 +155,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                     directionLabel(goals.bodyDirection), label, c.mintContainer, c.onMintContainer, Modifier.fillMaxWidth()) { open(SettingsPage.PROFILE_BODY) }
             }
         }
-        item {
+        if (!BuildConfig.NUTRITION_ONLY) item {
             RowGroup {
                 row {
                     val steps = s.activityTargets[GoalKind.STEPS] ?: p?.goalSteps ?: DailyGoal.defaultTarget(GoalKind.STEPS)

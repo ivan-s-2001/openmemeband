@@ -263,6 +263,11 @@ jobs:
           [[ ${#apks[@]} == 1 && -s "${apks[0]}" ]]
           mkdir -p release-input
           cp "${apks[0]}" release-input/OpenMemeBand-unsigned.apk
+          # A second package from the exact same source/version uses isolated build outputs and no band apps.
+          bash .github/scripts/gradle-ci.sh --no-configuration-cache -PombNutritionOnly=true :app:assembleRelease
+          lite_apks=(app/build/nutrition/outputs/apk/release/*.apk)
+          [[ ${#lite_apks[@]} == 1 && -s "${lite_apks[0]}" ]]
+          cp "${lite_apks[0]}" release-input/OpenMemeBand-Nutrition-unsigned.apk
           cp rpk-out/*.rpk release-input/
           git log -n 12 --no-merges --pretty=format:'• %s' > release-input/changelog.txt
 
@@ -379,7 +384,56 @@ jobs:
             --arg changelog "$(cat unsigned/changelog.txt)" \
             '{versionCode:$code,versionName:$name,url:$url,sha256:$sha,size:$size,
               packageName:"app.falseheat.openmemeband",certificateSha256:$cert,channel:"stable",changelog:$changelog}' > signed/update.json
-          (cd signed && sha256sum -- ./*.apk ./*.rpk update.json > SHA256SUMS)
+          # Same verified signing identity; a distinct Android package, asset and manifest.
+          lite="OpenMemeBand-Nutrition-$VERSION.apk"
+          zipalign -P 16 -f 4 unsigned/OpenMemeBand-Nutrition-unsigned.apk "$work/lite-aligned.apk"
+          apksigner sign --ks "$work/android.p12" --ks-key-alias omb-release --ks-pass env:SIGN_PASS \
+            --key-pass env:SIGN_PASS --out "signed/$lite" "$work/lite-aligned.apk"
+          [[ "$(cert_digest "signed/$lite")" == "$expected" ]]
+          zipalign -c -P 16 4 "signed/$lite"
+          lite_badging=$(aapt2 dump badging "signed/$lite")
+          grep -F "package: name='app.falseheat.openmemeband.nutrition' versionCode='$CODE' versionName='$VERSION'" <<< "$lite_badging"
+          # Fail closed if the lite manifest unexpectedly gains sensitive band permissions.
+          if grep -E "uses-permission[^:]*: name='android.permission.(READ_PHONE_STATE|READ_CALL_LOG|READ_CONTACTS|READ_CALENDAR|ANSWER_PHONE_CALLS|SEND_SMS|ACCESS_BACKGROUND_LOCATION|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE_CONNECTED_DEVICE|FOREGROUND_SERVICE_LOCATION|REQUEST_COMPANION_RUN_IN_BACKGROUND|health\.WRITE_[A-Z_]+)'" <<< "$lite_badging"; then
+            echo "::error::Nutrition edition contains unrelated sensitive permissions"
+            exit 1
+          fi
+
+          # Validate continuity for any previous nutrition release, including a previous full-only release gap.
+          lite_previous=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r             '(add // []) | map(select(.draft == false and .prerelease == false and any(.assets[]?; .name == "update-nutrition.json"))) |
+            sort_by(.published_at) | last | .tag_name // ""')
+          if [[ -n "$lite_previous" ]]; then
+            [[ "$lite_previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            mkdir "$work/lite-previous"
+            gh release download "$lite_previous" -R "$GITHUB_REPOSITORY" -p update-nutrition.json -D "$work/lite-previous"
+            lite_metadata="$work/lite-previous/update-nutrition.json"
+            lite_old_version=$(jq -er .versionName "$lite_metadata")
+            [[ "$lite_previous" == "v$lite_old_version" ]]
+            lite_old_file="OpenMemeBand-Nutrition-$lite_old_version.apk"
+            lite_old_url=$(jq -er .url "$lite_metadata")
+            [[ "$lite_old_url" == "https://github.com/$GITHUB_REPOSITORY/releases/download/$lite_previous/$lite_old_file" ]]
+            [[ "$(jq -er .packageName "$lite_metadata")" == "app.falseheat.openmemeband.nutrition" ]]
+            gh release download "$lite_previous" -R "$GITHUB_REPOSITORY" -p "$lite_old_file" -D "$work/lite-previous"
+            lite_old_apk="$work/lite-previous/$lite_old_file"
+            lite_old_hash=$(jq -er .sha256 "$lite_metadata")
+            [[ "$lite_old_hash" =~ ^[0-9a-fA-F]{64}$ ]]
+            [[ "$(sha256sum "$lite_old_apk" | cut -d' ' -f1)" == "${lite_old_hash,,}" ]]
+            [[ "$(stat -c %s "$lite_old_apk")" == "$(jq -er .size "$lite_metadata")" ]]
+            [[ "$(cert_digest "$lite_old_apk")" == "$expected" ]]
+            lite_old_code=$(jq -er .versionCode "$lite_metadata")
+            [[ "$lite_old_code" =~ ^[0-9]+$ && "$CODE" -gt "$lite_old_code" ]]
+            grep -F "package: name='app.falseheat.openmemeband.nutrition' versionCode='$lite_old_code' versionName='$lite_old_version'"               <<< "$(aapt2 dump badging "$lite_old_apk")"
+            echo "Verified nutrition upgrade from $lite_previous (versionCode $lite_old_code)."
+          fi
+          lite_hash=$(sha256sum "signed/$lite" | cut -d' ' -f1)
+          lite_size=$(stat -c %s "signed/$lite")
+          jq -n --arg name "$VERSION" --argjson code "$CODE" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$lite" \
+            --arg sha "$lite_hash" --argjson size "$lite_size" --arg cert "$expected" \
+            --arg changelog "$(cat unsigned/changelog.txt)" \
+            '{versionCode:$code,versionName:$name,url:$url,sha256:$sha,size:$size,
+              packageName:"app.falseheat.openmemeband.nutrition",certificateSha256:$cert,channel:"stable",changelog:$changelog}' > signed/update-nutrition.json
+          (cd signed && sha256sum -- ./*.apk ./*.rpk update.json update-nutrition.json > SHA256SUMS)
           # Plaintext key material is removed by the trap before publication.
 
       - name: Publish only verified artifacts
@@ -409,6 +463,7 @@ jobs:
           {
             printf 'OpenMemeBand %s — подписанный APK для Android 10+.\n\n' "$VERSION"
             printf 'Для установки выберите OpenMemeBand-%s.apk. Следующие обновления доступны в приложении в настройках обновлений.\n\n' "$VERSION"
+            printf 'OpenMemeBand-Nutrition-%s.apk — самостоятельное приложение «Питание»: дневник, рецепты, блюда, весы Xiaomi и семейная связь через Wi-Fi. Устанавливается отдельно, со своими данными и обновлениями.\n\n' "$VERSION"
             printf 'Если установлена debug-версия, сначала сделайте резервную копию и восстановите её в новом приложении: это другой пакет Android.\n\n'
             printf '### Изменения\n'
             cat unsigned/changelog.txt

@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.health.HealthProfile
@@ -63,7 +64,7 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
     val reference = adultWeightReference(profile?.heightCm, weight, age, s.lifestyleGoals.bodyDirection)
     val activity = adultActivityReference(age)
     // The existing seven-day series contains only observed counters; exclude today's partial day.
-    val previousDay = if (activity != null) dayDataOf(healthVm, yesterday) else null
+    val previousDay = if (!BuildConfig.NUTRITION_ONLY && activity != null) dayDataOf(healthVm, yesterday) else null
     val baseline = previousDay?.week?.let(::recentStepBaseline)
     val appSteps = s.activityTargets[GoalKind.STEPS]
 
@@ -82,15 +83,17 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
             }
         }
         item { Text(stringResource(R.string.assessment_bmi_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
-        item { SectionTitle(stringResource(R.string.assessment_activity)) }
-        item { ActivityReferenceCard(activity, age) }
-        item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
-        if (activity != null) item { StepReferenceCard(baseline, appSteps) }
+        if (!BuildConfig.NUTRITION_ONLY) {
+            item { SectionTitle(stringResource(R.string.assessment_activity)) }
+            item { ActivityReferenceCard(activity, age) }
+            item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            if (activity != null) item { StepReferenceCard(baseline, appSteps) }
+        }
         item { Text(stringResource(R.string.assessment_personal_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 row { SettingsNavRow(stringResource(R.string.profile_edit_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_PERSONAL)) } }
-                row { SettingsNavRow(stringResource(R.string.profile_activity), stringResource(R.string.assessment_no_auto_changes), R.drawable.ic_directions_walk) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) } }
+                if (!BuildConfig.NUTRITION_ONLY) row { SettingsNavRow(stringResource(R.string.profile_activity), stringResource(R.string.assessment_no_auto_changes), R.drawable.ic_directions_walk) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) } }
             }
         }
         item { SectionTitle(stringResource(R.string.assessment_sources)) }
@@ -99,8 +102,8 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
                 row { SettingsNavRow(stringResource(R.string.assessment_source_cdc), null) { uriHandler.openUri("https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html") } }
                 row { SettingsNavRow(stringResource(R.string.assessment_source_bmi_about), null) { uriHandler.openUri("https://www.cdc.gov/bmi/about/") } }
                 row { SettingsNavRow(stringResource(R.string.assessment_source_weight), null) { uriHandler.openUri("https://www.cdc.gov/healthy-weight-growth/losing-weight/") } }
-                row { SettingsNavRow(stringResource(R.string.assessment_source_who), null) { uriHandler.openUri("https://www.who.int/initiatives/behealthy/physical-activity") } }
-                row { SettingsNavRow(stringResource(R.string.assessment_source_steps), null) { uriHandler.openUri("https://pubmed.ncbi.nlm.nih.gov/40713949/") } }
+                if (!BuildConfig.NUTRITION_ONLY) row { SettingsNavRow(stringResource(R.string.assessment_source_who), null) { uriHandler.openUri("https://www.who.int/initiatives/behealthy/physical-activity") } }
+                if (!BuildConfig.NUTRITION_ONLY) row { SettingsNavRow(stringResource(R.string.assessment_source_steps), null) { uriHandler.openUri("https://pubmed.ncbi.nlm.nih.gov/40713949/") } }
             }
         }
     }

@@ -22,11 +22,13 @@ class OpenMemeBandApp : Application() {
         LogBook.init(this)
         // Before anything opens the database or reads settings.
         AppBackup.applyPending(this)
-        features.start()
-        lastSeen
-        starNudge
-        CompanionLink.observeAll(this)
-        manager.resumeIfEnabled()
+        if (!BuildConfig.NUTRITION_ONLY) {
+            features.start()
+            lastSeen
+            starNudge
+            CompanionLink.observeAll(this)
+            manager.resumeIfEnabled()
+        }
     }
 }
 

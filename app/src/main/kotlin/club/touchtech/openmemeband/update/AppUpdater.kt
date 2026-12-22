@@ -68,7 +68,8 @@ class AppUpdater(private val context: Context) {
     val builtFor: UpdateChannel? = channelOf(BuildConfig.UPDATE_CHANNEL)
 
     /** False for builds without a channel; the UI then hides everything about updates. */
-    val enabled = builtFor != null && !BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == UpdatePolicy.PACKAGE
+    private val expectedPackage = if (BuildConfig.NUTRITION_ONLY) UpdatePolicy.NUTRITION_PACKAGE else UpdatePolicy.PACKAGE
+    val enabled = builtFor != null && !BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == expectedPackage
 
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
@@ -197,18 +198,18 @@ class AppUpdater(private val context: Context) {
     /** The fork's newest stable build, or null until one has been published. */
     private fun fetchLatest(): UpdateInfo? {
         val text = try {
-            get(UpdatePolicy.MANIFEST_URL).use { conn ->
+            get(UpdatePolicy.manifestUrl(expectedPackage)).use { conn ->
                 if (conn.contentLengthLong > UpdatePolicy.MAX_MANIFEST_BYTES) throw BadFile("manifest size")
                 conn.inputStream.use(UpdatePolicy::readManifest)
             }
         } catch (_: FileNotFoundException) {
             return null
         }
-        return parse(text)
+        return parse(text, expectedPackage)
     }
 
     private fun download(info: UpdateInfo) {
-        UpdatePolicy.validate(info)
+        UpdatePolicy.validate(info, expectedPackage)
         dir.listFiles()?.forEach { it.delete() }
         dir.mkdirs()
         val part = File(dir, "download.apk")
@@ -285,7 +286,7 @@ class AppUpdater(private val context: Context) {
     // ------------------------------------------------------------------ Checks
 
     private fun verifyDownloaded(file: File, info: UpdateInfo) {
-        UpdatePolicy.validate(info)
+        UpdatePolicy.validate(info, expectedPackage)
         if (file.length() != info.size) throw BadFile("size")
         val hash = file.inputStream().use(UpdatePolicy::sha256)
         if (!UpdatePolicy.hashMatches(file.length(), hash, info)) throw BadFile("hash")
@@ -341,7 +342,7 @@ class AppUpdater(private val context: Context) {
 
     /** A build downloaded before the app was closed (e.g. while granting the permission) is offered again. */
     private fun restoreDownload() {
-        val info = runCatching { parse(File(dir, "update.json").inputStream().use(UpdatePolicy::readManifest)) }.getOrNull()
+        val info = runCatching { parse(File(dir, "update.json").inputStream().use(UpdatePolicy::readManifest), expectedPackage) }.getOrNull()
         if (info == null || !UpdatePolicy.newer(info, BuildConfig.VERSION_CODE.toLong()) ||
             !apkFile(info).isFile || runCatching { verifyDownloaded(apkFile(info), info) }.isFailure) {
             dir.listFiles()?.forEach { it.delete() }
@@ -365,7 +366,7 @@ class AppUpdater(private val context: Context) {
             else -> null
         }
 
-        internal fun parse(text: String): UpdateInfo {
+        internal fun parse(text: String, expectedPackage: String = UpdatePolicy.PACKAGE): UpdateInfo {
             val j = JSONObject(text)
             require(j.getString("channel") == "stable") { "unexpected update channel" }
             fun exactLong(key: String): Long {
@@ -383,7 +384,7 @@ class AppUpdater(private val context: Context) {
                 certificateSha256 = j.getString("certificateSha256"),
                 changelog = j.optString("changelog", "").trim().ifEmpty { null },
             )
-            return UpdatePolicy.validate(info)
+            return UpdatePolicy.validate(info, expectedPackage)
         }
 
         private fun UpdateInfo.toJson() = JSONObject()

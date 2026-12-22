@@ -45,6 +45,39 @@ public data class CatalogFoodDraft(
     public val marketRussia: Boolean = false,
 )
 
+/** Provider labels are plain text, not HTML. Decode only character entities (not markup).
+ * A bounded second pass fixes common double-escaped API labels without repeatedly interpreting text. */
+public fun decodeCatalogLabel(value: String): String {
+    if ('&' !in value) return value
+    var result = value
+    repeat(2) {
+        val next = catalogEntity.replace(result) { match ->
+            val entity = match.groupValues[1]
+            val numeric = when {
+                entity.startsWith("#x", ignoreCase = true) -> entity.drop(2).toIntOrNull(16)
+                entity.startsWith("#") -> entity.drop(1).toIntOrNull()
+                else -> null
+            }
+            if (entity.startsWith("#")) {
+                if (numeric == null || !Character.isValidCodePoint(numeric) || numeric in 0xD800..0xDFFF ||
+                    Character.isISOControl(numeric)) match.value
+                else if (numeric == 160 || numeric == 8239) " " else String(Character.toChars(numeric))
+            } else catalogNamedEntities[entity.lowercase(Locale.ROOT)] ?: match.value
+        }
+        if (next == result) return result
+        result = next
+    }
+    return result
+}
+
+private val catalogEntity = Regex("&(#(?:[xX][0-9a-fA-F]{1,6}|[0-9]{1,7})|[A-Za-z][A-Za-z0-9]{1,12});")
+private val catalogNamedEntities = mapOf(
+    "quot" to '"'.toString(), "apos" to "'", "amp" to "&", "lt" to "<", "gt" to ">", "nbsp" to " ",
+    "laquo" to "«", "raquo" to "»", "ldquo" to "“", "rdquo" to "”", "lsquo" to "‘", "rsquo" to "’",
+    "ndash" to "–", "mdash" to "—", "hellip" to "…", "middot" to "·", "times" to "×",
+    "reg" to "®", "trade" to "™", "copy" to "©", "deg" to "°",
+)
+
 /** Use standard per-100 units for unprepared product; no fallback to arbitrary serving values. */
 public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, Any?>,
     categories: List<String>, language: String, countries: List<String> = emptyList()): CatalogFoodDraft? {
@@ -55,8 +88,9 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
         clean(value)?.lowercase(Locale.ROOT) in setOf("1", "on", "true", "yes")
     if (flag(product["obsolete"])) return null
     val preferred = if (language.lowercase(Locale.ROOT).startsWith("ru")) "product_name_ru" else "product_name_en"
-    val rawName = clean(product[preferred]) ?: clean(product["product_name"]) ?: clean(product["product_name_en"]) ?: return null
-    val brand = clean(product["brands"])?.take(100)
+    fun label(value: Any?): String? = clean(value)?.let(::decodeCatalogLabel)?.trim()?.takeIf(String::isNotEmpty)
+    val rawName = label(product[preferred]) ?: label(product["product_name"]) ?: label(product["product_name_en"]) ?: return null
+    val brand = label(product["brands"])?.take(100)
     val barcode = clean(product["code"])?.takeIf { it.matches(Regex("[0-9]{8,14}")) }
     val units = listOf(product["product_quantity_unit"], product["serving_quantity_unit"]).mapNotNull(::clean)
         .map { it.lowercase(Locale.ROOT) }
@@ -95,7 +129,7 @@ private fun catalogNumber(value: Any?, max: Double): Double? = when (value) {
 
 /** stebi.me CC BY 4.0 generic averages: explicitly per 100 g, not package or barcode data. */
 public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
-    val name = cleanCatalogText(row["name"])?.take(120) ?: return null
+    val name = cleanCatalogText(row["name"])?.let(::decodeCatalogLabel)?.trim()?.takeIf(String::isNotEmpty)?.take(120) ?: return null
     val id = cleanCatalogText(row["slug"])?.takeIf { it.matches(Regex("[a-z0-9-]{1,120}")) } ?: return null
     return CatalogFoodDraft(name = name, barcode = null, brand = null,
         kcal = catalogNumber(row["kcal"], 1_000.0), protein = catalogNumber(row["protein_g"], 100.0),
@@ -109,7 +143,7 @@ public fun lookupBarcodeKey(value: String): String = when {
     else -> value
 }
 
-private fun normalizeFoodText(value: String): String = value.lowercase(Locale.ROOT).replace('ё', 'е')
+private fun normalizeFoodText(value: String): String = decodeCatalogLabel(value).lowercase(Locale.ROOT).replace('ё', 'е')
     .replace(',', '.').replace(Regex("[^\\p{L}\\p{N}.%]+"), " ").trim()
 
 private fun CatalogFoodDraft.completeness(): Int = listOf(kcal, protein, fat, carbs).count { it != null }

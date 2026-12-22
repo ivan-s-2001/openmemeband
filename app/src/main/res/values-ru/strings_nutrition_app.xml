@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_app_name">Питание</string>
+    <string name="nutrition_app_weight">Вес</string>
+    <string name="nutrition_app_family_setup">Подключить другой телефон по домашнему Wi-Fi</string>
+</resources>

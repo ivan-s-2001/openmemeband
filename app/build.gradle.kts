@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Single source tree, two installable apps. No flags supplied keeps the existing full app.
+val nutritionOnly = providers.gradleProperty("ombNutritionOnly").map { it == "true" }.orElse(false).get()
+if (nutritionOnly) layout.buildDirectory.set(layout.projectDirectory.dir("build/nutrition"))
+
 android {
     namespace = "club.touchtech.openmemeband"
     // 37.1: Compose 1.13 needs the API 37 minor release to compile against. targetSdk stays 37.
@@ -11,7 +15,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.falseheat.openmemeband"
+        applicationId = if (nutritionOnly) "app.falseheat.openmemeband.nutrition" else "app.falseheat.openmemeband"
+        buildConfigField("boolean", "NUTRITION_ONLY", nutritionOnly.toString())
         minSdk = 29
         targetSdk = 37
         // Signed CI allocates a versionCode above every published version. Debug builds have their own package.
@@ -59,6 +64,9 @@ android {
     // Keep MissingTranslation visible in reports, but retain fatal checks for invalid resources and code.
     lint {
         warning += "MissingTranslation"
+        // Band code is compiled but unreachable in the nutrition edition and has no band permissions.
+        // Full CI still checks missing permissions on that same source; keep other lite lint checks.
+        if (nutritionOnly) disable += "MissingPermission"
     }
 
     buildFeatures {
@@ -70,7 +78,11 @@ android {
         // CI puts the signed band apps here (bandapps/omb-nav.rpk) before assembling; local builds
         // without them just don't offer the bundled install.
         getByName("main") {
-            assets.directories.add("build/generated/bandapps")
+            if (nutritionOnly) {
+                manifest.srcFile("src/nutrition/AndroidManifest.xml")
+            } else {
+                assets.directories.add("build/generated/bandapps")
+            }
         }
     }
 }

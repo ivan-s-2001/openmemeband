@@ -124,7 +124,8 @@ object AppBackup {
             return RestoreResult.NotABackup
         }
         val m = manifest
-        if (m == null || m.optString("app") != "OpenMemeBand" || m.optInt("format") != FORMAT || count == 0) {
+        if (m == null || m.optString("app") != "OpenMemeBand" || m.optInt("format") != FORMAT || count == 0 ||
+            (m.optString("edition", "full") != if (BuildConfig.NUTRITION_ONLY) "nutrition" else "full")) {
             staging.deleteRecursively()
             return RestoreResult.NotABackup
         }
@@ -198,6 +199,7 @@ object AppBackup {
 
     private fun manifest(files: Int) = JSONObject()
         .put("app", "OpenMemeBand")
+        .apply { if (BuildConfig.NUTRITION_ONLY) put("edition", "nutrition") }
         .put("format", FORMAT)
         .put("versionName", BuildConfig.VERSION_NAME)
         .put("versionCode", BuildConfig.VERSION_CODE)

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.bandManager
 import club.touchtech.openmemeband.features
@@ -47,16 +48,17 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     ) { profile, _ ->
         try { hub.health.store.currentHealthProfile(profile) } catch (e: CancellationException) { throw e } catch (_: Exception) { HealthProfile(profile, null) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HealthProfile(null, null))
-    val recentApps = hub.notifications.recentApps
-    val wearingMode = hub.find.wearingMode
-    val weather = hub.weather.snapshot
-    val weatherError = hub.weather.lastError
-    val bandApps = hub.files.apps
-    val navigation = hub.navigation.status
-    val quickReplies = hub.calls.quickReplies
-    val bandSettings = hub.bandSettings.values
-    val unsupportedSettings = hub.bandSettings.unsupported
-    val noAnswerSettings = hub.bandSettings.noAnswer
+    private fun <T> feature(factory: () -> T): Lazy<T> = lazy(factory).also { if (!BuildConfig.NUTRITION_ONLY) it.value }
+    val recentApps by feature { hub.notifications.recentApps }
+    val wearingMode by feature { hub.find.wearingMode }
+    val weather by feature { hub.weather.snapshot }
+    val weatherError by feature { hub.weather.lastError }
+    val bandApps by feature { hub.files.apps }
+    val navigation by feature { hub.navigation.status }
+    val quickReplies by feature { hub.calls.quickReplies }
+    val bandSettings by feature { hub.bandSettings.values }
+    val unsupportedSettings by feature { hub.bandSettings.unsupported }
+    val noAnswerSettings by feature { hub.bandSettings.noAnswer }
 
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
 
@@ -122,7 +124,7 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     fun probeDisplay() = hub.probeDisplay()
 
     init {
-        viewModelScope.launch { hub.schedule.messages.collect { _toast.value = it } }
+        if (!BuildConfig.NUTRITION_ONLY) viewModelScope.launch { hub.schedule.messages.collect { _toast.value = it } }
     }
 
     /** The switch, and "Answer call" added to or removed from the band's quick replies to match. */

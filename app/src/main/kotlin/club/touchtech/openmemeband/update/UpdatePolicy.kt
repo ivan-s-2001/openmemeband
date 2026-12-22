@@ -22,6 +22,8 @@ internal object UpdatePolicy {
     const val REPO = "https://github.com/ivan-s-2001/openmemeband"
     const val PACKAGE = "app.falseheat.openmemeband"
     const val MANIFEST_URL = "$REPO/releases/latest/download/update.json"
+    const val NUTRITION_PACKAGE = "$PACKAGE.nutrition"
+    const val NUTRITION_MANIFEST_URL = "$REPO/releases/latest/download/update-nutrition.json"
     const val MAX_APK_BYTES = 200L * 1024 * 1024
     const val MAX_MANIFEST_BYTES = 128 * 1024
     private val HEX = Regex("[0-9a-fA-F]{64}")
@@ -34,13 +36,25 @@ internal object UpdatePolicy {
         "github-releases.githubusercontent.com",
     )
 
-    fun validate(info: UpdateInfo): UpdateInfo {
+    fun manifestUrl(expectedPackage: String): String = when (expectedPackage) {
+        PACKAGE -> MANIFEST_URL
+        NUTRITION_PACKAGE -> NUTRITION_MANIFEST_URL
+        else -> error("unsupported update package")
+    }
+
+    /** Package and asset are edition-specific. A full app must never offer the nutrition APK (or vice versa). */
+    fun validate(info: UpdateInfo, expectedPackage: String = PACKAGE): UpdateInfo {
+        val asset = when (expectedPackage) {
+            PACKAGE -> "OpenMemeBand"
+            NUTRITION_PACKAGE -> "OpenMemeBand-Nutrition"
+            else -> error("unsupported update package")
+        }
         require(info.versionCode in 1 until 2_100_000_000L) { "bad version code" }
         require(VERSION.matches(info.versionName)) { "bad version name" }
-        require(info.packageName == PACKAGE) { "wrong package" }
+        require(info.packageName == expectedPackage) { "wrong package" }
         require(info.size in 1..MAX_APK_BYTES) { "bad size" }
         require(HEX.matches(info.sha256) && HEX.matches(info.certificateSha256)) { "bad digest" }
-        val expectedUrl = "$REPO/releases/download/v${info.versionName}/OpenMemeBand-${info.versionName}.apk"
+        val expectedUrl = "$REPO/releases/download/v${info.versionName}/$asset-${info.versionName}.apk"
         require(info.url == expectedUrl) { "unexpected asset URL" }
         require((info.changelog?.length ?: 0) <= MAX_MANIFEST_BYTES) { "oversized changelog" }
         return info

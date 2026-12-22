@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.family.FamilyBatchRows
@@ -80,6 +81,7 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
+import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.lists.FilledField
@@ -120,7 +122,7 @@ internal sealed interface NutritionPanel {
 
 @Composable
 fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: NutritionViewModel = viewModel(),
-    health: HealthViewModel = viewModel(), todayVm: TodayViewModel = viewModel()) {
+    health: HealthViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel(), todayVm: TodayViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel()) {
     val navigator = nav
     val flow: NutritionFlowViewModel = viewModel()
     LaunchedEffect(initialDate) {
@@ -133,9 +135,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val stored by vm.diary.collectAsStateWithLifecycle()
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
-    val battery by todayVm.battery.collectAsStateWithLifecycle()
-    val link by todayVm.link.collectAsStateWithLifecycle()
-    val sync by health.sync.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
@@ -172,8 +171,19 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         item(key = "header") {
             Column {
                 if (asTab) {
-                    DailyHeaderBar(date, sync, battery, link is LinkState.Connected,
-                        { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
+                    if (BuildConfig.NUTRITION_ONLY) {
+                        TabHeader(stringResource(R.string.nutrition_title)) {
+                            IconButton(onClick = { navigator.push(Route.Settings) }) {
+                                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
+                            }
+                        }
+                    } else {
+                        val battery by requireNotNull(todayVm).battery.collectAsStateWithLifecycle()
+                        val link by requireNotNull(todayVm).link.collectAsStateWithLifecycle()
+                        val sync by requireNotNull(health).sync.collectAsStateWithLifecycle()
+                        DailyHeaderBar(date, sync, battery, link is LinkState.Connected,
+                            { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
+                    }
                     Box(Modifier.height(14.dp))
                 }
                 NutritionCalendar(

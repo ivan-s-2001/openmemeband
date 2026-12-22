@@ -85,7 +85,7 @@ internal fun addRecipeEstimateColumns(db: SQLiteDatabase) {
 }
 
 private fun Cursor.slotEstimate(): RecipeEstimate? {
-    val label = catalogText("estimate_label") ?: return null
+    val label = catalogLabel("estimate_label") ?: return null
     fun number(name: String): Double? = getColumnIndexOrThrow("estimate_$name").let { if (isNull(it)) null else getDouble(it) }
     return runCatching {
         RecipeEstimate(label, FoodFacts(Nutrients(
@@ -185,7 +185,7 @@ internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIng
     readableDatabase.rawQuery("""SELECT planned_name, product_id, product_name, barcode, grams, kcal, protein, fat, carbs, brand, catalog_source, catalog_source_id
         FROM nutrition_batch_ingredients WHERE batch_id = ? ORDER BY ordinal""", arrayOf(batchId.toString())).use { c ->
         buildList {
-            while (c.moveToNext()) add(BatchIngredient(c.getString(0), c.getLong(1), c.getString(2), c.batchFacts(5), c.getDouble(4), c.getString(3), c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
+            while (c.moveToNext()) add(BatchIngredient(c.getString(0), c.getLong(1), catalogDisplayLabel(c.getString(2)), c.batchFacts(5), c.getDouble(4), c.getString(3), c.catalogLabel("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
         }
     }
 
@@ -211,7 +211,7 @@ internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedD
         draft.ingredients.forEachIndexed { index, ingredient ->
             db.insertOrThrow("nutrition_batch_ingredients", null, ContentValues().apply {
                 put("batch_id", id); put("ordinal", index); put("planned_name", ingredient.plannedName); put("product_id", ingredient.productId)
-                put("product_name", ingredient.productName); put("barcode", ingredient.barcode); put("grams", ingredient.grams)
+                put("product_name", catalogDisplayLabel(ingredient.productName)); put("barcode", ingredient.barcode); put("grams", ingredient.grams)
                 batchFacts(ingredient.facts)
                 putCatalog(ingredient.brand, ingredient.catalogSource, ingredient.catalogSourceId)
             })

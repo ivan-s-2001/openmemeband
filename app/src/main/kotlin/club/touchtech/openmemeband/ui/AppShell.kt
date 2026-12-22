@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.Shared
 import club.touchtech.openmemeband.SharedToApp
@@ -214,7 +215,11 @@ private class ScreenSlide(start: PushedEntry?) {
     }
 }
 
-private val tabs = listOf(
+private val tabs = if (BuildConfig.NUTRITION_ONLY) listOf(
+    Triple(Tab.NUTRITION, R.string.nutrition_title, R.drawable.ic_restaurant),
+    Triple(Tab.TRENDS, R.string.nutrition_app_weight, R.drawable.ic_scale),
+    Triple(Tab.DEVICES, R.string.tab_devices, R.drawable.ic_nav_devices),
+) else listOf(
     Triple(Tab.TODAY, R.string.tab_today, R.drawable.ic_nav_today),
     Triple(Tab.TRENDS, R.string.tab_trends, R.drawable.ic_nav_trends),
     Triple(Tab.WORKOUTS, R.string.tab_workouts, R.drawable.ic_nav_workouts),
@@ -231,7 +236,7 @@ fun AppShell(startOnSetup: Boolean) {
     val navigator: Navigator = viewModel()
     val initialised = rememberSaveable { booleanArrayOf(false) }
     if (!initialised[0]) {
-        navigator.setupRoot = startOnSetup
+        navigator.setupRoot = startOnSetup && !BuildConfig.NUTRITION_ONLY
         initialised[0] = true
     }
     val snackbar = remember { SnackbarHostState() }
@@ -245,6 +250,7 @@ fun AppShell(startOnSetup: Boolean) {
     LaunchedEffect(shared, navigator.setupRoot) {
         if (shared != null && !navigator.setupRoot) {
             val nutrition = shared is Shared.Nutrition
+            if (BuildConfig.NUTRITION_ONLY && !nutrition) { SharedToApp.consume(); return@LaunchedEffect }
             val destination = if (nutrition) Route.NutritionImport else Route.QrCodes
             if (navigator.top != destination) {
                 navigator.select(if (nutrition) Tab.NUTRITION else Tab.DEVICES)
@@ -302,10 +308,10 @@ fun AppShell(startOnSetup: Boolean) {
                         saveable.SaveableStateProvider("tab:${tab.name}") {
                             when (tab) {
                                 Tab.TODAY -> TodayTab()
-                                Tab.TRENDS -> TrendsTab()
+                                Tab.TRENDS -> if (BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true, asTab = true) else TrendsTab()
                                 Tab.WORKOUTS -> WorkoutsTab()
                                 Tab.NUTRITION -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = navigator.nutritionDateRequest, asTab = true)
-                                Tab.DEVICES -> club.touchtech.openmemeband.ui.devices.DevicesTab()
+                                Tab.DEVICES -> if (BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.settings.NutritionDevicesTab() else club.touchtech.openmemeband.ui.devices.DevicesTab()
                             }
                         }
                     }
@@ -405,7 +411,7 @@ private fun RouteScreen(route: Route) {
         Route.QuickReplies -> QuickRepliesScreen()
         Route.FavouriteContacts -> FavouriteContactsScreen()
         Route.SosContacts -> SosContactsScreen()
-        Route.Settings -> SettingsScreen()
+        Route.Settings -> if (BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.settings.NutritionSettingsScreen() else SettingsScreen()
         is Route.SettingsSub -> SettingsSubScreen(route.page)
         Route.Setup -> SetupFlowScreen(asRoot = false)
     }
@@ -457,19 +463,21 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
 @Composable
 private fun SnackbarBridge(host: SnackbarHostState) {
     val features: FeaturesViewModel = viewModel()
-    val health: HealthViewModel = viewModel()
     val a by features.toast.collectAsStateWithLifecycle()
-    val b by health.toast.collectAsStateWithLifecycle()
     LaunchedEffect(a) {
         a?.let {
             features.toastShown()
             host.showSnackbar(it)
         }
     }
-    LaunchedEffect(b) {
-        b?.let {
-            health.toastShown()
-            host.showSnackbar(it)
+    if (!BuildConfig.NUTRITION_ONLY) {
+        val health: HealthViewModel = viewModel()
+        val b by health.toast.collectAsStateWithLifecycle()
+        LaunchedEffect(b) {
+            b?.let {
+                health.toastShown()
+                host.showSnackbar(it)
+            }
         }
     }
 }

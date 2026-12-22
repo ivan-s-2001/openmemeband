@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_app_name">Nutrition</string>
+    <string name="nutrition_app_weight">Weight</string>
+    <color name="nutrition_launcher_bg">#426853</color>
+    <string name="nutrition_app_family_setup">Connect another phone over home Wi-Fi</string>
+</resources>

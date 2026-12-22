@@ -1,6 +1,7 @@
 package club.touchtech.openmemeband.ui.settings
 
 import androidx.compose.runtime.Composable
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.family.FamilyPage
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 
@@ -11,7 +12,7 @@ fun SettingsSubScreen(page: SettingsPage) {
         SettingsPage.FAMILY -> FamilyPage()
         SettingsPage.HEALTH_TRACKING -> HealthTrackingPage()
         SettingsPage.CONNECTION -> ConnectionPage()
-        SettingsPage.DATA_BACKUPS -> DataBackupsPage()
+        SettingsPage.DATA_BACKUPS -> if (BuildConfig.NUTRITION_ONLY) NutritionBackupsPage() else DataBackupsPage()
         SettingsPage.UPDATES -> UpdatesPage()
         SettingsPage.DEVELOPER -> DeveloperPage()
         SettingsPage.HEART_RATE -> HeartRatePage()

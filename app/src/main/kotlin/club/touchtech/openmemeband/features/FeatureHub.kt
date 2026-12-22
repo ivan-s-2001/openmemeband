@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.data.BandManager
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.diagnostics.LogBook
@@ -55,31 +56,36 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
     private val connection = manager.connection
 
     /** What the saved band has answered before, so features it doesn't offer stay hidden. */
-    val support = BandSupport(
-        context,
-        scope,
-        manager.settings.settings.map { it.band?.address },
-        context.lastSeen.value.map { it.model },
-    )
-    val notifications = NotificationForwarder(context, connection, scope, current)
-    val calls = CallAlerts(context, connection, current)
-    val find = FindAndSilent(context, connection, scope, current)
-    val weather = WeatherFeed(context, connection, scope, current, ::update)
-    val music = MusicControl(context, connection, current)
-    val alarms = BandAlarms(connection)
-    val schedule = BandSchedule(connection, scope) { connection.capabilities.value?.tasks }
-    val bandSettings = BandSettingsSync(connection, scope, support) { connection.capabilities.value }
-    val icons = AppIcons(context, connection) { notifications.recentApps.value + state.value.allowedApps }
-    val files = BandFiles(context, connection, scope) { icons.busy }
-    val bandApps = BandAppLink(connection, scope, files.apps)
-    val navigation = MapsNavigation(context, bandApps, scope, current)
-    val qrCodes = QrCodes(context, bandApps, scope)
-    val health = HealthHub(context, connection, scope)
-    val calendar = CalendarFeed(context, connection, scope, current)
-    val contacts = BandContacts(context, connection, scope, current)
-    val sos = EmergencyContacts(connection, scope, support)
-    val cycle = CycleTracker(context, connection, scope) { cycleAllowed(state.value) }
-    val camera = CameraRemoteSwitch(connection, scope, support)
+    // Full builds retain their original eager construction; the nutrition app creates only the local data it uses.
+    private fun <T> feature(factory: () -> T): Lazy<T> = lazy(factory).also { if (!BuildConfig.NUTRITION_ONLY) it.value }
+
+    val support by feature {
+        BandSupport(
+            context,
+            scope,
+            manager.settings.settings.map { it.band?.address },
+            context.lastSeen.value.map { it.model },
+        )
+    }
+    val notifications by feature { NotificationForwarder(context, connection, scope, current) }
+    val calls by feature { CallAlerts(context, connection, current) }
+    val find by feature { FindAndSilent(context, connection, scope, current) }
+    val weather by feature { WeatherFeed(context, connection, scope, current, ::update) }
+    val music by feature { MusicControl(context, connection, current) }
+    val alarms by feature { BandAlarms(connection) }
+    val schedule by feature { BandSchedule(connection, scope) { connection.capabilities.value?.tasks } }
+    val bandSettings by feature { BandSettingsSync(connection, scope, support) { connection.capabilities.value } }
+    val icons by feature { AppIcons(context, connection) { notifications.recentApps.value + state.value.allowedApps } }
+    val files by feature { BandFiles(context, connection, scope) { icons.busy } }
+    val bandApps by feature { BandAppLink(connection, scope, files.apps) }
+    val navigation by feature { MapsNavigation(context, bandApps, scope, current) }
+    val qrCodes by feature { QrCodes(context, bandApps, scope) }
+    val health by feature { HealthHub(context, connection, scope) }
+    val calendar by feature { CalendarFeed(context, connection, scope, current) }
+    val contacts by feature { BandContacts(context, connection, scope, current) }
+    val sos by feature { EmergencyContacts(connection, scope, support) }
+    val cycle by feature { CycleTracker(context, connection, scope) { cycleAllowed(state.value) } }
+    val camera by feature { CameraRemoteSwitch(connection, scope, support) }
 
     private var holidayAsks = 0
 
@@ -244,20 +250,22 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
     }
 
     init {
-        scope.launch {
-            state.distinctUntilChangedBy { it.calendarOn }.drop(1).collect { calendar.refresh() }
-        }
-        scope.launch {
-            state.distinctUntilChangedBy { it.favouritesOn }.drop(1).collect { contacts.refresh() }
-        }
-        scope.launch {
-            // Body writes have their own revision; ordinary band-health syncs do not re-read/re-send profile.
-            val projectionInputs = state.map { Triple(it.profile, it.sendGoalsToBand, it.activityTargets) }.distinctUntilChanged()
-            combine(projectionInputs, health.store.bodyChanges) { _, _ -> Unit }.collect { sendProfile() }
-        }
-        scope.launch {
-            // Profile no longer male: cycle tracking may send again (it stops by itself the other way).
-            state.distinctUntilChangedBy { cycleAllowed(it) }.drop(1).collect { if (cycleAllowed(it) && connection.isReady) cycle.onReady() }
+        if (!BuildConfig.NUTRITION_ONLY) {
+            scope.launch {
+                state.distinctUntilChangedBy { it.calendarOn }.drop(1).collect { calendar.refresh() }
+            }
+            scope.launch {
+                state.distinctUntilChangedBy { it.favouritesOn }.drop(1).collect { contacts.refresh() }
+            }
+            scope.launch {
+                // Body writes have their own revision; ordinary band-health syncs do not re-read/re-send profile.
+                val projectionInputs = state.map { Triple(it.profile, it.sendGoalsToBand, it.activityTargets) }.distinctUntilChanged()
+                combine(projectionInputs, health.store.bodyChanges) { _, _ -> Unit }.collect { sendProfile() }
+            }
+            scope.launch {
+                // Profile no longer male: cycle tracking may send again (it stops by itself the other way).
+                state.distinctUntilChangedBy { cycleAllowed(it) }.drop(1).collect { if (cycleAllowed(it) && connection.isReady) cycle.onReady() }
+            }
         }
     }
 

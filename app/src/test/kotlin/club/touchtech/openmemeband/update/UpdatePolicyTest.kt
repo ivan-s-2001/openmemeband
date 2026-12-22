@@ -36,6 +36,19 @@ class UpdatePolicyTest {
         }
     }
 
+    @Test fun keepsFullAndNutritionFeedsStrictlySeparate() {
+        val lite = info.copy(packageName = UpdatePolicy.NUTRITION_PACKAGE,
+            url = "${UpdatePolicy.REPO}/releases/download/v0.0.24/OpenMemeBand-Nutrition-0.0.24.apk")
+        assertEquals(lite, UpdatePolicy.validate(lite, UpdatePolicy.NUTRITION_PACKAGE))
+        assertEquals("${UpdatePolicy.REPO}/releases/latest/download/update-nutrition.json",
+            UpdatePolicy.manifestUrl(UpdatePolicy.NUTRITION_PACKAGE))
+        assertEquals(UpdatePolicy.MANIFEST_URL, UpdatePolicy.manifestUrl(UpdatePolicy.PACKAGE))
+        assertThrows(IllegalArgumentException::class.java) { UpdatePolicy.validate(lite, UpdatePolicy.PACKAGE) }
+        assertThrows(IllegalArgumentException::class.java) { UpdatePolicy.validate(info, UpdatePolicy.NUTRITION_PACKAGE) }
+        assertThrows(IllegalArgumentException::class.java) { UpdatePolicy.validate(lite.copy(url = info.url), UpdatePolicy.NUTRITION_PACKAGE) }
+        assertThrows(IllegalArgumentException::class.java) { UpdatePolicy.validate(info.copy(url = lite.url), UpdatePolicy.PACKAGE) }
+    }
+
     @Test fun neverOffersDowngradesOrReinstalls() {
         assertTrue(UpdatePolicy.newer(info, 169L))
         assertFalse(UpdatePolicy.newer(info, 170L))

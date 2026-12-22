@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
+import club.touchtech.openmemeband.BuildConfig
 import java.time.LocalDate
 
 /** The five bottom-bar destinations. */
@@ -86,7 +87,7 @@ sealed interface Route {
  * activity-scoped ViewModel, so it survives rotation; after process death the app reopens on Today.
  */
 class Navigator : ViewModel() {
-    var tab by mutableStateOf(Tab.TODAY)
+    var tab by mutableStateOf(if (BuildConfig.NUTRITION_ONLY) Tab.NUTRITION else Tab.TODAY)
         private set
     val stack = mutableStateListOf<Route>()
 
@@ -97,7 +98,7 @@ class Navigator : ViewModel() {
 
     fun select(tab: Tab) {
         stack.clear()
-        this.tab = tab
+        this.tab = if (BuildConfig.NUTRITION_ONLY && tab !in setOf(Tab.NUTRITION, Tab.TRENDS, Tab.DEVICES)) Tab.NUTRITION else tab
     }
 
     var nutritionDateRequest by mutableStateOf<LocalDate?>(null)
@@ -127,7 +128,7 @@ class Navigator : ViewModel() {
     fun finishSetup() {
         setupRoot = false
         stack.removeAll { it == Route.Setup }
-        tab = Tab.TODAY
+        tab = if (BuildConfig.NUTRITION_ONLY) Tab.NUTRITION else Tab.TODAY
     }
 }
 

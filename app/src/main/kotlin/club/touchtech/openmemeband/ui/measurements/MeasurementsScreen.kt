@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.delete
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -51,6 +55,8 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TabHeader
+import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
@@ -106,7 +112,7 @@ private fun readBodyHistory(store: HealthStore): List<RecordedBodyMeasurement> =
 }
 
 @Composable
-fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel()) {
+fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(), asTab: Boolean = false) {
     val context = LocalContext.current
     val store = remember(context) { HealthStore.get(context) }
     val rows = rememberMeasurementRows(store, body)
@@ -137,8 +143,14 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel())
             }
         }
     }
-    PushedScreen(stringResource(if (body) R.string.lifestyle_body else R.string.lifestyle_pressure),
-        onBack = { navigator.back() }) {
+    val content: LazyListScope.() -> Unit = {
+        if (asTab) item {
+            TabHeader(stringResource(R.string.nutrition_app_weight)) {
+                IconButton(onClick = { navigator.push(Route.Settings) }) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
+                }
+            }
+        }
         if (body) {
             val goals = settings.lifestyleGoals
             bodyMetricContent(
@@ -182,6 +194,9 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel())
             }
         }
     }
+
+    if (asTab) TabScreen(content = content)
+    else PushedScreen(stringResource(if (body) R.string.lifestyle_body else R.string.lifestyle_pressure), onBack = { navigator.back() }, content = content)
 
     if (adding) MeasurementEditor(body, busy, onDismiss = { if (!busy) adding = false },
         onBody = { value -> write { store.recordBodyMeasurement(value) } },

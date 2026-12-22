@@ -49,6 +49,26 @@ class FoodLookupTest {
         assertFalse(draft.possibleVolume)
     }
 
+    @Test fun `escaped catalog names and brands are plain readable text`() {
+        val draft = foodLookupDraft(label + mapOf(
+            "product_name_ru" to "Творог &quot;Домик&quot; 5%",
+            "brands" to "Бренд &amp; Ко &laquo;Молоко&raquo;",
+        ), complete, emptyList(), "ru")!!
+        assertEquals("""Творог "Домик" 5%""", draft.name)
+        assertEquals("Бренд & Ко «Молоко»", draft.brand)
+        assertEquals("3017620422003", draft.barcode)
+        assertEquals(539.0, draft.kcal)
+        val generic = stebiFoodDraft(mapOf("name" to "Каша &quot;овсяная&quot;", "slug" to "oats"))!!
+        assertEquals("""Каша "овсяная" """.trim(), generic.name)
+    }
+
+    @Test fun `legacy label decoding handles numeric and double escaped quotes without interpreting unknown markup`() {
+        assertEquals("""Молоко "А" 'Б' & В""", decodeCatalogLabel("Молоко &amp;quot;А&amp;quot; &#39;Б&#x27; &amp; В"))
+        assertEquals("A B", decodeCatalogLabel("A&nbsp;B"))
+        assertEquals("&unknown; &#0; &quot", decodeCatalogLabel("&unknown; &#0; &quot"))
+        assertEquals("A & B", decodeCatalogLabel("A & B"))
+    }
+
     @Test fun `unknown values stay null while reported zero stays zero`() {
         val draft = foodLookupDraft(label, mapOf("energy-kj_100g" to 418.4, "fat_100g" to 0, "proteins_serving" to 5,
             "carbohydrates_100g" to "missing"), emptyList(), "en")!!
