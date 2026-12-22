@@ -153,6 +153,24 @@ internal fun HealthStore.recentNutritionProductIds(limit: Int = 12): List<Long> 
         arrayOf(limit.coerceIn(1, 50).toString()),
     ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
 
+/** Marks for the diary calendar: a recorded food entry and positive water, not inferred goals. */
+internal data class NutritionDayMark(val food: Boolean, val water: Boolean)
+
+/** One bounded indexed query, without decoding every entry for the seven-day strip. */
+internal fun HealthStore.nutritionDayMarks(first: LocalDate, last: LocalDate): Map<LocalDate, NutritionDayMark> =
+    readableDatabase.rawQuery(
+        """SELECT day, MAX(food), MAX(water) FROM (
+            SELECT day, 1 AS food, 0 AS water FROM nutrition_entries WHERE day BETWEEN ? AND ? GROUP BY day
+            UNION ALL
+            SELECT day, 0 AS food, 1 AS water FROM nutrition_water WHERE day BETWEEN ? AND ? AND ml > 0
+        ) GROUP BY day""",
+        arrayOf(first.toString(), last.toString(), first.toString(), last.toString()),
+    ).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) put(LocalDate.parse(cursor.getString(0)), NutritionDayMark(cursor.getInt(1) != 0, cursor.getInt(2) != 0))
+        }
+    }
+
 internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
     val entries = readableDatabase.rawQuery("SELECT e.*, b.batch_id FROM nutrition_entries e LEFT JOIN nutrition_batch_entries b ON b.entry_id = e.id WHERE e.day = ? ORDER BY e.id", arrayOf(date.toString())).use { c ->
         buildList {

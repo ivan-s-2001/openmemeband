@@ -22,7 +22,7 @@
     <string name="profile_body_hint">Choose a direction and your usual activity. The same goal is used when estimating your nutrition targets.</string>
     <string name="profile_edit_goal">Edit goal</string>
     <string name="profile_pace_hint">Optional weekly rate, 0.01–1 kg/week. An estimate for changing weight requires a rate; maintenance does not.</string>
-    <string name="profile_activity_level_hint">Consider usual daily movement and regular exercise together. Do not count those activities separately in the calculated food budget.</string>
+    <string name="profile_activity_level_hint">Think of your normal week, including regular exercise: sedentary — mainly seated work and little movement; light — daily errands, short walks or gentle exercise; moderate — substantial walking, time on your feet or several regular exercise sessions; active — consistently physically demanding work or substantial regular training. We do not infer this setting from one day’s step count or add the same exercise to the food budget again.</string>
     <string name="profile_activity_hint">Tap a target to change it. These are tracked by your daily activity and goals, not used as food calorie targets.</string>
     <string name="profile_active_calories">Active calories (kcal/day)</string>
     <string name="profile_distance">Distance (km/day)</string>
@@ -33,4 +33,14 @@
     <string name="profile_range">Range: %1$d–%2$d</string>
     <string name="profile_hr_automatic">By age (automatic)</string>
     <string name="profile_summary_value">%1$d cm · %2$s kg</string>
+    <string name="profile_ring_selection">Home screen rings</string>
+    <string name="profile_ring_selection_hint">Choose up to three goals and drag to reorder. Targets are edited on the activity page.</string>
+    <string name="profile_accept_step_goal">Set goal: %1$d steps/day</string>
+    <string name="profile_step_goal_matches">This target is already selected.</string>
+    <string name="profile_custom_goals">My daily goals</string>
+    <string name="profile_custom_goals_hint">These targets are configurable goals, not individual medical recommendations. The defaults are starting points; set what is manageable for you and adjust when appropriate.</string>
+    <string name="profile_target_with_unit">%1$d · %2$s</string>
+    <string name="profile_minutes_per_day">minutes/day</string>
+    <string name="profile_nutrition_activity">Usual activity for nutrition estimate</string>
+    <string name="profile_nutrition_activity_hint">The usual activity level is an input to calorie estimates. It is not your daily steps or exercise goal.</string>
 </resources>

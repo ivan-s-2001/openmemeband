@@ -83,45 +83,9 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
         }
         item { Text(stringResource(R.string.assessment_bmi_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item { SectionTitle(stringResource(R.string.assessment_activity)) }
-        item {
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (activity != null) {
-                    Text(stringResource(R.string.assessment_who_adult), style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
-                    Text(stringResource(R.string.assessment_who_moderate), style = Omb.text.figureM, color = Omb.colors.onMintContainer)
-                    Text(stringResource(R.string.assessment_who_or_vigorous), style = Omb.text.body, color = Omb.colors.onMintContainer)
-                    Text(stringResource(R.string.assessment_who_strength), style = Omb.text.body, color = Omb.colors.onMintContainer)
-                    if (activity == AdultActivityReference.OLDER_ADULT) {
-                        Text(stringResource(R.string.assessment_who_balance), style = Omb.text.body, color = Omb.colors.onMintContainer)
-                    }
-                } else {
-                    Text(stringResource(if (age != null) R.string.assessment_activity_age else R.string.assessment_bmi_missing),
-                        style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
-                }
-            }
-        }
+        item { ActivityReferenceCard(activity, age) }
         item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
-        if (activity != null) {
-            item {
-                Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.assessment_step_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    if (baseline == null) {
-                        Text(stringResource(R.string.assessment_steps_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                    } else {
-                        baseline.mean?.let { mean ->
-                            Text(stringResource(R.string.assessment_step_value, mean), style = Omb.text.figureL, color = Omb.colors.text)
-                        } ?: Text(stringResource(R.string.assessment_steps_sparse), style = Omb.text.body, color = Omb.colors.text)
-                        Text(stringResource(R.string.assessment_steps_coverage, baseline.recordedDays), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                    }
-                    appSteps?.let { Text(stringResource(R.string.assessment_steps_app_goal, it), style = Omb.text.body, color = Omb.colors.text) }
-                    Text(stringResource(R.string.assessment_steps_research), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                    baseline?.gradualGoal?.let { next ->
-                        Text(stringResource(R.string.assessment_steps_optional_goal, next), style = Omb.text.body, color = Omb.colors.text)
-                    }
-                }
-            }
-        }
+        if (activity != null) item { StepReferenceCard(baseline, appSteps) }
         item { Text(stringResource(R.string.assessment_personal_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
@@ -137,6 +101,58 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
                 row { SettingsNavRow(stringResource(R.string.assessment_source_weight), null) { uriHandler.openUri("https://www.cdc.gov/healthy-weight-growth/losing-weight/") } }
                 row { SettingsNavRow(stringResource(R.string.assessment_source_who), null) { uriHandler.openUri("https://www.who.int/initiatives/behealthy/physical-activity") } }
                 row { SettingsNavRow(stringResource(R.string.assessment_source_steps), null) { uriHandler.openUri("https://pubmed.ncbi.nlm.nih.gov/40713949/") } }
+            }
+        }
+    }
+}
+
+/** Shared reference cards: assessment explains, activity goal screen can explicitly apply. */
+@Composable
+internal fun ActivityReferenceCard(activity: AdultActivityReference?, age: Int?) {
+    val c = Omb.colors
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (activity != null) {
+            Text(stringResource(R.string.assessment_who_adult), style = Omb.text.cardTitle, color = c.onMintContainer)
+            Text(stringResource(R.string.assessment_who_moderate), style = Omb.text.figureM, color = c.onMintContainer)
+            Text(stringResource(R.string.assessment_who_or_vigorous), style = Omb.text.body, color = c.onMintContainer)
+            Text(stringResource(R.string.assessment_who_strength), style = Omb.text.body, color = c.onMintContainer)
+            if (activity == AdultActivityReference.OLDER_ADULT) {
+                Text(stringResource(R.string.assessment_who_balance), style = Omb.text.body, color = c.onMintContainer)
+            }
+        } else {
+            Text(stringResource(if (age != null) R.string.assessment_activity_age else R.string.assessment_bmi_missing),
+                style = Omb.text.cardTitle, color = c.onMintContainer)
+        }
+    }
+}
+
+@Composable
+internal fun StepReferenceCard(baseline: StepBaseline?, appSteps: Int?, onApply: ((Int) -> Unit)? = null) {
+    val c = Omb.colors
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.assessment_step_title), style = Omb.text.cardTitle, color = c.text)
+        if (baseline == null) {
+            Text(stringResource(R.string.assessment_steps_loading), style = Omb.text.rowSub, color = c.textSecondary)
+        } else {
+            baseline.mean?.let { mean ->
+                Text(stringResource(R.string.assessment_step_value, mean), style = Omb.text.figureL, color = c.text)
+            } ?: Text(stringResource(R.string.assessment_steps_sparse), style = Omb.text.body, color = c.text)
+            Text(stringResource(R.string.assessment_steps_coverage, baseline.recordedDays), style = Omb.text.rowSub, color = c.textSecondary)
+        }
+        appSteps?.let { Text(stringResource(R.string.assessment_steps_app_goal, it), style = Omb.text.body, color = c.text) }
+        Text(stringResource(R.string.assessment_steps_research), style = Omb.text.rowSub, color = c.textSecondary)
+        baseline?.gradualGoal?.let { next ->
+            Text(stringResource(R.string.assessment_steps_optional_goal, next), style = Omb.text.body, color = c.text)
+            if (onApply != null) {
+                if (suggestedStepTarget(baseline, appSteps) != null) {
+                    club.touchtech.openmemeband.ui.components.PillButton(
+                        stringResource(R.string.profile_accept_step_goal, next), { onApply(next) }, Modifier.fillMaxWidth(), large = true,
+                    )
+                } else if (appSteps == next) {
+                    Text(stringResource(R.string.profile_step_goal_matches), style = Omb.text.meta, color = c.textSecondary)
+                }
             }
         }
     }

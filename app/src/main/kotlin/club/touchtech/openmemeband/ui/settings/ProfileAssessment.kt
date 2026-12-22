@@ -62,6 +62,7 @@ internal fun adultActivityReference(age: Int?): AdultActivityReference? {
 internal data class StepBaseline(val recordedDays: Int, val mean: Int?) {
     /** Optional small practical increment from observed movement, not a medical threshold. */
     val gradualGoal: Int? get() = mean?.takeIf { it in 1 until 7_000 }?.let { minOf(it + 500, 7_000) }
+        ?.takeIf { it >= club.touchtech.openmemeband.features.GoalKind.STEPS.min }
 }
 
 /** The last seven finished calendar days, with unknown/invalid entries omitted, not zero-filled.
@@ -72,3 +73,8 @@ internal fun recentStepBaseline(days: List<Int?>): StepBaseline {
     val mean = if (recorded.size >= 4) kotlin.math.round(recorded.average()).toInt() else null
     return StepBaseline(recorded.size, mean)
 }
+
+/** Applying the recommendation is available only for a valid new target.
+ * A caller must still wait for an explicit user tap. */
+internal fun suggestedStepTarget(baseline: StepBaseline?, currentTarget: Int?): Int? =
+    baseline?.gradualGoal?.takeIf { it != currentTarget }

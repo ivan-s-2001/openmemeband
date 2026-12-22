@@ -10,14 +10,13 @@ import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.DailyGoal
 import club.touchtech.openmemeband.features.FeatureState
 import club.touchtech.openmemeband.features.GoalKind
+import club.touchtech.openmemeband.features.selectedGoalRings
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.ReadinessCalc
 import club.touchtech.openmemeband.health.ReadinessDay
 import club.touchtech.openmemeband.health.trainingCounts
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.activity.DailyTotals
-import club.touchtech.openmemeband.protocol.features.GoalAlertSettings
-import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.starNudge
 import club.touchtech.openmemeband.ui.health.DayCache
 import club.touchtech.openmemeband.ui.health.SleepNight
@@ -140,32 +139,11 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     val connected: Boolean get() = connection.isReady
 
-    /** The band's "vibrate when a goal is reached" switch; null while unknown. */
-    fun goalAlert(values: Map<SettingKind, ByteArray>): Boolean? = values[SettingKind.GOAL_ALERT]?.let { GoalAlertSettings.read(it).enabled }
-
-    /** What [saveGoals] did, for the snackbar. */
-    enum class SaveResult { SAVED, SENT, SEND_LATER }
-
-    /**
-     * Saves the goals. With [sendToBand] and a saved profile, the band-side goals (steps, kcal,
-     * standing) are copied into the profile, which the feature hub sends on change.
-     * [buzz] is written to the band's goal alert when it differs from what the band has.
-     */
-    fun saveGoals(goals: List<DailyGoal>, sendToBand: Boolean, buzz: Boolean?): SaveResult {
-        val before = settings.value
-        val changesProfile = sendToBand && before.profile != null &&
-            (!before.sendGoalsToBand || goals.any { it.target != before.activityTargets[it.kind] })
-        hub.update { s -> s.copy(dailyGoals = goals, sendGoalsToBand = sendToBand) }
-        val raw = bandSettings.value[SettingKind.GOAL_ALERT]
-        var wrote = false
-        if (buzz != null && raw != null && GoalAlertSettings.read(raw).enabled != buzz) {
-            wrote = hub.bandSettings.write(SettingKind.GOAL_ALERT, GoalAlertSettings(buzz).applyTo(raw))
-        }
-        return when {
-            !changesProfile && !wrote -> SaveResult.SAVED
-            connection.isReady -> SaveResult.SENT
-            else -> SaveResult.SEND_LATER
-        }
+    /** Ring visibility/order is a display preference, not a second goal editor.
+     * Resolve against the latest canonical target map inside the store update. */
+    fun saveRingSelection(kinds: List<GoalKind>) {
+        if (kinds.isEmpty()) return
+        hub.update { s -> s.copy(dailyGoals = selectedGoalRings(kinds, s.activityTargets)) }
     }
 
     // ------------------------------------------------------------------ Loading

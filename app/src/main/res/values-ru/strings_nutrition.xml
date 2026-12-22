@@ -149,4 +149,12 @@
     <string name="nutrition_intake_kcal">Съедено · ккал</string>
     <string name="nutrition_recipe_no_matches">Рецепты не найдены</string>
     <string name="nutrition_batch_consume_short">Списать</string>
+    <string name="nutrition_kitchen">Кухня</string>
+    <string name="nutrition_kitchen_recipes_hint">Рецепты и ингредиенты</string>
+    <string name="nutrition_previous_week">Предыдущая неделя</string>
+    <string name="nutrition_next_week">Следующая неделя</string>
+    <string name="nutrition_calendar_food">Еда</string>
+    <string name="nutrition_calendar_food_logged">Еда записана</string>
+    <string name="nutrition_calendar_water_logged">Вода записана</string>
+    <string name="nutrition_calendar_empty">Нет записей в дневнике</string>
 </resources>

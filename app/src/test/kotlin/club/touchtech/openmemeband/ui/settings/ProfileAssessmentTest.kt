@@ -1,6 +1,9 @@
 package club.touchtech.openmemeband.ui.settings
 
 import club.touchtech.openmemeband.features.BodyGoalDirection
+import club.touchtech.openmemeband.features.DailyGoal
+import club.touchtech.openmemeband.features.GoalKind
+import club.touchtech.openmemeband.features.selectedGoalRings
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -70,5 +73,24 @@ class ProfileAssessmentTest {
         assertNull(recentStepBaseline(List(7) { 7000 }).gradualGoal)
         assertNull(recentStepBaseline(List(7) { 8000 }).gradualGoal)
         assertNull(recentStepBaseline(List(7) { 0 }).gradualGoal)
+    }
+
+    @Test
+    fun applyingStepsRequiresAValidDistinctSuggestion() {
+        val history = recentStepBaseline(List(7) { 4000 })
+        assertEquals(4500, suggestedStepTarget(history, 8000))
+        assertNull(suggestedStepTarget(history, 4500))
+        assertNull(suggestedStepTarget(null, 8000))
+        assertNull(suggestedStepTarget(recentStepBaseline(List(7) { 100 }), 8000))
+        assertNull(suggestedStepTarget(recentStepBaseline(List(7) { 8000 }), 8000))
+    }
+
+    @Test
+    fun ringSelectionUsesLatestCanonicalTargetsAndPreservesOrder() {
+        val targets = mapOf(GoalKind.STEPS to 4500, GoalKind.CALORIES to 475, GoalKind.SLEEP to 7, GoalKind.WORKOUT to 2)
+        assertEquals(listOf(DailyGoal(GoalKind.SLEEP, 7), DailyGoal(GoalKind.STEPS, 4500), DailyGoal(GoalKind.CALORIES, 475)),
+            selectedGoalRings(listOf(GoalKind.SLEEP, GoalKind.STEPS, GoalKind.SLEEP, GoalKind.CALORIES, GoalKind.WORKOUT), targets))
+        assertEquals(2, targets[GoalKind.WORKOUT])
+        assertEquals(listOf(DailyGoal(GoalKind.STEPS, 8000)), selectedGoalRings(listOf(GoalKind.STEPS), emptyMap()))
     }
 }

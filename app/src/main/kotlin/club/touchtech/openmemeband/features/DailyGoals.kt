@@ -45,3 +45,8 @@ data class DailyGoal(val kind: GoalKind, val target: Int) {
         }.distinctBy { it.kind }.take(MAX)
     }
 }
+
+/** A ring is a display preference, not another target store. Resolve values at save time
+ * against the latest canonical targets, including hidden rings. */
+internal fun selectedGoalRings(kinds: List<GoalKind>, targets: Map<GoalKind, Int>): List<DailyGoal> =
+    kinds.distinct().take(DailyGoal.MAX).map { DailyGoal(it, targets[it] ?: DailyGoal.defaultTarget(it)) }

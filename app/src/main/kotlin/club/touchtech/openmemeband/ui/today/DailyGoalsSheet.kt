@@ -67,8 +67,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Daily goals: up to three, in order, with steppers. Drag the grip to reorder; the minus button
- * turns into a remove button at a goal's minimum. Chips add a goal, or swap one in for the last.
+ * Pick up to three goal rings and drag to reorder. Targets themselves are edited
+ * only in Profile → Daily activity; this sheet does not modify them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,18 +77,14 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val goals = remember { mutableStateListOf<DailyGoal>().apply { addAll(settings.dailyGoals) } }
     val snackbar = LocalSnackbar.current
-    val messages = mapOf(
-        TodayViewModel.SaveResult.SAVED to stringResource(R.string.today_goals_saved),
-        TodayViewModel.SaveResult.SENT to stringResource(R.string.today_goals_sent),
-        TodayViewModel.SaveResult.SEND_LATER to stringResource(R.string.today_goals_send_later),
-    )
+    val savedMessage = stringResource(R.string.today_goals_saved)
 
     OmbSheet(onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.today_goals_title), style = Omb.text.sheetTitle, color = c.text)
-            Text(stringResource(R.string.today_goals_sub), style = Omb.text.chip.copy(fontWeight = Omb.text.body.fontWeight, lineHeight = 20.sp), color = c.textSecondary)
+            Text(stringResource(R.string.profile_ring_selection), style = Omb.text.sheetTitle, color = c.text)
+            Text(stringResource(R.string.profile_ring_selection_hint), style = Omb.text.chip.copy(fontWeight = Omb.text.body.fontWeight, lineHeight = 20.sp), color = c.textSecondary)
         }
-        GoalRows(goals, Modifier.bleed(8.dp))
+        GoalRows(goals, settings.activityTargets, Modifier.bleed(8.dp))
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stringResource(if (goals.size < DailyGoal.MAX) R.string.today_goals_add else R.string.today_goals_swap).uppercase(),
@@ -108,9 +104,8 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
             PillButton(
                 stringResource(R.string.today_goals_save),
                 onClick = {
-                    val result = vm.saveGoals(goals.toList(), settings.sendGoalsToBand, null)
-                    val message = messages.getValue(result)
-                    vm.viewModelScope.launch { snackbar.showSnackbar(message) }
+                    vm.saveRingSelection(goals.map { it.kind })
+                    vm.viewModelScope.launch { snackbar.showSnackbar(savedMessage) }
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
@@ -129,7 +124,7 @@ private fun Modifier.bleed(each: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun GoalRows(goals: MutableList<DailyGoal>, modifier: Modifier) {
+private fun GoalRows(goals: MutableList<DailyGoal>, targets: Map<GoalKind, Int>, modifier: Modifier) {
     val density = LocalDensity.current
     val slot = with(density) { (76.dp + 8.dp).toPx() }
     var dragging by remember { mutableStateOf<GoalKind?>(null) }
@@ -139,7 +134,7 @@ private fun GoalRows(goals: MutableList<DailyGoal>, modifier: Modifier) {
             key(goal.kind) {
                 val isDragging = dragging == goal.kind
                 GoalRow(
-                    goal = goal,
+                    goal = goal.copy(target = targets[goal.kind] ?: goal.target),
                     canRemove = goals.size > 1,
                     modifier = Modifier.zIndex(if (isDragging) 1f else 0f).graphicsLayer { translationY = if (isDragging) offset else 0f },
                     grip = Modifier.pointerInput(goal.kind) {
@@ -169,7 +164,6 @@ private fun GoalRows(goals: MutableList<DailyGoal>, modifier: Modifier) {
                             }
                         }
                     },
-                    onChange = { target -> goals.indexOfFirst { it.kind == goal.kind }.takeIf { it >= 0 }?.let { goals[it] = goal.copy(target = target) } },
                     onRemove = { goals.removeAll { it.kind == goal.kind } },
                 )
             }
@@ -178,7 +172,7 @@ private fun GoalRows(goals: MutableList<DailyGoal>, modifier: Modifier) {
 }
 
 @Composable
-private fun GoalRow(goal: DailyGoal, canRemove: Boolean, modifier: Modifier, grip: Modifier, onChange: (Int) -> Unit, onRemove: () -> Unit) {
+private fun GoalRow(goal: DailyGoal, canRemove: Boolean, modifier: Modifier, grip: Modifier, onRemove: () -> Unit) {
     val c = Omb.colors
     val kind = goal.kind
     val (disc, onDisc) = kind.discColors()
@@ -198,69 +192,17 @@ private fun GoalRow(goal: DailyGoal, canRemove: Boolean, modifier: Modifier, gri
             Text(stringResource(kind.label), style = Omb.text.cardTitle, color = c.text, maxLines = 1)
             Text(stringResource(kind.unitLabel), style = Omb.text.rowSub, color = c.textSecondary, maxLines = 1)
         }
-        Row(Modifier.height(44.dp).clip(CircleShape).background(c.surface), verticalAlignment = Alignment.CenterVertically) {
-            val atMin = goal.target <= kind.min
-            if (atMin && canRemove) {
-                StepButton(R.drawable.ic_close, stringResource(R.string.today_goals_remove, stringResource(kind.label)), repeat = false, onStep = onRemove)
-            } else {
-                StepButton(R.drawable.ic_remove, stringResource(R.string.today_goals_less), enabled = !atMin) { onChange((goal.target - kind.step).coerceAtLeast(kind.min)) }
-            }
-            Text(
-                if (kind == GoalKind.STEPS) formatInt(goal.target) else goal.target.toString(),
-                style = OmbType.figureM.copy(letterSpacing = 0.sp),
-                color = c.text,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 40.dp),
-                maxLines = 1,
-            )
-            StepButton(R.drawable.ic_add, stringResource(R.string.today_goals_more), enabled = goal.target < kind.max) { onChange((goal.target + kind.step).coerceAtMost(kind.max)) }
+        Text(
+            if (kind == GoalKind.STEPS) formatInt(goal.target) else goal.target.toString(),
+            style = OmbType.figureM.copy(letterSpacing = 0.sp),
+            color = c.text,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+        androidx.compose.material3.IconButton(onClick = onRemove, enabled = canRemove, modifier = Modifier.size(44.dp)) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.today_goals_remove, stringResource(kind.label)),
+                Modifier.size(20.dp), tint = c.primary.copy(alpha = if (canRemove) 1f else .35f))
         }
-    }
-}
-
-/** A 40×44 stepper button; holding it repeats. */
-@Composable
-private fun StepButton(icon: Int, description: String, enabled: Boolean = true, repeat: Boolean = true, onStep: () -> Unit) {
-    val c = Omb.colors
-    val scope = rememberCoroutineScope()
-    val step by rememberUpdatedState(onStep)
-    val on by rememberUpdatedState(enabled)
-    Box(
-        Modifier
-            .width(40.dp)
-            .height(44.dp)
-            .semantics {
-                contentDescription = description
-                role = Role.Button
-                if (!enabled) disabled()
-                onClick {
-                    if (on) step()
-                    on
-                }
-            }
-            .pointerInput(repeat) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    if (!on) return@awaitEachGesture
-                    step()
-                    val job = if (repeat) {
-                        scope.launch {
-                            delay(450)
-                            while (on) {
-                                step()
-                                delay(70)
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                    waitForUpOrCancellation()
-                    job?.cancel()
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = c.primary.copy(alpha = if (enabled) 1f else 0.35f))
     }
 }
 

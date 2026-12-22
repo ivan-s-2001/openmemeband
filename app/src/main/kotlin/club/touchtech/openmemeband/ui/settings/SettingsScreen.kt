@@ -37,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.features.DailyGoal
-import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.features.ThemeMode
 import club.touchtech.openmemeband.health.HealthConnectExport
 import club.touchtech.openmemeband.ui.components.OmbShapes
@@ -54,8 +52,6 @@ import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
-import club.touchtech.openmemeband.ui.today.DailyGoalsSheet
-import club.touchtech.openmemeband.ui.today.TodayViewModel
 import club.touchtech.openmemeband.update.UpdateState
 import club.touchtech.openmemeband.updater
 
@@ -72,7 +68,6 @@ fun SettingsScreen(
     val s by features.settings.collectAsStateWithLifecycle()
     val healthProfile by features.healthProfile.collectAsStateWithLifecycle()
     val setupState by setup.state.collectAsStateWithLifecycle()
-    var editGoals by remember { mutableStateOf(false) }
     var showDataLicenses by remember { mutableStateOf(false) }
 
     PushedScreen(stringResource(R.string.settings_title), onBack = { navigator.back() }) {
@@ -82,15 +77,6 @@ fun SettingsScreen(
         }
 
         settingsSection(R.string.settings_section_goals) {
-            row {
-                SettingsNavRow(
-                    stringResource(R.string.settings_daily_goals),
-                    dailyGoalsSummary(s.dailyGoals),
-                    icon = R.drawable.ic_target,
-                    iconContainer = Omb.colors.sunContainer,
-                    iconContent = Omb.colors.onSunContainer,
-                ) { editGoals = true }
-            }
             row {
                 SettingsNavRow(
                     stringResource(R.string.lifestyle_profile_goals),
@@ -175,7 +161,6 @@ fun SettingsScreen(
             PillButton(stebiUrl, { uri.openUri(stebiUrl) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
         }
     }
-    if (editGoals) DailyGoalsSheet(viewModel<TodayViewModel>()) { editGoals = false }
 }
 
 // ------------------------------------------------------------------ Theme
@@ -214,25 +199,6 @@ private fun ThemeOption(@DrawableRes icon: Int, label: String, on: Boolean, modi
         Icon(painterResource(icon), null, Modifier.size(18.dp), tint = fg)
         Text(label, style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = fg)
     }
-}
-
-// ------------------------------------------------------------------ Goals
-
-/** "Calories 600 · sleep 8 h · 1 workout". */
-@Composable
-private fun dailyGoalsSummary(goals: List<DailyGoal>): String {
-    if (goals.isEmpty()) return stringResource(R.string.settings_goals_none)
-    val parts = goals.map { g ->
-        when (g.kind) {
-            GoalKind.CALORIES -> stringResource(R.string.settings_goal_calories, g.target)
-            GoalKind.SLEEP -> stringResource(R.string.settings_goal_sleep, g.target)
-            GoalKind.WORKOUT -> pluralStringResource(R.plurals.settings_goal_workouts, g.target, g.target)
-            GoalKind.STEPS -> stringResource(R.string.settings_goal_steps, "%,d".format(g.target))
-            GoalKind.STANDING -> stringResource(R.string.settings_goal_standing, g.target)
-            GoalKind.DISTANCE -> stringResource(R.string.settings_goal_distance, g.target)
-        }
-    }
-    return parts.joinToString(" · ").replaceFirstChar { it.titlecase() }
 }
 
 // ------------------------------------------------------------------ Health Connect and GPS

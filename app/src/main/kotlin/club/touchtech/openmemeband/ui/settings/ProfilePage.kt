@@ -55,6 +55,7 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
+import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -63,6 +64,8 @@ import club.touchtech.openmemeband.ui.nutrition.NutritionViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.today.DailyGoalsSheet
 import club.touchtech.openmemeband.ui.today.TodayViewModel
+import club.touchtech.openmemeband.ui.today.dayDataOf
+import club.touchtech.openmemeband.ui.today.unitLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -277,22 +280,45 @@ private fun activityTitle(kind: GoalKind): Int = when (kind) {
 }
 
 @Composable
-internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), today: TodayViewModel = viewModel()) {
+internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), today: TodayViewModel = viewModel(), health: HealthViewModel = viewModel()) {
     val navigator = nav
     val s by features.settings.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<GoalKind?>(null) }
     var editingMoving by remember { mutableStateOf(false) }
     var rings by remember { mutableStateOf(false) }
     fun target(kind: GoalKind) = s.activityTargets[kind] ?: DailyGoal.defaultTarget(kind)
+    val age = ageYears(s.profile?.birthday, LocalDate.now())
+    val reference = adultActivityReference(age)
+    val stepHistory = if (reference != null) dayDataOf(health, LocalDate.now().minusDays(1)) else null
+    val baseline = stepHistory?.week?.let(::recentStepBaseline)
+    val stepTarget = target(GoalKind.STEPS)
     PushedScreen(stringResource(R.string.profile_activity), onBack = { navigator.back() }) {
         item { Text(stringResource(R.string.profile_activity_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
+        if (reference != null) item {
+            StepReferenceCard(baseline, stepTarget) { value ->
+                // The card is read-only until this explicit user action; only steps change.
+                if (suggestedStepTarget(baseline, stepTarget) == value) {
+                    features.update { state -> state.copy(activityTargets = state.activityTargets + (GoalKind.STEPS to value)) }
+                }
+            }
+        }
+        item { ActivityReferenceCard(reference, age) }
+        item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+        item { SectionTitle(stringResource(R.string.profile_custom_goals)) }
+        item { Text(stringResource(R.string.profile_custom_goals_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 for (kind in listOf(GoalKind.STEPS, GoalKind.CALORIES, GoalKind.STANDING, GoalKind.SLEEP, GoalKind.DISTANCE, GoalKind.WORKOUT)) {
-                    row { SettingsNavRow(stringResource(activityTitle(kind)), target(kind).toString()) { editing = kind } }
+                    row {
+                        SettingsNavRow(stringResource(activityTitle(kind)),
+                            stringResource(R.string.profile_target_with_unit, target(kind), stringResource(kind.unitLabel))) { editing = kind }
+                    }
                 }
                 s.profile?.let { profile ->
-                    row { SettingsNavRow(stringResource(R.string.prof_moving), profile.goalMovingMinutes.toString()) { editingMoving = true } }
+                    row {
+                        SettingsNavRow(stringResource(R.string.prof_moving),
+                            stringResource(R.string.profile_target_with_unit, profile.goalMovingMinutes, stringResource(R.string.profile_minutes_per_day))) { editingMoving = true }
+                    }
                 }
             }
         }
@@ -302,8 +328,13 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
                     SettingsNavRow(stringResource(R.string.lifestyle_activity_rings), stringResource(R.string.profile_rings_hint),
                         R.drawable.ic_target) { rings = true }
                 }
+                row {
+                    SettingsNavRow(stringResource(R.string.profile_nutrition_activity), activityLabel(s.lifestyleGoals.activityLevel),
+                        R.drawable.ic_restaurant) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_BODY)) }
+                }
             }
         }
+        item { Text(stringResource(R.string.profile_nutrition_activity_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
     }
     if (rings) DailyGoalsSheet(today, onDismiss = { rings = false })
     editing?.let { kind ->

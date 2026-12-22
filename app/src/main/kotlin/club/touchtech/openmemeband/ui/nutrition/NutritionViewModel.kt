@@ -14,6 +14,7 @@ import club.touchtech.openmemeband.health.logPreparedDish
 import club.touchtech.openmemeband.health.nutritionBatchIngredients
 import club.touchtech.openmemeband.health.nutritionBatches
 import club.touchtech.openmemeband.health.nutritionDay
+import club.touchtech.openmemeband.health.nutritionDayMarks
 import club.touchtech.openmemeband.health.nutritionDayTargets
 import club.touchtech.openmemeband.health.nutritionFoods
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -71,6 +73,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     val date = _date.asStateFlow()
     val diary: StateFlow<NutritionDay?> = combine(date, store.changes) { day, _ -> store.nutritionDay(day) }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    internal val calendarMarks = combine(date.map { nutritionWeekEnd(it, LocalDate.now()) }.distinctUntilChanged(), store.changes) { end, _ ->
+        NutritionCalendarMarks(end, store.nutritionDayMarks(end.minusDays(6), end))
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val products: StateFlow<List<FoodProduct>?> = store.changes.map { store.nutritionFoods() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val recentProductIds: StateFlow<List<Long>> = store.changes.map { store.recentNutritionProductIds() }

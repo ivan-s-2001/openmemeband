@@ -121,7 +121,6 @@ fun MetricDetailScreen(
     LaunchedEffect(day) { vm.setDay(day) }
     WarmNeighbourDays(health, vm, day)
     var period by rememberSaveable { mutableStateOf(Period.DAY) }
-    var editing by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val firstDay = remember { Period.firstDayOfWeek() }
 
@@ -189,7 +188,7 @@ fun MetricDetailScreen(
                             Metric.HEART_RATE -> heartDetail(ctx)
                             Metric.STRESS -> stressDetail(ctx)
                             Metric.SPO2 -> spo2Detail(ctx)
-                            Metric.CALORIES -> caloriesDetail(ctx, onEditGoals = { editing = true })
+                            Metric.CALORIES -> caloriesDetail(ctx, onEditGoals = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) })
                         }
                     }
                 } else {
@@ -211,7 +210,6 @@ fun MetricDetailScreen(
             }
         }
     }
-    if (editing) DailyGoalsSheet(vm, onDismiss = { editing = false })
 }
 
 /** One page of a detail screen: the 16 dp gutter of a pushed screen, clear of the navigation bar. */

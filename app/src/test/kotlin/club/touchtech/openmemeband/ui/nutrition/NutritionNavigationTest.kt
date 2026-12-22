@@ -45,6 +45,23 @@ class NutritionNavigationTest {
     }
 
     @Test
+    fun kitchenKeepsRecipeAndStockNavigationOutOfDiary() {
+        val flow = NutritionFlowViewModel()
+        val kitchen = NutritionPanel.Kitchen(date)
+        flow.open(kitchen)
+        flow.push(NutritionPanel.Recipes(null, date))
+        assertTrue(flow.back())
+        assertEquals(kitchen, flow.current)
+        flow.push(NutritionPanel.Stock(date))
+        flow.push(NutritionPanel.Batch(7, date))
+        assertTrue(flow.back())
+        assertEquals(NutritionPanel.Stock(date), flow.current)
+        assertTrue(flow.back())
+        assertEquals(kitchen, flow.current)
+        assertFalse(flow.back())
+    }
+
+    @Test
     fun suggestedMealIsOnlyForAnUnspecifiedMeal() {
         assertEquals(Meal.BREAKFAST, defaultMeal(LocalTime.of(8, 0)))
         assertEquals(Meal.LUNCH, defaultMeal(LocalTime.of(13, 30)))

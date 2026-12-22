@@ -138,7 +138,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         else goalHeadline(progress, isToday, hasActivity)
                         GoalCard(
                             progress, headline, energy, lifestyle.water, nutritionTargets?.waterMl, lifestyle.failed,
-                            onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) },
+                            onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
                             onNutrition = { navigator.openNutrition(date) },
                         )
                         when {

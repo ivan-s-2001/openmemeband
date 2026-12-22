@@ -9,21 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import club.touchtech.openmemeband.ui.components.PushedScreen
 
-internal enum class NutritionSection { DIARY, RECIPES, BATCHES }
-
 /** One real app route for the food workflow. Keeps the initiating meal and page history in-memory.
  * The root tab stays intact beneath the native pushed screen. */
 internal class NutritionFlowViewModel : ViewModel() {
-    var section by mutableStateOf(NutritionSection.DIARY)
     private val history = mutableStateListOf<NutritionPanel>()
     val current: NutritionPanel? get() = history.lastOrNull()
 
