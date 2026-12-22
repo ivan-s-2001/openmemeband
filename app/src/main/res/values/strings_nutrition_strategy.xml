@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_weight_nutrition">Weight and nutrition plan</string>
+    <string name="profile_weight_nutrition_hint">Weight goal, activity and calculated nutrition</string>
+    <string name="profile_loss_milestone_hint">A first optional milestone of about 5%% below your current weight can be more manageable than aiming at one ideal weight. Only choose it if weight loss is appropriate for you.</string>
+    <string name="profile_apply_weight_milestone">Use first milestone: %1$s kg</string>
+    <string name="profile_cdc_pace">CDC describes gradual loss of about 0.45–0.9 kg per week as a general reference. Slower change may suit you better.</string>
+    <string name="profile_cdc_source">CDC · Gradual weight loss</string>
+    <string name="profile_apply_pace">Use suggested pace: %1$s kg/week</string>
+    <string name="profile_pace_suggested_explain">Start with 0.5 kg/week or less when the remaining distance or energy estimate limits it. This is a practical option, not a medical prescription.</string>
+    <string name="profile_pace_no_suggestion">No automatic pace is available. You can enter a rate yourself, or leave it blank and use manually set nutrition goals.</string>
+    <string name="profile_gain_pace_hint">There is no general gain-rate preset. Enter an individually chosen rate, or leave it blank and use manual nutrition goals.</string>
+    <string name="nutrition_strategy_title">Choose a macro strategy</string>
+    <string name="nutrition_strategy_balanced">Balanced</string>
+    <string name="nutrition_strategy_protein">More protein</string>
+    <string name="nutrition_strategy_lower_fat">Less fat</string>
+    <string name="nutrition_strategy_split">Protein %1$d%% · fat %2$d%% · carbs %3$d%% of energy</string>
+    <string name="nutrition_strategy_selected">Selected</string>
+    <string name="nutrition_strategy_active">Automatic · %1$s</string>
+    <string name="nutrition_strategy_edit">Adjust calculation</string>
+    <string name="nutrition_auto_unavailable_fallback">Automatic calculation unavailable. Complete the plan or choose manual targets.</string>
+    <string name="nutrition_strategy_explain">These options are within general adult macronutrient reference ranges (AMDR). They change the macro distribution, not total calories. They do not prescribe dietary treatment.</string>
+    <string name="nutrition_strategy_source">National Academies · Macronutrient ranges</string>
+    <string name="nutrition_healthy_diet_source">WHO · Healthy diet</string>
+    <string name="nutrition_diabetes_title">Nutrition with diabetes</string>
+    <string name="nutrition_diabetes_subtitle">ADA plate method and meal planning information</string>
+    <string name="nutrition_diabetes_plate">Plate method: half non-starchy vegetables, one quarter lean protein, one quarter quality carbohydrate foods. No universal diabetes macro split exists. Individual recommendations may differ.</string>
+    <string name="nutrition_clinical_limit">With diabetes, kidney disease, pregnancy, recovery from illness or other special needs, use individualized targets from your healthcare professional instead of this general calculation.</string>
+    <string name="nutrition_diabetes_guidelines">Clinical guidance · Ministry of Health of Russia</string>
+    <string name="nutrition_manual_clinical">Enter the targets individually chosen for you, including recommendations from a healthcare professional. No automatic disease-specific values are used.</string>
+    <string name="profile_apply_suggested_plan">Use suggested plan</string>
+    <string name="profile_suggested_plan_values">Target %1$s kg · pace %2$s kg/week</string>
+    <string name="profile_plan_preview">Estimated nutrition for this plan</string>
+    <string name="profile_preview_manual">Your saved manual nutrition targets will not be changed.</string>
+    <string name="nutrition_clinical_manual">Enter individual nutrition targets</string>
+    <string name="nutrition_diabetes_ada">ADA · Standards of Care 2026</string>
+</resources>

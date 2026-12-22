@@ -12,6 +12,7 @@ import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
+import club.touchtech.openmemeband.protocol.nutrition.NutritionMacroStrategy
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeIngredient
@@ -57,6 +58,15 @@ internal fun addNutritionCatalogColumns(db: SQLiteDatabase) {
             if (column !in existing) db.execSQL("ALTER TABLE $table ADD COLUMN $column TEXT")
         }
     }
+}
+
+/** v10: persist the selected automatic macro split. Existing targets and all historical
+ * nutrition_day_targets snapshots stay unchanged. */
+internal fun addNutritionStrategyColumn(db: SQLiteDatabase) {
+    val existing = db.rawQuery("PRAGMA table_info(nutrition_targets)", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+    }
+    if ("strategy" !in existing) db.execSQL("ALTER TABLE nutrition_targets ADD COLUMN strategy TEXT NOT NULL DEFAULT 'BALANCED'")
 }
 
 internal fun Cursor.catalogText(column: String): String? = getColumnIndexOrThrow(column).let {
@@ -284,8 +294,10 @@ private fun ContentValues.putTargets(targets: NutritionTargets) {
 
 internal fun HealthStore.nutritionSettings(): NutritionSettings =
     readableDatabase.rawQuery("SELECT * FROM nutrition_targets WHERE id = 1", null).use { c ->
-        if (c.moveToFirst()) NutritionSettings(NutritionGoalMode.valueOf(c.text("mode")), c.targets())
-        else NutritionSettings()
+        if (c.moveToFirst()) NutritionSettings(NutritionGoalMode.valueOf(c.text("mode")), c.targets(), NutritionMacroStrategy.fromStored(c.text("strategy")))
+        // An untouched profile defaults to calculation as soon as its shared inputs are ready.
+        // Explicitly saved manual settings are read verbatim above, including older backups.
+        else NutritionSettings(NutritionGoalMode.ESTIMATED)
     }
 
 /** Manual preferences, not the estimated total; callers resolving the profile use nutritionSettings. */
@@ -296,7 +308,7 @@ internal fun HealthStore.saveNutritionSettings(settings: NutritionSettings, effe
     db.beginTransaction()
     try {
         db.insertWithOnConflict("nutrition_targets", null, ContentValues().apply {
-            put("id", 1); putTargets(settings.manual); put("mode", settings.mode.name)
+            put("id", 1); putTargets(settings.manual); put("mode", settings.mode.name); put("strategy", settings.strategy.name)
         }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
         // A change is effective today, never retroactive on previous dates.
         db.insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {

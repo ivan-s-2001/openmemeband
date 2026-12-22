@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +29,7 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.health.NutritionDayMark
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.today.weekdayLetter
+import club.touchtech.openmemeband.ui.trends.RoundNav
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -55,19 +53,14 @@ internal fun NutritionCalendar(
     val dateLabel = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     val selectedLabel = if (date == today) "${stringResource(R.string.nutrition_today)} · $dateLabel" else dateLabel
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPrevious) {
-                Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.nutrition_previous_week), tint = c.text)
-            }
+        // Trends uses these exact filled 40dp period controls, not another navigation style.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundNav(R.drawable.ic_chevron_left, stringResource(R.string.nutrition_previous_week), enabled = true, onClick = onPrevious)
             Text(selectedLabel, Modifier.weight(1f).clip(CircleShape).clickable(onClick = onToday).padding(vertical = 10.dp),
-                style = Omb.text.cardTitle, color = c.text, textAlign = TextAlign.Center)
-            val canNext = days.last() < today
-            IconButton(onClick = onNext, enabled = canNext) {
-                Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.nutrition_next_week),
-                    tint = if (canNext) c.text else c.textSecondary.copy(alpha = .4f))
-            }
+                style = Omb.text.cardTitle.copy(fontSize = 17.sp), color = c.text, textAlign = TextAlign.Center)
+            RoundNav(R.drawable.ic_chevron_right, stringResource(R.string.nutrition_next_week), enabled = days.last() < today, onClick = onNext)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             days.forEach { day ->
                 val isSelected = day == date
                 val mark = marks?.get(day)
@@ -83,13 +76,13 @@ internal fun NutritionCalendar(
                         .background(if (isSelected) c.primary else Color.Transparent)
                         .clickable(role = Role.Tab) { onSelect(day) }
                         .semantics { selected = isSelected; contentDescription = label }
-                        .padding(vertical = 8.dp),
+                        .padding(top = 6.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(weekdayLetter(day), style = Omb.text.meta, color = if (isSelected) foreground else c.textSecondary)
-                    Text(day.dayOfMonth.toString(), style = Omb.text.chip.copy(fontSize = 17.sp), color = foreground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(day.dayOfMonth.toString(), style = Omb.text.chip.copy(fontSize = 17.sp, lineHeight = 20.sp), color = foreground, textAlign = TextAlign.Center)
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         CalendarDot(if (mark?.food == true) { if (isSelected) c.onPrimary else c.primary } else muted)
                         CalendarDot(if (mark?.water == true) { if (isSelected) c.mintContainer else c.onMintContainer } else muted)
                     }

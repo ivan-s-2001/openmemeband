@@ -3,6 +3,15 @@ package club.touchtech.openmemeband.features
 enum class BodyGoalDirection { LOSE, MAINTAIN, GAIN }
 enum class LifestyleActivityLevel { SEDENTARY, LIGHT, MODERATE, ACTIVE }
 
+/** The shared profile activity category feeds all calorie estimates in the same way. */
+internal fun LifestyleActivityLevel?.nutritionActivity(): club.touchtech.openmemeband.protocol.nutrition.NutritionActivity? = when (this) {
+    LifestyleActivityLevel.SEDENTARY -> club.touchtech.openmemeband.protocol.nutrition.NutritionActivity.SEDENTARY
+    LifestyleActivityLevel.LIGHT -> club.touchtech.openmemeband.protocol.nutrition.NutritionActivity.LOW_ACTIVE
+    LifestyleActivityLevel.MODERATE -> club.touchtech.openmemeband.protocol.nutrition.NutritionActivity.ACTIVE
+    LifestyleActivityLevel.ACTIVE -> club.touchtech.openmemeband.protocol.nutrition.NutritionActivity.VERY_ACTIVE
+    null -> null
+}
+
 /** Optional goals attached to the existing single personal profile, not new profiles. */
 data class HealthLifestyleGoals(
     val bodyDirection: BodyGoalDirection? = null,

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_diary_summary">Питание за день</string>
+    <string name="nutrition_diary_logged_energy">Записано · ккал</string>
+    <string name="nutrition_diary_no_energy_goal">Цель калорий не задана</string>
+    <string name="nutrition_diary_water_minus">−250</string>
+    <string name="nutrition_diary_water_plus">+250</string>
+    <string name="nutrition_diary_water_minus_accessibility">Убрать 250 мл воды</string>
+    <string name="nutrition_diary_water_plus_accessibility">Добавить 250 мл воды</string>
+</resources>

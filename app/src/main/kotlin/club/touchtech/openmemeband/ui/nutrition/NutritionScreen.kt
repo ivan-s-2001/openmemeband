@@ -4,20 +4,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,13 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -63,6 +57,7 @@ import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
+import club.touchtech.openmemeband.protocol.nutrition.NutritionMacroStrategy
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
@@ -86,7 +81,6 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
-import club.touchtech.openmemeband.ui.today.GoalRing
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
@@ -149,11 +143,10 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     }
 
     val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        PillButton(stringResource(R.string.nutrition_kitchen), { begin(NutritionPanel.Kitchen(date)) },
-            style = PillStyle.TONAL, icon = R.drawable.ic_restaurant)
-        IconButton(onClick = { begin(NutritionPanel.Pick(null, date)) }) {
-            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.nutrition_library), tint = Omb.colors.text)
-        }
+        NutritionHeaderActions(
+            onSearch = { begin(NutritionPanel.Pick(null, date)) },
+            onKitchen = { begin(NutritionPanel.Kitchen(date)) },
+        )
     }
     val content: LazyListScope.() -> Unit = {
         if (asTab) item {
@@ -167,17 +160,19 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         }
         item(key = "energy") {
             NutritionTodayCard(
-                diary?.total, targets, water, busy,
+                diary?.total, targets,
                 onTargets = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) },
-                onWater = vm::adjustWater,
             )
         }
+        item(key = "water") {
+            NutritionWaterTile(water, targets.waterMl, busy, onChange = vm::adjustWater)
+        }
         if (failed) item { ErrorLine(true) }
-        Meal.entries.forEach { meal ->
-            item(key = meal.name) {
-                MealCard(meal, diary, onAdd = { quickMeal = meal },
-                    onEntry = { begin(NutritionPanel.Entry(it)) })
-            }
+        item(key = "diary_header") {
+            SectionTitle(stringResource(R.string.nutrition_diary_tab))
+        }
+        item(key = "meals") {
+            NutritionJournal(diary, onAdd = { quickMeal = it }, onEntry = { begin(NutritionPanel.Entry(it)) })
         }
     }
     if (asTab) TabScreen(content = content)
@@ -212,15 +207,15 @@ private fun MealQuickSheet(
     val c = Omb.colors
     OmbSheet(onDismiss) {
         Text(stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)), style = Omb.text.sheetTitle, color = c.text)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionTile(R.drawable.ic_search, stringResource(R.string.nutrition_quick_search), c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onSearch)
-                QuickActionTile(R.drawable.ic_qr_code, stringResource(R.string.nutrition_barcode), c.mintContainer, c.onMintContainer, Modifier.weight(1f), onBarcode)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickActionTile(R.drawable.ic_search, stringResource(R.string.nutrition_quick_search), c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), end = false, onClick = onSearch)
+                QuickActionTile(R.drawable.ic_qr_code, stringResource(R.string.nutrition_barcode), c.mintContainer, c.onMintContainer, Modifier.weight(1f), end = true, onClick = onBarcode)
             }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatch,
-                    if (batches > 0) stringResource(R.string.nutrition_ready_count, batches) else null)
-                QuickActionTile(R.drawable.ic_add, stringResource(R.string.nutrition_new_food), c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onNewFood)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickActionTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), c.sunContainer, c.onSunContainer, Modifier.weight(1f), end = false, onClick = onBatch,
+                    detail = if (batches > 0) stringResource(R.string.nutrition_ready_count, batches) else null)
+                QuickActionTile(R.drawable.ic_add, stringResource(R.string.nutrition_new_food), c.roseContainer, c.onRoseContainer, Modifier.weight(1f), end = true, onClick = onNewFood)
             }
         }
         if (recent.isNotEmpty()) {
@@ -234,16 +229,6 @@ private fun MealQuickSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun QuickActionTile(@DrawableRes icon: Int, title: String, container: Color, foreground: Color, modifier: Modifier, onClick: () -> Unit, detail: String? = null) {
-    Column(modifier.fillMaxHeight().clip(OmbShapes.tile).background(container).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(painterResource(icon), null, tint = foreground, modifier = Modifier.size(24.dp))
-        Text(title, style = Omb.text.cardTitle, color = foreground)
-        if (detail != null) Text(detail, style = Omb.text.meta, color = foreground)
     }
 }
 
@@ -400,109 +385,6 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             PortionSheet(current.entry.name, current.entry.facts, current.entry.grams, current.entry.meal,
                 busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { close() } },
                 onRemove = { vm.remove(current.entry) { close() } }, maxUnits = limit, returnsToBatch = current.entry.batchId != null)
-        }
-    }
-}
-
-/** One compact daily overview. No second stack of colourful cards above the meals. */
-@Composable
-private fun NutritionTodayCard(
-    total: Nutrients?,
-    targets: NutritionTargets,
-    water: Int?,
-    busy: Boolean,
-    onTargets: () -> Unit,
-    onWater: (Int) -> Unit,
-) {
-    val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ic_restaurant), null, Modifier.size(18.dp), tint = c.primary)
-                    Text(stringResource(R.string.nutrition_intake_kcal), style = Omb.text.tileLabel, color = c.text)
-                }
-                Text(total?.kcal?.let { fmt(it, 0) } ?: "—", style = Omb.text.figureXL, color = c.text, maxLines = 1)
-                targets.kcal?.let {
-                    Text(stringResource(R.string.nutrition_goal_value, stringResource(R.string.nutrition_kcal_value, fmt(it, 0))),
-                        style = Omb.text.meta, color = c.textSecondary)
-                }
-                PillButton(stringResource(R.string.nutrition_goals), onTargets, style = PillStyle.TONAL)
-            }
-            Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-                val goal = targets.kcal
-                if (goal != null && goal > 0) {
-                    val progress = total?.kcal?.div(goal)
-                    GoalRing(progress?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f, c.primary.copy(alpha = .14f), c.primary, diameter = 80.dp)
-                    Text(progress?.let { "${fmt(it * 100, 0)}%" } ?: "—", style = Omb.text.cardTitle, color = c.text)
-                } else {
-                    Icon(painterResource(R.drawable.ic_restaurant), null, Modifier.size(32.dp), tint = c.primary)
-                }
-            }
-        }
-        // Native metric typography, three quiet progress tracks instead of nested circles/cards.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Macro(stringResource(R.string.nutrition_protein), total?.protein, targets.protein, c.onRoseContainer, c.roseContainer, Modifier.weight(1f))
-            Macro(stringResource(R.string.nutrition_fat), total?.fat, targets.fat, c.onSunContainer, c.sunContainer, Modifier.weight(1f))
-            Macro(stringResource(R.string.nutrition_carbs), total?.carbs, targets.carbs, c.onMintContainer, c.mintContainer, Modifier.weight(1f))
-        }
-        WaterCard(water, targets.waterMl, busy, onWater)
-    }
-}
-
-@Composable
-private fun Macro(label: String, amount: Double?, target: Double?, accent: Color, track: Color, modifier: Modifier) {
-    val c = Omb.colors
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, style = Omb.text.meta, color = c.textSecondary)
-        Text(amount?.let { stringResource(R.string.nutrition_grams_value, fmt(it, 0)) } ?: "—", style = Omb.text.cardTitle, color = c.text)
-        if (target != null && target > 0) {
-            val fraction = amount?.div(target)?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(OmbShapes.banner).background(track)) {
-                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
-            }
-            Text(stringResource(R.string.nutrition_goal_value, stringResource(R.string.nutrition_grams_value, fmt(target, 0))),
-                style = Omb.text.meta, color = c.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun MealCard(meal: Meal, diary: NutritionDay?, onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit) {
-    val c = Omb.colors
-    val icon = when (meal) {
-        Meal.BREAKFAST -> R.drawable.ic_brightness_high
-        Meal.LUNCH -> R.drawable.ic_restaurant
-        Meal.DINNER -> R.drawable.ic_bedtime
-        Meal.SNACK -> R.drawable.ic_local_fire
-    }
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(painterResource(icon), null, tint = c.primary, modifier = Modifier.size(26.dp))
-            Column(Modifier.weight(1f)) {
-                Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text)
-                val total = diary?.mealTotal(meal)
-                if (total != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(total.kcal, 0)),
-                    style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            }
-            PillButton(stringResource(R.string.nutrition_add), onAdd, style = PillStyle.TONAL, icon = R.drawable.ic_add)
-        }
-        val entries = diary?.meal(meal).orEmpty()
-        if (diary != null && entries.isEmpty()) Text(stringResource(R.string.nutrition_empty_meal),
-            style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.padding(4.dp))
-        for (entry in entries) {
-            val portion = stringResource(R.string.nutrition_portion_line, fmt(entry.grams, 3), fmt(entry.nutrients.kcal, 0))
-            ListRow(entry.name, listOfNotNull(entry.brand, portion, if (entry.batchId != null) stringResource(R.string.nutrition_batch_entry_label) else null).joinToString(" · "),
-                modifier = Modifier.clip(OmbShapes.inner).background(Omb.colors.surface), onClick = { onEntry(entry) },
-                trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = Omb.colors.textSecondary) })
         }
     }
 }
@@ -852,7 +734,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     }
 }
 
-/** The shared Profile page embeds the same goal editor, rather than a nutrition profile. */
+/** One shared goal calculator and editor, embedded in the weight/nutrition plan. */
 @Composable
 internal fun NutritionTargetsSection(vm: NutritionViewModel = viewModel()) {
     val context by vm.profile.collectAsStateWithLifecycle()
@@ -861,47 +743,89 @@ internal fun NutritionTargetsSection(vm: NutritionViewModel = viewModel()) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
+    var openingManual by remember { mutableStateOf(false) }
+    var clinical by remember { mutableStateOf(false) }
     val estimateAvailable = context.estimate(settings) != null
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.nutrition_title))
+        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.nutrition_goals), style = Omb.text.cardTitle, color = Omb.colors.text)
+            Text(targets.kcal?.let { stringResource(R.string.nutrition_kcal_value, fmt(it, 0)) } ?: "—",
+                style = Omb.text.figureL, color = Omb.colors.text)
+            if (targets.protein != null && targets.fat != null && targets.carbs != null) {
+                Text(stringResource(R.string.nutrition_estimate_macros, fmt(requireNotNull(targets.protein)), fmt(requireNotNull(targets.fat)),
+                    fmt(requireNotNull(targets.carbs))), style = Omb.text.body, color = Omb.colors.text)
+            }
+            targets.waterMl?.let { Text(stringResource(R.string.nutrition_water_goal, it), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            val status = when {
+                settings.mode == NutritionGoalMode.MANUAL -> stringResource(R.string.nutrition_mode_manual)
+                estimateAvailable -> stringResource(R.string.nutrition_strategy_active, strategyLabel(settings.strategy))
+                else -> stringResource(R.string.nutrition_auto_unavailable_fallback)
+            }
+            Text(status, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            PillButton(stringResource(R.string.nutrition_strategy_edit), { vm.clearError(); openingManual = false; editing = true },
+                Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit)
+        }
+        // Diabetes is intentionally educational/manual, never an automatic medical macro preset.
         RowGroup {
             row {
-                ListRow(
-                    stringResource(R.string.nutrition_goals),
-                    subtitle = targets.kcal?.let { stringResource(R.string.nutrition_kcal_value, fmt(it, 0)) }
-                        ?: stringResource(R.string.nutrition_goals_not_set),
-                    onClick = { vm.clearError(); editing = true },
-                    trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = Omb.colors.textSecondary) },
-                )
-            }
-            row {
-                val status = when {
-                    settings.mode == NutritionGoalMode.MANUAL -> R.string.nutrition_mode_manual
-                    estimateAvailable -> R.string.nutrition_mode_estimate
-                    else -> R.string.nutrition_estimate_unavailable
-                }
-                ListRow(stringResource(status), subtitle = targets.waterMl?.let { stringResource(R.string.nutrition_water_goal, it) })
+                ListRow(stringResource(R.string.nutrition_diabetes_title), subtitle = stringResource(R.string.nutrition_diabetes_subtitle),
+                    onClick = { clinical = true },
+                    trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
             }
         }
     }
-    if (editing) TargetsEditor(settings, context, busy, failed, { if (!busy) editing = false }) {
+    if (clinical) OmbSheet({ clinical = false }) {
+        Text(stringResource(R.string.nutrition_diabetes_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        Text(stringResource(R.string.nutrition_diabetes_plate), style = Omb.text.body, color = Omb.colors.text)
+        Text(stringResource(R.string.nutrition_clinical_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        PillButton(stringResource(R.string.nutrition_clinical_manual), {
+            clinical = false
+            vm.clearError()
+            openingManual = true
+            editing = true
+        }, Modifier.fillMaxWidth(), large = true)
+        PillButton(stringResource(R.string.nutrition_diabetes_subtitle),
+            { uriHandler.openUri("https://diabetes.org/food-nutrition/meal-planning") }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+        PillButton(stringResource(R.string.nutrition_diabetes_guidelines),
+            { uriHandler.openUri("https://cr.minzdrav.gov.ru/view-cr/290_2") }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+        PillButton(stringResource(R.string.nutrition_diabetes_ada),
+            { uriHandler.openUri("https://diabetesjournals.org/care/article/49/Supplement_1/S89/163932/5-Facilitating-Positive-Health-Behaviors-and-Well") },
+            Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+    }
+    if (editing) TargetsEditor(settings, context, busy, failed, { if (!busy) editing = false },
+        initialMode = if (openingManual) NutritionGoalMode.MANUAL else settings.mode) {
         vm.saveSettings(it) { editing = false }
     }
 }
 
 @Composable
+private fun strategyLabel(strategy: NutritionMacroStrategy): String = stringResource(when (strategy) {
+    NutritionMacroStrategy.BALANCED -> R.string.nutrition_strategy_balanced
+    NutritionMacroStrategy.PROTEIN_EMPHASIS -> R.string.nutrition_strategy_protein
+    NutritionMacroStrategy.LOWER_FAT -> R.string.nutrition_strategy_lower_fat
+})
+
+@Composable
 private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileContext, busy: Boolean,
-    failed: Boolean, dismiss: () -> Unit, save: (NutritionSettings) -> Unit) {
-    var mode by remember { mutableStateOf(current.mode) }
+    failed: Boolean, dismiss: () -> Unit, initialMode: NutritionGoalMode, save: (NutritionSettings) -> Unit) {
+    var mode by remember { mutableStateOf(initialMode) }
+    var sources by remember { mutableStateOf(false) }
+    var strategy by remember { mutableStateOf(current.strategy) }
     var kcal by remember { mutableStateOf(current.manual.kcal?.let(::input).orEmpty()) }
     var protein by remember { mutableStateOf(current.manual.protein?.let(::input).orEmpty()) }
     var fat by remember { mutableStateOf(current.manual.fat?.let(::input).orEmpty()) }
     var carbs by remember { mutableStateOf(current.manual.carbs?.let(::input).orEmpty()) }
     var water by remember { mutableStateOf(current.manual.waterMl?.toString().orEmpty()) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     fun optional(text: String): Double? = if (text.isBlank()) null else requireNotNull(number(text))
     val parsed = runCatching {
-        NutritionSettings(mode, NutritionTargets(optional(kcal), optional(protein), optional(fat),
-            optional(carbs), if (water.isBlank()) null else requireNotNull(water.toIntOrNull())))
+        val waterTarget = if (water.isBlank()) null else requireNotNull(water.toIntOrNull())
+        val manual = if (mode == NutritionGoalMode.MANUAL) NutritionTargets(optional(kcal), optional(protein), optional(fat),
+            optional(carbs), waterTarget) else current.manual.copy(waterMl = waterTarget)
+        NutritionSettings(mode, manual, strategy)
     }.getOrNull()
     val estimate = parsed?.let(context::estimate)
     OmbSheet(dismiss) {
@@ -910,14 +834,38 @@ private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileC
         Segmented(listOf(NutritionGoalMode.MANUAL to stringResource(R.string.nutrition_mode_manual),
             NutritionGoalMode.ESTIMATED to stringResource(R.string.nutrition_mode_estimate)), mode, { mode = it })
         if (mode == NutritionGoalMode.ESTIMATED) {
+            SectionTitle(stringResource(R.string.nutrition_strategy_title))
+            RowGroup {
+                for (choice in NutritionMacroStrategy.entries) {
+                    row {
+                        ListRow(strategyLabel(choice), subtitle = stringResource(R.string.nutrition_strategy_split, choice.proteinPercent,
+                            choice.fatPercent, choice.carbsPercent), onClick = { strategy = choice },
+                            trailing = {
+                                if (strategy == choice) Icon(painterResource(R.drawable.ic_check), stringResource(R.string.nutrition_strategy_selected),
+                                    tint = Omb.colors.primary)
+                            })
+                    }
+                }
+            }
             if (estimate != null) {
                 Text(stringResource(R.string.nutrition_kcal_value, fmt(requireNotNull(estimate.kcal), 0)), style = Omb.text.figureL)
                 Text(stringResource(R.string.nutrition_estimate_macros, fmt(requireNotNull(estimate.protein)),
                     fmt(requireNotNull(estimate.fat)), fmt(requireNotNull(estimate.carbs))), style = Omb.text.body)
-            } else Text(stringResource(R.string.nutrition_estimate_unavailable), color = Omb.colors.error, style = Omb.text.body)
+            } else {
+                Text(stringResource(R.string.nutrition_estimate_unavailable), color = Omb.colors.error, style = Omb.text.body)
+            }
             Text(stringResource(R.string.nutrition_estimate_explain), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        }
-        if (mode == NutritionGoalMode.MANUAL || estimate == null) {
+            Text(stringResource(R.string.nutrition_strategy_explain), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            Text(stringResource(R.string.nutrition_clinical_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            PillButton(stringResource(R.string.assessment_sources), { sources = !sources }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            if (sources) {
+                PillButton(stringResource(R.string.nutrition_strategy_source),
+                    { uriHandler.openUri("https://www.ncbi.nlm.nih.gov/books/NBK610333/") }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+                PillButton(stringResource(R.string.nutrition_healthy_diet_source),
+                    { uriHandler.openUri("https://www.who.int/news-room/fact-sheets/detail/healthy-diet") }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            }
+        } else {
+            Text(stringResource(R.string.nutrition_manual_clinical), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
             NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
             NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
@@ -927,34 +875,7 @@ private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileC
             onChange = { water = it.filter { ch -> ch in '0'..'9' }.take(5) })
         ErrorLine(failed)
         PillButton(stringResource(R.string.nutrition_save), { parsed?.let(save) }, Modifier.fillMaxWidth(),
-            enabled = parsed != null && !busy, large = true)
-    }
-}
-
-@Composable
-private fun WaterCard(water: Int?, goal: Int?, busy: Boolean, onChange: (Int) -> Unit) {
-    val c = Omb.colors
-    Row(
-        Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surface).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-            if (goal != null && goal > 0) {
-                GoalRing(((water ?: 0).toFloat() / goal).coerceIn(0f, 1f),
-                    c.primary.copy(alpha = .14f), c.primary, diameter = 38.dp)
-            }
-            Icon(painterResource(R.drawable.ic_water_drop), null, tint = c.primary, modifier = Modifier.size(18.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.nutrition_water), style = Omb.text.meta, color = c.textSecondary)
-            Text(water?.let { stringResource(R.string.nutrition_water_ml, it) } ?: "—",
-                style = Omb.text.cardTitle, color = c.text)
-            if (goal != null) Text(stringResource(R.string.nutrition_water_goal, goal), style = Omb.text.meta, color = c.textSecondary)
-        }
-        PillButton("−250", { onChange(-250) }, style = PillStyle.TONAL, container = c.surfaceContainer,
-            enabled = !busy && (water ?: 0) > 0)
-        PillButton("+250", { onChange(250) }, enabled = !busy && water != null && water < 20_000)
+            enabled = parsed != null && !busy && (mode == NutritionGoalMode.MANUAL || estimate != null), large = true)
     }
 }
 

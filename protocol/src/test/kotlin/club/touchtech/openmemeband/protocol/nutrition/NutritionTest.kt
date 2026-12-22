@@ -77,7 +77,7 @@ class NutritionTest {
     @Test fun `missing profile and underage require manual override not invented estimates`() {
         val manual = NutritionTargets(2100.0, 105.0, 70.0, 250.0, 1800)
         val config = NutritionSettings(NutritionGoalMode.ESTIMATED, manual)
-        assertEquals(manual, config.effective(null, NutritionActivity.ACTIVE, NutritionWeightGoal.MAINTAIN))
+        assertEquals(NutritionTargets(waterMl = manual.waterMl), config.effective(null, NutritionActivity.ACTIVE, NutritionWeightGoal.MAINTAIN))
         val child = NutritionProfileInput(17, NutritionReferenceSex.FEMALE, 165, 55.0)
         assertNull(config.estimate(child, NutritionActivity.ACTIVE, NutritionWeightGoal.MAINTAIN))
         assertNull(config.estimate(child.copy(ageYears = 20), null, NutritionWeightGoal.MAINTAIN))

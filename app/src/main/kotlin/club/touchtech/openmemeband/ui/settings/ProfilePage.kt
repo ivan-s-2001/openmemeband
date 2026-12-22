@@ -45,8 +45,11 @@ import club.touchtech.openmemeband.features.DailyGoal
 import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.features.HealthLifestyleGoals
 import club.touchtech.openmemeband.features.LifestyleActivityLevel
+import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.protocol.features.UserProfile
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
+import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
+import club.touchtech.openmemeband.protocol.nutrition.NutritionWeightGoal
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -79,6 +82,8 @@ internal fun profileSummary(p: UserProfile?, observedWeightKg: Double? = null): 
     if (p == null) stringResource(R.string.profile_fill)
     else stringResource(R.string.profile_summary_value, p.heightCm, formatWeight((observedWeightKg ?: p.weightKg.toDouble()).toFloat()))
 
+private fun fmtProfileNumber(value: Double): String = java.text.NumberFormat.getIntegerInstance().format(value)
+
 private fun formatWeight(kg: Float): String =
     if (kg % 1f == 0f) kg.toInt().toString() else String.format(Locale.getDefault(), "%.1f", kg)
 
@@ -90,8 +95,6 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
     val navigator = nav
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
-    val config by nutrition.settings.collectAsStateWithLifecycle()
-    val context by nutrition.profile.collectAsStateWithLifecycle()
     val nutritionTargets by nutrition.effectiveTargets.collectAsStateWithLifecycle()
     val p = s.profile
     val goals = s.lifestyleGoals
@@ -141,20 +144,14 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
         }
         item { SectionTitle(stringResource(R.string.profile_plan)) }
         item {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProfileTile(R.drawable.ic_scale, stringResource(R.string.profile_body),
-                    directionLabel(goals.bodyDirection),
-                    goals.targetWeightKg?.takeIf { goals.bodyDirection == BodyGoalDirection.LOSE || goals.bodyDirection == BodyGoalDirection.GAIN }
-                        ?.let { stringResource(R.string.profile_weight_goal_value, weightLabel(it)) },
-                    c.mintContainer, c.onMintContainer, Modifier.weight(1f)) { open(SettingsPage.PROFILE_BODY) }
-                ProfileTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_title),
-                    nutritionTargets.kcal?.let { stringResource(R.string.nutrition_kcal_value, it.toInt().toString()) }
-                        ?: stringResource(R.string.lifestyle_not_set),
-                    stringResource(when {
-                        config.mode == NutritionGoalMode.MANUAL -> R.string.nutrition_mode_manual
-                        context.estimate(config) != null -> R.string.nutrition_mode_estimate
-                        else -> R.string.profile_estimate_needs_data
-                    }), c.roseContainer, c.onRoseContainer, Modifier.weight(1f)) { open(SettingsPage.PROFILE_NUTRITION) }
+            val label = listOfNotNull(
+                goals.targetWeightKg?.takeIf { goals.bodyDirection == BodyGoalDirection.LOSE || goals.bodyDirection == BodyGoalDirection.GAIN }
+                    ?.let { stringResource(R.string.profile_weight_goal_value, weightLabel(it)) },
+                nutritionTargets.kcal?.let { stringResource(R.string.nutrition_kcal_value, fmtProfileNumber(it)) },
+            ).joinToString(" · ").ifBlank { stringResource(R.string.profile_weight_nutrition_hint) }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                ProfileTile(R.drawable.ic_restaurant, stringResource(R.string.profile_weight_nutrition),
+                    directionLabel(goals.bodyDirection), label, c.mintContainer, c.onMintContainer, Modifier.fillMaxWidth()) { open(SettingsPage.PROFILE_BODY) }
             }
         }
         item {
@@ -213,7 +210,6 @@ internal fun ProfilePersonalPage(features: FeaturesViewModel = viewModel()) {
                 }
                 row { ValueRow(stringResource(R.string.prof_birthday), p.birthday.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))) }
                 row { ValueRow(stringResource(R.string.settings_profile_sex), stringResource(if (p.sex == 2) R.string.prof_female else R.string.prof_male)) }
-                row { ValueRow(stringResource(R.string.profile_max_hr), stringResource(R.string.profile_bpm_value, p.maxHeartRate)) }
             }
         }
         item {
@@ -229,13 +225,15 @@ internal fun ProfilePersonalPage(features: FeaturesViewModel = viewModel()) {
 }
 
 @Composable
-internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel()) {
+internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutrition: NutritionViewModel = viewModel()) {
     val navigator = nav
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
     val g = s.lifestyleGoals
+    val context by nutrition.profile.collectAsStateWithLifecycle()
+    val config by nutrition.settings.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
-    PushedScreen(stringResource(R.string.profile_body), onBack = { navigator.back() }) {
+    PushedScreen(stringResource(R.string.profile_weight_nutrition), onBack = { navigator.back() }) {
         item {
             Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,8 +258,14 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel()) {
             }
         }
         item { PillButton(stringResource(R.string.profile_edit_goal), { editing = true }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit) }
+        item { NutritionTargetsSection(nutrition) }
+        if (config.mode == NutritionGoalMode.ESTIMATED && context.estimate(config) == null && s.profile == null) item {
+            RowGroup {
+                row { SettingsNavRow(stringResource(R.string.profile_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_PERSONAL)) } }
+            }
+        }
     }
-    if (editing) BodyGoalEditor(g, onSave = { value ->
+    if (editing) BodyGoalEditor(g, context.input, config, onSave = { value ->
         features.update {
             it.copy(lifestyleGoals = it.lifestyleGoals.copy(
                 bodyDirection = value.bodyDirection, targetWeightKg = value.targetWeightKg, paceKgPerWeek = value.paceKgPerWeek,
@@ -350,22 +354,9 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
     }, { editingMoving = false })
 }
 
+/** Legacy nutrition-goal entry opens the same plan, not a separate profile. */
 @Composable
-internal fun ProfileNutritionPage(nutrition: NutritionViewModel = viewModel()) {
-    val navigator = nav
-    val context by nutrition.profile.collectAsStateWithLifecycle()
-    val config by nutrition.settings.collectAsStateWithLifecycle()
-    PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }) {
-        item { NutritionTargetsSection(nutrition) }
-        item { Text(stringResource(R.string.profile_nutrition_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
-        if (config.mode == NutritionGoalMode.ESTIMATED && context.estimate(config) == null) item {
-            RowGroup {
-                row { SettingsNavRow(stringResource(R.string.profile_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_PERSONAL)) } }
-                row { SettingsNavRow(stringResource(R.string.profile_body), null, R.drawable.ic_scale) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_BODY)) } }
-            }
-        }
-    }
-}
+internal fun ProfileNutritionPage() = ProfileBodyPage()
 
 @Composable
 private fun ValueRow(label: String, value: String) {
@@ -390,20 +381,17 @@ internal fun ProfileEditorSheet(current: UserProfile?, onSave: (UserProfile) -> 
     val calories = activityTargets[GoalKind.CALORIES] ?: current?.goalCalories ?: DailyGoal.defaultTarget(GoalKind.CALORIES)
     val standing = activityTargets[GoalKind.STANDING] ?: current?.goalStandingHours ?: DailyGoal.defaultTarget(GoalKind.STANDING)
     val moving = current?.goalMovingMinutes ?: 30
-    var maxHr by remember { mutableStateOf(current?.maxHeartRateOverride?.toString().orEmpty()) }
-    var editingHr by remember { mutableStateOf(current?.maxHeartRateOverride != null) }
     var pickingDate by remember { mutableStateOf(false) }
 
     val parsed = run {
         val h = height.trim().toIntOrNull()?.takeIf { it in 100..250 }
         val w = weight.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 20f..300f }
-        val hr = maxHr.toIntOrNull()?.takeIf { it in 40..250 }
         val birth = birthday?.takeIf { it.year >= 1900 && !it.isAfter(LocalDate.now()) }
         val selectedSex = sex
-        if (h == null || w == null || birth == null || selectedSex == null || (maxHr.isNotBlank() && hr == null)) {
+        if (h == null || w == null || birth == null || selectedSex == null) {
             null
         } else {
-            UserProfile(h, w, birth, selectedSex, steps, calories, standing, moving, hr)
+            UserProfile(h, w, birth, selectedSex, steps, calories, standing, moving, current?.maxHeartRateOverride)
         }
     }
 
@@ -420,14 +408,6 @@ internal fun ProfileEditorSheet(current: UserProfile?, onSave: (UserProfile) -> 
         }
         ChoiceLabel(stringResource(R.string.prof_sex))
         ChoicePillsOnSheet(listOf(1 to stringResource(R.string.prof_male), 2 to stringResource(R.string.prof_female)), sex) { sex = it }
-        if (editingHr) {
-            NumberField(stringResource(R.string.profile_max_hr), maxHr, Modifier.fillMaxWidth()) { maxHr = it }
-            Text(stringResource(R.string.profile_hr_explain), style = Omb.text.meta, color = Omb.colors.textSecondary)
-        } else {
-            InnerGroupOnContainer {
-                TimeLikeRow(stringResource(R.string.profile_max_hr), stringResource(R.string.profile_hr_automatic)) { editingHr = true }
-            }
-        }
         if (parsed == null && (height.isNotBlank() || weight.isNotBlank())) {
             Text(stringResource(R.string.profile_personal_invalid), style = Omb.text.rowSub, color = Omb.colors.error)
         }
@@ -520,30 +500,85 @@ private fun activityLabel(level: LifestyleActivityLevel?): String = stringResour
     null -> R.string.lifestyle_not_set
 })
 
+private fun fmtPace(value: Double): String = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(value)
+
 @Composable
-private fun BodyGoalEditor(current: HealthLifestyleGoals,
-    onSave: (HealthLifestyleGoals) -> Unit, onDismiss: () -> Unit) {
+private fun BodyGoalEditor(current: HealthLifestyleGoals, profile: club.touchtech.openmemeband.protocol.nutrition.NutritionProfileInput?,
+    nutrition: NutritionSettings, onSave: (HealthLifestyleGoals) -> Unit, onDismiss: () -> Unit) {
     var direction by remember { mutableStateOf(current.bodyDirection) }
     var activity by remember { mutableStateOf(current.activityLevel) }
     var target by remember { mutableStateOf(current.targetWeightKg?.toString().orEmpty()) }
     var pace by remember { mutableStateOf(current.paceKgPerWeek?.toString().orEmpty()) }
     val changesWeight = direction == BodyGoalDirection.LOSE || direction == BodyGoalDirection.GAIN
     val parsed = parseBodyGoals(current, direction, activity, target, pace)
+    val weightReference = profile?.let { adultWeightReference(it.heightCm, it.weightKg, it.ageYears, direction) }
+    val firstTarget = if (direction == BodyGoalDirection.LOSE) firstLossTarget(profile) else null
+    val chosenTarget = target.trim().replace(',', '.').toDoubleOrNull()
+    val chosenPace = pace.trim().replace(',', '.').toDoubleOrNull()
+    val firstPlanRate = firstTarget?.let { suggestedLossPace(profile, activity, it) }
+    val rate = if (direction == BodyGoalDirection.LOSE) suggestedLossPace(profile, activity, chosenTarget) else null
+    val planAlreadyChosen = firstTarget == chosenTarget && firstPlanRate == chosenPace
+    val preview = parsed?.let { goal ->
+        nutrition.estimate(profile, goal.activityLevel.nutritionActivity(),
+            NutritionWeightGoal.entries.firstOrNull { it.name == goal.bodyDirection?.name }, goal.paceKgPerWeek, goal.targetWeightKg)
+    }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     OmbSheet(onDismiss) {
         Text(stringResource(R.string.profile_body), style = Omb.text.sheetTitle, color = Omb.colors.text)
         Text(stringResource(R.string.profile_body_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
         ChoiceLabel(stringResource(R.string.lifestyle_body_direction))
         ChoicePillsOnSheet(listOf<BodyGoalDirection?>(null, BodyGoalDirection.LOSE, BodyGoalDirection.MAINTAIN, BodyGoalDirection.GAIN)
             .map { it to directionLabel(it) }, direction) { direction = it }
-        if (changesWeight) {
-            NumberField(stringResource(R.string.lifestyle_target_weight), target, Modifier.fillMaxWidth(), decimal = true) { target = it }
-            NumberField(stringResource(R.string.lifestyle_pace), pace, Modifier.fillMaxWidth(), decimal = true) { pace = it }
-            Text(stringResource(R.string.profile_pace_hint), style = Omb.text.meta, color = Omb.colors.textSecondary)
-        }
         ChoiceLabel(stringResource(R.string.lifestyle_activity_level))
         ChoicePillsOnSheet((listOf<LifestyleActivityLevel?>(null) + LifestyleActivityLevel.entries)
             .map { it to activityLabel(it) }, activity) { activity = it }
         Text(stringResource(R.string.profile_activity_level_hint), style = Omb.text.meta, color = Omb.colors.textSecondary)
+        if (changesWeight) {
+            weightReference?.let { ref ->
+                Text(stringResource(R.string.assessment_weight_range, assessmentNumber(ref.minKg), assessmentNumber(ref.upperExclusiveKg)),
+                    style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
+            if (firstTarget != null) {
+                Text(stringResource(R.string.profile_loss_milestone_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                if (firstPlanRate != null) {
+                    PillButton(stringResource(R.string.profile_apply_suggested_plan),
+                        { target = firstTarget.toString(); pace = firstPlanRate.toString() },
+                        Modifier.fillMaxWidth(), enabled = !planAlreadyChosen, style = PillStyle.TONAL)
+                    Text(stringResource(R.string.profile_suggested_plan_values, assessmentNumber(firstTarget), fmtPace(firstPlanRate)),
+                        style = Omb.text.meta, color = Omb.colors.textSecondary)
+                    Text(stringResource(R.string.profile_pace_suggested_explain), style = Omb.text.meta, color = Omb.colors.textSecondary)
+                } else PillButton(stringResource(R.string.profile_apply_weight_milestone, assessmentNumber(firstTarget)),
+                    { target = firstTarget.toString() }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+            }
+            NumberField(stringResource(R.string.lifestyle_target_weight), target, Modifier.fillMaxWidth(), decimal = true) { target = it }
+            NumberField(stringResource(R.string.lifestyle_pace), pace, Modifier.fillMaxWidth(), decimal = true) { pace = it }
+            if (direction == BodyGoalDirection.LOSE) {
+                Text(stringResource(R.string.profile_cdc_pace), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                PillButton(stringResource(R.string.profile_cdc_source), { uriHandler.openUri("https://www.cdc.gov/healthy-weight-growth/losing-weight/") },
+                    Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+                if (rate != null && rate != chosenPace && (firstPlanRate == null || chosenTarget != firstTarget)) {
+                    PillButton(stringResource(R.string.profile_apply_pace, fmtPace(rate)),
+                        { pace = rate.toString() }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+                    Text(stringResource(R.string.profile_pace_suggested_explain), style = Omb.text.meta, color = Omb.colors.textSecondary)
+                } else if (rate == null && firstPlanRate == null) {
+                    Text(stringResource(R.string.profile_pace_no_suggestion), style = Omb.text.meta, color = Omb.colors.textSecondary)
+                }
+            } else Text(stringResource(R.string.profile_gain_pace_hint), style = Omb.text.meta, color = Omb.colors.textSecondary)
+        }
+        preview?.let { targets ->
+            val c = Omb.colors
+            Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.profile_plan_preview), style = Omb.text.cardTitle, color = c.onMintContainer)
+                Text(stringResource(R.string.nutrition_kcal_value, fmtProfileNumber(requireNotNull(targets.kcal))), style = Omb.text.figureM,
+                    color = c.onMintContainer)
+                Text(stringResource(R.string.nutrition_estimate_macros, fmtProfileNumber(requireNotNull(targets.protein)),
+                    fmtProfileNumber(requireNotNull(targets.fat)), fmtProfileNumber(requireNotNull(targets.carbs))),
+                    style = Omb.text.rowSub, color = c.onMintContainer)
+                if (nutrition.mode == NutritionGoalMode.MANUAL) Text(stringResource(R.string.profile_preview_manual),
+                    style = Omb.text.meta, color = c.onMintContainer)
+            }
+        }
         ProfileEditorControls(parsed != null, onDismiss) { parsed?.let(onSave) }
     }
 }

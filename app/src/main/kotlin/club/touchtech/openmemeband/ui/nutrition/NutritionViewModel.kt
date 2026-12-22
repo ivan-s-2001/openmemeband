@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import club.touchtech.openmemeband.features
+import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
@@ -32,6 +33,7 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.NutritionActivity
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
+import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
 import club.touchtech.openmemeband.protocol.nutrition.NutritionProfileInput
 import club.touchtech.openmemeband.protocol.nutrition.NutritionReferenceSex
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
@@ -88,7 +90,7 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun batchIngredients(id: Long) = store.changes.map { store.nutritionBatchIngredients(id) }.flowOn(Dispatchers.IO)
 
     val settings: StateFlow<NutritionSettings> = store.changes.map { store.nutritionSettings() }
-        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionSettings())
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionSettings(NutritionGoalMode.ESTIMATED))
     val profile: StateFlow<NutritionProfileContext> = combine(application.features.state, store.changes) { feature, _ ->
         val shared = store.currentHealthProfile(feature.profile)
         val user = shared.user
@@ -101,13 +103,7 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         val input = if (user != null && sex != null && weight != null)
             NutritionProfileInput(Period.between(user.birthday, LocalDate.now()).years, sex, user.heightCm, weight)
         else null
-        val activity = when (feature.lifestyleGoals.activityLevel?.name) {
-            "SEDENTARY" -> NutritionActivity.SEDENTARY
-            "LIGHT" -> NutritionActivity.LOW_ACTIVE
-            "MODERATE" -> NutritionActivity.ACTIVE
-            "ACTIVE" -> NutritionActivity.VERY_ACTIVE
-            else -> null
-        }
+        val activity = feature.lifestyleGoals.activityLevel.nutritionActivity()
         val direction = NutritionWeightGoal.entries.firstOrNull { it.name == feature.lifestyleGoals.bodyDirection?.name }
         NutritionProfileContext(input, activity, direction, feature.lifestyleGoals.paceKgPerWeek, feature.lifestyleGoals.targetWeightKg)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionProfileContext())

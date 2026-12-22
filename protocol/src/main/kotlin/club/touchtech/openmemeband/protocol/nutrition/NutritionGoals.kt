@@ -5,6 +5,20 @@ public enum class NutritionReferenceSex { MALE, FEMALE }
 public enum class NutritionActivity { SEDENTARY, LOW_ACTIVE, ACTIVE, VERY_ACTIVE }
 public enum class NutritionWeightGoal { LOSE, MAINTAIN, GAIN }
 
+/** General adult preferences within National Academies AMDR ranges, not disease-specific diets.
+ * Protein / fat / carbohydrate shares are percentages of energy, never percentages of grams. */
+public enum class NutritionMacroStrategy(public val proteinPercent: Int, public val fatPercent: Int, public val carbsPercent: Int) {
+    BALANCED(15, 25, 60),
+    PROTEIN_EMPHASIS(25, 25, 50),
+    LOWER_FAT(20, 20, 60),
+    ;
+
+    /** Backups and legacy databases with no preference retain the original split. */
+    public companion object {
+        public fun fromStored(name: String?): NutritionMacroStrategy = entries.firstOrNull { it.name == name } ?: BALANCED
+    }
+}
+
 public data class NutritionProfileInput(
     public val ageYears: Int,
     public val sex: NutritionReferenceSex,
@@ -21,6 +35,7 @@ public data class NutritionProfileInput(
 public data class NutritionSettings(
     public val mode: NutritionGoalMode = NutritionGoalMode.MANUAL,
     public val manual: NutritionTargets = NutritionTargets(),
+    public val strategy: NutritionMacroStrategy = NutritionMacroStrategy.BALANCED,
 ) {
     public fun estimate(profile: NutritionProfileInput?, activity: NutritionActivity?, weightGoal: NutritionWeightGoal?,
         paceKgPerWeek: Double? = null, targetWeightKg: Double? = null): NutritionTargets? {
@@ -44,19 +59,32 @@ public data class NutritionSettings(
             NutritionWeightGoal.GAIN -> p.weightKg >= targetWeightKg
             NutritionWeightGoal.MAINTAIN -> true
         }
+        // Do not automatically recommend weight loss below the adult BMI screening boundary.
+        // An explicitly chosen target below this reference needs individual advice, not a calculator.
+        val lowerReferenceWeight = 18.5 * height * height
+        if (!reached && weightGoal == NutritionWeightGoal.LOSE &&
+            (p.ageYears < 20 || p.weightKg <= lowerReferenceWeight || targetWeightKg?.let { it < lowerReferenceWeight } == true)) return null
         // Only use a deficit/surplus when the shared profile explicitly records the desired pace.
         // The wiki's 1100 kcal/day per kg/week conversion is an approximation, not a prediction.
         val adjustment = if (reached || weightGoal == NutritionWeightGoal.MAINTAIN) 0.0 else {
             val pace = paceKgPerWeek?.takeIf { it.isFinite() && it in 0.01..1.0 } ?: return null
-            pace * 1100 * if (weightGoal == NutritionWeightGoal.LOSE) -1 else 1
+            val distance = targetWeightKg?.let { kotlin.math.abs(p.weightKg - it) }
+            val adjustedPace = if (distance != null) minOf(pace, distance) else pace
+            adjustedPace * 1100 * if (weightGoal == NutritionWeightGoal.LOSE) -1 else 1
         }
         val kcal = maintenance + adjustment
         // Do not generate very low recommendations; manual tracking remains independent.
         if (kcal < (if (male) 1500 else 1200) || kcal > 10_000) return null
-        return NutritionTargets(kcal, kcal * .15 / 4, kcal * .25 / 9, kcal * .60 / 4, manual.waterMl)
+        // Keep full precision in the persisted targets. Rounded UI labels do not change totals.
+        return NutritionTargets(kcal, kcal * strategy.proteinPercent / 400.0,
+            kcal * strategy.fatPercent / 900.0, kcal * strategy.carbsPercent / 400.0, manual.waterMl)
     }
 
     public fun effective(profile: NutritionProfileInput?, activity: NutritionActivity?, weightGoal: NutritionWeightGoal?,
         paceKgPerWeek: Double? = null, targetWeightKg: Double? = null): NutritionTargets =
-        if (mode == NutritionGoalMode.ESTIMATED) estimate(profile, activity, weightGoal, paceKgPerWeek, targetWeightKg) ?: manual else manual
+        if (mode == NutritionGoalMode.ESTIMATED) {
+            // Previous manual values remain stored for explicit manual selection; do not silently
+            // display them as a calculated budget when the current estimate is unavailable.
+            estimate(profile, activity, weightGoal, paceKgPerWeek, targetWeightKg) ?: NutritionTargets(waterMl = manual.waterMl)
+        } else manual
 }
