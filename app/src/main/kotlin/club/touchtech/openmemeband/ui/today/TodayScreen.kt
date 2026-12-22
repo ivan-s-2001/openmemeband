@@ -98,16 +98,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
     TabScreen {
         item(key = "header") {
             Column {
-                TabHeader(
-                    title = dayTitle(day),
-                    subtitle = syncLine(sync, connected),
-                    trailing = {
-                        androidx.compose.material3.IconButton(onClick = { navigator.push(Route.Settings) }) {
-                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
-                        }
-                        BandButton(battery, connected) { navigator.select(Tab.DEVICES) }
-                    },
-                )
+                DailyHeaderBar(day, sync, battery, connected, { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
                 Spacer14()
                 WeekStrip(strip, day, settings.dailyGoals, live) { health.shiftDay(ChronoUnit.DAYS.between(day, it)) }
                 UpdateCard(Modifier.padding(top = 14.dp))
@@ -174,6 +165,28 @@ fun LiveWatch(health: HealthViewModel, on: Boolean) {
         if (active) health.watchLive(true)
         onDispose { if (active) health.watchLive(false) }
     }
+}
+
+/** One exact day header shared by Today and the nutrition diary. */
+@Composable
+internal fun DailyHeaderBar(
+    day: LocalDate,
+    sync: ActivitySyncer.Status,
+    battery: Int?,
+    connected: Boolean,
+    onSettings: () -> Unit,
+    onDevices: () -> Unit,
+) {
+    TabHeader(
+        title = dayTitle(day),
+        subtitle = syncLine(sync, connected),
+        trailing = {
+            androidx.compose.material3.IconButton(onClick = onSettings) {
+                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
+            }
+            BandButton(battery, connected, onDevices)
+        },
+    )
 }
 
 /** "Synced 4 min ago" while connected; "Last synced 13:58" while not. */
@@ -253,38 +266,59 @@ private fun WeekStrip(
     val c = Omb.colors
     val today = LocalDate.now()
     val days = strip ?: (6L downTo 0L).map { StripDay(today.minusDays(it), GoalInputs.EMPTY) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        days.forEach { sd ->
-            val on = sd.date == selected
-            val inputs = if (sd.date == today) sd.inputs.withLive(live) else sd.inputs
-            val met = inputs.progress(goals).map { it.met }
-            Column(
-                Modifier
-                    .width(46.dp)
-                    .clip(CircleShape)
-                    .background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(sd.date) }
-                    .semantics { this.selected = on }
-                    .padding(top = 6.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(weekdayLetter(sd.date), style = Omb.text.meta, color = if (on) c.onPrimary else c.textSecondary)
-                Text(
-                    sd.date.dayOfMonth.toString(),
-                    style = OmbType.chip.copy(fontSize = 17.sp, lineHeight = 20.sp),
-                    color = if (on) c.onPrimary else c.text,
-                    textAlign = TextAlign.Center,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    met.forEach { done ->
-                        val dot = when {
-                            on && done -> if (c.isDark) c.onPrimary else c.sunContainer
-                            on -> c.onPrimary.copy(alpha = 0.3f)
-                            done -> c.primary
-                            else -> c.primary.copy(alpha = if (c.isDark) 0.25f else 0.2f)
+    val dates = days.map { it.date }
+    DayStripRow(dates, selected, onSelect, dots = { date, on ->
+        val inputs = days.first { it.date == date }.inputs
+        val met = (if (date == today) inputs.withLive(live) else inputs).progress(goals).map { it.met }
+        met.map { done ->
+            when {
+                on && done -> if (c.isDark) c.onPrimary else c.sunContainer
+                on -> c.onPrimary.copy(alpha = 0.3f)
+                done -> c.primary
+                else -> c.primary.copy(alpha = if (c.isDark) 0.25f else 0.2f)
+            }
+        }
+    })
+}
+
+/** The shared seven-day row: identical size, type, pill shapes and spacing in both tabs. */
+@Composable
+internal fun DayStripRow(
+    days: List<LocalDate>,
+    selected: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+    description: @Composable (LocalDate) -> String? = { null },
+    dots: @Composable (LocalDate, Boolean) -> List<androidx.compose.ui.graphics.Color>,
+) {
+    val c = Omb.colors
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        val cell = minOf(46.dp, maxWidth / days.size.coerceAtLeast(1))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            days.forEach { date ->
+                val on = date == selected
+                val label = description(date)
+                Column(
+                    Modifier.width(cell)
+                        .clip(CircleShape)
+                        .background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable(role = Role.Tab) { onSelect(date) }
+                        .semantics { this.selected = on; if (label != null) contentDescription = label }
+                        .padding(top = 6.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(weekdayLetter(date), style = Omb.text.meta, color = if (on) c.onPrimary else c.textSecondary)
+                    Text(
+                        date.dayOfMonth.toString(),
+                        style = OmbType.chip.copy(fontSize = 17.sp, lineHeight = 20.sp),
+                        color = if (on) c.onPrimary else c.text,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        dots(date, on).forEach { dot ->
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
                         }
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
                     }
                 }
             }

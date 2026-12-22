@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.features.CodeImages
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
@@ -66,7 +69,6 @@ import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -75,12 +77,15 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
-import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
+import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.today.DailyHeaderBar
+import club.touchtech.openmemeband.ui.today.TodayViewModel
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
@@ -94,7 +99,6 @@ import kotlinx.coroutines.withContext
 
 internal sealed interface NutritionPanel {
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
-    data class Kitchen(val date: LocalDate) : NutritionPanel
     data class Stock(val date: LocalDate) : NutritionPanel
     data class PickBatch(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Portion(val food: FoodProduct, val meal: Meal, val date: LocalDate) : NutritionPanel
@@ -111,7 +115,8 @@ internal sealed interface NutritionPanel {
 }
 
 @Composable
-fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: NutritionViewModel = viewModel()) {
+fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: NutritionViewModel = viewModel(),
+    health: HealthViewModel = viewModel(), todayVm: TodayViewModel = viewModel()) {
     val navigator = nav
     val flow: NutritionFlowViewModel = viewModel()
     LaunchedEffect(initialDate) {
@@ -126,6 +131,10 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val products = storedProducts?.filter { it.recipe == null }
     val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
+    val templates by vm.templates.collectAsStateWithLifecycle()
+    val battery by todayVm.battery.collectAsStateWithLifecycle()
+    val link by todayVm.link.collectAsStateWithLifecycle()
+    val sync by health.sync.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
     val targets by vm.targets.collectAsStateWithLifecycle()
@@ -142,21 +151,31 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         navigator.push(Route.NutritionFlow)
     }
 
-    val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        NutritionHeaderActions(
-            onSearch = { begin(NutritionPanel.Pick(null, date)) },
-            onKitchen = { begin(NutritionPanel.Kitchen(date)) },
-        )
+    val swipe = Modifier.pointerInput(vm) {
+        var dragged = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragCancel = { dragged = 0f },
+            onDragEnd = {
+                if (dragged > 48.dp.toPx()) vm.shift(-1)
+                else if (dragged < -48.dp.toPx()) vm.shift(1)
+                dragged = 0f
+            },
+        ) { _, delta -> dragged += delta }
     }
     val content: LazyListScope.() -> Unit = {
-        if (asTab) item {
-            TabHeader(stringResource(R.string.nutrition_title), trailing = actions)
-        }
-        item(key = "calendar") {
-            NutritionCalendar(
-                date, calendarMarks,
-                onSelect = vm::selectDate, onPrevious = { vm.shift(-7) }, onNext = { vm.shift(7) }, onToday = vm::today,
-            )
+        item(key = "header") {
+            Column {
+                if (asTab) {
+                    DailyHeaderBar(date, sync, battery, link is LinkState.Connected,
+                        { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
+                    Box(Modifier.height(14.dp))
+                }
+                NutritionCalendar(
+                    date, calendarMarks,
+                    onSelect = vm::selectDate, onPrevious = { vm.shift(-7) }, onNext = { vm.shift(7) }, onToday = vm::today,
+                )
+            }
         }
         item(key = "energy") {
             NutritionTodayCard(
@@ -164,19 +183,30 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 onTargets = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) },
             )
         }
+        item(key = "kitchen_shortcuts") {
+            NutritionKitchenShortcuts(
+                recipes = templates?.size, batches = batches?.let { activeBatches.size },
+                onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
+                onBatches = { begin(NutritionPanel.Stock(date)) },
+            )
+        }
         item(key = "water") {
             NutritionWaterTile(water, targets.waterMl, busy, onChange = vm::adjustWater)
         }
         if (failed) item { ErrorLine(true) }
         item(key = "diary_header") {
-            SectionTitle(stringResource(R.string.nutrition_diary_tab))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.nutrition_diary_tab)) }
+                PillButton(stringResource(R.string.nutrition_library), { begin(NutritionPanel.Pick(null, date)) },
+                    style = PillStyle.TONAL, icon = R.drawable.ic_search)
+            }
         }
         item(key = "meals") {
             NutritionJournal(diary, onAdd = { quickMeal = it }, onEntry = { begin(NutritionPanel.Entry(it)) })
         }
     }
-    if (asTab) TabScreen(content = content)
-    else PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, actions = actions, content = content)
+    if (asTab) TabScreen(modifier = swipe, content = content)
+    else Box(swipe) { PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content) }
 
     quickMeal?.let { meal ->
         val recent = recentIds.mapNotNull { id -> products?.firstOrNull { it.id == id } }.take(5)
@@ -282,22 +312,6 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             PillButton(stringResource(R.string.nutrition_new_food), { push(NutritionPanel.Product(current.meal, current.date)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL)
         }
-        is NutritionPanel.Kitchen -> NutritionPage(stringResource(R.string.nutrition_kitchen), ::back) {
-            RowGroup {
-                row {
-                    NavRow(stringResource(R.string.nutrition_recipes), stringResource(R.string.nutrition_kitchen_recipes_hint),
-                        R.drawable.ic_restaurant, Omb.colors.primaryContainer, Omb.colors.onPrimaryContainer) {
-                        push(NutritionPanel.Recipes(null, current.date))
-                    }
-                }
-                row {
-                    NavRow(stringResource(R.string.nutrition_batches), stringResource(R.string.nutrition_ready_count, activeBatches.size),
-                        R.drawable.ic_restaurant, Omb.colors.mintContainer, Omb.colors.onMintContainer) {
-                        push(NutritionPanel.Stock(current.date))
-                    }
-                }
-            }
-        }
         is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back) {
             BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
             PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { push(NutritionPanel.Recipes(null, current.date)) },
@@ -350,8 +364,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             save = { draft ->
                 vm.prepare(draft) { batch ->
                     if (current.meal == null) {
-                        flow.open(NutritionPanel.Kitchen(current.date))
-                        flow.push(NutritionPanel.Stock(current.date))
+                        flow.open(NutritionPanel.Stock(current.date))
                         flow.push(NutritionPanel.Batch(batch.id, current.date))
                     } else {
                         flow.open(NutritionPanel.Batch(batch.id, current.date))

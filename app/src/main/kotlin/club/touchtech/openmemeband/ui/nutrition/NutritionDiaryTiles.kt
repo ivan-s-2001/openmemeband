@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,20 +49,29 @@ import club.touchtech.openmemeband.ui.today.TileChevron
 import club.touchtech.openmemeband.ui.today.TileTitle
 import club.touchtech.openmemeband.ui.today.Track
 
-/** The same secondary icon / coloured 48dp shortcut hierarchy as Today's header. */
+/** Recipe management is directly beneath the diary summary, not hidden behind an icon. */
 @Composable
-internal fun NutritionHeaderActions(onSearch: () -> Unit, onKitchen: () -> Unit) {
+internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: () -> Unit, onBatches: () -> Unit) {
     val c = Omb.colors
-    IconButton(onClick = onSearch) {
-        Icon(painterResource(R.drawable.ic_search), stringResource(R.string.nutrition_library), tint = c.text)
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        KitchenTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_recipes), recipes,
+            c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onRecipes)
+        KitchenTile(R.drawable.ic_check_circle, stringResource(R.string.nutrition_batches), batches,
+            c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatches)
     }
-    val kitchen = stringResource(R.string.nutrition_kitchen)
-    Box(
-        Modifier.size(48.dp).clip(OmbShapes.small).background(c.primaryContainer)
-            .clickable(role = Role.Button, onClickLabel = kitchen, onClick = onKitchen),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_restaurant), kitchen, Modifier.size(24.dp), tint = c.onPrimaryContainer)
+}
+
+@Composable
+private fun KitchenTile(@DrawableRes icon: Int, title: String, count: Int?, container: Color, fg: Color,
+    modifier: Modifier, open: () -> Unit) {
+    Tile(container, OmbShapes.tile, modifier, onClick = open) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = fg)
+            TileChevron(fg)
+        }
+        Text(title, style = Omb.text.tileLabel, color = fg)
+        Text(count?.let { fmt(it.toDouble(), 0) } ?: "—", style = Omb.text.figureM, color = fg)
     }
 }
 

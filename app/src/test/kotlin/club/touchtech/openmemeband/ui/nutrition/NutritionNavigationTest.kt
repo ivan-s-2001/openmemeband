@@ -45,19 +45,15 @@ class NutritionNavigationTest {
     }
 
     @Test
-    fun kitchenKeepsRecipeAndStockNavigationOutOfDiary() {
+    fun directRecipeAndStockShortcutsReturnToDiary() {
         val flow = NutritionFlowViewModel()
-        val kitchen = NutritionPanel.Kitchen(date)
-        flow.open(kitchen)
-        flow.push(NutritionPanel.Recipes(null, date))
-        assertTrue(flow.back())
-        assertEquals(kitchen, flow.current)
-        flow.push(NutritionPanel.Stock(date))
+        flow.open(NutritionPanel.Recipes(null, date))
+        assertFalse(flow.back())
+        flow.clear()
+        flow.open(NutritionPanel.Stock(date))
         flow.push(NutritionPanel.Batch(7, date))
         assertTrue(flow.back())
         assertEquals(NutritionPanel.Stock(date), flow.current)
-        assertTrue(flow.back())
-        assertEquals(kitchen, flow.current)
         assertFalse(flow.back())
     }
 
