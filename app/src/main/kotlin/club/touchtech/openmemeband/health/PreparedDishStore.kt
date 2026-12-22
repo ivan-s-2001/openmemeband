@@ -1,0 +1,228 @@
+package club.touchtech.openmemeband.health
+
+import android.content.ContentValues
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
+import club.touchtech.openmemeband.protocol.nutrition.BatchMass
+import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
+import club.touchtech.openmemeband.protocol.nutrition.Nutrients
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
+import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
+import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
+import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.protocol.nutrition.nutritionName
+
+/** Version 7 adds inventories without rewriting the existing diary, labels, or legacy recipe facts. */
+internal fun createRecipeBatchTables(db: SQLiteDatabase) {
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_recipe_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, legacy_food_id INTEGER UNIQUE)""")
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_recipe_slots (
+        template_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL,
+        planned_grams REAL NOT NULL, PRIMARY KEY(template_id, ordinal))""")
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, recipe_id INTEGER NOT NULL, name TEXT NOT NULL,
+        created_at INTEGER NOT NULL, raw_grams REAL NOT NULL, cooked_units INTEGER NOT NULL,
+        remaining_units INTEGER NOT NULL CHECK(remaining_units >= 0 AND remaining_units <= cooked_units),
+        kcal REAL NOT NULL, protein REAL NOT NULL, fat REAL NOT NULL, carbs REAL NOT NULL,
+        CHECK(cooked_units BETWEEN 1 AND 100000000))""")
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_batch_ingredients (
+        batch_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, planned_name TEXT NOT NULL,
+        product_id INTEGER NOT NULL, product_name TEXT NOT NULL, barcode TEXT, grams REAL NOT NULL,
+        kcal REAL NOT NULL, protein REAL NOT NULL, fat REAL NOT NULL, carbs REAL NOT NULL,
+        PRIMARY KEY(batch_id, ordinal))""")
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_batch_entries (
+        entry_id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL, units INTEGER NOT NULL CHECK(units > 0))""")
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_batch_family (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id INTEGER NOT NULL, units INTEGER NOT NULL CHECK(units > 0),
+        created_at INTEGER NOT NULL)""")
+    db.execSQL("CREATE INDEX IF NOT EXISTS nutrition_batch_entries_batch ON nutrition_batch_entries(batch_id)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS nutrition_batch_family_batch ON nutrition_batch_family(batch_id)")
+    // An old reusable cooked recipe was not evidence that food still exists in the fridge.
+    // Import its plan only. Its original product and historical diary snapshots remain untouched.
+    db.execSQL("""INSERT OR IGNORE INTO nutrition_recipe_templates(name, legacy_food_id)
+        SELECT name, id FROM nutrition_foods WHERE cooked_grams IS NOT NULL""")
+    db.execSQL("""INSERT OR IGNORE INTO nutrition_recipe_slots(template_id, ordinal, name, planned_grams)
+        SELECT t.id, i.ordinal, i.name, i.grams FROM nutrition_recipe_templates t
+        JOIN nutrition_ingredients i ON i.recipe_id = t.legacy_food_id""")
+}
+
+/** Existing templates keep their names and quantities. A legacy recipe's old known facts are only an estimate. */
+internal fun addRecipeEstimateColumns(db: SQLiteDatabase) {
+    val existing = db.rawQuery("PRAGMA table_info(nutrition_recipe_slots)", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+    }
+    for (column in listOf("label", "source", "source_id")) {
+        if ("estimate_$column" !in existing) db.execSQL("ALTER TABLE nutrition_recipe_slots ADD COLUMN estimate_$column TEXT")
+    }
+    for (column in listOf("kcal", "protein", "fat", "carbs")) {
+        if ("estimate_$column" !in existing) db.execSQL("ALTER TABLE nutrition_recipe_slots ADD COLUMN estimate_$column REAL")
+    }
+    // Only during migration: preserve previously known facts without linking a product.
+    if ("estimate_kcal" !in existing) {
+        val join = """FROM nutrition_recipe_templates t JOIN nutrition_ingredients i ON i.recipe_id = t.legacy_food_id
+            WHERE t.id = nutrition_recipe_slots.template_id AND i.ordinal = nutrition_recipe_slots.ordinal"""
+        val fields = listOf("kcal", "protein", "fat", "carbs")
+            .joinToString(", ") { "estimate_$it = (SELECT i.$it $join)" }
+        db.execSQL("UPDATE nutrition_recipe_slots SET estimate_label = name, $fields WHERE EXISTS (SELECT 1 $join)")
+    }
+}
+
+private fun Cursor.slotEstimate(): RecipeEstimate? {
+    val label = catalogText("estimate_label") ?: return null
+    fun number(name: String): Double? = getColumnIndexOrThrow("estimate_$name").let { if (isNull(it)) null else getDouble(it) }
+    return runCatching {
+        RecipeEstimate(label, FoodFacts(Nutrients(
+            requireNotNull(number("kcal")), requireNotNull(number("protein")),
+            requireNotNull(number("fat")), requireNotNull(number("carbs")),
+        )), catalogText("estimate_source"), catalogText("estimate_source_id"))
+    }.getOrNull()
+}
+
+internal fun HealthStore.nutritionRecipeTemplates(): List<RecipeTemplate> {
+    val db = readableDatabase
+    db.beginTransactionNonExclusive()
+    try {
+        val slots = mutableMapOf<Long, MutableList<RecipeSlot>>()
+        db.rawQuery("SELECT * FROM nutrition_recipe_slots ORDER BY template_id, ordinal", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(c.getColumnIndexOrThrow("template_id"))
+                slots.getOrPut(id) { mutableListOf() }.add(RecipeSlot(c.getString(c.getColumnIndexOrThrow("name")),
+                    c.getDouble(c.getColumnIndexOrThrow("planned_grams")), c.slotEstimate()))
+            }
+        }
+        val result = db.rawQuery("SELECT id, name FROM nutrition_recipe_templates ORDER BY name COLLATE NOCASE, id", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    slots[id]?.takeIf { it.isNotEmpty() }?.let { add(RecipeTemplate(id, c.getString(1), it)) }
+                }
+            }
+        }
+        db.setTransactionSuccessful()
+        return result
+    } finally { db.endTransaction() }
+}
+
+internal fun HealthStore.saveRecipeTemplate(template: RecipeTemplate): RecipeTemplate {
+    val db = writableDatabase
+    val id: Long
+    db.beginTransaction()
+    try {
+        val values = ContentValues().apply { put("name", nutritionName(template.name)) }
+        id = if (template.id == 0L) db.insertOrThrow("nutrition_recipe_templates", null, values) else template.id.also {
+            check(db.update("nutrition_recipe_templates", values, "id = ?", arrayOf(it.toString())) == 1)
+        }
+        db.delete("nutrition_recipe_slots", "template_id = ?", arrayOf(id.toString()))
+        template.slots.forEachIndexed { index, slot ->
+            db.insertOrThrow("nutrition_recipe_slots", null, ContentValues().apply {
+                put("template_id", id); put("ordinal", index); put("name", nutritionName(slot.name)); put("planned_grams", slot.plannedGrams)
+                slot.estimate?.let { estimate ->
+                    put("estimate_label", estimate.label)
+                    put("estimate_source", estimate.source)
+                    put("estimate_source_id", estimate.sourceId)
+                    put("estimate_kcal", estimate.facts.per100.kcal)
+                    put("estimate_protein", estimate.facts.per100.protein)
+                    put("estimate_fat", estimate.facts.per100.fat)
+                    put("estimate_carbs", estimate.facts.per100.carbs)
+                }
+            })
+        }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+    return template.copy(id = id)
+}
+
+private fun Cursor.batchFacts(start: Int): FoodFacts =
+    FoodFacts(Nutrients(getDouble(start), getDouble(start + 1), getDouble(start + 2), getDouble(start + 3)))
+
+private fun ContentValues.batchFacts(facts: FoodFacts) {
+    put("kcal", facts.per100.kcal); put("protein", facts.per100.protein); put("fat", facts.per100.fat); put("carbs", facts.per100.carbs)
+}
+
+private const val BATCH_COLUMNS = "id, recipe_id, name, created_at, raw_grams, cooked_units, remaining_units, kcal, protein, fat, carbs"
+
+private fun Cursor.dish(): PreparedDish =
+    PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7))
+
+internal fun HealthStore.nutritionBatches(): List<PreparedDish> =
+    readableDatabase.rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches ORDER BY created_at DESC, id DESC", null).use { c ->
+        buildList { while (c.moveToNext()) add(c.dish()) }
+    }
+
+internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIngredient> =
+    readableDatabase.rawQuery("""SELECT planned_name, product_id, product_name, barcode, grams, kcal, protein, fat, carbs, brand, catalog_source, catalog_source_id
+        FROM nutrition_batch_ingredients WHERE batch_id = ? ORDER BY ordinal""", arrayOf(batchId.toString())).use { c ->
+        buildList {
+            while (c.moveToNext()) add(BatchIngredient(c.getString(0), c.getLong(1), c.getString(2), c.batchFacts(5), c.getDouble(4), c.getString(3), c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
+        }
+    }
+
+internal fun SQLiteDatabase.preparedDish(id: Long): PreparedDish =
+    rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE id = ?", arrayOf(id.toString())).use { c ->
+        check(c.moveToFirst()) { "Prepared dish not found" }
+        c.dish()
+    }
+
+internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedDish {
+    val db = writableDatabase
+    val id: Long
+    db.beginTransaction()
+    try {
+        db.rawQuery("SELECT 1 FROM nutrition_recipe_templates WHERE id = ?", arrayOf(draft.recipeId.toString())).use {
+            check(it.moveToFirst()) { "Recipe template not found" }
+        }
+        val units = BatchMass.units(draft.cookedGrams)
+        id = db.insertOrThrow("nutrition_batches", null, ContentValues().apply {
+            put("recipe_id", draft.recipeId); put("name", nutritionName(draft.name)); put("created_at", System.currentTimeMillis())
+            put("raw_grams", draft.rawGrams); put("cooked_units", units); put("remaining_units", units); batchFacts(draft.facts)
+        })
+        draft.ingredients.forEachIndexed { index, ingredient ->
+            db.insertOrThrow("nutrition_batch_ingredients", null, ContentValues().apply {
+                put("batch_id", id); put("ordinal", index); put("planned_name", ingredient.plannedName); put("product_id", ingredient.productId)
+                put("product_name", ingredient.productName); put("barcode", ingredient.barcode); put("grams", ingredient.grams)
+                batchFacts(ingredient.facts)
+                putCatalog(ingredient.brand, ingredient.catalogSource, ingredient.catalogSourceId)
+            })
+        }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+    return db.preparedDish(id)
+}
+
+/** Called only inside the same writer transaction as the diary or family operation. */
+internal fun SQLiteDatabase.changeBatchStock(batchId: Long, oldUnits: Long, newUnits: Long) {
+    check(inTransaction())
+    val batch = preparedDish(batchId)
+    val next = BatchMass.adjust(batch.cookedUnits, batch.remainingUnits, oldUnits, newUnits)
+    check(update("nutrition_batches", ContentValues().apply { put("remaining_units", next) },
+        "id = ?", arrayOf(batchId.toString())) == 1)
+}
+
+internal data class BatchDiaryLink(val batchId: Long, val units: Long)
+
+internal fun SQLiteDatabase.batchDiaryLink(entryId: Long): BatchDiaryLink? =
+    rawQuery("SELECT batch_id, units FROM nutrition_batch_entries WHERE entry_id = ?", arrayOf(entryId.toString())).use { c ->
+        if (c.moveToFirst()) BatchDiaryLink(c.getLong(0), c.getLong(1)) else null
+    }
+
+/** Family portions/waste consume stock only, never add calories to the owner's diary. */
+internal fun HealthStore.consumePreparedDish(batchId: Long, grams: Double?, finish: Boolean = false) {
+    require(finish == (grams == null))
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val amount = if (finish) db.preparedDish(batchId).remainingUnits else BatchMass.units(requireNotNull(grams))
+        if (amount > 0) {
+            db.changeBatchStock(batchId, 0, amount)
+            db.insertOrThrow("nutrition_batch_family", null, ContentValues().apply {
+                put("batch_id", batchId); put("units", amount); put("created_at", System.currentTimeMillis())
+            })
+        }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}

@@ -3,17 +3,18 @@ package club.touchtech.openmemeband.protocol.nutrition
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import kotlin.math.abs
 
 /** Public OFF API only. The URL contains a product query/identifier and display language, never diary/profile data. */
 public data class FoodLookupQuery(public val url: String, public val barcode: Boolean)
 
 private const val HOST = "https://world.openfoodfacts.org"
-private const val FIELDS = "code,product_name,product_name_ru,product_name_en,brands,nutriments,quantity,product_quantity_unit,serving_quantity_unit,categories_tags,obsolete,no_nutrition_data"
+private const val FIELDS = "code,product_name,product_name_ru,product_name_en,brands,nutriments,quantity,product_quantity_unit,serving_quantity_unit,categories_tags,countries_tags,obsolete,no_nutrition_data"
 
-public fun foodLookupQuery(query: String, language: String): FoodLookupQuery? {
+public fun foodLookupQuery(query: String, language: String, russianMarket: Boolean = false): FoodLookupQuery? {
     val term = query.trim()
     if (term.length !in 2..120 || term.any(Char::isISOControl)) return null
-    val lc = if (language.lowercase(Locale.ROOT).startsWith("ru")) "ru" else "en"
+    val lc = if (isRussianFoodQuery(term, language)) "ru" else "en"
     fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
     val fields = encode(FIELDS)
     // OFF's v2 structured search does not implement full text. Its documented v1
@@ -21,8 +22,11 @@ public fun foodLookupQuery(query: String, language: String): FoodLookupQuery? {
     if (term.matches(Regex("[0-9]{8,14}"))) {
         return FoodLookupQuery("$HOST/api/v2/product/$term.json?fields=$fields&lc=$lc", true)
     }
-    return FoodLookupQuery("$HOST/cgi/search.pl?search_terms=${encode(term)}&search_simple=1&action=process&json=1&page=1&page_size=20&fields=$fields&lc=$lc", false)
+    val market = if (russianMarket) "&tagtype_0=countries&tag_contains_0=contains&tag_0=Russia" else ""
+    return FoodLookupQuery("$HOST/cgi/search.pl?search_terms=${encode(term)}&search_simple=1&action=process&json=1&page=1&page_size=20&fields=$fields&lc=$lc$market", false)
 }
+
+public enum class FoodCatalogSource { OPEN_FOOD_FACTS, STEBI }
 
 /** Optional fields preserve uncertainty. A draft is never a logged/saved product until confirmed. */
 public data class CatalogFoodDraft(
@@ -35,11 +39,15 @@ public data class CatalogFoodDraft(
     public val carbs: Double?,
     /** The database may use per 100 ml; our gram-only diary must not import these silently. */
     public val possibleVolume: Boolean,
+    public val source: FoodCatalogSource = FoodCatalogSource.OPEN_FOOD_FACTS,
+    public val sourceId: String? = barcode,
+    /** Market is explicitly reported by a provider, not inferred from a Cyrillic label. */
+    public val marketRussia: Boolean = false,
 )
 
 /** Use standard per-100 units for unprepared product; no fallback to arbitrary serving values. */
 public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, Any?>,
-    categories: List<String>, language: String): CatalogFoodDraft? {
+    categories: List<String>, language: String, countries: List<String> = emptyList()): CatalogFoodDraft? {
     fun clean(value: Any?): String? = (value as? String)?.trim()?.takeIf {
         it.isNotBlank() && !it.equals("null", true)
     }?.filterNot(Char::isISOControl)?.trim()?.takeIf(String::isNotEmpty)
@@ -49,7 +57,6 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
     val preferred = if (language.lowercase(Locale.ROOT).startsWith("ru")) "product_name_ru" else "product_name_en"
     val rawName = clean(product[preferred]) ?: clean(product["product_name"]) ?: clean(product["product_name_en"]) ?: return null
     val brand = clean(product["brands"])?.take(100)
-    val name = if (brand != null && !rawName.contains(brand, ignoreCase = true)) "$rawName · $brand" else rawName
     val barcode = clean(product["code"])?.takeIf { it.matches(Regex("[0-9]{8,14}")) }
     val units = listOf(product["product_quantity_unit"], product["serving_quantity_unit"]).mapNotNull(::clean)
         .map { it.lowercase(Locale.ROOT) }
@@ -69,8 +76,9 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
     }
     val kcal = nutrient("energy-kcal_100g", 1_000.0)
         ?: (nutrient("energy-kj_100g", 4_184.0) ?: nutrient("energy_100g", 4_184.0))?.div(4.184)
-    return CatalogFoodDraft(name.take(120), barcode, brand, kcal, nutrient("proteins_100g", 100.0),
-        nutrient("fat_100g", 100.0), nutrient("carbohydrates_100g", 100.0), volume)
+    return CatalogFoodDraft(rawName.take(120), barcode, brand, kcal, nutrient("proteins_100g", 100.0),
+        nutrient("fat_100g", 100.0), nutrient("carbohydrates_100g", 100.0), volume,
+        marketRussia = countries.any { it == "en:russia" })
 }
 
 /** One request at a time; a shared 7 s minimum spacing stays below OFF's 10/min search cap. */
@@ -88,5 +96,141 @@ public class FoodLookupGate {
     @Synchronized public fun leave(nowMs: Long, cooldownMs: Long = 0L) {
         running = false
         if (cooldownMs > 0) allowedAt = maxOf(allowedAt ?: nowMs, nowMs + cooldownMs)
+    }
+}
+
+public fun isRussianFoodQuery(term: String, language: String): Boolean =
+    language.lowercase(Locale.ROOT).startsWith("ru") || term.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
+
+private fun cleanCatalogText(value: Any?): String? = (value as? String)?.trim()?.filterNot(Char::isISOControl)
+    ?.takeIf { it.isNotBlank() && !it.equals("null", true) }
+
+private fun catalogNumber(value: Any?, max: Double): Double? = when (value) {
+    is Number -> value.toDouble()
+    is String -> value.toDoubleOrNull()
+    else -> null
+}?.takeIf { it.isFinite() && it in 0.0..max }
+
+/** stebi.me CC BY 4.0 generic averages: explicitly per 100 g, not package or barcode data. */
+public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
+    val name = cleanCatalogText(row["name"])?.take(120) ?: return null
+    val id = cleanCatalogText(row["slug"])?.takeIf { it.matches(Regex("[a-z0-9-]{1,120}")) } ?: return null
+    return CatalogFoodDraft(name = name, barcode = null, brand = null,
+        kcal = catalogNumber(row["kcal"], 1_000.0), protein = catalogNumber(row["protein_g"], 100.0),
+        fat = catalogNumber(row["fat_g"], 100.0), carbs = catalogNumber(row["carbs_g"], 100.0),
+        possibleVolume = false, source = FoodCatalogSource.STEBI, sourceId = id)
+}
+
+/** GTIN variants with leading zeros refer to the same code. No fuzzy barcode matching. */
+public fun lookupBarcodeKey(value: String): String = when {
+    value.length in setOf(8, 12, 13, 14) && value.all(Char::isDigit) -> value.padStart(14, '0')
+    else -> value
+}
+
+private fun normalizeFoodText(value: String): String = value.lowercase(Locale.ROOT).replace('ё', 'е')
+    .replace(',', '.').replace(Regex("[^\\p{L}\\p{N}.%]+"), " ").trim()
+
+private fun CatalogFoodDraft.completeness(): Int = listOf(kcal, protein, fat, carbs).count { it != null }
+
+private fun gradeFoodMatch(food: CatalogFoodDraft, query: String): Int {
+    val name = normalizeFoodText(food.name)
+    val brand = normalizeFoodText(food.brand.orEmpty())
+    val joined = "$name $brand"
+    return when {
+        name == query || brand == query -> 5
+        name.startsWith(query) -> 4
+        joined.contains(query) -> 3
+        query.split(' ').filter(String::isNotBlank).all(joined::contains) -> 2
+        else -> 0
+    }
+}
+
+/** Generic reference rows are included only when they really match the typed name. */
+public fun searchReferenceFoods(foods: List<CatalogFoodDraft>, term: String): List<CatalogFoodDraft> {
+    val query = normalizeFoodText(term)
+    if (query.isBlank()) return emptyList()
+    return foods.filter { gradeFoodMatch(it, query) > 0 }
+}
+
+/**
+ * A generic reference for an abstract recipe slot. Automatic estimates are deliberately exact:
+ * ignoring punctuation and spacing (including before %) is safe; substituting another fat
+ * percentage, food, brand or preparation is not. Ambiguous results require a user choice.
+ */
+public fun exactRecipeReference(foods: List<CatalogFoodDraft>, term: String): RecipeEstimate? {
+    fun key(text: String): String = normalizeFoodText(text).replace(Regex("""\s*%"""), "%")
+    val normalized = key(term)
+    if (normalized.isBlank()) return null
+    val matches = foods.filter { it.barcode == null && it.brand == null && key(it.name) == normalized }
+        .mapNotNull { it.asRecipeEstimate() }.distinctBy { it.facts }
+    return matches.singleOrNull()
+}
+
+public fun CatalogFoodDraft.asRecipeEstimate(): RecipeEstimate? {
+    if (possibleVolume || kcal == null || protein == null || fat == null || carbs == null) return null
+    return runCatching { RecipeEstimate(name, FoodFacts(Nutrients(requireNotNull(kcal), requireNotNull(protein), requireNotNull(fat), requireNotNull(carbs))), source.name, sourceId) }.getOrNull()
+}
+
+private fun factsAgree(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolean {
+    val pairs = listOf(a.kcal to b.kcal, a.protein to b.protein, a.fat to b.fat, a.carbs to b.carbs)
+    // Keep distinct named products when their reported nutrition genuinely differs.
+    return a.possibleVolume == b.possibleVolume && pairs.withIndex().all { (i, pair) ->
+        val (left, right) = pair
+        left != null && right != null && abs(left - right) <= if (i == 0) 2.0 else 0.2
+    }
+}
+
+/** Merge once by exact barcode, or conservatively by normalized name+brand and agreeing facts.
+ * Never synthesize nutrition by mixing fields from separate records. */
+public fun mergeFoodCatalogs(term: String, language: String, candidates: List<CatalogFoodDraft>): List<CatalogFoodDraft> {
+    val query = normalizeFoodText(term)
+    val russian = isRussianFoodQuery(term, language)
+    val barcode = term.trim().takeIf { it.matches(Regex("[0-9]{8,14}")) }?.let(::lookupBarcodeKey)
+    val filtered = if (barcode != null) candidates.filter { it.barcode?.let(::lookupBarcodeKey) == barcode } else candidates
+    val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it, query) }
+        .thenByDescending { russian && it.marketRussia }
+        .thenByDescending { it.completeness() }
+        .thenByDescending { it.barcode != null }
+        .thenByDescending { it.source == FoodCatalogSource.OPEN_FOOD_FACTS })
+    val result = mutableListOf<CatalogFoodDraft>()
+    for (candidate in sorted) {
+        val existing = result.indexOfFirst { item ->
+            val leftCode = candidate.barcode?.let(::lookupBarcodeKey)
+            val rightCode = item.barcode?.let(::lookupBarcodeKey)
+            if (leftCode != null && rightCode != null) leftCode == rightCode else {
+                val sameRecord = candidate.source == item.source && candidate.sourceId != null && candidate.sourceId == item.sourceId
+                val sameNameAndFacts = normalizeFoodText(candidate.name) == normalizeFoodText(item.name) &&
+                    normalizeFoodText(candidate.brand.orEmpty()) == normalizeFoodText(item.brand.orEmpty()) &&
+                    factsAgree(candidate, item)
+                sameRecord || sameNameAndFacts
+            }
+        }
+        if (existing < 0) result.add(candidate)
+        else {
+            // Prefer a complete identity/record; never copy values across records.
+            val old = result[existing]
+            if ((candidate.barcode != null && old.barcode == null && candidate.completeness() >= old.completeness()) ||
+                (candidate.completeness() > old.completeness() && (old.barcode == null || candidate.barcode != null))) {
+                result[existing] = candidate
+            }
+        }
+    }
+    return result.take(30)
+}
+
+/** Separate rolling limit for the two possible OFF requests in one deliberate search. */
+public class FoodLookupRequestWindow {
+    private val timestamps = ArrayDeque<Long>()
+    private var allowedAt: Long? = null
+
+    @Synchronized public fun enter(nowMs: Long): Boolean {
+        while (timestamps.firstOrNull()?.let { nowMs - it >= 60_000L } == true) timestamps.removeFirst()
+        if (allowedAt?.let { nowMs < it } == true || timestamps.size >= 9) return false
+        timestamps.addLast(nowMs)
+        return true
+    }
+
+    @Synchronized public fun coolDown(nowMs: Long, cooldownMs: Long) {
+        allowedAt = maxOf(allowedAt ?: nowMs, nowMs + cooldownMs)
     }
 }

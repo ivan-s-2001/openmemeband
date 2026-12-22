@@ -78,7 +78,7 @@ fun TileChevron(tint: Color, size: Dp = 24.dp, icon: Dp = 18.dp, solid: Boolean 
 }
 
 @Composable
-private fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean = false, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean = false, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxHeight().clip(shape).background(color).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
@@ -88,7 +88,7 @@ private fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean = 
 }
 
 @Composable
-private fun TileTitle(@DrawableRes icon: Int, label: String, tint: Color, labelColor: Color = tint) {
+internal fun TileTitle(@DrawableRes icon: Int, label: String, tint: Color, labelColor: Color = tint) {
     Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
     Text(label, style = Omb.text.tileLabel, color = labelColor)
 }

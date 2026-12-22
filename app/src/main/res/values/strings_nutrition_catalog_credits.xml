@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_catalog_credits_title">Food data and licenses</string>
+    <string name="nutrition_catalog_credits">Product information from Open Food Facts (Open Database License 1.0; Database Contents License) and stebi.me (CC BY 4.0). Reference values are typical averages per 100 g, not a particular manufacturer’s label. Check the package before saving.</string>
+    <string name="nutrition_catalog_off_url" translatable="false">https://world.openfoodfacts.org</string>
+    <string name="nutrition_catalog_stebi_url" translatable="false">https://stebi.me</string>
+</resources>

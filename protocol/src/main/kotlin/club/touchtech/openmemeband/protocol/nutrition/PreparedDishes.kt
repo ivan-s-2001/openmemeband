@@ -1,0 +1,127 @@
+package club.touchtech.openmemeband.protocol.nutrition
+
+import java.math.BigDecimal
+
+/** Approximate facts, detached from whatever actual package is used for a later batch. */
+public data class RecipeEstimate(
+    public val label: String,
+    public val facts: FoodFacts,
+    public val source: String? = null,
+    public val sourceId: String? = null,
+) {
+    init { nutritionName(label) }
+}
+
+/** A reusable plan, not an item to log in the diary. Product choices belong to the actual batch. */
+public data class RecipeSlot(public val name: String, public val plannedGrams: Double, public val estimate: RecipeEstimate? = null) {
+    init { nutritionName(name); validGrams(plannedGrams) }
+
+    public val estimatedNutrients: Nutrients? get() = estimate?.facts?.portion(plannedGrams)
+}
+
+public data class RecipeTemplate(
+    public val id: Long,
+    public val name: String,
+    public val slots: List<RecipeSlot>,
+) {
+    init {
+        require(id >= 0)
+        nutritionName(name)
+        require(slots.isNotEmpty())
+    }
+
+    public val plannedRawGrams: Double get() = slots.sumOf { it.plannedGrams }
+    public val estimatedSlots: Int get() = slots.count { it.estimate != null }
+    public val estimatedTotal: Nutrients? get() = if (estimatedSlots == slots.size)
+        slots.fold(Nutrients.ZERO) { acc, slot -> acc + requireNotNull(slot.estimatedNutrients) } else null
+}
+
+/** A snapshot of the actual package used for a planned ingredient. */
+public data class BatchIngredient(
+    public val plannedName: String,
+    public val productId: Long,
+    public val productName: String,
+    public val facts: FoodFacts,
+    public val grams: Double,
+    public val barcode: String? = null,
+    public val brand: String? = null,
+    public val catalogSource: String? = null,
+    public val catalogSourceId: String? = null,
+) {
+    init {
+        nutritionName(plannedName)
+        nutritionName(productName)
+        require(productId > 0)
+        BatchMass.units(grams)
+        require(barcode == null || (barcode.length in 1..32 && barcode.all { it in '0'..'9' }))
+    }
+
+    public val nutrients: Nutrients get() = facts.portion(grams)
+}
+
+public data class PreparedDishDraft(
+    public val recipeId: Long,
+    public val name: String,
+    public val ingredients: List<BatchIngredient>,
+    public val cookedGrams: Double,
+) {
+    init {
+        require(recipeId > 0)
+        nutritionName(name)
+        require(ingredients.isNotEmpty())
+        BatchMass.units(cookedGrams)
+        // Reject inconsistent inputs (e.g. a finished mass too small to hold its nutrients).
+        facts
+    }
+
+    public val rawGrams: Double get() = ingredients.sumOf { it.grams }
+    public val total: Nutrients get() = ingredients.fold(Nutrients.ZERO) { acc, item -> acc + item.nutrients }
+    public val facts: FoodFacts get() = FoodFacts(total * (100.0 / cookedGrams))
+}
+
+public data class PreparedDish(
+    public val id: Long,
+    public val recipeId: Long,
+    public val name: String,
+    public val createdAt: Long,
+    public val cookedUnits: Long,
+    public val remainingUnits: Long,
+    public val rawGrams: Double,
+    public val facts: FoodFacts,
+) {
+    init {
+        require(id > 0 && recipeId > 0)
+        nutritionName(name)
+        BatchMass.adjust(cookedUnits, remainingUnits, 0, 0)
+        require(rawGrams.isFinite() && rawGrams > 0)
+    }
+
+    public val cookedGrams: Double get() = BatchMass.grams(cookedUnits)
+    public val remainingGrams: Double get() = BatchMass.grams(remainingUnits)
+}
+
+/** Fixed-point inventory (one unit = one milligram). No rounding drift or negative remaining mass. */
+public object BatchMass {
+    public const val MAX_UNITS: Long = 100_000_000L
+
+    public fun units(grams: Double): Long {
+        validGrams(grams)
+        return BigDecimal.valueOf(grams).movePointRight(3).longValueExact().also {
+            require(it in 1..MAX_UNITS)
+        }
+    }
+
+    public fun grams(units: Long): Double {
+        require(units in 0..MAX_UNITS)
+        return units / 1000.0
+    }
+
+    /** Replace an existing deduction with a new one. Zero releases/restores without a new deduction. */
+    public fun adjust(initial: Long, remaining: Long, oldConsumed: Long, newConsumed: Long): Long {
+        require(initial in 1..MAX_UNITS)
+        require(remaining in 0..initial)
+        require(oldConsumed in 0..initial - remaining)
+        require(newConsumed >= 0 && newConsumed <= remaining + oldConsumed)
+        return remaining + oldConsumed - newConsumed
+    }
+}

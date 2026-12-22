@@ -7,7 +7,7 @@ OpenMemeBand is an open-source Android app for the Xiaomi Smart Band 10. This po
 ## In short
 
 - Your health data, notifications, contacts and settings stay on your phone and your band.
-- Online features include weather from Open-Meteo, the update check on GitHub, and an optional product lookup that you explicitly start.
+- Online features include weather from Open-Meteo, the update check on GitHub, and product lookup plus temporary generic food reference values when editing a recipe.
 - A later version will be able to send anonymous crash reports, error logs and usage statistics to help fix bugs. It will ask you first, and nothing is sent unless you say yes.
 - We don't sell or share data, and we don't show ads.
 
@@ -15,9 +15,9 @@ OpenMemeBand is an open-source Android app for the Xiaomi Smart Band 10. This po
 
 The app keeps these in its private storage on your phone. They aren't uploaded anywhere.
 
-- **Band and health data**: activity, heart rate, blood oxygen, stress, sleep, workouts and their GPS routes, and the readiness and training figures the app works out from them. The fork also keeps your unified profile, food diary, manual training records, body measurements and blood pressure locally.
+- **Band and health data**: activity, heart rate, blood oxygen, stress, sleep, workouts and their GPS routes, and the readiness and training figures the app works out from them. The fork also keeps your unified profile, food diary, confirmed food products (including brand, barcode and internal catalogue provenance), recipe templates, prepared-food batches and household stock adjustments, manual training records, body measurements and blood pressure locally.
 - **Your band's auth key**, sealed by the phone's Keystore. It is never logged, backed up or shared.
-- **Settings and lists**: alarms, tasks, world clocks, QR codes, cycle tracking, alert rules, watch faces and their previews.
+- **Settings and lists**: alarms, tasks, world clocks, QR codes, cycle tracking, alert rules, watch faces and their previews, and the Bluetooth address of the scale you explicitly select (only in private device settings, not a health record).
 - **The app's log**: what the app did and any crash, kept so you can share it when reporting a problem. It never contains message contents, your auth key or your location.
 
 Android's own cloud backup is turned off for the app. The app's backup feature writes one file to a place you choose, and it never includes the auth key or the log.
@@ -36,7 +36,7 @@ Android's own cloud backup is turned off for the app. The app's backup feature w
 
 - **Weather**, from [Open-Meteo](https://open-meteo.com/en/terms#privacy): the app sends the coordinates of your weather place, rounded to about 1 km, and the text you type when searching for a city. Air quality comes from the same service.
 - **Update check**, from GitHub: once a day while the app is open, it downloads the latest release's details and, when you update, the APK. GitHub sees your IP address, as with any download ([GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)). You can turn the check off in Settings → Updates.
-- **Optional food lookup**, from [Open Food Facts](https://world.openfoodfacts.org/privacy): the barcode or product search text you submit is sent, along with the display language and an app-version User-Agent header; your measurements, food diary, weight goals, profile and device identifiers are not sent. The service sees your IP address as with any web request. You can use manual entry and your local food library instead.
+- **Optional food lookup**: [Open Food Facts](https://world.openfoodfacts.org/privacy) receives the barcode or product-search text you submit, display language, and app-version User-Agent. For generic ingredients, including automatic approximate estimates while editing a recipe, [stebi.me](https://stebi.me) provides a language-specific public nutrition reference; ingredient and search terms are matched locally and are not sent there. Both services see your IP address as with any web request. The reference cache is temporary and in memory; only products you explicitly confirm are stored in the local library. Your measurements, diary, weight goals, profile and device identifiers are never sent. You can use manual entry and the local library instead.
 - **Links you open**: the app opens links in your browser or in other apps, and those services' own policies apply.
 
 ## Diagnostics (planned)

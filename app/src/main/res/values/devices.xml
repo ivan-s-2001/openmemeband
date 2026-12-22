@@ -33,4 +33,10 @@
     <string name="devices_data_section">Data and backups</string>
     <string name="devices_button_battery">Devices · band battery %1$d%%</string>
     <string name="tile_cycle_journal">Cycle diary</string>
+    <string name="tile_food_activity">Nutrition &amp; activity</string>
+    <string name="tile_food_kcal">Food · kcal</string>
+    <string name="tile_active_kcal">Active · kcal</string>
+    <string name="tile_food_no_entries">No meals recorded</string>
+    <string name="tile_kg">kg</string>
+    <string name="tile_pressure_trend">Blood pressure readings</string>
 </resources>

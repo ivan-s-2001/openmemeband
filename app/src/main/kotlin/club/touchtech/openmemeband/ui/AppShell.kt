@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -216,11 +217,12 @@ private val tabs = listOf(
     Triple(Tab.TODAY, R.string.tab_today, R.drawable.ic_nav_today),
     Triple(Tab.TRENDS, R.string.tab_trends, R.drawable.ic_nav_trends),
     Triple(Tab.WORKOUTS, R.string.tab_workouts, R.drawable.ic_nav_workouts),
+    Triple(Tab.NUTRITION, R.string.nutrition_title, R.drawable.ic_restaurant),
     Triple(Tab.DEVICES, R.string.tab_devices, R.drawable.ic_nav_devices),
 )
 
 /**
- * Four tabs (Today, Trends, Workouts, Devices); everything else is pushed over them without the
+ * Five tabs (Today, Trends, Workouts, Nutrition, Devices); everything else is pushed over them without the
  * bottom bar. Until a band and key are saved, Setup is shown instead of the tabs.
  */
 @Composable
@@ -296,6 +298,7 @@ fun AppShell(startOnSetup: Boolean) {
                                 Tab.TODAY -> TodayTab()
                                 Tab.TRENDS -> TrendsTab()
                                 Tab.WORKOUTS -> WorkoutsTab()
+                                Tab.NUTRITION -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = navigator.nutritionDateRequest, asTab = true)
                                 Tab.DEVICES -> club.touchtech.openmemeband.ui.devices.DevicesTab()
                             }
                         }
@@ -416,7 +419,7 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
             val on = tab == selected
             Column(
                 Modifier
-                    .width(72.dp)
+                    .weight(1f)
                     .clip(CircleShape)
                     .clickable(role = Role.Tab) { onSelect(tab) }
                     .semantics { this.selected = on },
@@ -433,6 +436,8 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     stringResource(label),
                     style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold),
                     color = if (on) Omb.colors.text else Omb.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

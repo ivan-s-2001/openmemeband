@@ -9,8 +9,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 import java.time.LocalDate
 
-/** The four bottom-bar destinations. */
-enum class Tab { TODAY, TRENDS, WORKOUTS, DEVICES }
+/** The five bottom-bar destinations. */
+enum class Tab { TODAY, TRENDS, WORKOUTS, NUTRITION, DEVICES }
 
 /** What a metric detail screen shows. */
 enum class Metric { STEPS, HEART_RATE, STRESS, SPO2, CALORIES }
@@ -89,6 +89,18 @@ class Navigator : ViewModel() {
     fun select(tab: Tab) {
         stack.clear()
         this.tab = tab
+    }
+
+    var nutritionDateRequest by mutableStateOf<LocalDate?>(null)
+        private set
+
+    fun openNutrition(date: LocalDate) {
+        nutritionDateRequest = date
+        select(Tab.NUTRITION)
+    }
+
+    fun consumeNutritionDate() {
+        nutritionDateRequest = null
     }
 
     fun push(route: Route) {

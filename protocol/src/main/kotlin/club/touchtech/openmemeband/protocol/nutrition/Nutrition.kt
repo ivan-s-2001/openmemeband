@@ -60,17 +60,24 @@ public data class FoodProduct(
     public val facts: FoodFacts,
     public val barcode: String? = null,
     public val recipe: FoodRecipe? = null,
+    public val brand: String? = null,
+    public val catalogSource: String? = null,
+    public val catalogSourceId: String? = null,
 ) {
     init {
         require(id >= 0)
         nutritionName(name)
         require(barcode == null || (barcode.length in 1..32 && barcode.all { it in '0'..'9' }))
         require(recipe == null || recipe.facts == facts)
+        require(brand == null || (brand.isNotBlank() && brand.length <= 120))
+        require(catalogSource == null || (catalogSource.isNotBlank() && catalogSource.length <= 80))
+        require(catalogSourceId == null || (catalogSourceId.isNotBlank() && catalogSourceId.length <= 160))
     }
 
     public fun ingredient(grams: Double): RecipeIngredient = RecipeIngredient(name, facts, grams)
     public fun entry(day: LocalDate, meal: Meal, grams: Double): FoodEntry =
-        FoodEntry(id = 0, day = day, meal = meal, productId = id.takeIf { it > 0 }, name = name, facts = facts, grams = grams)
+        FoodEntry(id = 0, day = day, meal = meal, productId = id.takeIf { it > 0 }, name = name, facts = facts, grams = grams,
+            brand = brand, catalogSource = catalogSource, catalogSourceId = catalogSourceId)
 }
 
 /** Snapshots make historical meals immutable when the library product or recipe changes. */
@@ -82,8 +89,17 @@ public data class FoodEntry(
     public val name: String,
     public val facts: FoodFacts,
     public val grams: Double,
+    public val batchId: Long? = null,
+    public val brand: String? = null,
+    public val catalogSource: String? = null,
+    public val catalogSourceId: String? = null,
 ) {
-    init { require(id >= 0); nutritionName(name); validGrams(grams) }
+    init {
+        require(id >= 0)
+        nutritionName(name)
+        validGrams(grams)
+        require(batchId == null || batchId > 0)
+    }
 
     public val nutrients: Nutrients get() = facts.portion(grams)
 }

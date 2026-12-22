@@ -122,14 +122,16 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                     val stored = dayExtras?.inputs ?: strip?.firstOrNull { it.date == date }?.inputs ?: GoalInputs.EMPTY
                     val inputs = if (isToday) stored.withLive(dayLive) else stored
                     val progress = inputs.progress(settings.dailyGoals)
+                    val lifestyle = rememberLifestyleData(date)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoalCard(progress, goalHeadline(progress, isToday, inputs.hasData || dayLive != null), onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) })
+                        NutritionActivityTile(date, lifestyle, inputs.activeKcal)
                         when {
                             d == null -> Unit
                             else -> HealthTiles(d, dayExtras, dayLive, isToday, connected, vm)
                         }
                         dayExtras?.readiness?.takeIf { it.hasHrv }?.let { ReadinessCard(it) }
-                        LifestyleTiles(date)
+                        HouseholdTiles(lifestyle)
                         if (isToday && club.touchtech.openmemeband.features.FeatureHub.cycleAllowed(settings)) CycleTodayTile()
                     }
                 }

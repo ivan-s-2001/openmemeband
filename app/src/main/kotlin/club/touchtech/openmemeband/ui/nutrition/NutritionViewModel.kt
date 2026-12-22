@@ -6,16 +6,23 @@ import androidx.lifecycle.viewModelScope
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.adjustNutritionWater
+import club.touchtech.openmemeband.health.consumePreparedDish
+import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.logNutritionFood
+import club.touchtech.openmemeband.health.logPreparedDish
+import club.touchtech.openmemeband.health.nutritionBatchIngredients
+import club.touchtech.openmemeband.health.nutritionBatches
 import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayTargets
 import club.touchtech.openmemeband.health.nutritionFoods
+import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.nutritionSettings
 import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.health.removeNutritionEntry
 import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionSettings
+import club.touchtech.openmemeband.health.saveRecipeTemplate
 import club.touchtech.openmemeband.health.updateNutritionEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
@@ -27,6 +34,9 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionReferenceSex
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.NutritionWeightGoal
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
+import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import java.time.LocalDate
 import java.time.Period
 import kotlinx.coroutines.CancellationException
@@ -35,7 +45,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -62,6 +71,13 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val products: StateFlow<List<FoodProduct>?> = store.changes.map { store.nutritionFoods() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val templates: StateFlow<List<RecipeTemplate>?> = store.changes.map { store.nutritionRecipeTemplates() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val batches: StateFlow<List<PreparedDish>?> = store.changes.map { store.nutritionBatches() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun batchIngredients(id: Long) = store.changes.map { store.nutritionBatchIngredients(id) }.flowOn(Dispatchers.IO)
+
     val settings: StateFlow<NutritionSettings> = store.changes.map { store.nutritionSettings() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionSettings())
     val profile: StateFlow<NutritionProfileContext> = combine(application.features.state, store.changes) { feature, _ ->
@@ -106,14 +122,31 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         _date.value = _date.value.plusDays(days).coerceAtMost(LocalDate.now())
     }
 
+    fun today() { selectDate(LocalDate.now()) }
     fun selectDate(day: LocalDate) { _date.value = day.coerceAtMost(LocalDate.now()) }
-
-    fun today() { _date.value = LocalDate.now() }
     fun clearError() { _failed.value = false }
 
     fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food) }, done)
     fun log(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
-        mutate({ store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value) }) { done() }
+        mutate({
+            require(food.recipe == null) { "Prepare a recipe before logging it" }
+            store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value)
+        }) { done() }
+
+    fun saveRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
+        mutate({ store.saveRecipeTemplate(template) }, done)
+
+    fun prepare(draft: PreparedDishDraft, done: (PreparedDish) -> Unit) =
+        mutate({ store.createPreparedDish(draft) }, done)
+
+    fun logBatch(id: Long, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
+        mutate({ store.logPreparedDish(id, day, meal, grams, effectiveTargets.value) }) { done() }
+
+    fun consumeBatch(id: Long, grams: Double, done: () -> Unit) =
+        mutate({ store.consumePreparedDish(id, grams) }) { done() }
+
+    fun finishBatch(id: Long, done: () -> Unit) =
+        mutate({ store.consumePreparedDish(id, null, finish = true) }) { done() }
 
     fun edit(entry: FoodEntry, grams: Double, meal: Meal, done: () -> Unit) =
         mutate({ store.updateNutritionEntry(entry, grams, meal) }) { done() }

@@ -33,4 +33,10 @@
     <string name="devices_data_section">Данные и резервные копии</string>
     <string name="devices_button_battery">Устройства · заряд браслета %1$d%%</string>
     <string name="tile_cycle_journal">Дневник цикла</string>
+    <string name="tile_food_activity">Питание и активность</string>
+    <string name="tile_food_kcal">Получено · ккал</string>
+    <string name="tile_active_kcal">Активные · ккал</string>
+    <string name="tile_food_no_entries">Нет записей о еде</string>
+    <string name="tile_kg">кг</string>
+    <string name="tile_pressure_trend">Измерения артериального давления</string>
 </resources>

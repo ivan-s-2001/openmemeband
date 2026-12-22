@@ -1,0 +1,18 @@
+# Nutrition catalogue sources
+
+The lookup is federated at query time; only owner-confirmed food entries should be stored in the user's private nutrition library. Keep source IDs and brand separately, do not persist a combined third-party catalogue or redistribute one. Reference values are estimates and not manufacturer-specific. No login, third-party account or shared key is necessary.
+
+## Implemented and verified
+
+- [Open Food Facts](https://world.openfoodfacts.org) – database ODbL 1.0, individual contents Database Contents License. [API and limits](https://openfoodfacts.github.io/openfoodfacts-server/api/), [licensing](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/). Query first by country Russia (country is not inferred from a Cyrillic name), then global when few complete results. The v1 text endpoint remains the documented full-text compatibility route; barcode lookup uses v2. Maximum nine requests in a moving minute; no search-as-you-type or background requests, respect Retry-After. Every request is bounded, identified as this app, and supplies only product term/barcode and display language.
+- [stebi.me](https://stebi.me) – published [Russian open JSON](https://stebi.me/ru/atviri-duomenys/kalorijos.json) and English equivalent, [CC BY 4.0 and documentation](https://stebi.me/ru/atviri-duomenys). 196 generic-food rows on the verification date, explicitly per 100 g. This is supplementary reference coverage, not a packaged Russian brand catalogue. The language-only JSON distribution is fetched on demand and held temporarily in RAM (six-hour maximum freshness), never saved wholesale. Name filtering is local. No search terms are sent to stebi.me.
+
+Observed live responses on 2026-12-22: the Russia-filtered OFF text search returned 152 results for «кефир», 28 for «гречка», and two for «дубки» (including packaged meat). Counts change. Stebi JSON contained Russian names, kcal/P/F/C for «Куриная грудка (сырая)», «Варёная гречка», «Кефир 2,5 %», etc. Verify package label and units before saving. Unknown/mL-only values are not represented as per-gram zeroes. Same normalized barcode is a single product; name-only dedup requires name, brand, and compatible complete facts rather than fusing conflicting numeric fields.
+
+## Not integrated (actual constraints)
+
+- [YAZIO](https://help.yazio.com/hc/en-us/articles/203444951-Terms-of-Use-Privacy-Policy): third-party descriptions (e.g. [community specification](https://github.com/yazio-community/yazio-api-specification)) reverse-engineer a private authenticated OAuth API; there is no official public developer access. No embedded unofficial credentials or access circumvention.
+- [perek.us](https://perek.us/developers): a compelling Russia-specific catalogue (around 103k foods, tens of thousands of barcodes), but key from an account is mandatory and official developer instructions require server-only calls, not mobile clients; no keyless direct integration. Free limits and terms can be evaluated if an owner later chooses an authorized server-side integration.
+- [FoodBase](https://food-bd.com/dokumentaciya-api): paid key/server-only. [FatSecret](https://platform.fatsecret.com/api-editions): Russia localization and barcode availability depend on account tier; free US-only Premier entitlement isn't a free Russian catalogue.
+- [Racion](https://racion.app/developers): documented public ingredient endpoint was tested, but current response contained only 648 localized names, IDs, units, pantry/category, **no nutrients**, despite API summary. Do not invent macros.
+- Shelfpedia's Russian dump page couldn't be fetched (HTTP 403); no alternative endpoint used. No scraping. No unidentified datasets imported.

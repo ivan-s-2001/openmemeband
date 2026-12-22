@@ -100,21 +100,33 @@ fun HourAxis(color: Color, modifier: Modifier = Modifier) {
  */
 @Composable
 fun Sparkline(points: List<Pair<Int, Int>>, color: Color, description: String, modifier: Modifier = Modifier, height: Dp = 34.dp, minRange: Int = 10) {
-    val buckets = points.groupBy { it.first / 1800 }.toSortedMap().map { (k, v) -> k to v.map { it.second }.average().toFloat() }
+    val buckets = points.groupBy { it.first / 1800 }.toSortedMap().map { (k, v) -> k.toLong() to v.map { it.second }.average().toFloat() }
+    MetricSparkline(listOf(MetricSparkSeries(buckets, color)), description, modifier, height, minRange.toFloat())
+}
+
+/** Same rounded line, height and padding for continuous health readings and irregular measurements. */
+internal data class MetricSparkSeries(val points: List<Pair<Long, Float>>, val color: Color)
+
+@Composable
+internal fun MetricSparkline(series: List<MetricSparkSeries>, description: String, modifier: Modifier = Modifier, height: Dp = 34.dp, minRange: Float = 10f) {
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
-        if (buckets.size < 2) return@Canvas
-        val x0 = buckets.first().first
-        val x1 = buckets.last().first.coerceAtLeast(x0 + 1)
-        val lo = buckets.minOf { it.second }
-        val hi = buckets.maxOf { it.second }.coerceAtLeast(lo + minRange)
+        val points = series.flatMap { it.points }
+        if (points.size < 2) return@Canvas
+        val x0 = points.minOf { it.first }
+        val x1 = points.maxOf { it.first }.coerceAtLeast(x0 + 1)
+        val lo = points.minOf { it.second }
+        val hi = points.maxOf { it.second }.coerceAtLeast(lo + minRange)
         val pad = 2.dp.toPx()
-        val path = Path()
-        buckets.forEachIndexed { i, (k, v) ->
-            val x = size.width * (k - x0) / (x1 - x0).toFloat()
-            val y = pad + (size.height - 2 * pad) * (1 - (v - lo) / (hi - lo))
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        for (line in series) {
+            if (line.points.size < 2) continue
+            val path = Path()
+            line.points.forEachIndexed { i, (k, v) ->
+                val x = size.width * ((k - x0).toDouble() / (x1 - x0)).toFloat()
+                val y = pad + (size.height - 2 * pad) * (1 - (v - lo) / (hi - lo))
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, line.color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

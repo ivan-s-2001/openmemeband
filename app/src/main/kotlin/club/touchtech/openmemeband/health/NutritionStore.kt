@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.health
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
@@ -14,6 +15,7 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeIngredient
+import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import java.time.LocalDate
@@ -40,6 +42,31 @@ internal fun createNutritionTables(db: SQLiteDatabase) {
     db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_day_targets (
         day TEXT PRIMARY KEY, kcal REAL, protein REAL, fat REAL, carbs REAL, water_ml INTEGER)""")
     db.execSQL("CREATE TABLE IF NOT EXISTS nutrition_water (day TEXT PRIMARY KEY, ml INTEGER NOT NULL)")
+}
+
+/**
+ * Additive v8 upgrade. All three are local snapshots. A missing source remains unknown for
+ * legacy records, instead of guessing that a previously saved product came from one catalog.
+ */
+internal fun addNutritionCatalogColumns(db: SQLiteDatabase) {
+    for (table in listOf("nutrition_foods", "nutrition_entries", "nutrition_batch_ingredients")) {
+        val existing = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+        }
+        for (column in listOf("brand", "catalog_source", "catalog_source_id")) {
+            if (column !in existing) db.execSQL("ALTER TABLE $table ADD COLUMN $column TEXT")
+        }
+    }
+}
+
+internal fun Cursor.catalogText(column: String): String? = getColumnIndexOrThrow(column).let {
+    if (isNull(it)) null else getString(it)
+}
+
+internal fun ContentValues.putCatalog(brand: String?, source: String?, sourceId: String?) {
+    put("brand", brand)
+    put("catalog_source", source)
+    put("catalog_source_id", sourceId)
 }
 
 private fun Cursor.number(column: String): Double = getDouble(getColumnIndexOrThrow(column))
@@ -69,7 +96,8 @@ internal fun HealthStore.nutritionFoods(): List<FoodProduct> {
                     val recipe = c.nullableNumber("cooked_grams")?.let { weight ->
                         FoodRecipe(requireNotNull(ingredients[id]), weight)
                     }
-                    add(FoodProduct(id, c.text("name"), recipe?.facts ?: c.facts(), c.getString(c.getColumnIndexOrThrow("barcode")), recipe))
+                    add(FoodProduct(id, c.text("name"), recipe?.facts ?: c.facts(), c.getString(c.getColumnIndexOrThrow("barcode")), recipe,
+                        c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
                 }
             }
         }
@@ -84,9 +112,18 @@ internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
     val id: Long
     db.beginTransaction()
     try {
+        food.barcode?.let { supplied ->
+            // Keep the actual label string, while preventing zero-prefixed GTIN duplicates.
+            db.rawQuery("SELECT id, barcode FROM nutrition_foods WHERE barcode IS NOT NULL AND id != ?", arrayOf(food.id.toString())).use { c ->
+                while (c.moveToNext()) {
+                    require(lookupBarcodeKey(c.getString(1)) != lookupBarcodeKey(supplied)) { "Barcode already exists" }
+                }
+            }
+        }
         val values = ContentValues().apply {
             put("name", nutritionName(food.name)); put("barcode", food.barcode); putFacts(food.facts)
             put("cooked_grams", food.recipe?.cookedGrams)
+            putCatalog(food.brand, food.catalogSource, food.catalogSourceId)
         }
         id = if (food.id == 0L) db.insertOrThrow("nutrition_foods", null, values) else food.id.also {
             check(db.update("nutrition_foods", values, "id = ?", arrayOf(it.toString())) == 1)
@@ -105,27 +142,51 @@ internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
 }
 
 internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
-    val entries = readableDatabase.rawQuery("SELECT * FROM nutrition_entries WHERE day = ? ORDER BY id", arrayOf(date.toString())).use { c ->
+    val entries = readableDatabase.rawQuery("SELECT e.*, b.batch_id FROM nutrition_entries e LEFT JOIN nutrition_batch_entries b ON b.entry_id = e.id WHERE e.day = ? ORDER BY e.id", arrayOf(date.toString())).use { c ->
         buildList {
             while (c.moveToNext()) {
                 val foodIndex = c.getColumnIndexOrThrow("food_id")
                 add(FoodEntry(c.getLong(c.getColumnIndexOrThrow("id")), date, Meal.valueOf(c.text("meal")),
-                    if (c.isNull(foodIndex)) null else c.getLong(foodIndex), c.text("name"), c.facts(), c.number("grams")))
+                    if (c.isNull(foodIndex)) null else c.getLong(foodIndex), c.text("name"), c.facts(), c.number("grams"),
+                    c.getColumnIndexOrThrow("batch_id").let { if (c.isNull(it)) null else c.getLong(it) },
+                    c.catalogText("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
             }
         }
     }
     return NutritionDay(date, entries)
 }
 
+private fun SQLiteDatabase.insertNutritionEntry(entry: FoodEntry): Long =
+    insertOrThrow("nutrition_entries", null, ContentValues().apply {
+        put("day", entry.day.toString()); put("meal", entry.meal.name); put("food_id", entry.productId)
+        put("name", entry.name); put("grams", entry.grams); putFacts(entry.facts)
+        putCatalog(entry.brand, entry.catalogSource, entry.catalogSourceId)
+    })
+
 internal fun HealthStore.logNutritionFood(entry: FoodEntry, targets: NutritionTargets) {
-    require(entry.id == 0L)
+    require(entry.id == 0L && entry.batchId == null)
     val db = writableDatabase
     db.beginTransaction()
     try {
         db.snapshotNutritionTargets(entry.day, targets)
-        db.insertOrThrow("nutrition_entries", null, ContentValues().apply {
-            put("day", entry.day.toString()); put("meal", entry.meal.name); put("food_id", entry.productId)
-            put("name", entry.name); put("grams", entry.grams); putFacts(entry.facts)
+        db.insertNutritionEntry(entry)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** One atomic stock deduction + immutable diary snapshot; a failed write cannot lose inventory. */
+internal fun HealthStore.logPreparedDish(batchId: Long, day: LocalDate, meal: Meal, grams: Double, targets: NutritionTargets) {
+    val units = BatchMass.units(grams)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val batch = db.preparedDish(batchId)
+        db.changeBatchStock(batchId, 0, units)
+        db.snapshotNutritionTargets(day, targets)
+        val entryId = db.insertNutritionEntry(FoodEntry(0, day, meal, null, batch.name, batch.facts, grams, batch.id))
+        db.insertOrThrow("nutrition_batch_entries", null, ContentValues().apply {
+            put("entry_id", entryId); put("batch_id", batchId); put("units", units)
         })
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
@@ -134,14 +195,38 @@ internal fun HealthStore.logNutritionFood(entry: FoodEntry, targets: NutritionTa
 
 internal fun HealthStore.updateNutritionEntry(entry: FoodEntry, grams: Double, meal: Meal) {
     validGrams(grams)
-    check(writableDatabase.update("nutrition_entries", ContentValues().apply {
-        put("grams", grams); put("meal", meal.name)
-    }, "id = ?", arrayOf(entry.id.toString())) == 1)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        // Fetch the persisted link, not the possibly stale UI snapshot.
+        val link = db.batchDiaryLink(entry.id)
+        if (link != null) {
+            val units = BatchMass.units(grams)
+            db.changeBatchStock(link.batchId, link.units, units)
+            check(db.update("nutrition_batch_entries", ContentValues().apply { put("units", units) },
+                "entry_id = ?", arrayOf(entry.id.toString())) == 1)
+        }
+        check(db.update("nutrition_entries", ContentValues().apply {
+            put("grams", grams); put("meal", meal.name)
+        }, "id = ?", arrayOf(entry.id.toString())) == 1)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
     notifyChanged()
 }
 
 internal fun HealthStore.removeNutritionEntry(id: Long) {
-    writableDatabase.delete("nutrition_entries", "id = ?", arrayOf(id.toString()))
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val link = db.batchDiaryLink(id)
+        if (link != null) {
+            db.changeBatchStock(link.batchId, link.units, 0)
+            check(db.delete("nutrition_batch_entries", "entry_id = ?", arrayOf(id.toString())) == 1)
+        }
+        val deleted = db.delete("nutrition_entries", "id = ?", arrayOf(id.toString()))
+        check(link == null || deleted == 1)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
     notifyChanged()
 }
 

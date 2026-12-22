@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -41,7 +42,10 @@ import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.features.ThemeMode
 import club.touchtech.openmemeband.health.HealthConnectExport
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PermissionSheet
+import club.touchtech.openmemeband.ui.components.PillButton
+import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
@@ -68,6 +72,7 @@ fun SettingsScreen(
     val s by features.settings.collectAsStateWithLifecycle()
     val setupState by setup.state.collectAsStateWithLifecycle()
     var editGoals by remember { mutableStateOf(false) }
+    var showDataLicenses by remember { mutableStateOf(false) }
 
     PushedScreen(stringResource(R.string.settings_title), onBack = { navigator.back() }) {
         settingsSection(R.string.settings_section_health) {
@@ -128,6 +133,15 @@ fun SettingsScreen(
                 }
             }
             row {
+                SettingsNavRow(
+                    stringResource(R.string.nutrition_catalog_credits_title),
+                    null,
+                    icon = R.drawable.ic_public,
+                    iconContainer = Omb.colors.mintContainer,
+                    iconContent = Omb.colors.onMintContainer,
+                ) { showDataLicenses = true }
+            }
+            row {
                 val n = setupState.inbox.size
                 SettingsNavRow(
                     stringResource(R.string.settings_developer_hub_title),
@@ -149,6 +163,17 @@ fun SettingsScreen(
         }
     }
 
+    if (showDataLicenses) {
+        val uri = LocalUriHandler.current
+        OmbSheet({ showDataLicenses = false }) {
+            Text(stringResource(R.string.nutrition_catalog_credits_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            Text(stringResource(R.string.nutrition_catalog_credits), style = Omb.text.body, color = Omb.colors.textSecondary)
+            val offUrl = stringResource(R.string.nutrition_catalog_off_url)
+            val stebiUrl = stringResource(R.string.nutrition_catalog_stebi_url)
+            PillButton(offUrl, { uri.openUri(offUrl) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+            PillButton(stebiUrl, { uri.openUri(stebiUrl) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+        }
+    }
     if (editGoals) DailyGoalsSheet(viewModel<TodayViewModel>()) { editGoals = false }
 }
 

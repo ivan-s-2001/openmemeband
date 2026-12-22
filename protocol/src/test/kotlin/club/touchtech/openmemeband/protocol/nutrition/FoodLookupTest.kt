@@ -88,3 +88,74 @@ class FoodLookupTest {
         assertTrue(gate.enter(50_000))
     }
 }
+
+class FoodCatalogMergeTest {
+    private val nutrients = mapOf("energy-kcal_100g" to 250, "proteins_100g" to 22, "fat_100g" to 15, "carbohydrates_100g" to 0)
+    private fun draft(name: String, barcode: String?, brand: String?, market: Boolean = false): CatalogFoodDraft =
+        foodLookupDraft(mapOf("product_name" to name, "code" to barcode, "brands" to brand), nutrients,
+            emptyList(), "ru", if (market) listOf("en:russia") else emptyList())!!
+
+    @Test fun `country filter is only used for name and Russian name brand are separate`() {
+        val query = foodLookupQuery("дубки & колбаса", "en", russianMarket = true)!!
+        assertTrue(query.url.contains("tagtype_0=countries"))
+        assertTrue(query.url.contains("tag_0=Russia"))
+        assertTrue(query.url.contains("lc=ru"))
+        assertFalse(foodLookupQuery("4610093675007", "ru", russianMarket = true)!!.url.contains("tag_0"))
+        val product = draft("Колбаса", "4610093675007", "Дубки", true)
+        assertEquals("Колбаса", product.name)
+        assertEquals("Дубки", product.brand)
+        assertTrue(product.marketRussia)
+        assertEquals("4610093675007", product.sourceId)
+        assertEquals(FoodCatalogSource.OPEN_FOOD_FACTS, product.source)
+    }
+
+    @Test fun `barcode variants are one result and incomplete record never overwrites complete nutrition`() {
+        val complete = draft("Колбаса", "4610093675007", "Дубки", true)
+        val incomplete = complete.copy(barcode = "04610093675007", fat = null, protein = null)
+        val another = complete.copy(barcode = "4607016243276")
+        val merged = mergeFoodCatalogs("4610093675007", "ru", listOf(incomplete, complete, another))
+        assertEquals(listOf(complete), merged)
+    }
+
+    @Test fun `different products and brands survive name dedup`() {
+        val plain = draft("Кефир 2,5%", null, "Дубки")
+        val otherBrand = plain.copy(brand = "Простоквашино")
+        val variant = plain.copy(name = "Кефир 1%")
+        val differentFacts = plain.copy(fat = 5.0)
+        val equivalent = plain.copy(name = "КЕФИР 2.5%")
+        assertEquals(4, mergeFoodCatalogs("кефир", "ru", listOf(plain, otherBrand, variant, differentFacts, equivalent)).size)
+    }
+
+    @Test fun `Russia market ranking and real barcode preferred over generic duplicate`() {
+        val ru = draft("Кефир 2,5%", "4610093675007", "Дубки", true)
+        val world = draft("Кефир 2,5%", "4607016243276", "Другое")
+        val generic = stebiFoodDraft(mapOf("slug" to "kefyras", "name" to "Кефир 2,5 %", "kcal" to 51, "protein_g" to 3, "fat_g" to 2.5, "carbs_g" to 4))!!
+        assertEquals(ru, mergeFoodCatalogs("кефир", "ru", listOf(world, generic, ru)).first())
+        assertNull(generic.barcode)
+        assertNull(generic.brand)
+        assertEquals(FoodCatalogSource.STEBI, generic.source)
+        assertEquals("kefyras", generic.sourceId)
+        assertEquals(51.0, generic.kcal)
+        assertFalse(generic.marketRussia)
+        assertEquals(emptyList(), searchReferenceFoods(listOf(generic), "4607016243276"))
+        assertEquals(listOf(generic), searchReferenceFoods(listOf(generic), "кефир"))
+    }
+
+    @Test fun `reference source cannot conjure missing nutrition`() {
+        val item = stebiFoodDraft(mapOf("slug" to "buckwheat", "name" to "Гречка", "kcal" to 90, "fat_g" to "0"))!!
+        assertEquals(0.0, item.fat)
+        assertNull(item.protein)
+        assertNull(item.carbs)
+        assertNull(stebiFoodDraft(mapOf("name" to "Unknown")))
+    }
+
+    @Test fun `per provider limit covers regional plus global requests`() {
+        val window = FoodLookupRequestWindow()
+        repeat(9) { assertTrue(window.enter(it * 100L)) }
+        assertFalse(window.enter(59_999))
+        assertTrue(window.enter(60_000))
+        window.coolDown(60_000, 30_000)
+        assertFalse(window.enter(89_999))
+        assertTrue(window.enter(90_000))
+    }
+}
