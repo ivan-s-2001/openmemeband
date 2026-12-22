@@ -94,6 +94,7 @@ import club.touchtech.openmemeband.ui.nav.LocalNav
 import club.touchtech.openmemeband.ui.nav.Navigator
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.Tab
+import club.touchtech.openmemeband.ui.nav.editionTabs
 import club.touchtech.openmemeband.ui.settings.SettingsScreen
 import club.touchtech.openmemeband.ui.settings.SettingsSubScreen
 import club.touchtech.openmemeband.ui.settings.SetupFlowScreen
@@ -215,17 +216,17 @@ private class ScreenSlide(start: PushedEntry?) {
     }
 }
 
-private val tabs = if (BuildConfig.NUTRITION_ONLY) listOf(
-    Triple(Tab.NUTRITION, R.string.nutrition_title, R.drawable.ic_restaurant),
-    Triple(Tab.TRENDS, R.string.nutrition_app_weight, R.drawable.ic_scale),
-    Triple(Tab.DEVICES, R.string.tab_devices, R.drawable.ic_nav_devices),
-) else listOf(
-    Triple(Tab.TODAY, R.string.tab_today, R.drawable.ic_nav_today),
-    Triple(Tab.TRENDS, R.string.tab_trends, R.drawable.ic_nav_trends),
-    Triple(Tab.WORKOUTS, R.string.tab_workouts, R.drawable.ic_nav_workouts),
-    Triple(Tab.NUTRITION, R.string.nutrition_title, R.drawable.ic_restaurant),
-    Triple(Tab.DEVICES, R.string.tab_devices, R.drawable.ic_nav_devices),
-)
+private val tabs = editionTabs(BuildConfig.NUTRITION_ONLY).map { tab ->
+    val (label, icon) = when (tab) {
+        Tab.TODAY -> R.string.tab_today to R.drawable.ic_nav_today
+        Tab.TRENDS -> if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight to R.drawable.ic_scale else R.string.tab_trends to R.drawable.ic_nav_trends
+        Tab.WORKOUTS -> R.string.tab_workouts to R.drawable.ic_nav_workouts
+        Tab.NUTRITION -> R.string.nutrition_title to R.drawable.ic_restaurant
+        Tab.DEVICES -> R.string.tab_devices to R.drawable.ic_nav_devices
+        Tab.PROFILE -> R.string.profile_title to R.drawable.ic_nav_profile
+    }
+    Triple(tab, label, icon)
+}
 
 /**
  * Five tabs (Today, Trends, Workouts, Nutrition, Devices); everything else is pushed over them without the
@@ -316,7 +317,8 @@ fun AppShell(startOnSetup: Boolean) {
                                 Tab.TRENDS -> if (BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true, asTab = true) else TrendsTab()
                                 Tab.WORKOUTS -> WorkoutsTab()
                                 Tab.NUTRITION -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = navigator.nutritionDateRequest, asTab = true)
-                                Tab.DEVICES -> if (BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.settings.NutritionDevicesTab() else club.touchtech.openmemeband.ui.devices.DevicesTab()
+                                Tab.DEVICES -> club.touchtech.openmemeband.ui.devices.DevicesTab()
+                                Tab.PROFILE -> club.touchtech.openmemeband.ui.settings.ProfilePage(asTab = true)
                             }
                         }
                     }

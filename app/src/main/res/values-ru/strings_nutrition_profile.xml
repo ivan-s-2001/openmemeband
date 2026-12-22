@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_profile_connections">Подключения</string>
+    <string name="nutrition_profile_app">Приложение</string>
+    <string name="nutrition_profile_family_connect">Общая кухня · Wi-Fi или Bluetooth</string>
+    <string name="nutrition_profile_settings_summary">Резервные копии · Обновления</string>
+    <string name="nutrition_profile_settings_summary_local">Резервные копии · Источники данных</string>
+    <string name="nutrition_profile_family_attention">Нужно проверить синхронизацию</string>
+    <string name="nutrition_profile_family_pending">Ожидаем подтверждения</string>
+</resources>

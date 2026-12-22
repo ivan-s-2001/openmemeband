@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_profile_connections">Connections</string>
+    <string name="nutrition_profile_app">App</string>
+    <string name="nutrition_profile_family_connect">Shared kitchen · Wi-Fi or Bluetooth</string>
+    <string name="nutrition_profile_settings_summary">Backups · Updates</string>
+    <string name="nutrition_profile_settings_summary_local">Backups · Data sources</string>
+    <string name="nutrition_profile_family_attention">Review synchronization</string>
+    <string name="nutrition_profile_family_pending">Awaiting confirmation</string>
+</resources>

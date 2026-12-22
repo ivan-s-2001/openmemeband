@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.BodyGoalDirection
 import club.touchtech.openmemeband.health.BloodPressureMeasurement
@@ -146,7 +147,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     val content: LazyListScope.() -> Unit = {
         if (asTab) item {
             TabHeader(stringResource(R.string.nutrition_app_weight)) {
-                IconButton(onClick = { navigator.push(Route.Settings) }) {
+                if (!BuildConfig.NUTRITION_ONLY) IconButton(onClick = { navigator.push(Route.Settings) }) {
                     Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
                 }
             }

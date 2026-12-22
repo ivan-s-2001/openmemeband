@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -57,6 +58,8 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TabHeader
+import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
@@ -92,7 +95,7 @@ private fun formatWeight(kg: Float): String =
 private fun weightLabel(weight: Double?) = weight?.let { stringResource(R.string.lifestyle_weight_value, it) } ?: "—"
 
 @Composable
-internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: NutritionViewModel = viewModel()) {
+internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: NutritionViewModel = viewModel(), asTab: Boolean = false) {
     val navigator = nav
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
@@ -103,15 +106,16 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
     val bodyWeight = health.currentWeightKg ?: p?.weightKg?.toDouble()
     val reference = adultWeightReference(p?.heightCm, bodyWeight, ageYears(p?.birthday, LocalDate.now()), goals.bodyDirection)
     val open: (SettingsPage) -> Unit = { navigator.push(Route.SettingsSub(it)) }
-    PushedScreen(stringResource(R.string.profile_title), onBack = { navigator.back() }) {
-        item {
+    val content: LazyListScope.() -> Unit = {
+        if (asTab) item(key = "profile_header") { TabHeader(stringResource(R.string.profile_title)) }
+        item(key = "profile_summary") {
             Column(
                 Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(44.dp).clip(OmbShapes.small).background(c.primary), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_accessibility), null, Modifier.size(24.dp), tint = c.onPrimary)
+                        Icon(painterResource(if (asTab) R.drawable.ic_nav_profile else R.drawable.ic_accessibility), null, Modifier.size(24.dp), tint = c.onPrimary)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(R.string.settings_profile_you), style = Omb.text.hero, color = c.onPrimaryContainer)
@@ -129,19 +133,13 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                             stringResource(R.string.settings_cm, p.heightCm), c.onPrimaryContainer, Modifier.weight(1f))
                     }
                 }
-                PillButton(stringResource(if (p == null) R.string.profile_wizard_start else R.string.profile_wizard_edit),
+                PillButton(stringResource(if (p == null || (asTab && (goals.bodyDirection == null || goals.activityLevel == null)))
+                    R.string.profile_wizard_start else R.string.profile_wizard_edit),
                     { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_edit, large = true)
             }
         }
-        item {
-            RowGroup {
-                row {
-                    SettingsNavRow(stringResource(R.string.assessment_title),
-                        reference?.let { stringResource(R.string.assessment_bmi_value, assessmentNumber(it.bmi)) }
-                            ?: stringResource(if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight else R.string.assessment_intro_short),
-                        R.drawable.ic_monitor_heart, c.primaryContainer, c.onPrimaryContainer) { open(SettingsPage.PROFILE_ASSESSMENT) }
-                }
-            }
+        if (!asTab) item {
+            ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) }
         }
         item { SectionTitle(stringResource(R.string.profile_plan)) }
         item {
@@ -163,6 +161,28 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                         R.drawable.ic_directions_walk, c.sunContainer, c.onSunContainer) { open(SettingsPage.PROFILE_ACTIVITY) }
                 }
             }
+        }
+        if (asTab) {
+            item(key = "profile_assessment") { ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) } }
+            item(key = "profile_connections_title") { SectionTitle(stringResource(R.string.nutrition_profile_connections)) }
+            item(key = "profile_connections") { NutritionProfileConnections() }
+            item(key = "profile_app_title") { SectionTitle(stringResource(R.string.nutrition_profile_app)) }
+            item(key = "profile_app_settings") { NutritionAppSettingsRow() }
+        }
+    }
+    if (asTab) TabScreen(content = content)
+    else PushedScreen(stringResource(R.string.profile_title), onBack = { navigator.back() }, content = content)
+}
+
+@Composable
+private fun ProfileAssessmentLink(reference: AdultWeightReference?, open: () -> Unit) {
+    val c = Omb.colors
+    RowGroup {
+        row {
+            SettingsNavRow(stringResource(R.string.assessment_title),
+                reference?.let { stringResource(R.string.assessment_bmi_value, assessmentNumber(it.bmi)) }
+                    ?: stringResource(if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight else R.string.assessment_intro_short),
+                R.drawable.ic_monitor_heart, c.primaryContainer, c.onPrimaryContainer, onClick = open)
         }
     }
 }

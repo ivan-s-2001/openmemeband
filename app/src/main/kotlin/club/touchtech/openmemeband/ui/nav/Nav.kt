@@ -10,9 +10,6 @@ import androidx.lifecycle.ViewModel
 import club.touchtech.openmemeband.BuildConfig
 import java.time.LocalDate
 
-/** The five bottom-bar destinations. */
-enum class Tab { TODAY, TRENDS, WORKOUTS, NUTRITION, DEVICES }
-
 /** What a metric detail screen shows. */
 enum class Metric { STEPS, HEART_RATE, STRESS, SPO2, CALORIES }
 
@@ -99,7 +96,7 @@ class Navigator : ViewModel() {
 
     fun select(tab: Tab) {
         stack.clear()
-        this.tab = if (BuildConfig.NUTRITION_ONLY && tab !in setOf(Tab.NUTRITION, Tab.TRENDS, Tab.DEVICES)) Tab.NUTRITION else tab
+        this.tab = editionTab(tab, BuildConfig.NUTRITION_ONLY)
     }
 
     var nutritionDateRequest by mutableStateOf<LocalDate?>(null)

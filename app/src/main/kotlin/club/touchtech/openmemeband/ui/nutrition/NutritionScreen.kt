@@ -183,11 +183,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
             Column {
                 if (asTab) {
                     if (BuildConfig.NUTRITION_ONLY) {
-                        TabHeader(stringResource(R.string.nutrition_title)) {
-                            IconButton(onClick = { navigator.push(Route.Settings) }) {
-                                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
-                            }
-                        }
+                        TabHeader(stringResource(R.string.nutrition_title))
                     } else {
                         val battery by requireNotNull(todayVm).battery.collectAsStateWithLifecycle()
                         val link by requireNotNull(todayVm).link.collectAsStateWithLifecycle()

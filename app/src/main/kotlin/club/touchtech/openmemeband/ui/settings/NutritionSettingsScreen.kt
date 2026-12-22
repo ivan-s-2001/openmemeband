@@ -55,8 +55,10 @@ private fun FamilyRow() {
     val state by manager.state.collectAsStateWithLifecycle()
     val navigation = nav
     val subtitle = stringResource(when {
-        state.role == FamilyRole.None -> R.string.nutrition_app_family_setup
-        state.pending -> R.string.family_pending
+        state.role == FamilyRole.None -> R.string.nutrition_profile_family_connect
+        state.conflicts.isNotEmpty() || state.productConflicts.isNotEmpty() || state.rejectedDish != null -> R.string.nutrition_profile_family_attention
+        state.pending -> R.string.nutrition_profile_family_pending
+        state.connection == FamilyConnection.CONNECTED && state.viaBluetooth -> R.string.family_bluetooth_connected
         state.connection == FamilyConnection.CONNECTED -> R.string.family_connected
         state.connection == FamilyConnection.AVAILABLE -> R.string.family_host_ready
         else -> R.string.family_offline
@@ -66,42 +68,31 @@ private fun FamilyRow() {
     }
 }
 
-/** Only the scale and the shared family connection belong in the nutrition edition's Devices tab. */
+/** Connections live alongside personal goals in the single standalone profile hub. */
 @Composable
-internal fun NutritionDevicesTab() {
+internal fun NutritionProfileConnections() {
+    RowGroup { row { ScaleRow() }; row { FamilyRow() } }
+}
+
+@Composable
+internal fun NutritionAppSettingsRow() {
     val navigation = nav
-    TabScreen {
-        item {
-            TabHeader(stringResource(R.string.tab_devices)) {
-                IconButton(onClick = { navigation.push(Route.Settings) }) {
-                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
-                }
-            }
+    val updater = LocalContext.current.updater
+    RowGroup {
+        row {
+            SettingsNavRow(stringResource(R.string.settings_title),
+                stringResource(if (updater.enabled) R.string.nutrition_profile_settings_summary else R.string.nutrition_profile_settings_summary_local),
+                icon = R.drawable.ic_settings) { navigation.push(Route.Settings) }
         }
-        item { RowGroup { row { ScaleRow() }; row { FamilyRow() } } }
     }
 }
 
 @Composable
-internal fun NutritionSettingsScreen(features: FeaturesViewModel = viewModel()) {
+internal fun NutritionSettingsScreen() {
     val navigation = nav
-    val settings by features.settings.collectAsStateWithLifecycle()
-    val health by features.healthProfile.collectAsStateWithLifecycle()
     val updater = LocalContext.current.updater
     var credits by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.settings_title), onBack = { navigation.back() }) {
-        item {
-            RowGroup {
-                row {
-                    SettingsNavRow(stringResource(R.string.lifestyle_profile_goals),
-                        profileSummary(settings.profile, health.currentWeightKg), R.drawable.ic_accessibility) {
-                        navigation.push(Route.SettingsSub(SettingsPage.PROFILE))
-                    }
-                }
-                row { ScaleRow() }
-                row { FamilyRow() }
-            }
-        }
         item {
             RowGroup {
                 row {
