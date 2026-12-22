@@ -149,6 +149,7 @@ internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedD
     val related = batches.filter { it.recipeId == template.id }
     val active = related.filter { it.remainingUnits > 0 }
     NutritionPage(template.name, dismiss, subtitle = stringResource(R.string.nutrition_recipe), actions = {
+        NutritionShareAction(NutritionSharePayload.Recipe(template))
         IconButton(onClick = onEdit) {
             Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.nutrition_recipe_edit), tint = c.primary)
         }
@@ -591,7 +592,14 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
     val hasStock = batch.remainingUnits > 0
     // A concurrent diary edit or incomplete legacy data must never produce a fictional breakdown.
     val verifiedUsage = usage?.takeIf { it.diaryUnits >= 0 && it.otherUnits >= 0 && it.diaryUnits + it.otherUnits == used }
-    NutritionPage(batch.name, dismiss, subtitle = batchDate(batch), footer = if (hasStock) {
+    val share = remember(batch, ingredients, plan) {
+        if (!ingredients.isNullOrEmpty() && plan != null)
+            runCatching { PreparedDishDraft(batch.recipeId, batch.name, ingredients, batch.cookedGrams, plan) }.getOrNull()
+        else null
+    }
+    NutritionPage(batch.name, dismiss, subtitle = batchDate(batch), actions = {
+        share?.let { NutritionShareAction(NutritionSharePayload.Dish(it), enabled = !busy) }
+    }, footer = if (hasStock) {
         {
             ErrorLine(failed)
             PillButton(stringResource(R.string.nutrition_batch_log_short), { onLog(defaultMeal()) },

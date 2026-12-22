@@ -3,6 +3,7 @@ package club.touchtech.openmemeband
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import club.touchtech.openmemeband.ui.nutrition.NutritionShareCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed interface Shared {
     data class Picture(val uri: Uri) : Shared
     data class Text(val text: String) : Shared
+    data class Nutrition(val link: String) : Shared
 }
 
 /**
@@ -23,11 +25,17 @@ object SharedToApp {
 
     /** Reads a share intent; false when [intent] isn't one. */
     fun take(intent: Intent?): Boolean {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val value = intent.dataString ?: return false
+            if (!NutritionShareCodec.recognizes(value)) return false
+            _pending.value = Shared.Nutrition(value.take(NutritionShareCodec.MAX_LINK + 1))
+            return true
+        }
         if (intent?.action != Intent.ACTION_SEND) return false
         val type = intent.type.orEmpty()
         val shared = when {
             type.startsWith("image/") -> stream(intent)?.let { Shared.Picture(it) }
-            type == "text/plain" -> intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }?.let { Shared.Text(it) }
+            type == "text/plain" -> intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }?.let { if (NutritionShareCodec.recognizes(it)) Shared.Nutrition(it.take(NutritionShareCodec.MAX_LINK + 1)) else Shared.Text(it) }
             else -> null
         } ?: return false
         _pending.value = shared

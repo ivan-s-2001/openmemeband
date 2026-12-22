@@ -215,6 +215,19 @@ internal fun HealthStore.logNutritionFood(entry: FoodEntry, targets: NutritionTa
     notifyChanged()
 }
 
+/** Import a selected meal atomically as detached snapshots, without touching either inventory. */
+internal fun HealthStore.importSharedMeal(entries: List<FoodEntry>, day: LocalDate, meal: Meal, targets: NutritionTargets) {
+    require(entries.isNotEmpty())
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        db.snapshotNutritionTargets(day, targets)
+        for (entry in entries) db.insertNutritionEntry(entry.copy(id = 0, day = day, meal = meal, productId = null, batchId = null))
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
 /** Confirm a previously unseen complete catalogue product and log its portion together. */
 internal fun HealthStore.saveAndLogNutritionFood(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, targets: NutritionTargets) {
     require(food.id == 0L && food.recipe == null)

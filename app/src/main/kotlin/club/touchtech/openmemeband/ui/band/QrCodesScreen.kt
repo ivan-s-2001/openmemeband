@@ -122,13 +122,13 @@ fun QrCodesScreen(vm: QrCodesViewModel = viewModel(), files: FacesAppsViewModel 
     // Shared from another app.
     val shared by SharedToApp.pending.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
-        when (val s = SharedToApp.consume()) {
+        when (val s = shared.takeUnless { it is Shared.Nutrition }?.let { SharedToApp.consume() }) {
             is Shared.Picture -> vm.readPicture(s.uri)
             is Shared.Text -> {
                 sharedText = s.text
                 adding = true
             }
-            null -> Unit
+            is Shared.Nutrition, null -> Unit
         }
     }
 

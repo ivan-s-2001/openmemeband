@@ -73,7 +73,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Inline camera card, opened only after the user explicitly selects scanning. */
 @Composable
-internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit, onPhoto: () -> Unit) {
+internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit, onPhoto: () -> Unit, qrMode: Boolean = false) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hasCamera = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
@@ -105,7 +105,7 @@ internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Uni
     Column(Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.nutrition_scan_camera), Modifier.weight(1f), style = Omb.text.body, color = Omb.colors.text)
+            Text(stringResource(if (qrMode) R.string.nutrition_share_scan else R.string.nutrition_scan_camera), Modifier.weight(1f), style = Omb.text.body, color = Omb.colors.text)
             IconButton(onClick = onDismiss) {
                 Icon(painterResource(R.drawable.ic_close), stringResource(R.string.nutrition_scan_close), tint = Omb.colors.textSecondary)
             }
@@ -126,18 +126,18 @@ internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Uni
             }
             else -> {
                 key(cameraRetry) {
-                    BarcodePreview(onResult = onResult, onError = { cameraError = true })
+                    BarcodePreview(onResult = onResult, onError = { cameraError = true }, qrMode = qrMode)
                 }
-                Text(stringResource(R.string.nutrition_scan_align), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                Text(stringResource(if (qrMode) R.string.nutrition_share_scan_hint else R.string.nutrition_scan_align), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
         }
-        PillButton(stringResource(R.string.nutrition_barcode_image), onPhoto, Modifier.fillMaxWidth(),
+        PillButton(stringResource(if (qrMode) R.string.nutrition_share_photo else R.string.nutrition_barcode_image), onPhoto, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_image, style = PillStyle.TONAL)
     }
 }
 
 @Composable
-private fun BarcodePreview(onResult: (String) -> Unit, onError: () -> Unit) {
+private fun BarcodePreview(onResult: (String) -> Unit, onError: () -> Unit, qrMode: Boolean) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val result by rememberUpdatedState(onResult)
@@ -152,11 +152,11 @@ private fun BarcodePreview(onResult: (String) -> Unit, onError: () -> Unit) {
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torchOn by remember { mutableStateOf(false) }
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-    DisposableEffect(view, owner) {
+    DisposableEffect(view, owner, qrMode) {
         val active = AtomicBoolean(true)
         val delivered = AtomicBoolean(false)
         val executor = Executors.newSingleThreadExecutor()
-        val decoder = LiveBarcodeDecoder()
+        val decoder = LiveBarcodeDecoder(qrMode)
         val preview = Preview.Builder().build()
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -245,13 +245,14 @@ private fun BarcodePreview(onResult: (String) -> Unit, onError: () -> Unit) {
             executor.shutdown()
         }
     }
-    Box(Modifier.fillMaxWidth().height(238.dp).clip(OmbShapes.inner).background(Color.Black)) {
+    Box(Modifier.fillMaxWidth().height(if (qrMode) 300.dp else 238.dp).clip(OmbShapes.inner).background(Color.Black)) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
-            val left = size.width * 0.1f
-            val right = size.width * 0.9f
-            val top = size.height * 0.32f
-            val bottom = size.height * 0.68f
+            val halfSide = minOf(size.width, size.height) * 0.4f
+            val left = if (qrMode) size.width / 2f - halfSide else size.width * 0.1f
+            val right = if (qrMode) size.width / 2f + halfSide else size.width * 0.9f
+            val top = if (qrMode) size.height / 2f - halfSide else size.height * 0.32f
+            val bottom = if (qrMode) size.height / 2f + halfSide else size.height * 0.68f
             val corner = 18.dp.toPx()
             val stroke = 3.dp.toPx()
             for ((x, dx) in listOf(left to 1f, right to -1f)) {

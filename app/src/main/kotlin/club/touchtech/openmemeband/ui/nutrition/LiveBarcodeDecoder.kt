@@ -11,10 +11,10 @@ import com.google.zxing.oned.UPCEReader
 import java.nio.ByteBuffer
 
 /** An offline product-code reader; one instance is confined to the camera's analyzer thread. */
-internal class LiveBarcodeDecoder {
+internal class LiveBarcodeDecoder(private val qrMode: Boolean = false) {
     private val reader = MultiFormatReader().apply {
         setHints(mapOf(
-            DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.ITF),
+            DecodeHintType.POSSIBLE_FORMATS to if (qrMode) listOf(BarcodeFormat.QR_CODE) else listOf(BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.ITF),
             DecodeHintType.TRY_HARDER to true,
             DecodeHintType.ALLOWED_LENGTHS to intArrayOf(14),
         ))
@@ -41,6 +41,7 @@ internal class LiveBarcodeDecoder {
     private fun read(source: PlanarYUVLuminanceSource): String? {
         return try {
             val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+            if (qrMode) return result.text.takeIf(NutritionShareCodec::recognizes)
             val code = if (result.barcodeFormat == BarcodeFormat.UPC_E) expandUpce(result.text) else result.text
             // ITF can encode arbitrary numbers: only a valid GTIN-14 is a product code.
             code?.takeIf(::isProductGtin)

@@ -276,6 +276,7 @@ private fun MealSection(meal: Meal, diary: NutritionDay?, onAdd: () -> Unit, onE
             leading = { IconTile(icon, container, foreground) },
             onClick = onAdd,
             trailing = {
+                if (entries.isNotEmpty()) NutritionShareAction(NutritionSharePayload.MealContents(meal, entries))
                 Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), tint = c.onPrimary)
                 }

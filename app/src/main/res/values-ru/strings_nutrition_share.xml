@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_share">Поделиться</string>
+    <string name="nutrition_share_import">Импорт питания</string>
+    <string name="nutrition_share_qr">QR-код питания</string>
+    <string name="nutrition_share_too_large">Слишком много данных для передачи.</string>
+    <string name="nutrition_share_link_only">Для QR-кода слишком много данных. Отправьте ссылку.</string>
+    <string name="nutrition_share_link">Отправить ссылку</string>
+    <string name="nutrition_share_copy">Скопировать ссылку</string>
+    <string name="nutrition_share_copied">Ссылка скопирована</string>
+    <string name="nutrition_share_recipe">Рецепт</string>
+    <string name="nutrition_share_dish_yield">Вес готового блюда: %1$s г</string>
+    <string name="nutrition_share_import_hint">Отсканируйте QR-код или вставьте полученную ссылку. Перед импортом проверьте содержимое.</string>
+    <string name="nutrition_share_scan">Сканировать QR-код</string>
+    <string name="nutrition_share_scan_hint">Поместите весь QR-код в кадр.</string>
+    <string name="nutrition_share_paste">Вставить ссылку</string>
+    <string name="nutrition_share_photo">QR-код с фотографии</string>
+    <string name="nutrition_share_imported">Данные импортированы</string>
+    <string name="nutrition_share_done">Готово</string>
+    <string name="nutrition_share_own_stock_hint">Создаётся отдельное блюдо. Укажите вес, который есть у вас. Остальное не попадёт в дневник и остаток.</string>
+    <string name="nutrition_share_own_mass">Вес у меня, г</string>
+    <string name="nutrition_share_full_yield">У меня всё блюдо</string>
+    <string name="nutrition_share_meal_today">Добавить в сегодняшний дневник:</string>
+    <string name="nutrition_share_copy_local">Сохранить на этом телефоне. Имеющиеся данные не изменятся.</string>
+    <string name="nutrition_share_confirm">Импортировать</string>
+    <string name="nutrition_share_invalid">Неверная или неподдерживаемая ссылка питания.</string>
+    <string name="nutrition_share_save_error">Не удалось импортировать. Возможно, продукт с таким штрихкодом уже есть, но с другими данными.</string>
+</resources>

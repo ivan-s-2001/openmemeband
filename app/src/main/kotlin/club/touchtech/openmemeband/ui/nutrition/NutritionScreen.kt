@@ -194,6 +194,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.nutrition_diary_tab)) }
                 PillButton(stringResource(R.string.nutrition_library), { begin(NutritionPanel.Pick(null, date)) },
                     style = PillStyle.TONAL, icon = R.drawable.ic_search)
+                NutritionImportAction { navigator.push(Route.NutritionImport) }
             }
         }
         item(key = "meals") {
@@ -758,7 +759,9 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             catalogSource = (current?.catalogSource ?: draft?.source?.name).takeIf { keepsIdentity },
             catalogSourceId = (current?.catalogSourceId ?: draft?.sourceId?.take(160)).takeIf { keepsIdentity })
     }.getOrNull()
-    NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss) {
+    NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss, actions = {
+        if (current != null) NutritionShareAction(NutritionSharePayload.Product(current), enabled = !busy)
+    }) {
         if (draft != null) {
             Text(stringResource(when {
                 draft.possibleVolume -> R.string.nutrition_online_volume_warning

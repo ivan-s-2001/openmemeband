@@ -46,6 +46,7 @@ sealed interface Route {
     data object BloodPressure : Route
     data class Nutrition(val date: LocalDate = LocalDate.now()) : Route
     data object NutritionFlow : Route
+    data object NutritionImport : Route
     data class MetricDetail(val metric: Metric) : Route
     data class Workout(val start: Long) : Route
 

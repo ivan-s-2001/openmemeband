@@ -62,6 +62,19 @@ class LiveBarcodeDecoderTest {
     }
 
     @Test
+    fun qrModeReadsNutritionLinkButNotOtherLinksOrProductMode() {
+        val link = NutritionShareCodec.encode(NutritionSharePayload.Product(club.touchtech.openmemeband.protocol.nutrition.FoodProduct(0, "Творог", club.touchtech.openmemeband.protocol.nutrition.FoodFacts(club.touchtech.openmemeband.protocol.nutrition.Nutrients(100.0, 10.0, 5.0, 4.0)))))
+        fun scan(text: String, qr: Boolean): String? {
+            val matrix = MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, 600, 600)
+            val bytes = ByteArray(matrix.width * matrix.height) { i -> if (matrix[i % matrix.width, i / matrix.width]) 0 else 0xff.toByte() }
+            return LiveBarcodeDecoder(qr).decode(ByteBuffer.wrap(bytes), matrix.width, 1, 0, 0, matrix.width, matrix.height, 0)
+        }
+        assertEquals(link, scan(link, true))
+        assertNull(scan(link, false))
+        assertNull(scan("https://example.com", true))
+    }
+
+    @Test
     fun croppingSupportsNonUnitPixelStrideAndRejectsTruncatedPlane() {
         val input = ByteBuffer.wrap(byteArrayOf(99, 1, 99, 2, 99, 3, 99, 99, 99, 4, 99, 5, 99, 6, 99, 99))
         input.position(1)

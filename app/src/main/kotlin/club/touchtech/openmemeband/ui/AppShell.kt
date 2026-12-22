@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.Shared
 import club.touchtech.openmemeband.SharedToApp
 import club.touchtech.openmemeband.ui.alerts.AlertsScreen
 import club.touchtech.openmemeband.ui.alerts.AppPickerScreen
@@ -242,9 +243,13 @@ fun AppShell(startOnSetup: Boolean) {
     // Shared from another app: open QR codes, which takes the picture or text.
     val shared by SharedToApp.pending.collectAsState()
     LaunchedEffect(shared, navigator.setupRoot) {
-        if (shared != null && !navigator.setupRoot && navigator.top != Route.QrCodes) {
-            navigator.select(Tab.DEVICES)
-            navigator.push(Route.QrCodes)
+        if (shared != null && !navigator.setupRoot) {
+            val nutrition = shared is Shared.Nutrition
+            val destination = if (nutrition) Route.NutritionImport else Route.QrCodes
+            if (navigator.top != destination) {
+                navigator.select(if (nutrition) Tab.NUTRITION else Tab.DEVICES)
+                navigator.push(destination)
+            }
         }
     }
     val entry = navigator.top?.let { PushedEntry(navigator.stack.size, it) }
@@ -377,6 +382,7 @@ private fun RouteScreen(route: Route) {
         Route.BloodPressure -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = false)
         is Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = route.date)
         Route.NutritionFlow -> club.touchtech.openmemeband.ui.nutrition.NutritionFlowScreen()
+        Route.NutritionImport -> club.touchtech.openmemeband.ui.nutrition.NutritionImportScreen()
         Route.BandDevice -> BandTab()
         Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
         Route.ScaleWeighing -> club.touchtech.openmemeband.ui.devices.ScaleWeighingScreen()
