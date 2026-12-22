@@ -25,6 +25,10 @@ internal class ScaleRegistration(context: Context) {
         prefs.edit().putString("scale_address", device.address).putString("scale_name", device.name).apply()
     }
 
+    fun automatic(): Boolean = prefs.getBoolean("scale_automatic", true)
+
+    fun setAutomatic(enabled: Boolean) { prefs.edit().putBoolean("scale_automatic", enabled).apply() }
+
     fun forget() {
         prefs.edit().remove("scale_address").remove("scale_name").apply()
     }
@@ -43,4 +47,16 @@ internal fun rememberScaleRegistration(registration: ScaleRegistration): Househo
         onDispose { registration.unlisten(listener) }
     }
     return saved
+}
+
+@Composable
+internal fun rememberScaleAutomatic(registration: ScaleRegistration): Boolean {
+    var automatic by remember(registration) { mutableStateOf(registration.automatic()) }
+    DisposableEffect(registration) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> automatic = registration.automatic() }
+        registration.listen(listener)
+        automatic = registration.automatic()
+        onDispose { registration.unlisten(listener) }
+    }
+    return automatic
 }

@@ -58,6 +58,7 @@ fun DevicesTab(setup: SetupViewModel = viewModel()) {
     val context = LocalContext.current
     val registration = remember(context) { ScaleRegistration(context) }
     val scale = rememberScaleRegistration(registration)
+    val automatic = rememberScaleAutomatic(registration)
     val state by setup.state.collectAsStateWithLifecycle()
     val navigator = nav
     val c = Omb.colors
@@ -96,7 +97,7 @@ fun DevicesTab(setup: SetupViewModel = viewModel()) {
                     SummaryTile(
                         R.drawable.ic_scale, stringResource(R.string.devices_scale),
                         stringResource(R.string.household_scale_title),
-                        stringResource(R.string.devices_saved_scale_status),
+                        stringResource(if (automatic) R.string.devices_saved_scale_status else R.string.scale_manual_status),
                         c.mintContainer, c.onMintContainer, Modifier.weight(1f),
                     ) { navigator.push(Route.ScaleDevice) }
                 }
@@ -135,16 +136,11 @@ fun DevicesTab(setup: SetupViewModel = viewModel()) {
 }
 
 @Composable
-fun ScaleDeviceScreen(features: FeaturesViewModel = viewModel()) {
+fun ScaleDeviceScreen() {
     val context = LocalContext.current
     val registration = remember(context) { ScaleRegistration(context) }
     val scale = rememberScaleRegistration(registration)
-    val store = remember(context) { HealthStore.get(context) }
-    val settings by features.settings.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    val snackbar = LocalSnackbar.current
-    val error = stringResource(R.string.lifestyle_error)
-    val success = stringResource(R.string.devices_measurement_saved)
+    val automatic = rememberScaleAutomatic(registration)
     val navigator = nav
     var confirming by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.devices_scale), onBack = { navigator.back() }) {
@@ -156,7 +152,7 @@ fun ScaleDeviceScreen(features: FeaturesViewModel = viewModel()) {
                 Icon(painterResource(R.drawable.ic_scale), null, tint = Omb.colors.onMintContainer)
                 Text(stringResource(R.string.household_scale_title), style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
                 Text(
-                    if (scale != null) stringResource(R.string.devices_saved_scale_status) + " · …" + scale.address.takeLast(8)
+                    if (scale != null) stringResource(if (automatic) R.string.devices_saved_scale_status else R.string.scale_manual_status) + " · …" + scale.address.takeLast(8)
                     else stringResource(R.string.devices_scale_not_added),
                     style = Omb.text.body, color = Omb.colors.onMintContainer,
                 )
@@ -164,21 +160,17 @@ fun ScaleDeviceScreen(features: FeaturesViewModel = viewModel()) {
             }
         }
         item {
-            ScaleDeviceActions(
-                profile = settings.profile,
-                onBody = { measurement ->
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) { store.recordBodyMeasurement(measurement) }
-                            snackbar.showSnackbar(success)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            snackbar.showSnackbar(error)
-                        }
-                    }
-                },
-            )
+            ScaleDeviceActions()
+        }
+        if (scale != null) item {
+            club.touchtech.openmemeband.ui.components.RowGroup {
+                row {
+                    club.touchtech.openmemeband.ui.components.SwitchListRow(
+                        stringResource(R.string.scale_automatic_title), stringResource(R.string.scale_automatic_explain),
+                        checked = automatic, icon = R.drawable.ic_scale, onChange = registration::setAutomatic,
+                    )
+                }
+            }
         }
         if (scale != null) item {
             PillButton(

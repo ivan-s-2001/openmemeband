@@ -52,6 +52,7 @@ sealed interface Route {
     // Devices
     data object BandDevice : Route
     data object ScaleDevice : Route
+    data object ScaleWeighing : Route
     data object Alarms : Route
     data object Tasks : Route
     data object WorldClocks : Route

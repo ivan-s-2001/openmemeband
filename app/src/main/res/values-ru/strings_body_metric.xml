@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="body_metric_latest">Последнее измерение</string>
+    <string name="body_metric_30d">30 дней</string>
+    <string name="body_metric_90d">90 дней</string>
+    <string name="body_metric_year">Год</string>
+    <string name="body_metric_all">Всё</string>
+    <string name="body_metric_trend">Динамика</string>
+    <string name="body_metric_weight">Вес</string>
+    <string name="body_metric_fat_kg">Масса жира</string>
+    <string name="body_metric_fat_pct">Доля жира</string>
+    <string name="body_metric_percentage">%1$.1f%%</string>
+    <string name="body_metric_delta_kg">%1$+.1f кг</string>
+    <string name="body_metric_delta_pct">%1$+.1f п. п.</string>
+    <string name="body_metric_change">Изменение</string>
+    <string name="body_metric_readings">Измерений</string>
+    <string name="body_metric_no_fat">Для этого измерения нет данных о доле жира.</string>
+    <string name="body_metric_estimated">Оценка весов</string>
+    <string name="body_metric_supplied">Записанная доля жира</string>
+    <string name="body_metric_no_trend">Для динамики нужно ещё одно измерение.</string>
+    <string name="body_metric_no_values">За выбранный период нет данных по этому показателю.</string>
+    <string name="body_metric_chart_note">Каждая точка — измерение. По горизонтали показано реальное время между ними.</string>
+    <string name="body_metric_fat_chart_note">Пустые точки — оценка бытовых весов, заполненные — введённая или импортированная доля жира.</string>
+    <string name="body_metric_composition">Состав тела</string>
+    <string name="body_metric_manual_add">Ввести вручную</string>
+    <string name="body_metric_scale_open">Весы</string>
+    <string name="body_metric_scale_hint">Подключить весы или взвеситься</string>
+    <string name="body_metric_weight_plan">Цель по весу</string>
+    <string name="body_metric_target_value">Цель: %1$.1f кг</string>
+    <string name="body_metric_goal_none">Установите цель в разделе «Профиль и цели»</string>
+    <string name="body_metric_empty_hint">Введите вес вручную или взвесьтесь на весах, чтобы следить за динамикой.</string>
+    <string name="body_metric_loading">Загрузка измерений…</string>
+</resources>

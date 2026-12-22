@@ -1,0 +1,25 @@
+<resources>
+    <string name="scale_manual_status">Добавлены · взвешивание вручную</string>
+    <string name="scale_automatic_title">Автоматическое взвешивание</string>
+    <string name="scale_automatic_explain">В открытом приложении новый вес от 10 кг открывает экран измерения. Сохранение только после подтверждения.</string>
+    <string name="scale_weigh_start">Взвеситься</string>
+    <string name="scale_weigh_title">Взвешивание</string>
+    <string name="scale_waiting">Ожидаем весы</string>
+    <string name="scale_stabilizing">Стабилизация веса</string>
+    <string name="scale_composition_progress">Измерение состава тела</string>
+    <string name="scale_result_ready">Измерение готово</string>
+    <string name="scale_stay_still">Стойте спокойно, пока весы не закончат измерение.</string>
+    <string name="scale_step_on_hint">Встаньте на весы и дождитесь стабильного результата. При противопоказаниях к биоимпедансу внесите вес вручную.</string>
+    <string name="scale_weight_number">%1$.2f</string>
+    <string name="scale_progress_title">Ход измерения</string>
+    <string name="scale_weight_stage">Вес</string>
+    <string name="scale_composition_stage">Состав тела</string>
+    <string name="scale_confirm_stage">Подтверждение замера</string>
+    <string name="scale_weight_settled">Вес стабилизирован</string>
+    <string name="scale_impedance_received">Импеданс получен</string>
+    <string name="scale_impedance_unavailable">Импеданс не получен</string>
+    <string name="scale_in_progress">В процессе</string>
+    <string name="scale_pending">Ожидание</string>
+    <string name="scale_confirm_required">Убедитесь, что измерение ваше</string>
+    <string name="scale_not_mine">Это не мой замер</string>
+</resources>

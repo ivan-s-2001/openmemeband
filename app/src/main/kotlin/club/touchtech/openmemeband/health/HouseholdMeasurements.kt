@@ -34,6 +34,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -59,7 +60,7 @@ class HouseholdMeasurements(context: Context) {
         require(BluetoothAdapter.checkBluetoothAddress(it)) { "Invalid Bluetooth address" }
     }
 
-    private fun scan(model: XiaomiScaleModel, selected: String? = null) = callbackFlow<ScanResult> {
+    private fun scan(model: XiaomiScaleModel, selected: String? = null, scanMode: Int = ScanSettings.SCAN_MODE_LOW_LATENCY) = callbackFlow<ScanResult> {
         val scanner = checkNotNull(adapter().bluetoothLeScanner) { "Bluetooth scanner unavailable" }
         val service = ParcelUuid(uuid(model.serviceUuid16))
         val filter = ScanFilter.Builder().apply {
@@ -76,7 +77,7 @@ class HouseholdMeasurements(context: Context) {
         }
         try {
             scanner.startScan(listOf(filter),
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+                ScanSettings.Builder().setScanMode(scanMode).build(), callback)
         } catch (e: Exception) { close(e) }
         awaitClose { runCatching { scanner.stopScan(callback) } }
     }
@@ -91,6 +92,21 @@ class HouseholdMeasurements(context: Context) {
             }
         }
         return devices.values.toList()
+    }
+
+    /** One selected-address broadcast stream; the foreground host owns its lifetime. */
+    fun observeScale2(selected: String) = scan(XiaomiScaleModel.MI_BODY_COMPOSITION_SCALE_2, address(selected),
+        ScanSettings.SCAN_MODE_BALANCED).mapNotNull { result ->
+        val service = ParcelUuid(uuid(XiaomiScaleModel.MI_BODY_COMPOSITION_SCALE_2.serviceUuid16))
+        result.scanRecord?.getServiceData(service)?.let(XiaomiScaleParser::liveScale2)
+    }
+
+    /** Snapshot a settled observation using its receive time, not the later save-button time. */
+    fun scaleMeasurement(selected: String, result: ScaleReading, receivedAtSeconds: Long): BodyMeasurement {
+        val model = XiaomiScaleModel.MI_BODY_COMPOSITION_SCALE_2
+        val (time, sourceId) = identity(selected, result.deviceTime, "scale:$model:${result.weightKg}", receivedAtSeconds)
+        return BodyMeasurement(time, result.weightKg, impedanceOhms = result.impedanceOhms,
+            source = MeasurementSource.BLE, sourceId = sourceId)
     }
 
     suspend fun readXiaomiScale(
@@ -206,8 +222,7 @@ class HouseholdMeasurements(context: Context) {
     }
 
     /** Do not invent a stable device ID when the clock is unset/untrustworthy. Never persist raw MAC addresses. */
-    private fun identity(address: String, deviceTime: LocalDateTime?, raw: String): Pair<Long, String?> {
-        val now = Instant.now().epochSecond
+    private fun identity(address: String, deviceTime: LocalDateTime?, raw: String, now: Long = Instant.now().epochSecond): Pair<Long, String?> {
         val fromDevice = deviceTime?.atZone(ZoneId.systemDefault())?.toEpochSecond()
         val recent = fromDevice?.takeIf { abs(it - now) <= 300 } ?: return now to null
         val hash = MessageDigest.getInstance("SHA-256")

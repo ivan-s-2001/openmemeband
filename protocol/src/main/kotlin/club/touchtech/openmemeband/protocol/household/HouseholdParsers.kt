@@ -17,7 +17,26 @@ public data class ScaleReading(
     public val deviceTime: LocalDateTime?,
 )
 
+/** Intermediate advertisements are for UI only. Only a settled frame may become a measurement. */
+public enum class ScaleFramePhase { MEASURING, STABLE, REMOVED }
+
+public data class ScaleFrame(public val phase: ScaleFramePhase, public val reading: ScaleReading?)
+
 public object XiaomiScaleParser {
+    /** Mi Body Composition Scale 2, 0x181B: live weight and the documented stable/removal flags. */
+    public fun liveScale2(data: ByteArray): ScaleFrame? {
+        if (data.size != 13 || data.u8(0) !in setOf(0x02, 0x03)) return null
+        val control = data.u8(1)
+        if (control and 0x80 != 0) return ScaleFrame(ScaleFramePhase.REMOVED, null)
+        if (control and 0x20 != 0) return parse(XiaomiScaleModel.MI_BODY_COMPOSITION_SCALE_2, data)
+            ?.let { ScaleFrame(ScaleFramePhase.STABLE, it) }
+        val raw = data.u16(11)
+        val kg = if (data.u8(0) == 0x02) raw / 200.0 else raw * 0.01 * 0.45359237
+        if (kg !in 0.1..150.05) return null
+        // The intermediate impedance and local clock are not a final observation.
+        return ScaleFrame(ScaleFramePhase.MEASURING, ScaleReading(kg, null, null))
+    }
+
     /** Service data without the UUID prefix (Android ScanRecord.getServiceData). */
     public fun parse(model: XiaomiScaleModel, data: ByteArray): ScaleReading? {
         val v1 = model == XiaomiScaleModel.MI_SCALE_V1

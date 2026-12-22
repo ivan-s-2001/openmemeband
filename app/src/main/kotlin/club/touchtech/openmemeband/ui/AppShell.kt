@@ -238,6 +238,7 @@ fun AppShell(startOnSetup: Boolean) {
     val saveable = rememberSaveableStateHolder()
     SnackbarBridge(snackbar)
     UpdateHost()
+    club.touchtech.openmemeband.ui.devices.ScaleWatchHost(navigator)
     // Shared from another app: open QR codes, which takes the picture or text.
     val shared by SharedToApp.pending.collectAsState()
     LaunchedEffect(shared, navigator.setupRoot) {
@@ -378,6 +379,7 @@ private fun RouteScreen(route: Route) {
         Route.NutritionFlow -> club.touchtech.openmemeband.ui.nutrition.NutritionFlowScreen()
         Route.BandDevice -> BandTab()
         Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
+        Route.ScaleWeighing -> club.touchtech.openmemeband.ui.devices.ScaleWeighingScreen()
         is Route.MetricDetail -> MetricDetailScreen(route.metric)
         is Route.Workout -> WorkoutDetailScreen(route.start)
         Route.Alarms -> AlarmsScreen()

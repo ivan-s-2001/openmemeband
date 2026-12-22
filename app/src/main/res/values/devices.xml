@@ -15,9 +15,9 @@
     <string name="devices_band_hint">Pair and manage your Xiaomi Smart Band</string>
     <string name="devices_add_scale">Add a scale</string>
     <string name="devices_change_scale">Choose another scale</string>
-    <string name="devices_saved_scale_status">Saved · reads on request</string>
+    <string name="devices_saved_scale_status">Added · automatic while app is open</string>
     <string name="devices_scale_not_added">No scale added</string>
-    <string name="devices_scale_explain">The scale broadcasts readings over Bluetooth. It is not continuously connected. Select your own scale and read only when weighing yourself.</string>
+    <string name="devices_scale_explain">The scale sends Bluetooth broadcasts rather than keeping a connection. With your scale added, a fresh weighing can open the measurement screen while the app is visible. You confirm each person’s reading before saving.</string>
     <string name="devices_pressure_monitor">Blood pressure monitor</string>
     <string name="devices_pressure_unavailable">Bluetooth support depends on the exact model. Manual readings are available in Health.</string>
     <string name="devices_measurement_saved">Measurement saved to Health</string>

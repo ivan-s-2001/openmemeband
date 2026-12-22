@@ -84,9 +84,18 @@ private fun HealthStore.insertMeasurement(table: String, source: MeasurementSour
     }
 }
 
-fun HealthStore.bodyMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBodyMeasurement> =
-    readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
-        "FROM body_measurements WHERE ts < ? ORDER BY ts DESC, id DESC LIMIT ?", arrayOf(beforeExclusive.toString(), limit.coerceIn(1, 2000).toString()))
+/** Cursor by both timestamp and id preserves entries recorded at the same second across pages. */
+fun HealthStore.bodyMeasurements(
+    limit: Int = 200,
+    beforeExclusive: Long = Long.MAX_VALUE,
+    beforeId: Long? = null,
+): List<RecordedBodyMeasurement> {
+    val where = if (beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
+    val count = limit.coerceIn(1, 2000).toString()
+    val args = if (beforeId == null) arrayOf(beforeExclusive.toString(), count)
+    else arrayOf(beforeExclusive.toString(), beforeExclusive.toString(), beforeId.toString(), count)
+    return readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
+        "FROM body_measurements WHERE $where ORDER BY ts DESC, id DESC LIMIT ?", args)
         .use { c ->
             buildList {
                 while (c.moveToNext()) add(RecordedBodyMeasurement(c.getLong(0),
@@ -95,6 +104,7 @@ fun HealthStore.bodyMeasurements(limit: Int = 200, beforeExclusive: Long = Long.
                         c.getString(7)?.let { FatEstimateInputs(it, c.getInt(8), c.getInt(9), c.getInt(10)) })))
             }
         }
+}
 
 fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBloodPressure> =
     readableDatabase.rawQuery("SELECT id, ts, systolic, diastolic, pulse, user_slot, source, source_id " +

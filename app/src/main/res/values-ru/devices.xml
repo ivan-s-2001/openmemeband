@@ -15,9 +15,9 @@
     <string name="devices_band_hint">Подключение и настройки Xiaomi Smart Band</string>
     <string name="devices_add_scale">Добавить весы</string>
     <string name="devices_change_scale">Выбрать другие весы</string>
-    <string name="devices_saved_scale_status">Добавлены · считывание по запросу</string>
+    <string name="devices_saved_scale_status">Добавлены · авто в открытом приложении</string>
     <string name="devices_scale_not_added">Весы не добавлены</string>
-    <string name="devices_scale_explain">Весы передают измерения по Bluetooth без постоянного подключения. Выберите свои весы и запускайте считывание при взвешивании.</string>
+    <string name="devices_scale_explain">Весы передают измерения по Bluetooth без постоянного соединения. После привязки при новом взвешивании экран откроется в открытом приложении. Вы подтверждаете, что замер принадлежит вам.</string>
     <string name="devices_pressure_monitor">Тонометр</string>
     <string name="devices_pressure_unavailable">Поддержка Bluetooth зависит от модели. Давление можно записывать вручную в разделе здоровья.</string>
     <string name="devices_measurement_saved">Измерение сохранено в здоровье</string>
