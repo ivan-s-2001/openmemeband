@@ -130,7 +130,7 @@ internal sealed interface NutritionPanel {
     data class Recipes(val meal: Meal?, val date: LocalDate) : NutritionPanel
     data class Recipe(val existing: RecipeTemplate?, val meal: Meal?, val date: LocalDate) : NutritionPanel
     data class RecipeDetails(val id: Long, val meal: Meal?, val date: LocalDate) : NutritionPanel
-    data class Prepare(val template: RecipeTemplate, val meal: Meal?, val date: LocalDate) : NutritionPanel
+    data class Prepare(val template: RecipeTemplate, val meal: Meal?, val date: LocalDate, val fromPlan: Boolean = false) : NutritionPanel
     data class Batch(val id: Long, val date: LocalDate) : NutritionPanel
     data class BatchPortion(val id: Long, val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Insights(val date: LocalDate) : NutritionPanel
@@ -313,7 +313,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             back()
         }
         is NutritionPanel.FuturePlan -> FutureMealPlanScreen(current.date, products, recentIds, templates, batches, currentPlan, familyTargets, ::back,
-            onPrepareRecipe = { push(NutritionPanel.Prepare(it, null, LocalDate.now())) })
+            onPrepareRecipe = { push(NutritionPanel.Prepare(it, null, LocalDate.now(), fromPlan = true)) })
         NutritionPanel.MealSettings -> MealPlanEditor(currentPlan, familyTargets.kcal, busy, failed, ::back) { plan ->
             vm.saveMealPlan(plan) { backAfterSave() }
         }
@@ -442,12 +442,14 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
         is NutritionPanel.Prepare -> PreparationEditor(current.template, products, busy, failed, dismiss = ::back,
             clearError = vm::clearError, saveProduct = vm::saveFood,
             onFamilySubmitted = {
-                if (current.meal == null) flow.open(NutritionPanel.Stock(current.date))
+                if (current.fromPlan) backAfterSave()
+                else if (current.meal == null) flow.open(NutritionPanel.Stock(current.date))
                 else flow.continueMeal(NutritionPanel.PickBatch(current.meal, current.date))
             },
             save = { draft ->
                 vm.prepare(draft) { batch ->
-                    if (current.meal == null) {
+                    if (current.fromPlan) backAfterSave()
+                    else if (current.meal == null) {
                         flow.open(NutritionPanel.Stock(current.date))
                         flow.push(NutritionPanel.Batch(batch.id, current.date))
                     } else {
