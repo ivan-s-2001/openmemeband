@@ -108,8 +108,9 @@ internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, on
     val fg = c.onPrimaryContainer
     val track = fg.copy(alpha = .19f)
     val ratio = nutritionProgress(total?.kcal, goal)
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer)
+        .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_diary_summary), style = Omb.text.cardTitle, color = fg, modifier = Modifier.weight(1f))
             SummaryAction(R.drawable.ic_nav_trends, stringResource(R.string.nutrition_insight_title), fg, onInsights)

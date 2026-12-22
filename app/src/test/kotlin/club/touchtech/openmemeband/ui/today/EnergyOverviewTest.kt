@@ -42,4 +42,14 @@ class EnergyOverviewTest {
         assertEquals(1800, targetForDay(false, 2200, 1800))
         assertNull(targetForDay(false, 2200, null))
     }
+
+    @Test fun missingRingObservationIsNotAnActualZero() {
+        val missing = GoalInputs.EMPTY
+        assertNull(missing.observedGoal(GoalKind.STEPS, false))
+        assertNull(missing.observedGoal(GoalKind.SLEEP, false))
+        assertNull(missing.observedGoal(GoalKind.WORKOUT, false))
+        assertEquals(0.0, missing.observedGoal(GoalKind.WORKOUT, true))
+        assertEquals(0.0, missing.copy(steps = 0).observedGoal(GoalKind.STEPS, true))
+        assertEquals(1.5, missing.copy(distanceM = 1500).observedGoal(GoalKind.DISTANCE, true))
+    }
 }

@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.ui.today
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -18,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +55,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -93,9 +99,15 @@ internal fun rememberLifestyleData(date: LocalDate): LifestyleTileData {
 /** Real measurement dates, native mirrored shapes, figures, arrows, chart and footer. */
 @Composable
 internal fun HouseholdTiles(data: LifestyleTileData) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        WeightTile(data.body, data.failed, Modifier.weight(1f))
-        PressureTile(data.pressure, data.failed, Modifier.weight(1f))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val twoColumns = maxWidth >= 304.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (twoColumns) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WeightTile(data.body, data.failed, Modifier.weight(1f))
+            PressureTile(data.pressure, data.failed, Modifier.weight(1f))
+        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { WeightTile(data.body, data.failed, Modifier.weight(1f)) }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { PressureTile(data.pressure, data.failed, Modifier.weight(1f)) }
+        }
     }
 }
 
@@ -171,5 +183,53 @@ internal fun CycleTodayTile(vm: ListsEntryViewModel = viewModel()) {
             TileChevron(c.onRoseContainer)
         }
         Text(stringResource(if (data.enabled) R.string.cycle_row_on else R.string.cycle_row_off), style = OmbType.figureM, color = c.onRoseContainer)
+    }
+}
+
+/** Same native tile family as the other health metrics; nutrition has its own area below them. */
+@Composable
+internal fun NutritionOverviewTile(data: LifestyleTileData, targets: NutritionTargets?, open: () -> Unit) {
+    val c = Omb.colors
+    val fg = c.onMintContainer
+    val food = data.nutrition
+    val energy = EnergyMeasure(food?.kcal, targets?.kcal)
+    val water = EnergyMeasure(data.water?.toDouble(), targets?.waterMl?.toDouble())
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer)
+        .clickable(role = Role.Button, onClick = open).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TileTitle(R.drawable.ic_restaurant, stringResource(R.string.nutrition_diary_summary), fg)
+            TileChevron(fg)
+        }
+        NutritionOverviewMeasure(stringResource(R.string.overview_food_energy), energy, fg)
+        if (food != null) Text(stringResource(R.string.nutrition_result_macros, formatInt(food.protein.roundToInt()),
+            formatInt(food.fat.roundToInt()), formatInt(food.carbs.roundToInt())), style = Omb.text.rowSub, color = fg)
+        else Text(stringResource(if (data.failed) R.string.lifestyle_error else R.string.overview_log_food),
+            style = Omb.text.rowSub, color = fg)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ic_water_drop), null, Modifier.size(18.dp), tint = fg)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val value = data.water?.let(::formatInt) ?: "—"
+                val target = targets?.waterMl?.let(::formatInt)
+                Text(if (target != null) stringResource(R.string.overview_water_target, value, target)
+                else stringResource(R.string.overview_water_amount, value), style = Omb.text.rowTitle, color = fg)
+                water.fraction?.let { Track(it, fg.copy(alpha = .14f), fg, 5.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NutritionOverviewMeasure(label: String, measure: EnergyMeasure, fg: androidx.compose.ui.graphics.Color) {
+    val amount = measure.amount?.roundToInt()?.let(::formatInt)
+    val goal = measure.target?.roundToInt()?.let(::formatInt)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = Omb.text.rowSub, color = fg)
+        Text(when {
+            amount != null && goal != null -> stringResource(R.string.overview_energy_with_target, amount, goal)
+            amount != null -> stringResource(R.string.nutrition_kcal_value, amount)
+            goal != null -> stringResource(R.string.overview_energy_unknown_with_target, goal)
+            else -> "—"
+        }, style = Omb.text.figureM, color = fg)
+        measure.fraction?.let { Track(it, fg.copy(alpha = .14f), fg, 7.dp) }
     }
 }

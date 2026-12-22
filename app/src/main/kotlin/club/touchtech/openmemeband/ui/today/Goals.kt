@@ -43,6 +43,16 @@ data class GoalInputs(
         GoalKind.DISTANCE -> (distanceM ?: 0) / 1000.0
     }
 
+    /** A missing observation is distinct from a recorded zero. Local workout count is known after loading. */
+    fun observedGoal(kind: GoalKind, workoutsLoaded: Boolean): Double? = when (kind) {
+        GoalKind.CALORIES -> activeKcal?.toDouble()
+        GoalKind.SLEEP -> sleepMin?.div(60.0)
+        GoalKind.WORKOUT -> workouts.takeIf { workoutsLoaded || it > 0 }?.toDouble()
+        GoalKind.STEPS -> steps?.toDouble()
+        GoalKind.STANDING -> standingHours?.toDouble()
+        GoalKind.DISTANCE -> distanceM?.div(1000.0)
+    }
+
     /** Today's stored numbers topped up with the band's live counters. */
     fun withLive(live: RealtimeStats?): GoalInputs {
         if (live == null) return this

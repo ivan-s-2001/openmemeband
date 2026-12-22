@@ -8,4 +8,5 @@
     <string name="overview_water_amount">Вода · %1$s мл</string>
     <string name="overview_water_target">Вода · %1$s / %2$s мл</string>
     <string name="overview_food_only">Питание записано. Данных об активности пока нет.</string>
+    <string name="home_goals_complete">Выполнено %1$d из %2$d</string>
 </resources>

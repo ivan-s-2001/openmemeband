@@ -8,4 +8,5 @@
     <string name="overview_water_amount">Water · %1$s ml</string>
     <string name="overview_water_target">Water · %1$s / %2$s ml</string>
     <string name="overview_food_only">Food is logged. No activity readings yet.</string>
+    <string name="home_goals_complete">%1$d of %2$d goals complete</string>
 </resources>

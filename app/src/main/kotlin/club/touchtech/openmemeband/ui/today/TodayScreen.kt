@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -124,14 +126,9 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                     val lifestyle = rememberLifestyleData(date)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val nutritionTargets = targetForDay(isToday, currentNutritionTargets, lifestyle.historicalTargets)
-                        val energy = energyOverview(inputs.activeKcal, settings.dailyGoals, lifestyle.nutrition?.kcal, nutritionTargets?.kcal)
-                        val hasActivity = inputs.hasData || dayLive != null
-                        val headline = if (!hasActivity && lifestyle.nutrition != null) stringResource(R.string.overview_food_only)
-                        else goalHeadline(progress, isToday, hasActivity)
                         GoalCard(
-                            progress, headline, energy, lifestyle.water, nutritionTargets?.waterMl, lifestyle.failed,
+                            progress, inputs, workoutsLoaded = dayExtras != null,
                             onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
-                            onNutrition = { navigator.openNutrition(date) },
                         )
                         when {
                             d == null -> Unit
@@ -139,6 +136,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         }
                         dayExtras?.readiness?.takeIf { it.hasHrv }?.let { ReadinessCard(it) }
                         HouseholdTiles(lifestyle)
+                        NutritionOverviewTile(lifestyle, nutritionTargets) { navigator.openNutrition(date) }
                         if (isToday && club.touchtech.openmemeband.features.FeatureHub.cycleAllowed(settings)) CycleTodayTile()
                     }
                 }
@@ -327,155 +325,72 @@ internal fun DayStripRow(
     }
 }
 
-/** One daily summary: active and food energy share a card, other goals keep their rings. */
+/** One clean card for the selected activity goals: no nested food panel and no duplicate rings. */
 @Composable
-private fun GoalCard(
-    progress: List<GoalProgress>, headline: String, energy: EnergyOverview,
-    water: Int?, waterTarget: Int?, nutritionFailed: Boolean, onEdit: () -> Unit, onNutrition: () -> Unit,
-) {
+private fun GoalCard(progress: List<GoalProgress>, inputs: GoalInputs, workoutsLoaded: Boolean, onEdit: () -> Unit) {
     val c = Omb.colors
+    val known = progress.map { p -> p to inputs.observedGoal(p.goal.kind, workoutsLoaded) }
+    val observed = known.count { it.second != null }
+    val met = known.count { (p, value) -> value != null && p.met }
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primary).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Text(headline, style = Omb.text.hero, color = c.onPrimary, modifier = Modifier.weight(1f))
-            val editLabel = stringResource(R.string.profile_activity)
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(c.onPrimary.copy(alpha = 0.15f))
-                    .clickable(role = Role.Button, onClick = onEdit)
-                    .semantics { contentDescription = editLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = c.onPrimary)
-            }
-        }
-        EnergyRings(energy, water, waterTarget, nutritionFailed, onNutrition)
-        // The active calorie goal is represented by the outer energy ring, not repeated below.
-        val otherGoals = progress.filter { it.goal.kind != GoalKind.CALORIES }
-        if (otherGoals.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                otherGoals.forEach { p -> GoalRingTile(p, Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-/** Outer = active calorie goal, inner = food calorie target. Both have a visible
- * legend; they are independent progress arcs, not an energy balance.
- */
-@Composable
-private fun EnergyRings(energy: EnergyOverview, water: Int?, waterTarget: Int?, nutritionFailed: Boolean, onNutrition: () -> Unit) {
-    val c = Omb.colors
-    val activeColor = c.sunContainer
-    val foodColor = c.mintContainer
-    val track = c.onPrimary.copy(alpha = 0.22f)
-    val hasRings = energy.active.fraction != null || energy.food.fraction != null
-    val rings: @Composable () -> Unit = {
-        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-            energy.active.fraction?.let { GoalRing(it, track, activeColor, diameter = 76.dp) }
-            energy.food.fraction?.let { GoalRing(it, track, foodColor, diameter = 54.dp) }
-        }
-    }
-    val labels: @Composable () -> Unit = {
-        EnergyLabel(
-            R.drawable.ic_local_fire, stringResource(R.string.overview_active_energy),
-            energy.active, activeColor,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.onPrimary.copy(alpha = 0.12f)))
-        Row(
-            Modifier.fillMaxWidth().clip(OmbShapes.small).clickable(role = Role.Button, onClick = onNutrition)
-                .padding(vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                EnergyLabel(R.drawable.ic_restaurant, stringResource(R.string.overview_food_energy), energy.food, foodColor)
-                if (energy.food.amount == null) {
-                    Text(stringResource(if (nutritionFailed) R.string.lifestyle_error else R.string.overview_log_food),
-                        style = Omb.text.meta, color = c.onPrimary)
+                Text(stringResource(R.string.today_goals_title), style = Omb.text.cardTitle, color = c.text)
+                if (known.isNotEmpty()) Text(
+                    if (observed == 0) stringResource(R.string.today_no_readings)
+                    else stringResource(R.string.home_goals_complete, met, known.size),
+                    style = Omb.text.rowSub, color = c.textSecondary,
+                )
+            }
+            val profileLabel = stringResource(R.string.profile_activity)
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit)
+                .semantics { contentDescription = profileLabel }, contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(22.dp), tint = c.textSecondary)
+            }
+        }
+        if (known.isEmpty()) Text(stringResource(R.string.today_headline_no_goals), style = Omb.text.rowSub, color = c.textSecondary)
+        else BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = shouldStackHomeGoals(known.size, maxWidth.value, LocalDensity.current.fontScale)
+            if (stacked) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                known.forEach { (p, reading) ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        GoalRingGraphic(p, reading != null)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(p.goal.kind.label), style = Omb.text.rowTitle, color = c.text)
+                            Text(if (reading == null) "—" else p.figure(), style = Omb.text.figureM, color = c.text)
+                            Text(goalOf(p.goal), style = Omb.text.meta, color = c.textSecondary)
+                        }
+                    }
                 }
-                water?.let {
-                    val waterText = if (waterTarget != null && waterTarget > 0) stringResource(R.string.overview_water_target, formatInt(it), formatInt(waterTarget))
-                    else stringResource(R.string.overview_water_amount, formatInt(it))
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_water_drop), null, Modifier.size(13.dp), tint = c.onPrimary)
-                        Text(waterText, style = Omb.text.meta, color = c.onPrimary)
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                known.forEach { (p, reading) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        GoalRingGraphic(p, reading != null)
+                        Box(Modifier.heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
+                            Text(stringResource(p.goal.kind.label), style = Omb.text.meta, color = c.textSecondary,
+                                textAlign = TextAlign.Center)
+                        }
+                        Text(if (reading == null) "—" else p.figure(), style = Omb.text.figureM, color = c.text, textAlign = TextAlign.Center)
+                        Text(goalOf(p.goal), style = Omb.text.meta, color = c.textSecondary, textAlign = TextAlign.Center)
                     }
                 }
             }
-            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = c.onPrimary)
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.inner)
-        .background(c.onPrimary.copy(alpha = 0.10f)).padding(12.dp)) {
-        // Keep values legible on a narrow handset; no fixed-width text columns.
-        if (hasRings && maxWidth >= 200.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                rings()
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { labels() }
-            }
-        } else {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (hasRings) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { rings() }
-                labels()
-            }
         }
     }
 }
 
 @Composable
-private fun EnergyLabel(icon: Int, title: String, measure: EnergyMeasure, color: androidx.compose.ui.graphics.Color) {
-    val fg = Omb.colors.onPrimary
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(16.dp), tint = color)
-        Text(title, style = Omb.text.meta, color = fg)
-    }
-    val amount = measure.amount?.roundToInt()?.let(::formatInt)
-    val goal = measure.target?.roundToInt()?.let(::formatInt)
-    Text(
-        when {
-            amount != null && goal != null -> stringResource(R.string.overview_energy_with_target, amount, goal)
-            amount != null -> stringResource(R.string.nutrition_kcal_value, amount)
-            goal != null -> stringResource(R.string.overview_energy_unknown_with_target, goal)
-            else -> "—"
-        },
-        style = Omb.text.rowTitle, color = fg,
-    )
-}
-
-@Composable
-private fun GoalRingTile(p: GoalProgress, modifier: Modifier) {
+private fun GoalRingGraphic(p: GoalProgress, observed: Boolean) {
+    val (container, foreground) = p.goal.kind.discColors()
     val c = Omb.colors
-    val met = p.met
-    val bg = when {
-        met && c.isDark -> c.onPrimary
-        met -> c.sunContainer
-        else -> c.onPrimary.copy(alpha = if (c.isDark) 0.10f else 0.12f)
-    }
-    val fg = if (met) c.onSunContainer else c.onPrimary
-    val track = when {
-        met && c.isDark -> c.primary.copy(alpha = 0.2f)
-        met -> c.onSunContainer.copy(alpha = 0.2f)
-        else -> c.onPrimary.copy(alpha = 0.2f)
-    }
-    val arc = when {
-        met -> c.onSunContainer
-        c.isDark -> c.onPrimary
-        else -> c.sunContainer
-    }
-    Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            GoalRing(p.fraction, track, arc)
-            Icon(painterResource(if (met) R.drawable.ic_check else p.goal.kind.icon), null, Modifier.size(22.dp), tint = fg)
-        }
-        Text(p.figure(), style = OmbType.figureL.copy(fontSize = 26.sp, letterSpacing = (-0.65).sp), color = fg, maxLines = 1)
-        Text(goalOf(p.goal), style = Omb.text.meta, color = fg, maxLines = 1, textAlign = TextAlign.Center)
+    Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+        GoalRing(if (observed) p.fraction else 0f, container, foreground, diameter = 60.dp)
+        Icon(painterResource(if (observed && p.met) R.drawable.ic_check else p.goal.kind.icon), null,
+            Modifier.size(23.dp), tint = if (observed) foreground else c.textSecondary)
     }
 }
