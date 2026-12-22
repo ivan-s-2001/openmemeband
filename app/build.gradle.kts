@@ -65,6 +65,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Russian localization is being added incrementally; Android falls back to default strings.
+    // Keep MissingTranslation visible in reports, but retain fatal checks for invalid resources and code.
+    lint {
+        warning += "MissingTranslation"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
