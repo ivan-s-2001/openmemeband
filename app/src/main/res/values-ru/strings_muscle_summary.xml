@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="muscle_summary_title">Группы мышц</string>
+    <string name="muscle_summary_empty">Нет записанных силовых подходов.</string>
+    <string name="muscle_summary_total">Силовых подходов: %1$d</string>
+    <string name="muscle_summary_counts">%1$d осн. · %2$d доп.</string>
+    <string name="muscle_summary_unknown">Без указания мышц: %1$d</string>
+    <string name="muscle_summary_note">Тёмный цвет — основные мышцы, светлый — дополнительные. Подход может учитываться в нескольких группах. Это не измерение нагрузки на мышцы.</string>
+    <string name="muscle_quads">Квадрицепсы</string>
+    <string name="muscle_hamstrings">Задняя поверхность бедра</string>
+    <string name="muscle_glutes">Ягодицы</string>
+    <string name="muscle_abductors">Отводящие мышцы бедра</string>
+    <string name="muscle_adductors">Приводящие мышцы бедра</string>
+    <string name="muscle_lats">Широчайшие мышцы спины</string>
+    <string name="muscle_upper_back">Верх спины</string>
+    <string name="muscle_chest">Грудь</string>
+    <string name="muscle_shoulders">Плечи</string>
+    <string name="muscle_biceps">Бицепсы</string>
+    <string name="muscle_triceps">Трицепсы</string>
+    <string name="muscle_core">Мышцы корпуса</string>
+    <string name="muscle_map_front">Спереди</string>
+    <string name="muscle_map_back">Сзади</string>
+    <string name="muscle_map_note">Схема: тёмные — основные мышцы, светлые — вспомогательные.</string>
+</resources>

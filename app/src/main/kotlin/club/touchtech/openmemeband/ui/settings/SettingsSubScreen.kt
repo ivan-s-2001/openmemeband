@@ -24,7 +24,7 @@ fun SettingsSubScreen(page: SettingsPage) {
         SettingsPage.PROFILE_PERSONAL -> ProfilePersonalPage()
         SettingsPage.PROFILE_ASSESSMENT -> ProfileAssessmentPage()
         SettingsPage.PROFILE_BODY -> ProfileBodyPage()
-        SettingsPage.PROFILE_ACTIVITY -> ProfileActivityPage()
+        SettingsPage.PROFILE_ACTIVITY -> if (BuildConfig.NUTRITION_ONLY) ManualWorkoutGoalPage() else ProfileActivityPage()
         SettingsPage.PROFILE_NUTRITION -> ProfileNutritionPage()
         SettingsPage.HEALTH_CONNECT -> HealthConnectPage()
         SettingsPage.SYNCED_DATA -> SyncedDataPage()

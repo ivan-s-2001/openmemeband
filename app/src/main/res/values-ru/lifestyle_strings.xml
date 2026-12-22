@@ -36,8 +36,8 @@
     <string name="lifestyle_update_profile">Использовать последний вес в профиле</string>
     <string name="lifestyle_error">Не удалось выполнить действие. Попробуй ещё раз.</string>
     <string name="lifestyle_without_band">Без браслета</string>
-    <string name="lifestyle_body_explain">Жировая масса вычисляется по введённой доле жира или явно отмеченной оценке бытовых весов. Это не медицинское измерение.</string>
-    <string name="lifestyle_pressure_explain">Дневник показаний, а не медицинское заключение. Проверяй показания и пользователя перед сохранением.</string>
+    <string name="lifestyle_body_explain">Расчёт по доле жира или оценке весов. Не медицинский замер.</string>
+    <string name="lifestyle_pressure_explain">Дневник, не заключение врача. Проверьте показания и пользователя.</string>
     <string name="lifestyle_profile_goals">Профиль и цели</string>
     <string name="lifestyle_activity_goals">Цели активности</string>
     <string name="lifestyle_sleep_goal">Сон (часы)</string>
@@ -52,7 +52,7 @@
     <string name="lifestyle_pressure_goals">Цели измерения давления</string>
     <string name="lifestyle_pressure_frequency">Измерять раз в N дней</string>
     <string name="lifestyle_pressure_target">Личная цель</string>
-    <string name="lifestyle_pressure_personal">Указывай цель, только если она выбрана тобой или врачом. Это сохранённые настройки, не рекомендации и не автоматические напоминания.</string>
+    <string name="lifestyle_pressure_personal">Цель по вашему выбору или назначению врача. Не рекомендация и не напоминание.</string>
     <string name="lifestyle_max_hr_override">Личный макс. пульс (необязательно)</string>
     <string name="lifestyle_lose">Снижение</string>
     <string name="lifestyle_maintain">Поддержание</string>

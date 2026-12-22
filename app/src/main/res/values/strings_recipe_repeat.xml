@@ -2,15 +2,15 @@
 <resources>
     <string name="nutrition_recipe_notes">Cooking instructions and notes</string>
     <string name="nutrition_prepare_repeat">Cook like last time</string>
-    <string name="nutrition_prepare_repeat_hint">Reuse the last ingredients and quantities; weigh the new dish after cooking.</string>
+    <string name="nutrition_prepare_repeat_hint">Previous ingredients. Weigh the cooked dish again.</string>
     <string name="nutrition_prepare_repeat_replace">Replace the current draft with the previous batch’s ingredients and weights? The previous batch and its stock remain unchanged.</string>
     <string name="nutrition_prepare_scale">Change ingredient quantities</string>
-    <string name="nutrition_prepare_scale_hint">Multiply all ingredient quantities. Use 0.5 for half, 2 for double. The new cooked weight is measured separately.</string>
+    <string name="nutrition_prepare_scale_hint">Ingredient multiplier. Weigh the finished dish separately.</string>
     <string name="nutrition_prepare_factor">Multiplier</string>
-    <string name="nutrition_prepare_scale_invalid">Enter a positive multiplier that keeps every ingredient weight valid.</string>
+    <string name="nutrition_prepare_scale_invalid">Enter a valid positive multiplier.</string>
     <string name="nutrition_prepare_apply_scale">Apply</string>
     <string name="nutrition_previous_product_missing">Choose again: %1$s</string>
     <string name="nutrition_prepare_previous_mass">Last time</string>
     <string name="nutrition_prepare_scaled_plan">Planned weight: %1$s g</string>
-    <string name="family_recipe_notes_update_peer">Update the other phone to share recipe instructions. Other family data can still sync.</string>
+    <string name="family_recipe_notes_update_peer">Update the other phone to sync notes. Other data can still sync.</string>
 </resources>

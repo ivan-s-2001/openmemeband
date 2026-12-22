@@ -165,6 +165,16 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                 }
             }
         }
+        if (BuildConfig.NUTRITION_ONLY) item {
+            RowGroup {
+                row {
+                    val workouts = s.activityTargets[GoalKind.WORKOUT] ?: DailyGoal.defaultTarget(GoalKind.WORKOUT)
+                    SettingsNavRow(stringResource(R.string.goal_workout_today),
+                        stringResource(R.string.gym_daily_target, workouts),
+                        R.drawable.ic_nav_workouts) { open(SettingsPage.PROFILE_ACTIVITY) }
+                }
+            }
+        }
         if (asTab) {
             settingsSection(R.string.settings_structure_tracking) { row { ReminderSettingsRow() } }
             settingsSection(R.string.settings_structure_devices) { row { ScaleSettingsRow() } }
@@ -223,7 +233,6 @@ internal fun ProfilePersonalPage(features: FeaturesViewModel = viewModel()) {
     val health by features.healthProfile.collectAsStateWithLifecycle()
     val p = s.profile
     PushedScreen(stringResource(R.string.profile_personal), onBack = { navigator.back() }) {
-        item { Text(stringResource(R.string.profile_personal_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
         if (p != null) item {
             RowGroup {
                 row { ValueRow(stringResource(R.string.settings_profile_height), stringResource(R.string.settings_cm, p.heightCm)) }
@@ -273,7 +282,6 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
                 }
             }
         }
-        item { Text(stringResource(R.string.profile_body_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 row {
@@ -326,7 +334,6 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
     val baseline = stepHistory?.week?.let(::recentStepBaseline)
     val stepTarget = target(GoalKind.STEPS)
     PushedScreen(stringResource(R.string.profile_activity), onBack = { navigator.back() }) {
-        item { Text(stringResource(R.string.profile_activity_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 row {
@@ -401,7 +408,6 @@ internal fun ProfileEditorSheet(current: UserProfile?, onSave: (UserProfile) -> 
 
     OmbSheet(onDismiss) {
         Text(stringResource(R.string.profile_personal), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        Text(stringResource(R.string.profile_personal_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             NumberField(stringResource(R.string.prof_height), height, Modifier.weight(1f)) { height = it }
             NumberField(stringResource(R.string.prof_weight), weight, Modifier.weight(1f), decimal = true) { weight = it }
@@ -529,7 +535,6 @@ private fun BodyGoalEditor(current: HealthLifestyleGoals, profile: club.touchtec
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     OmbSheet(onDismiss) {
         Text(stringResource(R.string.profile_body), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        Text(stringResource(R.string.profile_body_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
         ChoiceLabel(stringResource(R.string.lifestyle_body_direction))
         ChoicePillsOnSheet(listOf<BodyGoalDirection?>(null, BodyGoalDirection.LOSE, BodyGoalDirection.MAINTAIN, BodyGoalDirection.GAIN)
             .map { it to directionLabel(it) }, direction) { direction = it }

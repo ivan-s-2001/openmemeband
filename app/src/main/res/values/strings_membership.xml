@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="membership_title">Memberships</string>
+    <string name="membership_remaining">%1$d visits left</string>
+    <string name="membership_unlimited">Unlimited</string>
+    <string name="membership_until">Valid through %1$s</string>
+    <string name="membership_starts">Starts %1$s</string>
+    <string name="membership_exhausted">All visits used</string>
+    <string name="membership_expired">Expired %1$s</string>
+    <string name="membership_empty">Track visits, pricing and renewal</string>
+    <string name="membership_renew_soon">Time to plan your renewal</string>
+    <string name="membership_hint">Memberships and visits are separate from workouts.</string>
+    <string name="membership_record_purchase">Record a purchased membership</string>
+    <string name="membership_terms">Memberships and history</string>
+    <string name="membership_term">%1$s – %2$s · %3$s ₽</string>
+    <string name="membership_today_recorded">Today’s visit recorded</string>
+    <string name="membership_visit_today">Today’s visit</string>
+    <string name="membership_visit">Record</string>
+    <string name="membership_backdate">Record a visit on another day</string>
+    <string name="membership_renew">Record renewal</string>
+    <string name="membership_undone">Corrected</string>
+    <string name="membership_visit_recorded">Visit recorded</string>
+    <string name="membership_undo">Undo</string>
+    <string name="membership_tariffs">Tariffs</string>
+    <string name="membership_tariff_summary">%1$s · %2$s ₽ · %3$d days</string>
+    <string name="membership_new_tariff">New tariff</string>
+    <string name="membership_edit_tariff">Edit tariff</string>
+    <string name="membership_error">Could not save. Check the date, duplicate visit or remaining credits.</string>
+    <string name="membership_choose_tariff">Choose a tariff</string>
+    <string name="membership_start_date">Start date</string>
+    <string name="membership_purchase_hint">Records a purchase; no payment is made.</string>
+    <string name="membership_confirm">Save</string>
+    <string name="membership_undo_hint">Restores a visit. Workout history is unchanged.</string>
+    <string name="membership_gym">Gym or studio</string>
+    <string name="membership_tariff_name">Tariff name</string>
+    <string name="membership_visit_count">Number of visits</string>
+    <string name="membership_price">Price, RUB</string>
+    <string name="membership_days">Validity, days</string>
+    <string name="membership_tariff_edit_hint">Applies only to future memberships.</string>
+    <string name="membership_history">Visit history (%1$d)</string>
+    <string name="membership_load_failed">Could not load memberships</string>
+    <string name="membership_manage">Manage membership</string>
+</resources>

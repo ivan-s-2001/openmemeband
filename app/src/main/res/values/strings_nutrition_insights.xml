@@ -22,7 +22,7 @@
     <string name="nutrition_insight_weight_insufficient">Not enough measurements for a trend. Four spread-out weighing days (two in each half) are enough.</string>
     <string name="nutrition_insight_weight_delta">%1$s kg</string>
     <string name="nutrition_insight_weight_windows">Typical weight: %1$s → %2$s kg · %3$d and %4$d measurement days</string>
-    <string name="nutrition_insight_weight_explanation">Compares median weights in the first and last 15 days. Weight fluctuates for many reasons; this does not change your nutrition goals automatically.</string>
+    <string name="nutrition_insight_weight_explanation">Typical weight in each half of the month.</string>
     <string name="nutrition_insight_top_foods">Top calorie sources</string>
     <string name="nutrition_insight_top_foods_sub">Totals from completed diary days in this period.</string>
     <string name="nutrition_insight_complete_positive">Day logged. One more step toward your goal!</string>

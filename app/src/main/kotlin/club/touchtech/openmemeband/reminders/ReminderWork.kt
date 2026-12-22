@@ -113,8 +113,8 @@ private fun ReminderFacts.extend(
         fresh = db.minutes(recent, end).any { it.steps != null } ||
             (summary?.steps != null && summary.updatedAt?.let { it in recent until end } == true)
     }
-    val training = if (full && (config.training || config.motivation)) db.trainingCounts(week, end, zone) else emptyMap()
-    val draft = if (full && config.training) db.readableDatabase.rawQuery(
+    val training = if (config.training || config.motivation) db.trainingCounts(week, end, zone, includeDevice = full) else emptyMap()
+    val draft = if (config.training) db.readableDatabase.rawQuery(
         "SELECT EXISTS(SELECT 1 FROM manual_training_records WHERE id = 'draft')", null,
     ).use { it.moveToFirst() && it.getInt(0) != 0 } else false
     val pressure = if (full && config.pressure) db.bloodPressureMeasurements(1, end).firstOrNull()

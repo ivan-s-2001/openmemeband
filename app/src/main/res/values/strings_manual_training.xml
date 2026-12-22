@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gym_title">Gym training</string>
-    <string name="gym_intro">Start a free workout, add exercises as you go, and record the actual sets.</string>
+    <string name="gym_intro">Add exercises and sets as you train.</string>
     <string name="gym_start">Start workout</string>
     <string name="gym_add">Add exercise</string>
     <string name="gym_pause">Pause</string>
@@ -22,7 +22,7 @@
     <string name="gym_cancel">Cancel</string>
     <string name="gym_save">Save changes</string>
     <string name="gym_reload">Reload</string>
-    <string name="gym_save_failed">Unable to load or save training. Your previously saved records are unchanged.</string>
+    <string name="gym_save_failed">Could not load or save workout. Existing records are unchanged.</string>
     <string name="gym_seconds">Duration (sec)</string>
     <string name="gym_use_timer">Use timer</string>
     <string name="gym_reps">Reps</string>
@@ -72,4 +72,25 @@
     <string name="gym_history_title">History</string>
     <string name="gym_recent">Recent exercises</string>
     <string name="gym_group_card">%1$s: %2$s</string>
+    <string name="gym_previous_actual">Last set: %1$s</string>
+    <string name="gym_set_completed">Completed</string>
+    <string name="gym_set_current">Current</string>
+    <string name="gym_set_next">Next</string>
+    <string name="gym_blocks_title">Exercises</string>
+    <string name="gym_block_meta">%1$s · Sets: %2$d</string>
+    <string name="gym_rest_title">Rest</string>
+    <string name="gym_minus_seconds">−15 s</string>
+    <string name="gym_plus_seconds">+15 s</string>
+    <string name="gym_active_title">Workout in progress</string>
+    <string name="gym_active_summary">Exercise groups: %1$d · Sets: %2$d</string>
+    <string name="gym_resume_workout">Continue workout</string>
+    <string name="gym_catalog_title">Exercise library</string>
+    <string name="gym_device_workouts">Workouts from devices</string>
+    <string name="gym_device_active">Recording in progress</string>
+    <string name="gym_device_count">Workouts: %1$d</string>
+    <string name="gym_own_history_empty">Your completed workouts will appear here.</string>
+    <string name="gym_catalog_empty">No matching exercises</string>
+    <string name="gym_exercise_history_empty">No recorded sets for this exercise yet.</string>
+    <string name="gym_manual_goal_hint">This is your own daily goal for completed workouts. Only recorded phone workouts count in this edition.</string>
+    <string name="gym_daily_target">Workouts per day: %1$d</string>
 </resources>

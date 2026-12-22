@@ -3,7 +3,7 @@
     <string name="reminder_title">Напоминания</string>
     <string name="reminder_enabled">Настроены</string>
     <string name="reminder_disabled">Выключены</string>
-    <string name="reminder_explanation">Выберите нужные напоминания. Они работают по данным дневника на этом телефоне. Android может задерживать доставку.</string>
+    <string name="reminder_explanation">Android может задерживать напоминания.</string>
     <string name="reminder_permission_title">Уведомления отключены</string>
     <string name="reminder_permission_hint">Разрешите уведомления приложения, чтобы получать напоминания.</string>
     <string name="reminder_permission_allow">Разрешить</string>
@@ -16,7 +16,7 @@
     <string name="reminder_diary_hint">Если день ещё не отмечен завершённым.</string>
     <string name="reminder_water">Вода</string>
     <string name="reminder_repeat">Напоминать</string>
-    <string name="reminder_water_hint">Пропуск, если добавлена вода за интервал или достигнута цель.</string>
+    <string name="reminder_water_hint">Без напоминания после записи воды или достижения цели.</string>
     <string name="reminder_weight">Вес</string>
     <string name="reminder_weigh">Взвешивание</string>
     <string name="reminder_weight_hint">Если давно не взвешивались.</string>
@@ -28,7 +28,7 @@
     <string name="reminder_quiet">Тихие часы</string>
     <string name="reminder_quiet_from">С</string>
     <string name="reminder_quiet_to">До</string>
-    <string name="reminder_quiet_hint">В этот период напоминаний нет. Одинаковое время отключает тихие часы.</string>
+    <string name="reminder_quiet_hint">Одинаковое время отключает тихие часы.</string>
     <string name="reminder_time_quiet">%1$s · тихие часы</string>
     <string name="reminder_meal_notification">%1$s: запишите еду, если уже поели.</string>
     <string name="reminder_water_notification">Можно сделать паузу и выпить воды, если хочется.</string>
@@ -40,22 +40,22 @@
     <string name="reminder_steps">Шаги</string>
     <string name="reminder_steps_hint">Только при заданной цели и свежих данных.</string>
     <string name="reminder_training">Тренировки</string>
-    <string name="reminder_training_hint">По выбранным дням. Пропуск, если тренировка записана или уже идёт.</string>
+    <string name="reminder_training_hint">Пропускается, если тренировка идёт или записана.</string>
     <string name="reminder_weekdays">Дни недели</string>
     <string name="reminder_no_weekdays">Выберите хотя бы один день.</string>
     <string name="reminder_pressure">Давление</string>
     <string name="reminder_pressure_hint">Только при наличии предыдущих замеров. По вашему плану.</string>
     <string name="reminder_bedtime">Подготовка ко сну</string>
-    <string name="reminder_bedtime_hint">В выбранное время, если за неделю есть хотя бы две записи сна.</string>
+    <string name="reminder_bedtime_hint">После двух записей сна за неделю.</string>
     <string name="reminder_motivation">Поддержка</string>
     <string name="reminder_motivation_switch">Отмечать маленькие победы</string>
-    <string name="reminder_motivation_hint">Не чаще раза в неделю, только по реальным записям. Без штрафов и давления.</string>
+    <string name="reminder_motivation_hint">Не чаще раза в неделю, по вашим записям.</string>
     <string name="reminder_combined">Несколько напоминаний</string>
     <string name="reminder_steps_notification">Если удобно, можно немного пройтись.</string>
     <string name="reminder_training_notification">Сегодня в вашем плане тренировка. Займитесь в удобное время.</string>
     <string name="reminder_pressure_notification">Хотите записать ещё один замер давления?</string>
     <string name="reminder_bedtime_notification">Можно постепенно завершить дела и отдохнуть.</string>
-    <string name="reminder_positive_diary">За последние 7 дней вы несколько раз завершили дневник. Маленькие шаги складываются в привычку.</string>
-    <string name="reminder_positive_training">За последние 7 дней вы записали тренировки как минимум в два дня. Здорово, что нашли время для себя.</string>
+    <string name="reminder_positive_diary">Дневник заполнен несколько раз за неделю.</string>
+    <string name="reminder_positive_training">Тренировки записаны минимум в два дня за неделю.</string>
     <string name="reminder_positive_steps">Сегодня вы достигли своей цели по шагам. Можно порадоваться этому!</string>
 </resources>

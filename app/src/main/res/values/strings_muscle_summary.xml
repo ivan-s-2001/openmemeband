@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="muscle_summary_title">Muscle groups</string>
+    <string name="muscle_summary_empty">No strength sets recorded.</string>
+    <string name="muscle_summary_total">Completed strength sets: %1$d</string>
+    <string name="muscle_summary_counts">%1$d main · %2$d assisting</string>
+    <string name="muscle_summary_unknown">Sets without muscle classification: %1$d</string>
+    <string name="muscle_summary_note">Dark: main groups; light: assisting groups. One set may count toward multiple groups. This is not a measure of muscle activation.</string>
+    <string name="muscle_quads">Quadriceps</string>
+    <string name="muscle_hamstrings">Hamstrings</string>
+    <string name="muscle_glutes">Glutes</string>
+    <string name="muscle_abductors">Hip abductors</string>
+    <string name="muscle_adductors">Hip adductors</string>
+    <string name="muscle_lats">Lats</string>
+    <string name="muscle_upper_back">Upper back</string>
+    <string name="muscle_chest">Chest</string>
+    <string name="muscle_shoulders">Shoulders</string>
+    <string name="muscle_biceps">Biceps</string>
+    <string name="muscle_triceps">Triceps</string>
+    <string name="muscle_core">Core</string>
+    <string name="muscle_map_front">Front</string>
+    <string name="muscle_map_back">Back</string>
+    <string name="muscle_map_note">Schematic: dark — main, light — assisting muscle groups.</string>
+</resources>

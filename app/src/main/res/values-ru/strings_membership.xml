@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="membership_title">Абонементы</string>
+    <string name="membership_remaining">Осталось занятий: %1$d</string>
+    <string name="membership_unlimited">Безлимит</string>
+    <string name="membership_until">До %1$s включительно</string>
+    <string name="membership_starts">Начнётся %1$s</string>
+    <string name="membership_exhausted">Занятия закончились</string>
+    <string name="membership_expired">Истёк %1$s</string>
+    <string name="membership_empty">Занятия, тарифы и продление</string>
+    <string name="membership_renew_soon">Пора запланировать продление</string>
+    <string name="membership_hint">Абонементы и посещения отдельно от тренировок.</string>
+    <string name="membership_record_purchase">Добавить купленный абонемент</string>
+    <string name="membership_terms">Абонементы и история</string>
+    <string name="membership_term">%1$s – %2$s · %3$s ₽</string>
+    <string name="membership_today_recorded">Сегодняшнее посещение учтено</string>
+    <string name="membership_visit_today">Посещение сегодня</string>
+    <string name="membership_visit">Отметить</string>
+    <string name="membership_backdate">Отметить посещение в другой день</string>
+    <string name="membership_renew">Продлить абонемент</string>
+    <string name="membership_undone">Отменённое списание</string>
+    <string name="membership_visit_recorded">Посещение учтено</string>
+    <string name="membership_undo">Отменить</string>
+    <string name="membership_tariffs">Тарифы</string>
+    <string name="membership_tariff_summary">%1$s · %2$s ₽ · %3$d дн.</string>
+    <string name="membership_new_tariff">Новый тариф</string>
+    <string name="membership_edit_tariff">Редактирование тарифа</string>
+    <string name="membership_error">Не удалось сохранить. Проверьте дату, повторное посещение и остаток занятий.</string>
+    <string name="membership_choose_tariff">Выберите тариф</string>
+    <string name="membership_start_date">Дата начала</string>
+    <string name="membership_purchase_hint">Учёт покупки, без оплаты.</string>
+    <string name="membership_confirm">Сохранить</string>
+    <string name="membership_undo_hint">Возвращает занятие в остаток. Тренировки не меняются.</string>
+    <string name="membership_gym">Зал или студия</string>
+    <string name="membership_tariff_name">Название тарифа</string>
+    <string name="membership_visit_count">Количество занятий</string>
+    <string name="membership_price">Цена, ₽</string>
+    <string name="membership_days">Срок действия, дней</string>
+    <string name="membership_tariff_edit_hint">Только для будущих абонементов.</string>
+    <string name="membership_history">История посещений (%1$d)</string>
+    <string name="membership_load_failed">Не удалось загрузить абонементы</string>
+    <string name="membership_manage">Управление абонементом</string>
+</resources>

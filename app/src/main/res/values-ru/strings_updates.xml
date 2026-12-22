@@ -24,8 +24,8 @@
     <string name="upd_install">Установить</string>
     <string name="upd_retry">Повторить</string>
     <string name="upd_auto_title">Автоматическая проверка</string>
-    <string name="upd_auto_sub">При открытии или возврате в приложение проверять GitHub не чаще раза в 15 минут. Ваши данные и сведения о браслете не отправляются.</string>
-    <string name="upd_note_stable">Проверенные стабильные версии автоматически публикуются из этого репозитория. Данные и настройки сохраняются при обновлении.</string>
+    <string name="upd_auto_sub">Проверка GitHub при открытии, не чаще раза в 15 минут. Без передачи личных данных.</string>
+    <string name="upd_note_stable">Стабильные версии с сохранением данных и настроек.</string>
     <string name="upd_note_nightly">Ночные сборки могут содержать ошибки.</string>
     <string name="upd_note_switch">При обновлении данные и настройки сохраняются. Android не позволяет вернуться к старой версии без удаления приложения.</string>
     <string name="upd_card_title">Доступно обновление</string>
@@ -39,7 +39,7 @@
     <string name="upd_size_mb">%1$s МБ</string>
     <string name="upd_perm_eyebrow">Для обновления</string>
     <string name="upd_perm_title">Разрешить установку обновлений</string>
-    <string name="upd_perm_body">Android требует разрешение на установку собственных обновлений. Каждую установку вы подтверждаете отдельно.</string>
+    <string name="upd_perm_body">Разрешите установку обновлений. Каждую установку подтверждаете отдельно.</string>
     <string name="upd_perm_why1">Загружать новые версии из выпусков GitHub проекта</string>
     <string name="upd_perm_why2">Открывать системное окно установки после загрузки</string>
     <string name="upd_perm_privacy">Android устанавливает только обновления, подписанные тем же ключом.</string>

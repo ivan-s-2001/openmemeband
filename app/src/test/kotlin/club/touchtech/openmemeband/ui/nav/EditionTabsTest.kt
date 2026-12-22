@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class EditionTabsTest {
-    @Test fun standaloneHasOnlyNutritionWeightProfile() {
-        assertEquals(listOf(Tab.NUTRITION, Tab.TRENDS, Tab.PROFILE), editionTabs(true))
+    @Test fun standaloneHasNutritionWeightManualTrainingProfile() {
+        assertEquals(listOf(Tab.NUTRITION, Tab.TRENDS, Tab.WORKOUTS, Tab.PROFILE), editionTabs(true))
         assertFalse(Tab.DEVICES in editionTabs(true))
     }
 
@@ -20,6 +20,7 @@ class EditionTabsTest {
         assertEquals(Tab.NUTRITION, editionTab(Tab.TODAY, true))
         assertEquals(Tab.PROFILE, editionTab(Tab.PROFILE, true))
         assertEquals(Tab.TRENDS, editionTab(Tab.TRENDS, true))
+        assertEquals(Tab.WORKOUTS, editionTab(Tab.WORKOUTS, true))
         assertEquals(Tab.DEVICES, editionTab(Tab.DEVICES, false))
         assertEquals(Tab.TODAY, editionTab(Tab.PROFILE, false))
     }

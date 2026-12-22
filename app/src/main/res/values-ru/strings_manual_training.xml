@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gym_title">Тренировка в зале</string>
-    <string name="gym_intro">Начните свободную тренировку, добавляйте упражнения по ходу и записывайте фактические подходы.</string>
+    <string name="gym_intro">Добавляйте упражнения и подходы по ходу тренировки.</string>
     <string name="gym_start">Начать тренировку</string>
     <string name="gym_add">Упражнение</string>
     <string name="gym_pause">Пауза</string>
@@ -22,7 +22,7 @@
     <string name="gym_cancel">Отмена</string>
     <string name="gym_save">Сохранить изменения</string>
     <string name="gym_reload">Обновить</string>
-    <string name="gym_save_failed">Не удалось загрузить или сохранить тренировку. Ранее сохранённые записи не изменены.</string>
+    <string name="gym_save_failed">Не удалось загрузить или сохранить тренировку. Прежние записи не изменены.</string>
     <string name="gym_seconds">Время (сек)</string>
     <string name="gym_use_timer">По таймеру</string>
     <string name="gym_reps">Повторы</string>
@@ -72,4 +72,25 @@
     <string name="gym_history_title">История тренировок</string>
     <string name="gym_recent">Недавние упражнения</string>
     <string name="gym_group_card">%1$s: %2$s</string>
+    <string name="gym_previous_actual">Прошлый подход: %1$s</string>
+    <string name="gym_set_completed">Готово</string>
+    <string name="gym_set_current">Текущий</string>
+    <string name="gym_set_next">Далее</string>
+    <string name="gym_blocks_title">Упражнения</string>
+    <string name="gym_block_meta">%1$s · Подходы: %2$d</string>
+    <string name="gym_rest_title">Отдых</string>
+    <string name="gym_minus_seconds">−15 с</string>
+    <string name="gym_plus_seconds">+15 с</string>
+    <string name="gym_active_title">Тренировка в процессе</string>
+    <string name="gym_active_summary">Группы: %1$d · Подходы: %2$d</string>
+    <string name="gym_resume_workout">Продолжить тренировку</string>
+    <string name="gym_catalog_title">Библиотека упражнений</string>
+    <string name="gym_device_workouts">Тренировки с устройств</string>
+    <string name="gym_device_active">Идёт запись</string>
+    <string name="gym_device_count">Тренировок: %1$d</string>
+    <string name="gym_own_history_empty">Здесь появятся завершённые тренировки.</string>
+    <string name="gym_catalog_empty">Упражнения не найдены</string>
+    <string name="gym_exercise_history_empty">Нет записанных подходов для этого упражнения.</string>
+    <string name="gym_manual_goal_hint">Это ваша цель на день. В этой версии учитываются только завершённые тренировки, записанные в приложении.</string>
+    <string name="gym_daily_target">Тренировок в день: %1$d</string>
 </resources>

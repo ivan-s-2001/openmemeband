@@ -110,7 +110,7 @@
     <string name="alerts_rules_s_priority">priority</string>
 
     <!-- Quick replies -->
-    <string name="alerts_qr_sub">Pick one on the band during a call: the caller gets it as a text and the call ends.</string>
+    <string name="alerts_qr_sub">A band reply sends an SMS and ends the call.</string>
     <string name="alerts_qr_reply_n">Reply %1$d</string>
     <string name="alerts_qr_save">Save to band</string>
     <string name="alerts_qr_answer_row">Answers the call instead of texting. Switch it off under Answer from the band.</string>
@@ -123,14 +123,14 @@
     <string name="alerts_fav_switch">Send starred contacts</string>
     <string name="alerts_fav_switch_sub">Up to 10 become the band’s favourites</string>
     <string name="alerts_fav_open_contacts">Open Contacts</string>
-    <string name="alerts_fav_star_hint">Star someone in your Contacts app and the band updates on its own.</string>
+    <string name="alerts_fav_star_hint">Star a contact on your phone.</string>
 
     <!-- Permission sheets -->
     <string name="alerts_perm_open_settings">Open settings</string>
     <string name="alerts_perms_calls_title">Calls on your band</string>
-    <string name="alerts_perms_calls_body">Phone is needed to see who’s calling. Contacts show names, SMS sends quick replies. Android asks for each one in turn.</string>
+    <string name="alerts_perms_calls_body">Phone: incoming calls; Contacts: names; SMS: quick replies.</string>
     <string name="alerts_perms_replies_title">Reply from your wrist</string>
-    <string name="alerts_perms_replies_body">SMS sends the reply you pick on the band. Phone gives the caller’s number to reply to.</string>
+    <string name="alerts_perms_replies_body">SMS sends the reply; Phone provides the caller’s number.</string>
     <string name="alerts_perm_app_info">App info</string>
     <string name="alerts_perm_na_eyebrow">Needed for alerts</string>
     <string name="alerts_perm_na_title">Allow notification access</string>

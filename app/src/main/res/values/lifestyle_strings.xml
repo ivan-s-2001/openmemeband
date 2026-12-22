@@ -36,8 +36,8 @@
     <string name="lifestyle_update_profile">Use latest weight in band profile</string>
     <string name="lifestyle_error">Could not complete the local operation. Try again.</string>
     <string name="lifestyle_without_band">Continue without a band</string>
-    <string name="lifestyle_body_explain">Fat mass uses supplied body fat or an explicitly marked consumer scale estimate. Neither is a clinical assessment.</string>
-    <string name="lifestyle_pressure_explain">Records readings, not a medical assessment. Verify each reading and user before saving.</string>
+    <string name="lifestyle_body_explain">Calculated from body fat percentage or scale estimate. Not a medical measurement.</string>
+    <string name="lifestyle_pressure_explain">Log, not a medical assessment. Verify the reading and person.</string>
     <string name="lifestyle_profile_goals">Profile and goals</string>
     <string name="lifestyle_activity_goals">Activity goals</string>
     <string name="lifestyle_sleep_goal">Sleep (hours)</string>
@@ -52,7 +52,7 @@
     <string name="lifestyle_pressure_goals">Blood pressure preferences</string>
     <string name="lifestyle_pressure_frequency">Check every N days</string>
     <string name="lifestyle_pressure_target">Personal target</string>
-    <string name="lifestyle_pressure_personal">Enter a target only if you or your clinician have set one. These are stored preferences, not recommendations or automatic reminders.</string>
+    <string name="lifestyle_pressure_personal">Target set by you or your clinician. Not advice or automatic reminders.</string>
     <string name="lifestyle_max_hr_override">Personal max heart rate (optional)</string>
     <string name="lifestyle_lose">Lose</string>
     <string name="lifestyle_maintain">Maintain</string>

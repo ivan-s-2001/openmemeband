@@ -13,11 +13,11 @@
     <string name="bandsettings_nav_no_access">Needs access</string>
     <string name="bandsettings_nav_hero">Google Maps turns, on your wrist</string>
     <string name="bandsettings_nav_body_ready">The Navigate app opens by itself when you start directions.</string>
-    <string name="bandsettings_nav_body_manual">Start directions in Google Maps, then open Navigate on the band.</string>
+    <string name="bandsettings_nav_body_manual">Start Google Maps directions, then Navigate on your band.</string>
     <string name="bandsettings_nav_body_active">Sending Google Maps directions to the band.</string>
     <string name="bandsettings_nav_body_off">Directions aren’t being sent.</string>
-    <string name="bandsettings_nav_body_missing">Navigate isn’t on your band. Install it to see directions there.</string>
-    <string name="bandsettings_nav_body_missing_no_file">Navigate isn’t on your band. This build doesn’t include it; install the omb-nav .rpk from Faces &amp; apps.</string>
+    <string name="bandsettings_nav_body_missing">Install Navigate on your band.</string>
+    <string name="bandsettings_nav_body_missing_no_file">Install omb-nav .rpk from Faces &amp; apps.</string>
     <string name="bandsettings_nav_body_no_access">Allow notification access so the app can read Maps directions.</string>
     <string name="bandsettings_nav_install">Install</string>
     <string name="bandsettings_nav_send">Send Google Maps directions</string>
@@ -57,7 +57,7 @@
     <string name="bandsettings_lock_sub">Set the PIN on the band. It’s never shown or kept here.</string>
     <string name="bandsettings_lock_required">A payment card on the band keeps the lock switched on.</string>
     <string name="bandsettings_aod_title">Always-on display</string>
-    <string name="bandsettings_aod_sub">Keep the time on screen when the band is idle. Uses more battery.</string>
+    <string name="bandsettings_aod_sub">Time stays visible. Uses more battery.</string>
     <string name="bandsettings_aod_off">Off</string>
     <string name="bandsettings_aod_smart">Smart</string>
     <string name="bandsettings_aod_scheduled">Scheduled</string>
@@ -80,7 +80,7 @@
     <string name="bandsettings_layout_none">None</string>
     <string name="bandsettings_layout_move_up">Move %1$s up</string>
     <string name="bandsettings_layout_move_down">Move %1$s down</string>
-    <string name="bandsettings_layout_apps_note">Names come from the band. Drag the handle, or long-press an app, to move it. Drag an app below “Rarely used” to put it in that folder, if the band has one.</string>
+    <string name="bandsettings_layout_apps_note">Drag the handle or long-press an app. Below Rarely used goes into that folder if supported.</string>
     <string name="bandsettings_layout_workouts">Workout list</string>
     <string name="bandsettings_layout_shown">On the band · %1$d of %2$d</string>
     <string name="bandsettings_layout_not_shown">Not on the band</string>

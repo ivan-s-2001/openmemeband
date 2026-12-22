@@ -1,7 +1,7 @@
 <resources>
     <string name="scale_manual_status">Added · manual weighing</string>
     <string name="scale_automatic_title">Automatic weighing</string>
-    <string name="scale_automatic_explain">The weighing screen opens automatically while the app is open. Confirm before saving.</string>
+    <string name="scale_automatic_explain">Opens when weighing. Saves after confirmation.</string>
     <string name="scale_weigh_start">Weigh now</string>
     <string name="scale_weigh_title">Weighing</string>
     <string name="scale_waiting">Step onto the scale</string>
@@ -9,7 +9,7 @@
     <string name="scale_composition_progress">Measuring body composition</string>
     <string name="scale_result_ready">Measurement ready</string>
     <string name="scale_stay_still">Stay still.</string>
-    <string name="scale_step_on_hint">Step onto your scale and wait for a stable reading. For weight only, enter it manually if impedance is contraindicated.</string>
+    <string name="scale_step_on_hint">Step onto the scale. Use manual entry if bioimpedance is contraindicated.</string>
     <string name="scale_weight_number">%1$.2f</string>
     <string name="scale_progress_title">Measurement progress</string>
     <string name="scale_weight_stage">Weight</string>

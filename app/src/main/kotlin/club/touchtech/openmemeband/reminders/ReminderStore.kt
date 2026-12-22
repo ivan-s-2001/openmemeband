@@ -25,7 +25,7 @@ internal class ReminderStore(context: Context) {
         quietStart = time("quiet_start", 1320),
         quietEnd = time("quiet_end", 480),
         steps = !BuildConfig.NUTRITION_ONLY && pref.getBoolean("steps", false),
-        training = !BuildConfig.NUTRITION_ONLY && pref.getBoolean("training", false),
+        training = pref.getBoolean("training", false),
         pressure = !BuildConfig.NUTRITION_ONLY && pref.getBoolean("pressure", false),
         bedtime = !BuildConfig.NUTRITION_ONLY && pref.getBoolean("bedtime", false),
         motivation = pref.getBoolean("motivation", false),

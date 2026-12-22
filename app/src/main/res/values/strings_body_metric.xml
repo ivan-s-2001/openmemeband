@@ -19,7 +19,7 @@
     <string name="body_metric_supplied">Recorded body fat</string>
     <string name="body_metric_no_trend">Another reading is needed to show a trend.</string>
     <string name="body_metric_no_values">No readings of this metric in the selected range.</string>
-    <string name="body_metric_chart_note">Each point is a recorded measurement. The horizontal axis follows its actual date.</string>
+    <string name="body_metric_chart_note">Points show measurements over time.</string>
     <string name="body_metric_fat_chart_note">Hollow points are scale estimates.</string>
     <string name="body_metric_composition">Body composition</string>
     <string name="body_metric_manual_add">Enter manually</string>
@@ -28,7 +28,7 @@
     <string name="body_metric_weight_plan">Weight goal</string>
     <string name="body_metric_target_value">Goal: %1$.1f kg</string>
     <string name="body_metric_goal_none">Set your own goal in Profile and goals</string>
-    <string name="body_metric_empty_hint">Enter a weight manually or use your scale to start tracking changes.</string>
+    <string name="body_metric_empty_hint">Weigh yourself or enter your weight.</string>
     <string name="body_metric_loading">Loading measurements…</string>
     <string name="body_metric_fat_summary">Body fat: %1$.1f%% (%2$.1f kg)</string>
     <string name="body_metric_add">Add measurement</string>
@@ -38,16 +38,16 @@
     <string name="body_analysis_reference">Within adult reference range</string>
     <string name="body_analysis_above">Above adult reference range</string>
     <string name="body_analysis_high">High BMI</string>
-    <string name="body_analysis_bmi_note">Based on your profile height and latest weight. Adult screening only; not a diagnosis or a measure of fat.</string>
-    <string name="body_analysis_bmi_unavailable">BMI needs a known adult age and height in your profile.</string>
+    <string name="body_analysis_bmi_note">From adult height and weight. Not a diagnosis or fat measurement.</string>
+    <string name="body_analysis_bmi_unavailable">Requires adult age and height.</string>
     <string name="body_analysis_lean">Fat-free mass: %1$.1f kg</string>
     <string name="body_analysis_lean_note">Includes water, bone, organs and muscle; not a separate muscle measurement.</string>
     <string name="body_analysis_prior">Composition is from an earlier reading, not calculated from the latest weight.</string>
-    <string name="body_analysis_no_composition">Weigh with composition enabled or enter a known body fat percentage.</string>
+    <string name="body_analysis_no_composition">Use a body composition scale or enter body fat.</string>
     <string name="body_analysis_impedance">Electrical impedance: %1$.0f Ω</string>
     <string name="body_analysis_resting_energy">Resting energy: %1$.0f kcal/day</string>
-    <string name="body_analysis_resting_note">Estimate by Mifflin–St Jeor from your current profile and latest weight. Not measured or a daily food target.</string>
+    <string name="body_analysis_resting_note">Mifflin–St Jeor estimate. Not a measurement or calorie target.</string>
     <string name="body_analysis_water">Estimated water: %1$.1f%%</string>
     <string name="body_analysis_water_note">Derived from the stored legacy scale fat estimate; not a hydration measurement.</string>
-    <string name="body_analysis_unsupported">These readings do not independently determine skeletal muscle, bone, visceral fat or metabolic age.</string>
+    <string name="body_analysis_unsupported">Muscle, bone, visceral fat and metabolic age are not measured.</string>
 </resources>

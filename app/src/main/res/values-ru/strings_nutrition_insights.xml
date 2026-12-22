@@ -22,7 +22,7 @@
     <string name="nutrition_insight_weight_insufficient">Достаточно четырёх взвешиваний в разные дни, по два в каждой половине периода.</string>
     <string name="nutrition_insight_weight_delta">%1$s кг</string>
     <string name="nutrition_insight_weight_windows">Типичный вес: %1$s → %2$s кг · дни взвешивания: %3$d и %4$d</string>
-    <string name="nutrition_insight_weight_explanation">Сравниваем типичный вес за первую и вторую половину месяца, чтобы не реагировать на ежедневные колебания.</string>
+    <string name="nutrition_insight_weight_explanation">Сравнение типичного веса за две половины месяца.</string>
     <string name="nutrition_insight_top_foods">Больше всего калорий</string>
     <string name="nutrition_insight_top_foods_sub">Всего за заполненные дни выбранного периода.</string>
     <string name="nutrition_insight_complete_positive">День записан. Ещё один шаг к цели!</string>

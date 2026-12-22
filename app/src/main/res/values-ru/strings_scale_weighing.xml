@@ -1,7 +1,7 @@
 <resources>
     <string name="scale_manual_status">Добавлены · взвешивание вручную</string>
     <string name="scale_automatic_title">Автоматическое взвешивание</string>
-    <string name="scale_automatic_explain">Экран откроется сам в открытом приложении. Сохранение после подтверждения.</string>
+    <string name="scale_automatic_explain">Открывается при взвешивании. Сохраняется после подтверждения.</string>
     <string name="scale_weigh_start">Взвеситься</string>
     <string name="scale_weigh_title">Взвешивание</string>
     <string name="scale_waiting">Встаньте на весы</string>
@@ -9,7 +9,7 @@
     <string name="scale_composition_progress">Измерение состава тела</string>
     <string name="scale_result_ready">Измерение готово</string>
     <string name="scale_stay_still">Стойте спокойно.</string>
-    <string name="scale_step_on_hint">Встаньте на весы и дождитесь стабильного результата. При противопоказаниях к биоимпедансу внесите вес вручную.</string>
+    <string name="scale_step_on_hint">Встаньте на весы. При противопоказаниях к биоимпедансу — ручной ввод.</string>
     <string name="scale_weight_number">%1$.2f</string>
     <string name="scale_progress_title">Ход измерения</string>
     <string name="scale_weight_stage">Вес</string>

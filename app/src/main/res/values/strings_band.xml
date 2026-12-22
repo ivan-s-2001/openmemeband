@@ -89,7 +89,7 @@
     <string name="band_err_disconnected_sub">The band went out of reach. It reconnects by itself.</string>
     <string name="band_err_bluetooth_off_sub">Turn Bluetooth on to reach the band.</string>
     <string name="band_err_no_permission_sub">The app needs Nearby devices to talk to the band.</string>
-    <string name="band_err_cant_reach_note">Another app may be holding the band. Close the other app, such as Mi Fitness, then try again.</string>
+    <string name="band_err_cant_reach_note">Close Mi Fitness and retry.</string>
     <string name="band_err_other">Other reasons it can fail</string>
     <string name="band_err_all">Reasons it can fail</string>
     <string name="band_last_tried">Last tried %1$s</string>
@@ -109,7 +109,7 @@
     <string name="band_repeat">Repeat</string>
     <string name="band_clear">Clear</string>
     <string name="band_state_connect">Connect to see this</string>
-    <string name="band_state_connect_sub">It lives on the band, so the app reads it when connected.</string>
+    <string name="band_state_connect_sub">Stored on the band.</string>
     <string name="band_state_loading">Reading from the band…</string>
     <string name="band_state_loading_sub">This takes a moment.</string>
     <string name="band_state_no_answer">The band didn’t answer</string>
@@ -128,7 +128,7 @@
     <string name="band_once_on">Once · %1$s</string>
     <string name="band_custom">Custom</string>
     <string name="band_smart_sub">Wakes you up to 30 minutes early, in light sleep</string>
-    <string name="band_alarm_other_note">This alarm was set in another app. Saving keeps its repeat unless you pick a new one.</string>
+    <string name="band_alarm_other_note">Repeat settings from the other app remain unless changed.</string>
     <string name="band_delete_alarm_q">Delete the %1$s alarm?</string>
 
     <!-- Tasks: the band's own list of reminders and to-dos -->
@@ -151,7 +151,7 @@
     <string name="band_task_saved">Task saved to the band</string>
     <string name="band_task_deleted">Task deleted</string>
     <string name="band_task_restored">Task put back</string>
-    <string name="band_task_other_note">This task’s repeat was set in another app. Saving keeps it unless you pick a new one.</string>
+    <string name="band_task_other_note">Repeat settings stay unless changed.</string>
     <string name="band_delete_task_q">Delete “%1$s”?</string>
     <string name="band_starts">Starts</string>
     <string name="band_at">At</string>
@@ -159,7 +159,7 @@
     <string name="band_monthly_on_day">monthly on day %1$d</string>
     <string name="band_monthly_on_day_cap">Monthly on day %1$d</string>
     <string name="band_yearly">Yearly</string>
-    <string name="band_dupes_sub">Same text, time and repeat. One of each stays.</string>
+    <string name="band_dupes_sub">One task per duplicate group remains.</string>
     <string name="band_dupes_remove">Remove</string>
     <string name="band_dupes_removing">Removing…</string>
     <string name="band_dupes_explain">Tasks count as copies when their text, time, repeat and done state match. For ones that repeat, the start date doesn’t matter: the copy that starts first stays, and it already rings on every day the others would.</string>
@@ -203,7 +203,7 @@
     <string name="band_face_no_name">No name on the band</string>
     <string name="band_built_in">Built in</string>
     <string name="band_in_use">In use</string>
-    <string name="band_styles_note">Some faces include colour styles. Pick one on the band itself.</string>
+    <string name="band_styles_note">Choose face colors on the band.</string>
     <string name="band_preview_of">Preview of %1$s</string>
     <string name="band_apps_title">Band apps</string>
     <string name="band_install_face">Face (.bin)</string>

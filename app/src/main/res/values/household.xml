@@ -4,21 +4,21 @@
     <string name="household_wake_scale">Wake the scale and wait for Bluetooth discovery. The band stays connected.</string>
     <string name="household_choose_scale">Choose your scale. If several appear, wake only the one you own.</string>
     <string name="household_step_on">Step off, then weigh yourself barefoot. Wait for the settled reading.</string>
-    <string name="household_no_scale">No compatible scale was found. Turn on Bluetooth, wake the scale and try again.</string>
+    <string name="household_no_scale">No scale found. Turn on Bluetooth and wake the scale.</string>
     <string name="household_no_reading">No settled reading arrived. Wake the scale and weigh yourself again.</string>
-    <string name="household_bluetooth_error">Could not read the scale. Check Bluetooth and permissions, or enter the reading manually.</string>
+    <string name="household_bluetooth_error">Check Bluetooth and permissions, or enter the reading manually.</string>
     <string name="household_permission_error">Bluetooth permission is needed to read the scale.</string>
     <string name="household_confirm">Weight: %1$.2f kg</string>
     <string name="household_impedance">Impedance: %1$.0f Ω</string>
-    <string name="household_no_fat">Body fat estimate unavailable. It needs a valid adult profile and actual impedance from the scale.</string>
-    <string name="household_phone_time">The scale time is unknown; phone time was used. Save the same reading only once.</string>
+    <string name="household_no_fat">Fat estimate needs an adult profile and impedance reading.</string>
+    <string name="household_phone_time">Phone time used. Do not save the reading twice.</string>
     <string name="household_read_time">Reading time: %1$s</string>
     <string name="household_confirm_own">Check the reading against the scale display and confirm it belongs to you.</string>
     <string name="household_save_own">Save to my measurements</string>
     <string name="household_retry">Try again</string>
     <string name="household_cancel">Cancel</string>
     <string name="household_estimated_fat">Estimated fat: %1$.1f%% (%2$.1f kg)</string>
-    <string name="household_estimate_caveat">Community legacy scale estimate, based on your profile and impedance; not a medical result.</string>
+    <string name="household_estimate_caveat">Estimate from profile and impedance, not a medical measurement.</string>
     <string name="household_save_without_fat">Save without fat estimate</string>
     <string name="household_bia_warning">Follow the scale instructions. Do not use impedance mode if contraindicated (for example during pregnancy or with a pacemaker). You can enter weight manually.</string>
 </resources>

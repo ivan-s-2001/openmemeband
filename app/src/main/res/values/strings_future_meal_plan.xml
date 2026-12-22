@@ -2,7 +2,7 @@
     <string name="future_meal_plan_title">Food plan</string>
     <string name="future_meal_today">Today</string>
     <string name="future_meal_tomorrow">Tomorrow</string>
-    <string name="future_meal_private_hint">Plans are private. They do not change diary totals or reserve stock.</string>
+    <string name="future_meal_private_hint">Private plan. Does not reserve stock or change your diary.</string>
     <string name="future_meal_planned_total">Estimated plan</string>
     <string name="future_meal_partial">%1$d items without nutrition data</string>
     <string name="future_meal_empty">Add the foods you intend to eat.</string>
@@ -12,13 +12,13 @@
     <string name="future_meal_recipe_percent_value">%1$s%% of recipe</string>
     <string name="future_meal_estimate_unknown">No estimate</string>
     <string name="future_meal_item">Planned portion</string>
-    <string name="future_meal_recipe_share_hint">Plan a percentage of the entire recipe, not its raw ingredient weight. Confirm the cooked portion in grams later.</string>
+    <string name="future_meal_recipe_share_hint">Share of the whole recipe. Confirm portion weight after cooking.</string>
     <string name="future_meal_recipe_percent" formatted="false">Share of whole recipe, %</string>
     <string name="future_meal_invalid_share" formatted="false">Enter more than 0 and up to 100%.</string>
     <string name="future_meal_remove">Remove from plan</string>
     <string name="future_meal_confirm_open">I ate this</string>
     <string name="future_meal_choose_actual">Choose the cooked dish</string>
-    <string name="future_meal_choose_actual_hint">Use the actual cooked batch to calculate nutrition and deduct its stock.</string>
+    <string name="future_meal_choose_actual_hint">Calculated from the prepared dish.</string>
     <string name="future_meal_no_batch">No available batch. Cook the recipe or log the actual food in your diary separately.</string>
     <string name="future_meal_product_incomplete">Check the nutrition label and save this product to your library first.</string>
     <string name="future_meal_no_reservation">Planning this dish does not reserve it for you.</string>
@@ -26,8 +26,8 @@
     <string name="future_meal_actual_hint">Record what you actually ate: %1$s · %2$s.</string>
     <string name="future_meal_confirm">Record eaten portion</string>
     <string name="future_meal_confirm_stock">Record and deduct stock</string>
-    <string name="future_meal_actual_food_hint">Only this confirmed portion will be recorded in the diary. The plan item will be removed.</string>
-    <string name="future_meal_actual_stock_hint">The actual batch nutrition is used. This portion will be deducted from stock and the plan item removed.</string>
+    <string name="future_meal_actual_food_hint">Confirmed portion moves from plan to diary.</string>
+    <string name="future_meal_actual_stock_hint">Portion moves from plan to diary and is deducted from stock.</string>
     <string name="future_meal_actual_batch_invalid">Check the portion size and available stock.</string>
     <string name="future_meal_whole_recipe">Whole</string>
 </resources>

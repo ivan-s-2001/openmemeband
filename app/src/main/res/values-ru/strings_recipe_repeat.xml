@@ -2,15 +2,15 @@
 <resources>
     <string name="nutrition_recipe_notes">Приготовление и заметки</string>
     <string name="nutrition_prepare_repeat">Как в прошлый раз</string>
-    <string name="nutrition_prepare_repeat_hint">Те же продукты и граммовки. Готовое блюдо нужно взвесить заново.</string>
+    <string name="nutrition_prepare_repeat_hint">Прежние ингредиенты. Готовое блюдо взвесьте снова.</string>
     <string name="nutrition_prepare_repeat_replace">Заменить текущий черновик продуктами и граммовками прошлой партии? Прошлая партия и её остаток не изменятся.</string>
     <string name="nutrition_prepare_scale">Изменить количество</string>
-    <string name="nutrition_prepare_scale_hint">Умножьте все граммовки. Например, 0,5 — вдвое меньше, 2 — вдвое больше. Готовое блюдо нужно взвесить отдельно.</string>
+    <string name="nutrition_prepare_scale_hint">Множитель для ингредиентов. Итоговый вес взвесьте отдельно.</string>
     <string name="nutrition_prepare_factor">Во сколько раз</string>
-    <string name="nutrition_prepare_scale_invalid">Введите положительное число, при котором вес каждого ингредиента будет допустимым.</string>
+    <string name="nutrition_prepare_scale_invalid">Введите допустимый положительный множитель.</string>
     <string name="nutrition_prepare_apply_scale">Применить</string>
     <string name="nutrition_previous_product_missing">Выберите заново: %1$s</string>
     <string name="nutrition_prepare_previous_mass">В прошлый раз</string>
     <string name="nutrition_prepare_scaled_plan">Вес по плану: %1$s г</string>
-    <string name="family_recipe_notes_update_peer">Обновите приложение на другом телефоне для передачи заметок к рецептам. Остальные данные могут синхронизироваться.</string>
+    <string name="family_recipe_notes_update_peer">Обновите второй телефон для синхронизации заметок. Остальные данные доступны.</string>
 </resources>

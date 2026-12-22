@@ -185,38 +185,38 @@ internal fun HealthRemindersPage() {
                 }
             }
         }
-        if (!BuildConfig.NUTRITION_ONLY) {
-            item { SectionTitle(stringResource(R.string.reminder_activity_section)) }
-            item {
-                RowGroup {
-                    row { SettingsSwitchRow(stringResource(R.string.reminder_steps), stringResource(R.string.reminder_steps_hint), value.steps) { save(value.copy(steps = it)) } }
-                    if (value.steps) row {
-                        ReminderTimeRow(stringResource(R.string.reminder_time), value.stepsTime, value) { save(value.copy(stepsTime = it)) }
+        item { SectionTitle(stringResource(R.string.reminder_activity_section)) }
+        item {
+            RowGroup {
+                if (!BuildConfig.NUTRITION_ONLY) row { SettingsSwitchRow(stringResource(R.string.reminder_steps), stringResource(R.string.reminder_steps_hint), value.steps) { save(value.copy(steps = it)) } }
+                if (!BuildConfig.NUTRITION_ONLY && value.steps) row {
+                    ReminderTimeRow(stringResource(R.string.reminder_time), value.stepsTime, value) { save(value.copy(stepsTime = it)) }
+                }
+                row { SettingsSwitchRow(stringResource(R.string.reminder_training), stringResource(R.string.reminder_training_hint), value.training) { save(value.copy(training = it)) } }
+                if (value.training) {
+                    row {
+                        ReminderTimeRow(stringResource(R.string.reminder_time), value.trainingTime, value) { save(value.copy(trainingTime = it)) }
                     }
-                    row { SettingsSwitchRow(stringResource(R.string.reminder_training), stringResource(R.string.reminder_training_hint), value.training) { save(value.copy(training = it)) } }
-                    if (value.training) {
-                        row {
-                            ReminderTimeRow(stringResource(R.string.reminder_time), value.trainingTime, value) { save(value.copy(trainingTime = it)) }
-                        }
-                        row {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.reminder_weekdays), style = Omb.text.rowTitle, color = Omb.colors.text)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    DayOfWeek.entries.forEach { weekday ->
-                                        val checked = weekday in value.trainingWeekdays
-                                        PillButton(weekday.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0]), {
-                                            val next = if (checked) value.trainingWeekdays - weekday else value.trainingWeekdays + weekday
-                                            save(value.copy(trainingWeekdays = next))
-                                        }, style = if (checked) PillStyle.FILLED else PillStyle.TONAL)
-                                    }
+                    row {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.reminder_weekdays), style = Omb.text.rowTitle, color = Omb.colors.text)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                DayOfWeek.entries.forEach { weekday ->
+                                    val checked = weekday in value.trainingWeekdays
+                                    PillButton(weekday.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0]), {
+                                        val next = if (checked) value.trainingWeekdays - weekday else value.trainingWeekdays + weekday
+                                        save(value.copy(trainingWeekdays = next))
+                                    }, style = if (checked) PillStyle.FILLED else PillStyle.TONAL)
                                 }
-                                if (value.trainingWeekdays.isEmpty()) Text(stringResource(R.string.reminder_no_weekdays),
-                                    style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                             }
+                            if (value.trainingWeekdays.isEmpty()) Text(stringResource(R.string.reminder_no_weekdays),
+                                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                         }
                     }
                 }
             }
+        }
+        if (!BuildConfig.NUTRITION_ONLY) {
             item { SectionTitle(stringResource(R.string.reminder_health_section)) }
             item {
                 RowGroup {

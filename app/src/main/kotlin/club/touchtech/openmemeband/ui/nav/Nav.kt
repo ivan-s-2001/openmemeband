@@ -50,6 +50,11 @@ sealed interface Route {
     data object ProfileQuestionnaire : Route
     data class MetricDetail(val metric: Metric) : Route
     data class Workout(val start: Long) : Route
+    data object ManualWorkout : Route
+    data object DeviceWorkouts : Route
+    data object TrainingExercises : Route
+    data object GymMembership : Route
+    data class TrainingExercise(val exerciseId: String) : Route
 
     // Devices
     data object BandDevice : Route
@@ -113,6 +118,7 @@ class Navigator : ViewModel() {
     }
 
     fun push(route: Route) {
+        if (BuildConfig.NUTRITION_ONLY && (route == Route.DeviceWorkouts || route is Route.Workout)) return
         if (stack.lastOrNull() != route) stack.add(route)
     }
 

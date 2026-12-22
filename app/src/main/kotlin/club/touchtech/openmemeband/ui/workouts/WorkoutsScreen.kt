@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,22 +52,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.bandManager
 import club.touchtech.openmemeband.data.LinkState
+import club.touchtech.openmemeband.features.FeatureSettings
 import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.PhoneGps
 import club.touchtech.openmemeband.health.RouteExport
 import club.touchtech.openmemeband.health.SportCodes
 import club.touchtech.openmemeband.health.Sports
-import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
@@ -85,152 +89,192 @@ private const val NONE = -1L
 
 /** The default: the newest workout in the list is open. */
 private const val NEWEST = 0L
-private const val MANUAL_TYPE = "__gym_log"
 
-private sealed interface WorkoutHistoryItem {
-    val atMillis: Long
-    data class Band(val workout: HealthStore.Workout) : WorkoutHistoryItem {
-        override val atMillis get() = workout.start * 1000
+/** Main training tab: local training first, imported device workouts remain immediately reachable. */
+@Composable
+fun WorkoutsTab(
+    health: HealthViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel(),
+    manual: ManualTrainingViewModel = viewModel(),
+) {
+    val n = nav
+    val state by manual.state.collectAsStateWithLifecycle()
+    val busy by manual.busy.collectAsStateWithLifecycle()
+    val failed by manual.failed.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val store = remember(context) { FeatureSettings(context) }
+    val goalSettings by store.state.collectAsStateWithLifecycle(initialValue = null)
+    val today = java.time.LocalDate.now()
+    val actual = if (BuildConfig.NUTRITION_ONLY) {
+        state?.history?.let { sessions ->
+            club.touchtech.openmemeband.training.uniqueWorkoutDays(
+                sessions.map { club.touchtech.openmemeband.training.TrainingInterval(it.startMillis, it.endMillis, false) },
+                java.time.ZoneId.systemDefault(),
+            )[today] ?: 0
+        }
+    } else {
+        val todayVm: club.touchtech.openmemeband.ui.today.TodayViewModel = viewModel()
+        club.touchtech.openmemeband.ui.today.dayExtrasOf(todayVm, today)?.inputs?.workouts
     }
-    data class Gym(val session: GymSession) : WorkoutHistoryItem {
-        override val atMillis get() = session.startMillis
+    val gps = health?.gps?.collectAsStateWithLifecycle()?.value
+    val synced = health?.workouts?.collectAsStateWithLifecycle()?.value
+    if (health != null && !BuildConfig.NUTRITION_ONLY) {
+        val link by context.bandManager.link.collectAsStateWithLifecycle()
+        LaunchedEffect(link is LinkState.Connected) { if (link is LinkState.Connected) health.syncIfStale() }
+    }
+    TabScreen {
+        item { TabHeader(stringResource(R.string.tab_workouts)) }
+        item(key = "start") {
+            val draft = state?.draft
+            val c = Omb.colors
+            Column(
+                Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(if (draft == null) R.string.gym_title else R.string.gym_active_title),
+                    style = Omb.text.cardTitle, color = c.onPrimaryContainer)
+                Text(
+                    if (draft == null) stringResource(R.string.gym_intro)
+                    else stringResource(R.string.gym_active_summary, draft.blocks.size, draft.entries.size),
+                    style = Omb.text.rowSub, color = c.onPrimaryContainer,
+                )
+                if (failed) {
+                    PillButton(stringResource(R.string.gym_reload), manual::reload, Modifier.fillMaxWidth(), enabled = !busy)
+                }
+                PillButton(
+                    stringResource(if (draft == null) R.string.gym_start else R.string.gym_resume_workout),
+                    {
+                        if (draft == null) manual.act(club.touchtech.openmemeband.training.GymAction.Start)
+                        n.push(Route.ManualWorkout)
+                    },
+                    Modifier.fillMaxWidth(), large = true, enabled = state != null && !busy,
+                )
+            }
+        }
+        item(key = "gym_membership") { MembershipSummary() }
+        item(key = "actions") {
+            RowGroup {
+                row {
+                    NavRow(stringResource(R.string.gym_catalog_title), icon = R.drawable.ic_nav_workouts) {
+                        n.push(Route.TrainingExercises)
+                    }
+                }
+                row {
+                    val target = goalSettings?.activityTargets?.get(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
+                        ?: club.touchtech.openmemeband.features.DailyGoal.defaultTarget(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
+                    NavRow(stringResource(R.string.goal_workout_today),
+                        stringResource(R.string.goal_workout_progress, actual?.toString() ?: "—", target),
+                        icon = R.drawable.ic_nav_trends,
+                    ) { n.push(Route.SettingsSub(club.touchtech.openmemeband.ui.nav.SettingsPage.PROFILE_ACTIVITY)) }
+                }
+                if (!BuildConfig.NUTRITION_ONLY) row {
+                    NavRow(stringResource(R.string.gym_device_workouts),
+                        if (gps?.active == true) stringResource(R.string.gym_device_active)
+                        else synced?.let { stringResource(R.string.gym_device_count, it.size) },
+                        icon = R.drawable.ic_watch,
+                    ) { n.push(Route.DeviceWorkouts) }
+                }
+            }
+        }
+        val history = state?.history.orEmpty().sortedByDescending { it.startMillis }
+        if (state != null) item(key = "muscles") {
+            val zone = java.time.ZoneId.systemDefault()
+            val today = java.time.LocalDate.now(zone)
+            val first = today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val recent = history.filter { it.startMillis in first until end }.flatMap { it.entries }
+            MuscleSummaryCard(recent, periodLabel = stringResource(R.string.trends_last_7_days))
+        }
+        item { SectionTitle(stringResource(R.string.gym_history_title)) }
+        if (state != null && history.isEmpty()) item {
+            Text(stringResource(R.string.gym_own_history_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
+        }
+        history.forEach { session -> item(key = "manual:${session.id}") { ManualTrainingHistoryCard(session) } }
     }
 }
 
+/** Full-page active session uses the same Activity-scoped durable draft as the tab.
+ * Leaving the screen does not finish/discard a workout. Finishing returns to its history. */
 @Composable
-fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = viewModel(), manual: ManualTrainingViewModel = viewModel()) {
+fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel(), manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
-    val todayVm: club.touchtech.openmemeband.ui.today.TodayViewModel = viewModel()
-    val goalDay = java.time.LocalDate.now()
-    val dailyGoalData = club.touchtech.openmemeband.ui.today.dayExtrasOf(todayVm, goalDay)
-    val goalSettings by todayVm.settings.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val workouts by health.workouts.collectAsStateWithLifecycle()
+    val state by manual.state.collectAsStateWithLifecycle()
+    val busy by manual.busy.collectAsStateWithLifecycle()
+    val failed by manual.failed.collectAsStateWithLifecycle()
+    val bpm = if (health != null && !BuildConfig.NUTRITION_ONLY) {
+        val live by health.live.collectAsStateWithLifecycle()
+        val link by LocalContext.current.bandManager.link.collectAsStateWithLifecycle()
+        val connected = link is LinkState.Connected
+        LiveWatch(health, connected && state?.draft != null)
+        live?.heartRate?.takeIf { connected }
+    } else null
+    var hadDraft by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state?.draft?.id, busy) {
+        if (state?.draft != null) hadDraft = true
+        else if (hadDraft && state != null && !busy && n.top == Route.ManualWorkout) n.back()
+    }
+    PushedScreen(stringResource(R.string.gym_title), onBack = { n.back() }) {
+        item { ManualTrainingPanel(state, busy, failed, bpm, manual::act, manual::reload) }
+    }
+}
+
+/** Secondary device/GPS history: retain filtering, original detail routes, sharing and live card. */
+@Composable
+fun DeviceWorkoutsScreen(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = viewModel()) {
+    val n = nav
+    val all by health.workouts.collectAsStateWithLifecycle()
     val gps by health.gps.collectAsStateWithLifecycle()
     val sync by health.sync.collectAsStateWithLifecycle()
-    val link by context.bandManager.link.collectAsStateWithLifecycle()
-    val connected = link is LinkState.Connected
-    LaunchedEffect(connected) { if (connected) health.syncIfStale() }
-    val manualState by manual.state.collectAsStateWithLifecycle()
-    val manualBusy by manual.busy.collectAsStateWithLifecycle()
-    val manualFailed by manual.failed.collectAsStateWithLifecycle()
-    val live by health.live.collectAsStateWithLifecycle()
-    LiveWatch(health, connected && manualState?.draft != null)
-
+    val link by LocalContext.current.bandManager.link.collectAsStateWithLifecycle()
+    LaunchedEffect(link is LinkState.Connected) { if (link is LinkState.Connected) health.syncIfStale() }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var openKey by rememberSaveable { mutableLongStateOf(NEWEST) }
     var picking by remember { mutableStateOf(false) }
-
-    val all = workouts
-    // Each type once, with its sport for the icon and group; groups in the table's order.
     val sports = remember(all) { all.orEmpty().map { Sports.of(it) }.distinctBy { it.name } }
-    val manualHistory = manualState?.history.orEmpty()
-    val types = remember(sports, manualHistory.isNotEmpty()) {
-        sports.map { it.name } + if (manualHistory.isNotEmpty()) listOf(MANUAL_TYPE) else emptyList()
-    }
-    val active = filter?.takeIf { it in types }
-    val shown = remember(all, active) { all?.filter { active == null || Sports.of(it).name == active } }
-    val timeline = remember(shown, manualHistory, active) {
-        (shown.orEmpty().map { WorkoutHistoryItem.Band(it) } +
-            manualHistory.takeIf { active == null || active == MANUAL_TYPE }.orEmpty().map { WorkoutHistoryItem.Gym(it) })
-            .sortedByDescending { it.atMillis }
-    }
+    val active = filter?.takeIf { name -> sports.any { it.name == name } }
+    val shown = remember(all, active) { all.orEmpty().filter { active == null || Sports.of(it).name == active } }
     val open = when (openKey) {
         NONE -> null
-        NEWEST -> shown?.firstOrNull()?.start
+        NEWEST -> shown.firstOrNull()?.start
         else -> openKey
     }
-
-    TabScreen {
-        item(key = "header") {
-            TabHeader(
-                title = stringResource(R.string.tab_workouts),
-                subtitle = syncedText(sync),
-                trailing = {
-                    if (types.size > 1) FilterChip(if (active == MANUAL_TYPE) stringResource(R.string.gym_title)
-                    else active?.let { localizedSportName(it) } ?: stringResource(R.string.workouts_filter_all)) { picking = true }
-                },
-            )
-        }
-        item(key = "training_goal") {
-            val c = Omb.colors
-            val target = goalSettings.activityTargets[club.touchtech.openmemeband.features.GoalKind.WORKOUT] ?: club.touchtech.openmemeband.features.DailyGoal.defaultTarget(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
-            val actual = dailyGoalData?.inputs?.workouts
-            club.touchtech.openmemeband.ui.today.DetailCard {
-                club.touchtech.openmemeband.ui.today.CardHeader(stringResource(R.string.goal_workout_today)) {
-                    androidx.compose.material3.IconButton(onClick = { n.push(Route.SettingsSub(club.touchtech.openmemeband.ui.nav.SettingsPage.PROFILE_ACTIVITY)) }) {
-                        Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.profile_activity), tint = c.primary)
-                    }
-                }
-                Text(stringResource(R.string.goal_workout_progress, actual?.toString() ?: "—", target), style = Omb.text.figureM, color = c.text)
-                if (actual != null) club.touchtech.openmemeband.ui.today.Track(actual / target.toFloat(), c.primary.copy(alpha = .15f), c.primary, 8.dp)
+    PushedScreen(
+        stringResource(R.string.gym_device_workouts), onBack = { n.back() }, subtitle = syncedText(sync),
+        actions = {
+            if (sports.size > 1) IconButton(onClick = { picking = true }) {
+                Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.workouts_filter_title), tint = Omb.colors.text)
             }
-        }
+        },
+    ) {
         if (gps.active) item(key = "live") { LiveCard(gps) }
-        item(key = "manual_training") {
-            ManualTrainingPanel(manualState, manualBusy, manualFailed,
-                live?.heartRate?.takeIf { connected }, manual::act, manual::reload)
-        }
-        when {
-            all == null && timeline.isEmpty() -> Unit
-            timeline.isEmpty() -> item(key = "empty") { EmptyCard() }
-            else -> {
-                item(key = "timeline_title") { SectionTitle(stringResource(R.string.gym_history_title)) }
-                timeline.forEachIndexed { i, entry ->
-                    when (entry) {
-                        is WorkoutHistoryItem.Gym -> item(key = "manual:${entry.session.id}") { ManualTrainingHistoryCard(entry.session) }
-                        is WorkoutHistoryItem.Band -> {
-                            val w = entry.workout
-                            item(key = w.start) {
-                                val isOpen = w.start == open
-                                val previous = timeline.getOrNull(i - 1) as? WorkoutHistoryItem.Band
-                                val previousIsRow = previous != null && previous.workout.start != open
-                                WorkoutCard(
-                                    w = w, open = isOpen, tight = !isOpen && previousIsRow, vm = vm,
-                                    onExpand = { openKey = w.start }, onCollapse = { openKey = NONE },
-                                    onOpen = { n.push(Route.Workout(w.start)) }, onShare = health::shareRoute,
-                                )
-                            }
-                        }
-                    }
-                }
+        if (active != null) item { FilterChip(localizedSportName(active)) { picking = true } }
+        if (all != null && shown.isEmpty()) item { EmptyCard() }
+        shown.forEachIndexed { index, w ->
+            item(key = w.start) {
+                val isOpen = w.start == open
+                val tight = !isOpen && shown.getOrNull(index - 1)?.let { it.start != open } == true
+                WorkoutCard(w, isOpen, tight, vm,
+                    onExpand = { openKey = w.start }, onCollapse = { openKey = NONE },
+                    onOpen = { n.push(Route.Workout(w.start)) }, onShare = health::shareRoute)
             }
         }
     }
-
-    if (picking) {
-        OmbSheet(onDismiss = { picking = false }) {
-            Text(stringResource(R.string.workouts_filter_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
+    if (picking) OmbSheet(onDismiss = { picking = false }) {
+        Text(stringResource(R.string.workouts_filter_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            row {
+                TypeOption(stringResource(R.string.workouts_filter_all), null, selected = active == null) {
+                    filter = null; openKey = NEWEST; picking = false
+                }
+            }
+        }
+        val groups = sports.groupBy { it.category }.toSortedMap()
+        groups.forEach { (category, members) ->
+            if (groups.size > 1) SectionTitle(stringResource(categoryName(category)))
             RowGroup {
-                row {
-                    TypeOption(stringResource(R.string.workouts_filter_all), null, selected = active == null) {
-                        filter = null
-                        openKey = NEWEST
-                        picking = false
-                    }
-                }
-            }
-            if (manualHistory.isNotEmpty()) RowGroup {
-                row {
-                    TypeOption(stringResource(R.string.gym_title), R.drawable.ic_nav_workouts, selected = active == MANUAL_TYPE) {
-                        filter = MANUAL_TYPE
-                        openKey = NEWEST
-                        picking = false
-                    }
-                }
-            }
-            val groups = sports.groupBy { it.category }.toSortedMap()
-            groups.forEach { (category, members) ->
-                // A heading only helps once there is more than one group.
-                if (groups.size > 1) SectionTitle(stringResource(categoryName(category)))
-                RowGroup {
-                    members.forEach { sport ->
-                        row {
-                            TypeOption(localizedSportName(sport.name), sportIcon(sport), selected = active == sport.name) {
-                                filter = sport.name
-                                openKey = NEWEST
-                                picking = false
-                            }
+                members.forEach { sport ->
+                    row {
+                        TypeOption(localizedSportName(sport.name), sportIcon(sport), selected = active == sport.name) {
+                            filter = sport.name; openKey = NEWEST; picking = false
                         }
                     }
                 }

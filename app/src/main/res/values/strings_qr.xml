@@ -11,11 +11,11 @@
 
     <string name="qrc_install_title">Put QR codes on your band</string>
     <string name="qrc_install_body">The band keeps a copy of your codes, so they show even when your phone is away.</string>
-    <string name="qrc_install_missing">This build doesn\'t carry the band app. Install it from Faces &amp; apps.</string>
+    <string name="qrc_install_missing">Install the band app from Faces &amp; apps.</string>
 
     <string name="qrc_empty_title">No codes yet</string>
-    <string name="qrc_empty_body">Add a ticket or payment code from a screenshot, or type a link or text.</string>
-    <string name="qrc_synced_note">Changes reach the band the next time you open QR codes there.</string>
+    <string name="qrc_empty_body">Add a code from a photo, link or text.</string>
+    <string name="qrc_synced_note">Updates when QR codes open on the band.</string>
 
     <string name="qrc_add">Add code</string>
 

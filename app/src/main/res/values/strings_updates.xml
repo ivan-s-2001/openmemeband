@@ -25,8 +25,8 @@
     <string name="upd_install">Install</string>
     <string name="upd_retry">Try again</string>
     <string name="upd_auto_title">Check automatically</string>
-    <string name="upd_auto_sub">On opening or returning to the app, check GitHub at most once every 15 minutes. Nothing about you or your band is sent.</string>
-    <string name="upd_note_stable">Verified stable versions are published automatically from this fork. Your data and settings stay when you update.</string>
+    <string name="upd_auto_sub">Checks GitHub on open, at most every 15 minutes. No personal data is sent.</string>
+    <string name="upd_note_stable">Stable releases keep data and settings.</string>
     <string name="upd_note_nightly">Nightly gets a daily build when new changes land. It may have bugs.</string>
     <string name="upd_note_switch">Your data and settings stay when you switch. Moving back from Nightly to Stable waits for the next release, because Android can’t go back to an older version without erasing the app’s data.</string>
 
@@ -44,7 +44,7 @@
     <!-- Install permission -->
     <string name="upd_perm_eyebrow">Needed to update</string>
     <string name="upd_perm_title">Allow installing updates</string>
-    <string name="upd_perm_body">Android asks once before an app can install its own updates. You still confirm every update.</string>
+    <string name="upd_perm_body">Allow updates to install. Each installation requires confirmation.</string>
     <string name="upd_perm_why1">Download new versions from the project’s GitHub releases</string>
     <string name="upd_perm_why2">Open Android’s install prompt when the download is ready</string>
     <string name="upd_perm_privacy">Android only installs an update signed with the same key as this app.</string>

@@ -279,7 +279,7 @@ fun AppShell(startOnSetup: Boolean) {
                 }
                 club.touchtech.openmemeband.reminders.ReminderDestination.NUTRITION -> navigator.openNutrition(java.time.LocalDate.now())
                 club.touchtech.openmemeband.reminders.ReminderDestination.ACTIVITY -> if (!BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TODAY)
-                club.touchtech.openmemeband.reminders.ReminderDestination.TRAINING -> if (!BuildConfig.NUTRITION_ONLY) navigator.select(Tab.WORKOUTS)
+                club.touchtech.openmemeband.reminders.ReminderDestination.TRAINING -> navigator.select(Tab.WORKOUTS)
                 club.touchtech.openmemeband.reminders.ReminderDestination.PRESSURE -> if (!BuildConfig.NUTRITION_ONLY) {
                     navigator.select(Tab.TODAY)
                     navigator.push(Route.BloodPressure)
@@ -430,7 +430,12 @@ private fun RouteScreen(route: Route) {
         Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
         Route.ScaleWeighing -> club.touchtech.openmemeband.ui.devices.ScaleWeighingScreen()
         is Route.MetricDetail -> MetricDetailScreen(route.metric)
-        is Route.Workout -> WorkoutDetailScreen(route.start)
+        is Route.Workout -> if (!BuildConfig.NUTRITION_ONLY) WorkoutDetailScreen(route.start)
+        Route.ManualWorkout -> club.touchtech.openmemeband.ui.workouts.ManualWorkoutScreen()
+        Route.DeviceWorkouts -> if (!BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.workouts.DeviceWorkoutsScreen()
+        Route.TrainingExercises -> club.touchtech.openmemeband.ui.workouts.TrainingExercisesScreen()
+        Route.GymMembership -> club.touchtech.openmemeband.ui.workouts.GymMembershipScreen()
+        is Route.TrainingExercise -> club.touchtech.openmemeband.ui.workouts.TrainingExerciseScreen(route.exerciseId)
         Route.Alarms -> AlarmsScreen()
         Route.Tasks -> TasksScreen()
         Route.WorldClocks -> WorldClocksScreen()

@@ -4,12 +4,12 @@
     <string name="profile_weight_nutrition_hint">Цель веса, активность и расчёт КБЖУ</string>
     <string name="profile_loss_milestone_hint">Возможный первый ориентир — примерно на 5%% ниже текущего веса, а не один «идеальный» вес. Выбирайте его только если снижение веса вам подходит.</string>
     <string name="profile_apply_weight_milestone">Ориентир: %1$s кг</string>
-    <string name="profile_cdc_pace">CDC описывает постепенное снижение примерно на 0,45–0,9 кг в неделю как общий ориентир. Более медленный темп тоже может подходить.</string>
+    <string name="profile_cdc_pace">Ориентир CDC: 0,45–0,9 кг в неделю. Допустим и более медленный темп.</string>
     <string name="profile_cdc_source">CDC · Постепенное снижение веса</string>
     <string name="profile_apply_pace">Темп: %1$s кг/нед</string>
-    <string name="profile_pace_suggested_explain">Предлагаем начать с 0,5 кг в неделю или меньше, если ограничивают оставшийся вес до цели или безопасная граница расчёта энергии. Это практический вариант, не медицинское назначение.</string>
-    <string name="profile_pace_no_suggestion">Автоматический темп пока недоступен. Можно указать его самостоятельно либо не задавать и использовать ручные нормы питания.</string>
-    <string name="profile_gain_pace_hint">Универсального темпа набора нет. Задайте индивидуальный темп или оставьте поле пустым и используйте ручные нормы питания.</string>
+    <string name="profile_pace_suggested_explain">Около 0,5 кг в неделю или меньше с учётом цели и безопасной границы энергии. Не медицинское назначение.</string>
+    <string name="profile_pace_no_suggestion">Задайте темп вручную или используйте ручные нормы питания.</string>
+    <string name="profile_gain_pace_hint">Укажите свой темп или задайте нормы вручную.</string>
     <string name="nutrition_strategy_title">Стратегия КБЖУ</string>
     <string name="nutrition_strategy_balanced">Сбалансированная</string>
     <string name="nutrition_strategy_protein">Больше белка</string>
@@ -19,7 +19,7 @@
     <string name="nutrition_strategy_active">Автоматически · %1$s</string>
     <string name="nutrition_strategy_edit">Настроить расчёт</string>
     <string name="nutrition_auto_unavailable_fallback">Автоматический расчёт недоступен. Заполните план или задайте нормы вручную.</string>
-    <string name="nutrition_strategy_explain">Стратегии укладываются в общие справочные диапазоны долей макронутриентов для взрослых (AMDR). Меняют соотношение БЖУ, а не общую калорийность. Это не лечебные диеты.</string>
+    <string name="nutrition_strategy_explain">Соотношение БЖУ по AMDR для взрослых. Калорийность неизменна. Не лечебная диета.</string>
     <string name="nutrition_strategy_source">National Academies · Диапазоны БЖУ</string>
     <string name="nutrition_healthy_diet_source">ВОЗ · Здоровое питание</string>
     <string name="nutrition_diabetes_title">Питание при диабете</string>

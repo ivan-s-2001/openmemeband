@@ -1,7 +1,7 @@
 <resources>
     <string name="nutrition_repeat_meal">Повторить приём</string>
     <string name="nutrition_repeat_selected">Добавить выбранное</string>
-    <string name="nutrition_repeat_stock_note">Копия добавится только в дневник. Чтобы списать новую порцию из запасов, выберите готовое блюдо.</string>
+    <string name="nutrition_repeat_stock_note">Копия не списывает остаток. Для списания выберите готовое блюдо.</string>
     <string name="nutrition_transfer_title">Перенос и копирование</string>
     <string name="nutrition_move_entry">Перенести</string>
     <string name="nutrition_duplicate_entry">Скопировать</string>

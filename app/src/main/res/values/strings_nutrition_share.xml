@@ -10,19 +10,19 @@
     <string name="nutrition_share_copied">Link copied</string>
     <string name="nutrition_share_recipe">Recipe</string>
     <string name="nutrition_share_dish_yield">Cooked yield: %1$s g</string>
-    <string name="nutrition_share_import_hint">Scan a nutrition QR code or paste a received link. Review the content before importing.</string>
+    <string name="nutrition_share_import_hint">Scan a code or paste a link, then check the contents.</string>
     <string name="nutrition_share_scan">Scan QR code</string>
     <string name="nutrition_share_scan_hint">Point the camera at the entire QR code.</string>
     <string name="nutrition_share_paste">Paste link</string>
     <string name="nutrition_share_photo">Read QR from photo</string>
     <string name="nutrition_share_imported">Imported successfully</string>
     <string name="nutrition_share_done">Done</string>
-    <string name="nutrition_share_own_stock_hint">Creates a separate local batch. Enter the amount you actually have. The rest is excluded from your diary and stock.</string>
+    <string name="nutrition_share_own_stock_hint">Creates a separate dish. Enter your actual stock.</string>
     <string name="nutrition_share_own_mass">My available weight, g</string>
     <string name="nutrition_share_full_yield">I have the whole batch</string>
     <string name="nutrition_share_meal_today">Add to today:</string>
     <string name="nutrition_share_copy_local">Save to this phone. Existing data will not be overwritten.</string>
     <string name="nutrition_share_confirm">Import</string>
     <string name="nutrition_share_invalid">Invalid or unsupported nutrition link.</string>
-    <string name="nutrition_share_save_error">Could not import. A product with this barcode may already exist with different details.</string>
+    <string name="nutrition_share_save_error">Import failed. Check for a barcode with different data.</string>
 </resources>

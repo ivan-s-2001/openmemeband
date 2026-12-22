@@ -28,7 +28,7 @@
     <string name="weight_goal_keep">Maintain</string>
     <string name="weight_goal_gain">Gain</string>
     <string name="weight_goal_optional_pace">Pace, kg/week (optional)</string>
-    <string name="weight_goal_health_note">The pace is your own planning input, not a recommendation. Weight forecasts are for adults; not during pregnancy or breastfeeding.</string>
+    <string name="weight_goal_health_note">Adult estimate, not a recommendation. Not for pregnancy or breastfeeding.</string>
     <string name="weight_goal_invalid">Check the direction and target weight. For children or a low weight, consult a health professional.</string>
     <string name="weight_goal_clear">Remove goal</string>
     <string name="weight_goal_need_profile">Set your age and height in your profile to estimate a date.</string>

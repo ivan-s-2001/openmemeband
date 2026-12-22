@@ -2,7 +2,7 @@
     <string name="future_meal_plan_title">План питания</string>
     <string name="future_meal_today">Сегодня</string>
     <string name="future_meal_tomorrow">Завтра</string>
-    <string name="future_meal_private_hint">План виден только вам. Он не меняет дневник и не резервирует готовые блюда.</string>
+    <string name="future_meal_private_hint">Только для вас. Не списывает блюдо и не меняет дневник.</string>
     <string name="future_meal_planned_total">Примерно по плану</string>
     <string name="future_meal_partial">Позиций без расчёта КБЖУ: %1$d</string>
     <string name="future_meal_empty">Добавьте то, что собираетесь съесть.</string>
@@ -12,13 +12,13 @@
     <string name="future_meal_recipe_percent_value">%1$s%% рецепта</string>
     <string name="future_meal_estimate_unknown">Нет оценки</string>
     <string name="future_meal_item">Планируемая порция</string>
-    <string name="future_meal_recipe_share_hint">Укажите долю от всего рецепта, а не вес сырых ингредиентов. Вес готовой порции подтвердите после приготовления.</string>
+    <string name="future_meal_recipe_share_hint">Доля всего рецепта. Вес порции уточните после приготовления.</string>
     <string name="future_meal_recipe_percent" formatted="false">Доля всего рецепта, %</string>
     <string name="future_meal_invalid_share" formatted="false">Введите число больше 0 и не больше 100%.</string>
     <string name="future_meal_remove">Убрать из плана</string>
     <string name="future_meal_confirm_open">Я это съел(а)</string>
     <string name="future_meal_choose_actual">Выберите готовое блюдо</string>
-    <string name="future_meal_choose_actual_hint">КБЖУ и списание рассчитываются по фактически приготовленному блюду.</string>
+    <string name="future_meal_choose_actual_hint">Расчёт по приготовленному блюду.</string>
     <string name="future_meal_no_batch">Готового блюда нет. Приготовьте его или запишите фактическую еду отдельно в дневнике.</string>
     <string name="future_meal_product_incomplete">Сначала проверьте КБЖУ на этикетке и сохраните продукт в библиотеку.</string>
     <string name="future_meal_no_reservation">Планирование блюда не резервирует порцию.</string>
@@ -26,8 +26,8 @@
     <string name="future_meal_actual_hint">Запишите то, что действительно съели: %1$s · %2$s.</string>
     <string name="future_meal_confirm">Записать съеденное</string>
     <string name="future_meal_confirm_stock">Записать и списать порцию</string>
-    <string name="future_meal_actual_food_hint">В дневник попадёт только подтверждённая порция. Она исчезнет из плана.</string>
-    <string name="future_meal_actual_stock_hint">Считаем КБЖУ по готовому блюду. Порция спишется из остатков и исчезнет из плана.</string>
+    <string name="future_meal_actual_food_hint">Подтверждённая порция попадёт в дневник и исчезнет из плана.</string>
+    <string name="future_meal_actual_stock_hint">Порция попадёт в дневник, спишется из остатков и исчезнет из плана.</string>
     <string name="future_meal_actual_batch_invalid">Проверьте вес порции и остаток готового блюда.</string>
     <string name="future_meal_whole_recipe">Весь</string>
 </resources>

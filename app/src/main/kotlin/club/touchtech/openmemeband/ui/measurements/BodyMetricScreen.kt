@@ -228,7 +228,6 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
                 }
             }
             if (points.size == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
-            else Text(stringResource(R.string.body_metric_chart_note), style = Omb.text.meta, color = c.textSecondary)
             if (metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
                 Text(stringResource(R.string.body_metric_fat_chart_note), style = Omb.text.meta, color = c.textSecondary)
             }

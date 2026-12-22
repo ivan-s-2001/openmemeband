@@ -1,7 +1,7 @@
 <resources>
     <string name="nutrition_repeat_meal">Repeat a meal</string>
     <string name="nutrition_repeat_selected">Add selected</string>
-    <string name="nutrition_repeat_stock_note">This adds food to your diary only. To deduct a fresh serving from shared stock, select the prepared dish instead.</string>
+    <string name="nutrition_repeat_stock_note">Copying does not deduct stock. Select a prepared dish to deduct it.</string>
     <string name="nutrition_transfer_title">Move or copy entry</string>
     <string name="nutrition_move_entry">Move</string>
     <string name="nutrition_duplicate_entry">Copy</string>

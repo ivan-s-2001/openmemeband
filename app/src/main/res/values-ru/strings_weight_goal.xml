@@ -28,7 +28,7 @@
     <string name="weight_goal_keep">Поддерживать</string>
     <string name="weight_goal_gain">Набрать</string>
     <string name="weight_goal_optional_pace">Темп, кг/нед. (необязательно)</string>
-    <string name="weight_goal_health_note">Темп выбираете вы, это не рекомендация. Оценка срока для взрослых, не при беременности и ГВ.</string>
+    <string name="weight_goal_health_note">Расчёт срока для взрослых, не рекомендация. Не для беременности и ГВ.</string>
     <string name="weight_goal_invalid">Проверьте направление и цель. При низком весе или до 20 лет обсудите цель со специалистом.</string>
     <string name="weight_goal_clear">Удалить цель</string>
     <string name="weight_goal_need_profile">Укажите возраст и рост в профиле для оценки срока.</string>

@@ -33,9 +33,9 @@
     <string name="profile_wizard_milestone">Первый ориентир, а не «идеальный» вес.</string>
     <string name="profile_wizard_pace">Какой темп вам подходит?</string>
     <string name="profile_wizard_pace_hint">Щадящий стартовый темп в пределах расчёта калорий.</string>
-    <string name="profile_wizard_gain_hint">Универсального темпа набора нет. Выберите свой или задайте позже.</string>
+    <string name="profile_wizard_gain_hint">Выберите свой темп набора или задайте позже.</string>
     <string name="profile_wizard_strategy">Как вы хотите питаться?</string>
-    <string name="profile_wizard_manual_hint">Собственные нормы КБЖУ можно указать в настройках питания.</string>
+    <string name="profile_wizard_manual_hint">Ручные нормы доступны в настройках питания.</string>
     <string name="profile_wizard_review">Ваш план готов</string>
     <string name="profile_wizard_no_estimate">Автоматический расчёт калорий недоступен.</string>
     <string name="profile_wizard_estimate_note">Расчёт для взрослых, не медицинское назначение. При беременности, диабете, болезнях почек и других особых состояниях необходимы индивидуальные нормы.</string>

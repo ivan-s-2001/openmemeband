@@ -20,7 +20,7 @@
     <string name="trends_never_synced">Not synced yet</string>
     <string name="trends_range">%1$s – %2$s</string>
     <string name="trends_empty_title">Nothing synced for these days</string>
-    <string name="trends_empty_body">Steps, sleep, heart rate, stress and SpO₂ come off the band when it syncs. Wear it, connect, and the days fill in here.</string>
+    <string name="trends_empty_body">Connect your band to sync.</string>
 
     <!-- Trends: goals card -->
     <string name="trends_goal_calories">Calories</string>
@@ -132,7 +132,7 @@
     <string name="trends_form_fresh_about">Recent load is lighter than your 6-week average.</string>
     <string name="trends_form_neutral_about">Recent load matches your 6-week average.</string>
     <string name="trends_form_building_about">Recent load is higher than your 6-week average.</string>
-    <string name="trends_form_overreaching_about">Recent load is well above your 6-week average — normal during a big week, worth balancing with rest if you feel tired.</string>
+    <string name="trends_form_overreaching_about">Load is well above the 6-week average. Rest if tired.</string>
     <plurals name="trends_form_pending">
         <item quantity="one">%1$d day of history · settles after %2$d</item>
         <item quantity="other">%1$d days of history · settles after %2$d</item>
@@ -180,7 +180,7 @@
     <string name="sleep_hrv">Overnight HRV</string>
     <!-- Sleep screen: card on a night with stages but no beat-to-beat data from the band -->
     <string name="sleep_no_beats_title">No HRV for this night</string>
-    <string name="sleep_no_beats_sub">The band recorded no beat data. Check Sleep tracking.</string>
+    <string name="sleep_no_beats_sub">Check sleep tracking on the band.</string>
     <string name="sleep_no_beats_action">Settings</string>
     <string name="sleep_no_beats_close">Hide</string>
 

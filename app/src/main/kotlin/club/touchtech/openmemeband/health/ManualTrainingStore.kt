@@ -120,10 +120,10 @@ private fun readSession(o: JSONObject): GymSession {
         o.getJSONArray("blocks").objects().map(::readBlock), o.getJSONArray("entries").objects().map(::readEntry))
 }
 
-internal fun HealthStore.trainingCounts(fromSeconds: Long, toSeconds: Long, zone: java.time.ZoneId): Map<java.time.LocalDate, Int> {
+internal fun HealthStore.trainingCounts(fromSeconds: Long, toSeconds: Long, zone: java.time.ZoneId, includeDevice: Boolean = true): Map<java.time.LocalDate, Int> {
     val rows = mutableListOf<TrainingInterval>()
     val db = readableDatabase
-    db.rawQuery("SELECT start, end_ts FROM workouts WHERE start < ? AND end_ts > ?",
+    if (includeDevice) db.rawQuery("SELECT start, end_ts FROM workouts WHERE start < ? AND end_ts > ?",
         arrayOf(toSeconds.toString(), fromSeconds.toString())).use { cursor ->
         while (cursor.moveToNext()) rows.add(TrainingInterval(cursor.getLong(0) * 1000, cursor.getLong(1) * 1000, true))
     }
