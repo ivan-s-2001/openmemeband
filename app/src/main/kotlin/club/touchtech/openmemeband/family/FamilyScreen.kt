@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun status(state: FamilyUi): String = stringResource(when {
     state.pending -> R.string.family_pending
+    state.connection == FamilyConnection.CONNECTED && state.viaBluetooth -> R.string.family_bluetooth_connected
     state.connection == FamilyConnection.CONNECTED -> R.string.family_connected
     state.connection == FamilyConnection.AVAILABLE -> R.string.family_host_ready
     else -> R.string.family_offline
@@ -79,13 +80,22 @@ internal fun FamilyPage() {
     var autoShare by remember(state.role) { mutableStateOf(manager.autoShareEnabled()) }
     var autoProducts by remember(state.role) { mutableStateOf(manager.productSharingEnabled()) }
     var permission by remember { mutableStateOf(manager.permissionGranted()) }
+    var chooseBluetooth by remember { mutableStateOf(false) }
+    var bluetoothPhones by remember { mutableStateOf(emptyList<FamilyBluetoothPhone>()) }
+    var bluetoothPeers by remember(state.role) { mutableStateOf(manager.bluetoothPeers()) }
+    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) { bluetoothPhones = manager.bluetoothPhones(); chooseBluetooth = true } else problem = true
+    }
+    fun openBluetooth() {
+        if (manager.bluetoothPermissionGranted()) { bluetoothPhones = manager.bluetoothPhones(); chooseBluetooth = true } else if (android.os.Build.VERSION.SDK_INT >= 31) bluetoothPermission.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> permission = allowed }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         problem = !granted || !manager.enableBackground(true)
     }
     fun toggleBackground(enabled: Boolean) {
         if (!enabled) { problem = !manager.enableBackground(false); return }
-        if (!permission) { problem = true; return }
+        if (!manager.connectionAllowed()) { problem = true; return }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -120,7 +130,20 @@ internal fun FamilyPage() {
                     }
                     row {
                         SwitchListRow(stringResource(R.string.family_background_title), stringResource(R.string.family_background_hint),
-                            checked = state.backgroundEnabled, enabled = permission, onChange = ::toggleBackground)
+                            checked = state.backgroundEnabled, enabled = permission || state.bluetoothEnabled, onChange = ::toggleBackground)
+                    }
+                }
+            }
+            item {
+                RowGroup {
+                    row {
+                        ListRow(stringResource(R.string.family_bluetooth_title), stringResource(if (state.bluetoothEnabled) R.string.family_bluetooth_enabled else R.string.family_bluetooth_disabled),
+                            onClick = ::openBluetooth)
+                    }
+                    if (state.bluetoothEnabled) row {
+                        ListRow(stringResource(R.string.family_bluetooth_disable), onClick = {
+                            manager.disableBluetooth(); bluetoothPeers = emptySet()
+                        })
                     }
                 }
             }
@@ -179,6 +202,26 @@ internal fun FamilyPage() {
         if (success) { joining = false; askPermission() }
         success
     })
+    if (chooseBluetooth) OmbSheet({ chooseBluetooth = false }) {
+        Text(stringResource(R.string.family_bluetooth_title), style = Omb.text.sheetTitle)
+        Text(stringResource(R.string.family_bluetooth_hint), style = Omb.text.body)
+        if (bluetoothPhones.isEmpty()) Text(stringResource(R.string.family_bluetooth_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (bluetoothPhones.isNotEmpty()) RowGroup {
+            for (phone in bluetoothPhones) row {
+                SwitchListRow(phone.name, phone.address.takeLast(5), checked = phone.address in bluetoothPeers,
+                    onChange = { selected ->
+                        problem = !manager.setBluetoothPeer(phone.address, selected)
+                        bluetoothPeers = manager.bluetoothPeers()
+                    })
+            }
+        }
+        PillButton(stringResource(R.string.family_bluetooth_system), {
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+        PillButton(stringResource(R.string.family_bluetooth_refresh), {
+            bluetoothPhones = manager.bluetoothPhones(); bluetoothPeers = manager.bluetoothPeers()
+        }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+    }
     if (leave) OmbDialog(onDismiss = { leave = false }, title = { Text(stringResource(R.string.family_leave_title)) },
         confirmButton = {
             PillButton(stringResource(R.string.family_leave), {

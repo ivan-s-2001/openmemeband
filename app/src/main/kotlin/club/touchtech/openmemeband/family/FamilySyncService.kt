@@ -29,7 +29,7 @@ class FamilySyncService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!manager.backgroundEnabled() || !manager.permissionGranted() || !canNotify(this)) {
+        if (!manager.backgroundEnabled() || !manager.connectionAllowed() || !canNotify(this)) {
             manager.enableBackground(false)
             stopSelf()
             return START_NOT_STICKY

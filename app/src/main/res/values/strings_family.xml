@@ -58,10 +58,10 @@
     <string name="family_prepare">Prepare for family</string>
     <string name="family_pending_back">Back to cooked dishes</string>
     <string name="family_background_title">Family background sync</string>
-    <string name="family_background_hint">Optional: keep the connection to your family phones on local Wi-Fi, with a persistent notification. Android may pause or stop it. Periodic checks are best effort.</string>
+    <string name="family_background_hint">Optional: keep the connection to your family phones on local Wi-Fi or enabled Bluetooth, with a persistent notification. Android may pause or stop it. Periodic checks are best effort.</string>
     <string name="family_background_active">Background connection enabled; works on local Wi-Fi.</string>
     <string name="family_background_waiting">Waiting for background connection. Open the app to restart it if Android stops it.</string>
-    <string name="family_background_notification">Local Wi-Fi only · family recipes and shared stock</string>
+    <string name="family_background_notification">Direct Wi-Fi or selected Bluetooth phones · family products, recipes and stock</string>
     <string name="family_background_stop">Stop background sync</string>
     <string name="family_background_permission">Allow notifications in Android settings to enable the visible background connection.</string>
     <string name="family_conflict_title">Stock needs reconciliation</string>
@@ -87,4 +87,13 @@
     <string name="family_product_publish">Share product with family</string>
     <string name="family_product_conflict">Not shared: this product was changed or removed by the owner, or the library is full. Your private product has not been changed.</string>
     <string name="family_products_update_peer">Update the other family phone to synchronize custom products. Stock and recipes can still synchronize.</string>
+    <string name="family_bluetooth_title">Nearby Bluetooth connection</string>
+    <string name="family_bluetooth_connected">Connected via Bluetooth</string>
+    <string name="family_bluetooth_enabled">Paired family phones selected</string>
+    <string name="family_bluetooth_disabled">Optional fallback when Wi-Fi is unavailable</string>
+    <string name="family_bluetooth_disable">Disable Bluetooth fallback</string>
+    <string name="family_bluetooth_hint">Pair both phones in Android Bluetooth settings, then select the family phone here on both devices. Wi-Fi is preferred; Bluetooth cannot access any private diary or wearable data.</string>
+    <string name="family_bluetooth_empty">No paired phones detected. Pair the phones in Android settings first.</string>
+    <string name="family_bluetooth_system">Android Bluetooth settings</string>
+    <string name="family_bluetooth_refresh">Refresh paired phones</string>
 </resources>

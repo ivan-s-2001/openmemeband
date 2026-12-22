@@ -63,6 +63,9 @@ internal data class FamilyUi(
     val deductions: List<FamilyDeduction> = emptyList(),
     val productConflicts: List<FamilyProduct> = emptyList(),
     val legacyProducts: Boolean = false,
+    val bluetoothEnabled: Boolean = false,
+    val viaBluetooth: Boolean = false,
+    val bluetoothListening: Boolean = false,
     val revision: Long = -1,
     val lastSync: Long = 0,
     val rejectedDish: String? = null,
@@ -77,6 +80,7 @@ internal class FamilyManager private constructor(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val nsd = context.getSystemService(NsdManager::class.java)
+    private val bluetooth = FamilyBluetooth(context)
     private val mutable = MutableStateFlow(FamilyUi(role(), backgroundEnabled = backgroundEnabled()))
     val state = mutable.asStateFlow()
     private var foreground = false
@@ -86,6 +90,8 @@ internal class FamilyManager private constructor(private val context: Context) {
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
     private var server: ServerSocket? = null
+    private var bluetoothServer: android.bluetooth.BluetoothServerSocket? = null
+    private val bluetoothSockets = mutableSetOf<android.bluetooth.BluetoothSocket>()
 
     @Volatile private var generation = 0
 
@@ -97,11 +103,40 @@ internal class FamilyManager private constructor(private val context: Context) {
             ?: FamilyRole.None
     }.getOrDefault(FamilyRole.None)
 
+    fun bluetoothPermissionGranted(): Boolean = bluetooth.permissionGranted()
+    fun bluetoothPhones(): List<FamilyBluetoothPhone> = bluetooth.phones()
+    fun bluetoothPeers(): Set<String> = prefs.getStringSet("bt_peers", emptySet()).orEmpty().toSet()
+    fun bluetoothEnabled(): Boolean = role() != FamilyRole.None && bluetoothPeers().isNotEmpty()
+    fun connectionAllowed(): Boolean = permissionGranted() || (bluetoothEnabled() && bluetoothPermissionGranted())
+
+    @Synchronized fun setBluetoothPeer(address: String, selected: Boolean): Boolean {
+        val role = role()
+        if (role == FamilyRole.None) return false
+        if (selected && bluetooth.available(address) == null) return false
+        val peers = if (selected && role is FamilyRole.Guest) setOf(address)
+        else if (selected) bluetoothPeers() + address else bluetoothPeers() - address
+        if (!prefs.edit().putStringSet("bt_peers", peers).commit()) return false
+        restart()
+        if (backgroundEnabled()) resumeBackgroundIfEnabled()
+        return true
+    }
+
+    @Synchronized fun disableBluetooth() {
+        prefs.edit().remove("bt_peers").commit()
+        restart()
+    }
+
+    @Synchronized private fun closeBluetooth() {
+        runCatching { bluetoothServer?.close() }; bluetoothServer = null
+        bluetoothSockets.forEach { runCatching { it.close() } }
+        bluetoothSockets.clear()
+    }
+
     fun backgroundEnabled(): Boolean = prefs.getBoolean("background_sync", false) && role() != FamilyRole.None
 
     /** Called only by the visible activity (or a user action there). No background FGS launches. */
     @Synchronized fun enableBackground(enabled: Boolean): Boolean {
-        if (enabled && (role() == FamilyRole.None || !permissionGranted() || !FamilySyncService.canNotify(context))) return false
+        if (enabled && (role() == FamilyRole.None || !connectionAllowed() || !FamilySyncService.canNotify(context))) return false
         if (!prefs.edit().putBoolean("background_sync", enabled).commit()) return false
         mutable.update { it.copy(backgroundEnabled = enabled) }
         if (enabled) {
@@ -123,7 +158,7 @@ internal class FamilyManager private constructor(private val context: Context) {
             FamilyWork.cancel(context)
             return
         }
-        if (!foreground || serviceActive || !permissionGranted() || !FamilySyncService.canNotify(context)) return
+        if (!foreground || serviceActive || !connectionAllowed() || !FamilySyncService.canNotify(context)) return
         FamilyWork.schedule(context)
         runCatching { ContextCompat.startForegroundService(context, Intent(context, FamilySyncService::class.java)) }
             .onFailure { mutable.update { ui -> ui.copy(problem = true) } }
@@ -171,19 +206,21 @@ internal class FamilyManager private constructor(private val context: Context) {
         else if (!wanted && job != null) {
             generation++
             server?.closeQuietly(); server = null
+            closeBluetooth()
             job?.cancel(); job = null
-            mutable.update { it.copy(connection = FamilyConnection.OFFLINE) }
+            mutable.update { it.copy(connection = FamilyConnection.OFFLINE, viaBluetooth = false, bluetoothListening = false) }
         }
     }
 
     @Synchronized private fun restart() {
         generation++
         server?.closeQuietly(); server = null
+        closeBluetooth()
         job?.cancel(); job = null
         val role = role()
         val epoch = generation
         val previous = mutable.value
-        mutable.value = FamilyUi(role, backgroundEnabled = backgroundEnabled(), backgroundService = serviceActive,
+        mutable.value = FamilyUi(role, backgroundEnabled = backgroundEnabled(), backgroundService = serviceActive, bluetoothEnabled = bluetoothEnabled(),
             snapshot = if (previous.role == role) previous.snapshot else FamilySnapshot(), pending = role is FamilyRole.Guest)
         if (role == FamilyRole.None || (!foreground && !(backgroundEnabled() && (serviceActive || workerLeases > 0)))) return
         job = scope.launch {
@@ -195,6 +232,9 @@ internal class FamilyManager private constructor(private val context: Context) {
             val watching = runCatching {
                 cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback)
             }.isSuccess
+            val btHost = if (role is FamilyRole.Owner && bluetoothEnabled()) launch {
+                bluetoothHost(epoch, role)
+            } else null
             try {
                 if (role is FamilyRole.Guest) {
                     change(epoch) { readGuest(role.invite, it) }
@@ -203,14 +243,15 @@ internal class FamilyManager private constructor(private val context: Context) {
                 }
                 while (isActive && epoch == generation) {
                     try {
-                        if (serviceActive && (!permissionGranted() || !FamilySyncService.canNotify(context))) {
+                        if (serviceActive && (!connectionAllowed() || !FamilySyncService.canNotify(context))) {
                             enableBackground(false)
                             if (epoch != generation) break
                         }
                         val wifi = currentWifi()
                         if (wifi == null) {
-                            change(epoch) { it.copy(connection = FamilyConnection.OFFLINE) }
-                            withTimeoutOrNull(30_000) { wake.receive() }
+                            val synced = role is FamilyRole.Guest && bluetoothGuest(epoch, role.invite)
+                            if (!synced) change(epoch) { it.copy(connection = if (it.bluetoothListening) FamilyConnection.AVAILABLE else FamilyConnection.OFFLINE, viaBluetooth = false) }
+                            withTimeoutOrNull(if (synced) 8_000 else 15_000) { wake.receive() }
                             continue
                         }
                         // Old Android versions need multicast lock for discovery. Release it off Wi-Fi.
@@ -225,11 +266,16 @@ internal class FamilyManager private constructor(private val context: Context) {
                             }
                         } finally { multicast?.let { runCatching { it.release() } } }
                     } catch (e: CancellationException) { throw e } catch (_: Exception) {
-                        change(epoch) { it.copy(connection = FamilyConnection.WAITING) }
+                        val synced = role is FamilyRole.Guest && bluetoothGuest(epoch, role.invite)
+                        if (!synced) change(epoch) { it.copy(connection = FamilyConnection.WAITING, viaBluetooth = false) }
                         withTimeoutOrNull(8_000) { wake.receive() }
                     }
                 }
-            } finally { if (watching) runCatching { cm.unregisterNetworkCallback(callback) } }
+            } finally {
+                btHost?.cancel()
+                synchronized(this@FamilyManager) { if (epoch == generation) closeBluetooth() }
+                if (watching) runCatching { cm.unregisterNetworkCallback(callback) }
+            }
         }
     }
 
@@ -484,8 +530,10 @@ internal class FamilyManager private constructor(private val context: Context) {
 
     private fun serve(socket: Socket, owner: FamilyRole.Owner, epoch: Int) {
         socket.soTimeout = 4000
-        val input = DataInputStream(socket.getInputStream())
-        val out = DataOutputStream(socket.getOutputStream())
+        serveStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), owner, epoch) { permissionGranted() }
+    }
+
+    private fun serveStreams(input: DataInputStream, out: DataOutputStream, owner: FamilyRole.Owner, epoch: Int, permitted: () -> Boolean) {
         val challenge = FamilyWire.randomBytes(32)
         out.writeInt(FamilyWire.VERSION); out.writeUTF(owner.group.toString()); out.write(challenge); out.flush()
         val peer = UUID.fromString(input.readUTF().also { require(it.length == 36) })
@@ -494,7 +542,7 @@ internal class FamilyManager private constructor(private val context: Context) {
         val envelope = FamilyWire.syncRequest(FamilyWire.open(invite, challenge, false, FamilyWire.readFrame(input)))
         // Revoke/leave and process command are mutually exclusive.
         val encoded = synchronized(this) {
-            if (epoch != generation || role() != owner || !permissionGranted() || prefs.getString("peer_$peer", null) != secret) return
+            if (epoch != generation || role() != owner || !permitted() || prefs.getString("peer_$peer", null) != secret) return
             val receipt = familyStore.apply(owner.group, peer, envelope.request)
             val invalid = FamilyResponse(receipt, FamilySnapshot(), snapshotValid = false)
             runCatching {
@@ -548,6 +596,7 @@ internal class FamilyManager private constructor(private val context: Context) {
     private suspend fun guest(epoch: Int, invite: FamilyInvite, wifi: Wifi) {
         change(epoch) { readGuest(invite, it).copy(connection = FamilyConnection.WAITING) }
         val endpoint = discover(invite.group, wifi) ?: run {
+            bluetoothGuest(epoch, invite)
             withTimeoutOrNull(8_000) { wake.receive() }
             return
         }
@@ -590,7 +639,7 @@ internal class FamilyManager private constructor(private val context: Context) {
             } else require(response.receipt == FamilyReceipt.NONE)
             change(epoch) {
                 readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
-                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products)
+                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products, viaBluetooth = false)
             }
             FamilyConflictNotifications.post(context, familyStore, invite)
             withTimeoutOrNull(if (state.value.pending) 500 else 4000) { wake.receive() }
@@ -601,14 +650,96 @@ internal class FamilyManager private constructor(private val context: Context) {
         require(wifi.permits(endpoint.address))
         wifi.network.socketFactory.createSocket().use { socket ->
             socket.soTimeout = 4000; socket.connect(endpoint, 3000)
-            val input = DataInputStream(socket.getInputStream()); val out = DataOutputStream(socket.getOutputStream())
-            require(input.readInt() == FamilyWire.VERSION && input.readUTF() == invite.group.toString())
-            val challenge = ByteArray(32).also(input::readFully)
-            out.writeUTF(invite.peer.toString())
-            val encoded = if (known == null) FamilyWire.encode(request) else FamilyWire.encodeSync(request, known, products)
-            FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, false, encoded))
-            return FamilyWire.syncResponse(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)), known != null, products)
+            return exchangeStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), invite, request, known, products)
         }
+    }
+
+    private fun exchangeStreams(input: DataInputStream, out: DataOutputStream, invite: FamilyInvite, request: FamilyRequest,
+        known: Long?, products: Boolean): FamilyWire.SyncResponse {
+        require(input.readInt() == FamilyWire.VERSION && input.readUTF() == invite.group.toString())
+        val challenge = ByteArray(32).also(input::readFully)
+        out.writeUTF(invite.peer.toString())
+        val encoded = if (known == null) FamilyWire.encode(request) else FamilyWire.encodeSync(request, known, products)
+        FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, false, encoded))
+        return FamilyWire.syncResponse(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)), known != null, products)
+    }
+
+    /** Owner accepts paired, explicitly selected phones; LAN and RFCOMM share the same receipt transaction. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private suspend fun bluetoothHost(epoch: Int, owner: FamilyRole.Owner) {
+        while (epoch == generation) {
+            val listener = if (bluetoothEnabled()) bluetooth.listen(owner.group) else null
+            if (listener == null) { delay(10_000); continue }
+            synchronized(this) {
+                if (epoch != generation) { runCatching { listener.close() }; return }
+                bluetoothServer = listener
+                change(epoch) { it.copy(bluetoothListening = true) }
+            }
+            try {
+                while (epoch == generation && bluetoothEnabled() && bluetoothPermissionGranted()) {
+                    val socket = try { listener.accept() } catch (_: Exception) { break }
+                    socket.use {
+                        val address = socket.remoteDevice.address
+                        if (address !in bluetoothPeers() || bluetooth.available(address) == null) return@use
+                        synchronized(this) {
+                            if (epoch != generation) return@use
+                            bluetoothSockets.add(socket)
+                        }
+                        try {
+                            FamilyBluetooth.bounded(socket, 12_000) {
+                                serveStreams(DataInputStream(socket.inputStream), DataOutputStream(socket.outputStream), owner, epoch) {
+                                    bluetoothPermissionGranted() && address in bluetoothPeers()
+                                }
+                            }
+                        } catch (_: Exception) { /* No health or family data on failed authentication. */ } finally { synchronized(this) { bluetoothSockets.remove(socket) } }
+                    }
+                }
+            } finally {
+                runCatching { listener.close() }
+                synchronized(this) { if (bluetoothServer == listener) { bluetoothServer = null; change(epoch) { it.copy(bluetoothListening = false) } } }
+            }
+            delay(1000)
+        }
+    }
+
+    /** Single guest path per cycle: LAN first, then a secure direct socket only to the selected owner. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun bluetoothGuest(epoch: Int, invite: FamilyInvite): Boolean {
+        if (epoch != generation || !bluetoothEnabled() || !bluetoothPermissionGranted()) return false
+        val address = bluetoothPeers().singleOrNull() ?: return false
+        val socket = runCatching { bluetooth.open(address, invite.group) }.getOrNull() ?: return false
+        return try {
+            socket.use {
+                synchronized(this) {
+                    if (epoch != generation) return false
+                    bluetoothSockets.add(socket)
+                }
+                FamilyBluetooth.bounded(socket, 15_000) {
+                    socket.connect()
+                    val pending = familyStore.pending(invite)
+                    val request = pending?.request ?: FamilyRequest.Snapshot
+                    val known = if (familyStore.productCacheSupported(invite)) familyStore.cached(invite)?.revision ?: -1 else -1
+                    val result = exchangeStreams(DataInputStream(socket.inputStream), DataOutputStream(socket.outputStream), invite, request, known, true)
+                    if (epoch != generation || address !in bluetoothPeers() || !bluetoothPermissionGranted()) return@bounded false
+                    val response = result.response
+                    val cache = familyStore.acceptSync(invite, response, result.revision, true)
+                    if (pending != null) {
+                        require(response.receipt != FamilyReceipt.NONE)
+                        val available = (request as? FamilyRequest.Consume)?.let { r ->
+                            cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+                        }
+                        familyStore.finish(invite, request.operationId(), response.receipt, available)
+                    } else require(response.receipt == FamilyReceipt.NONE)
+                    change(epoch) {
+                        readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
+                            receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null,
+                            legacyProducts = false, viaBluetooth = cache != null)
+                    }
+                    FamilyConflictNotifications.post(context, familyStore, invite)
+                    cache != null
+                }
+            }
+        } catch (_: Exception) { false } finally { synchronized(this) { bluetoothSockets.remove(socket) } }
     }
 
     @Suppress("DEPRECATION")

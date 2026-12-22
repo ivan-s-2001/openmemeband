@@ -87,4 +87,13 @@
     <string name="family_product_publish">Передать продукт семье</string>
     <string name="family_product_conflict">Продукт не опубликован: владелец изменил или удалил его либо общий список заполнен. Личный продукт не изменился.</string>
     <string name="family_products_update_peer">Обновите другое семейное приложение для синхронизации своих продуктов. Остатки и рецепты продолжают синхронизироваться.</string>
+    <string name="family_bluetooth_title">Связь по Bluetooth</string>
+    <string name="family_bluetooth_connected">Подключено по Bluetooth</string>
+    <string name="family_bluetooth_enabled">Выбраны сопряжённые семейные телефоны</string>
+    <string name="family_bluetooth_disabled">Дополнительная связь при недоступном Wi-Fi</string>
+    <string name="family_bluetooth_disable">Отключить связь по Bluetooth</string>
+    <string name="family_bluetooth_hint">Сопрягите телефоны в настройках Bluetooth Android. Затем на обоих устройствах выберите семейный телефон здесь. Приоритет у Wi-Fi. Данные браслета и личного дневника не передаются.</string>
+    <string name="family_bluetooth_empty">Сопряжённые телефоны не найдены. Сначала соедините их в настройках Android.</string>
+    <string name="family_bluetooth_system">Настройки Bluetooth Android</string>
+    <string name="family_bluetooth_refresh">Обновить список телефонов</string>
 </resources>
