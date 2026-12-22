@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_copy_choose_items">Что перенести?</string>
+    <string name="nutrition_copy_selected">Выбрано %1$d из %2$d</string>
+    <string name="nutrition_copy_original">Изначально: %1$s г</string>
+    <string name="nutrition_copy_at_least_one">Выберите хотя бы один продукт.</string>
+    <string name="nutrition_copy_date">Дата в дневнике</string>
+    <string name="nutrition_copy_destination">Добавить в приём пищи</string>
+    <string name="nutrition_copy_diary_only">Копируется только в ваш дневник. Общий запас и дневник отправителя не меняются.</string>
+    <string name="nutrition_copy_total">Итого выбранные порции</string>
+    <string name="nutrition_copy_open_meal">Открыть приём пищи</string>
+    <string name="nutrition_copy_total_line">Итого: %1$s</string>
+    <string name="nutrition_copy_save_error">Не удалось перенести приём пищи. Выбор и граммовки сохранены.</string>
+</resources>

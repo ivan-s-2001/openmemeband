@@ -10,15 +10,17 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,8 +51,13 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.SwitchListRow
+import club.touchtech.openmemeband.ui.lists.PickDateDialog
+import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.dayName
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -164,6 +171,14 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     val targets by vm.effectiveTargets.collectAsStateWithLifecycle()
     val mealPlan by vm.mealPlan.collectAsStateWithLifecycle()
+    val flow: NutritionFlowViewModel = viewModel()
+    val today = LocalDate.now()
+    var destinationDate by remember { mutableStateOf(today) }
+    var selectingDate by remember { mutableStateOf(false) }
+    val mealDay = remember(destinationDate) { vm.mealDay(destinationDate) }
+    val loadedDay by mealDay.collectAsStateWithLifecycle(initialValue = null)
+    val dayPlan = loadedDay?.takeIf { it.diary.date == destinationDate }?.plan
+    val destinationPlan = dayPlan ?: mealPlan
     val shared by SharedToApp.pending.collectAsStateWithLifecycle()
     var payload by remember { mutableStateOf<NutritionSharePayload?>(null) }
     var meal by remember { mutableStateOf(Meal.BREAKFAST) }
@@ -174,6 +189,8 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     var busy by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var imported by remember { mutableStateOf(false) }
+    var importedMeal by remember { mutableStateOf<Pair<Meal, LocalDate>?>(null) }
+    var lines by remember { mutableStateOf<List<SharedMealLine>>(emptyList()) }
 
     fun read(value: String) {
         if (busy) return
@@ -182,12 +199,18 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
         error = false
         saveError = false
         imported = false
+        importedMeal = null
         payload = null
+        lines = emptyList()
+        destinationDate = today
         userPickedMeal = false
         scope.launch {
             val result = withContext(Dispatchers.Default) { runCatching { NutritionShareCodec.decode(value.trim()) }.getOrNull() }
             payload = result
-            if (result is NutritionSharePayload.MealContents) meal = result.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
+            if (result is NutritionSharePayload.MealContents) {
+                lines = initialSharedMealLines(result.portions)
+                meal = result.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
+            }
             amount = "" // Never infer that the sender's full batch is present on the recipient's phone.
             error = result == null
             busy = false
@@ -214,22 +237,69 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     }
     fun pickPhoto() { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val preview = payload
-    LaunchedEffect(mealPlan, preview) {
+    LaunchedEffect(dayPlan, preview) {
+        val plan = dayPlan ?: return@LaunchedEffect
         if (preview is NutritionSharePayload.MealContents) {
-            if (!userPickedMeal) meal = preview.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
-            else if (meal !in mealPlan.weights) meal = mealPlan.enabled.first()
+            if (!userPickedMeal) meal = preview.meal.takeIf { it in plan.weights } ?: plan.enabled.first()
+            else if (meal !in plan.weights) meal = plan.enabled.first()
         }
     }
+    val selectedEntries = (preview as? NutritionSharePayload.MealContents)?.let { selectedSharedMeal(it.portions, lines) }
     val available = number(amount)?.takeIf { value ->
         preview is NutritionSharePayload.Dish && runCatching {
             BatchMass.units(value) <= BatchMass.units(preview.draft.cookedGrams)
         }.getOrDefault(false)
     }
-    val today = LocalDate.now()
-    NutritionPage(stringResource(R.string.nutrition_share_import), { if (!busy) navigator.back() }) {
+    val canConfirm = !busy && when (preview) {
+        is NutritionSharePayload.Dish -> available != null
+        is NutritionSharePayload.MealContents -> selectedEntries != null && dayPlan != null && meal in destinationPlan.weights
+        null -> false
+        else -> true
+    }
+    val confirm: () -> Unit = {
+        val current = preview
+        if (!busy && canConfirm && current != null) {
+            val copiedEntries = selectedEntries
+            val copiedMeal = meal
+            val copiedDay = destinationDate
+            busy = true
+            saveError = false
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val store = HealthStore.get(context)
+                        when (current) {
+                            is NutritionSharePayload.Product -> store.importSharedProduct(current.food)
+                            is NutritionSharePayload.Recipe -> store.importSharedRecipe(current.template)
+                            is NutritionSharePayload.Dish -> store.importSharedDish(current.draft, requireNotNull(available))
+                            is NutritionSharePayload.MealContents -> store.importSharedMeal(requireNotNull(copiedEntries), copiedDay, copiedMeal, targets)
+                        }
+                    }
+                    importedMeal = if (current is NutritionSharePayload.MealContents) copiedMeal to copiedDay else null
+                    imported = true
+                    payload = null
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { saveError = true } finally { busy = false }
+            }
+        }
+    }
+    NutritionPage(stringResource(R.string.nutrition_share_import), { if (!busy) navigator.back() }, footer = if (preview != null) {
+        {
+            if (selectedEntries != null) Text(stringResource(R.string.nutrition_copy_total_line, amountLine(sharedMealTotal(selectedEntries))), style = Omb.text.rowSub, color = Omb.colors.text)
+            if (saveError) Text(stringResource(if (preview is NutritionSharePayload.MealContents) R.string.nutrition_copy_save_error else R.string.nutrition_share_save_error), color = Omb.colors.error)
+            PillButton(stringResource(R.string.nutrition_share_confirm), confirm, Modifier.fillMaxWidth(), enabled = canConfirm, large = true)
+            PillButton(stringResource(R.string.cancel), { payload = null; lines = emptyList() }, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TEXT)
+        }
+    } else null) {
         if (imported) {
             Text(stringResource(R.string.nutrition_share_imported), style = Omb.text.cardTitle, color = Omb.colors.text)
-            PillButton(stringResource(R.string.nutrition_share_done), { navigator.back() }, Modifier.fillMaxWidth(), large = true)
+            val result = importedMeal
+            PillButton(stringResource(if (result != null) R.string.nutrition_copy_open_meal else R.string.nutrition_share_done), {
+                if (result != null) {
+                    navigator.openNutrition(result.second)
+                    flow.open(NutritionPanel.MealDetail(result.first, result.second))
+                    navigator.push(Route.NutritionFlow)
+                } else navigator.back()
+            }, Modifier.fillMaxWidth(), large = true)
         } else if (preview == null) {
             Text(stringResource(R.string.nutrition_share_import_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
             if (scanning) LiveBarcodeScanner({ read(it) }, { scanning = false }, ::pickPhoto, qrMode = true)
@@ -242,7 +312,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                 PillButton(stringResource(R.string.nutrition_share_photo), ::pickPhoto, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TONAL)
             }
         } else {
-            SharePreview(preview)
+            if (preview !is NutritionSharePayload.MealContents) SharePreview(preview)
             when (preview) {
                 is NutritionSharePayload.Dish -> {
                     Text(stringResource(R.string.nutrition_share_own_stock_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -250,39 +320,65 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                     PillButton(stringResource(R.string.nutrition_share_full_yield), { amount = input(preview.draft.cookedGrams) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
                 }
                 is NutritionSharePayload.MealContents -> {
-                    Text(stringResource(R.string.nutrition_share_meal_today), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    mealPlan.enabled.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (choice in pair) PillButton(mealLabel(choice), { meal = choice; userPickedMeal = true }, Modifier.weight(1f),
-                                style = if (choice == meal) PillStyle.FILLED else PillStyle.TONAL)
+                    Text(stringResource(R.string.nutrition_copy_choose_items), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    SharedMealChoices(preview, lines, busy) { updated ->
+                        if (!busy) lines = lines.map { if (it.index == updated.index) updated else it }
+                    }
+                    RowGroup {
+                        row {
+                            ListRow(stringResource(R.string.nutrition_copy_date), dayName(destinationDate),
+                                onClick = if (busy) null else { { selectingDate = true } },
+                                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
                         }
                     }
+                    if (selectingDate) PickDateDialog(destinationDate, onPick = { if (!it.isAfter(today)) destinationDate = it }, onDismiss = { selectingDate = false }, latest = today)
+                    Text(stringResource(R.string.nutrition_copy_destination), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    destinationPlan.enabled.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (choice in pair) PillButton(mealLabel(choice), { meal = choice; userPickedMeal = true }, Modifier.weight(1f),
+                                enabled = !busy && dayPlan != null, style = if (choice == meal) PillStyle.FILLED else PillStyle.TONAL)
+                        }
+                    }
+                    Text(stringResource(R.string.nutrition_copy_diary_only), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
                 }
                 else -> Text(stringResource(R.string.nutrition_share_copy_local), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
-            PillButton(stringResource(R.string.nutrition_share_confirm), {
-                busy = true
-                saveError = false
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            val store = HealthStore.get(context)
-                            when (preview) {
-                                is NutritionSharePayload.Product -> store.importSharedProduct(preview.food)
-                                is NutritionSharePayload.Recipe -> store.importSharedRecipe(preview.template)
-                                is NutritionSharePayload.Dish -> store.importSharedDish(preview.draft, requireNotNull(available))
-                                is NutritionSharePayload.MealContents -> store.importSharedMeal(preview.portions, today, meal, targets)
-                            }
-                        }
-                        imported = true
-                        payload = null
-                    } catch (e: CancellationException) { throw e } catch (_: Exception) { saveError = true } finally { busy = false }
-                }
-            }, Modifier.fillMaxWidth(), enabled = !busy && (preview !is NutritionSharePayload.Dish || available != null), large = true)
-            PillButton(stringResource(R.string.cancel), { payload = null }, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TEXT)
         }
         if (busy) Text(stringResource(R.string.nutrition_loading), color = Omb.colors.textSecondary)
         if (error) Text(stringResource(R.string.nutrition_share_invalid), color = Omb.colors.error)
-        if (saveError) Text(stringResource(R.string.nutrition_share_save_error), color = Omb.colors.error)
     }
+}
+
+@Composable
+private fun SharedMealChoices(preview: NutritionSharePayload.MealContents, lines: List<SharedMealLine>, busy: Boolean,
+    onChange: (SharedMealLine) -> Unit) {
+    val c = Omb.colors
+    val count = lines.count { it.selected }
+    Text(stringResource(R.string.nutrition_copy_selected, count, lines.size), style = Omb.text.rowSub, color = c.textSecondary)
+    RowGroup {
+        for (line in lines) row {
+            key(line.index) {
+                val item = preview.portions[line.index]
+                val grams = parseSharedGrams(line.grams)
+                Column {
+                    SwitchListRow(item.name, listOfNotNull(item.brand,
+                        stringResource(R.string.nutrition_copy_original, fmt(item.grams, 3))).joinToString(" · "),
+                        checked = line.selected, enabled = !busy, onChange = { onChange(line.copy(selected = it)) })
+                    if (line.selected) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            NutritionField(stringResource(R.string.nutrition_grams), line.grams, Modifier.weight(1f), decimal = true) { value ->
+                                if (!busy) onChange(line.copy(grams = value))
+                            }
+                            if (grams != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(item.facts.portion(grams).kcal, 0)),
+                                style = Omb.text.rowTitle, color = c.text)
+                        }
+                        if (grams == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = Omb.text.rowSub, color = c.error)
+                    }
+                }
+            }
+        }
+    }
+    if (count == 0) Text(stringResource(R.string.nutrition_copy_at_least_one), style = Omb.text.rowSub, color = c.textSecondary)
 }

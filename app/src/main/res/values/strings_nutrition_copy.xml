@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_copy_choose_items">Choose what to copy</string>
+    <string name="nutrition_copy_selected">Selected %1$d of %2$d</string>
+    <string name="nutrition_copy_original">Original: %1$s g</string>
+    <string name="nutrition_copy_at_least_one">Select at least one item.</string>
+    <string name="nutrition_copy_date">Diary date</string>
+    <string name="nutrition_copy_destination">Add to meal</string>
+    <string name="nutrition_copy_diary_only">Copies only to your diary. Family stock and the sender’s diary are not changed.</string>
+    <string name="nutrition_copy_total">Total for selected portions</string>
+    <string name="nutrition_copy_open_meal">Open meal</string>
+    <string name="nutrition_copy_total_line">Total: %1$s</string>
+    <string name="nutrition_copy_save_error">Could not copy the meal. Your selection and portions are preserved.</string>
+</resources>
