@@ -167,6 +167,20 @@ internal fun HealthStore.nutritionBatches(): List<PreparedDish> =
         buildList { while (c.moveToNext()) add(c.dish()) }
     }
 
+/** These are actual persisted deductions, not a guess based on the remaining weight. */
+internal data class BatchUsage(val diaryUnits: Long, val otherUnits: Long)
+
+internal fun HealthStore.nutritionBatchUsage(batchId: Long): BatchUsage =
+    readableDatabase.rawQuery(
+        """SELECT
+            (SELECT COALESCE(SUM(units), 0) FROM nutrition_batch_entries WHERE batch_id = ?),
+            (SELECT COALESCE(SUM(units), 0) FROM nutrition_batch_family WHERE batch_id = ?)""",
+        arrayOf(batchId.toString(), batchId.toString()),
+    ).use { cursor ->
+        check(cursor.moveToFirst())
+        BatchUsage(cursor.getLong(0), cursor.getLong(1))
+    }
+
 internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIngredient> =
     readableDatabase.rawQuery("""SELECT planned_name, product_id, product_name, barcode, grams, kcal, protein, fat, carbs, brand, catalog_source, catalog_source_id
         FROM nutrition_batch_ingredients WHERE batch_id = ? ORDER BY ordinal""", arrayOf(batchId.toString())).use { c ->

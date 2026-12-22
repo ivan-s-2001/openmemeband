@@ -73,7 +73,6 @@ internal fun LazyListScope.bodyMetricContent(
                     else -> R.string.lifestyle_empty
                 }),
                     style = Omb.text.cardTitle, color = Omb.colors.text)
-                if (loaded && !failed) Text(stringResource(R.string.body_metric_empty_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
             }
         }
         if (failed && latest != null) Text(stringResource(R.string.lifestyle_error),
@@ -82,11 +81,15 @@ internal fun LazyListScope.bodyMetricContent(
     item(key = "weight_actions") {
         RowGroup {
             row {
-                NavRow(stringResource(R.string.body_metric_scale_open), stringResource(R.string.body_metric_scale_hint),
-                    icon = R.drawable.ic_scale, onClick = onScale)
+                NavRow(stringResource(R.string.body_metric_scale_open), icon = R.drawable.ic_scale, onClick = onScale)
             }
             row {
                 NavRow(stringResource(R.string.body_metric_manual_add), icon = R.drawable.ic_add, onClick = onAdd)
+            }
+            row {
+                NavRow(stringResource(R.string.body_metric_weight_plan),
+                    targetKg?.let { stringResource(R.string.lifestyle_weight_value, it) },
+                    icon = R.drawable.ic_target, onClick = onProfile)
             }
         }
     }
@@ -106,15 +109,8 @@ internal fun LazyListScope.bodyMetricContent(
             val readings = remember(records, range) { bodyReadingsInRange(records.map { it.value }, range, ZoneId.systemDefault()) }
             BodyTrend(readings, metric, onMetric)
         }
-        item(key = "weight_composition") { CompositionCard(latest) }
-    }
-    item(key = "weight_links") {
-        RowGroup {
-            row {
-                NavRow(stringResource(R.string.body_metric_weight_plan),
-                    targetKg?.let { stringResource(R.string.body_metric_target_value, it) } ?: stringResource(R.string.body_metric_goal_none),
-                    icon = R.drawable.ic_target, onClick = onProfile)
-            }
+        if (latest.bodyFatPercent != null && latest.fatMassKg != null) {
+            item(key = "weight_composition") { CompositionCard(latest) }
         }
     }
     if (records.isNotEmpty()) item(key = "weight_history_title") { SectionTitle(stringResource(R.string.lifestyle_history)) }
@@ -126,8 +122,11 @@ internal fun LazyListScope.bodyMetricContent(
                     title = stringResource(R.string.lifestyle_weight_value, v.weightKg),
                     subtitle = listOfNotNull(
                         measurementDate(v.timestamp), sourceName(v.source),
-                        v.fatMassKg?.let { stringResource(if (v.fatEstimate != null) R.string.lifestyle_fat_mass_estimated else R.string.lifestyle_fat_mass, it) },
-                        v.bodyFatPercent?.let { stringResource(if (v.fatEstimate != null) R.string.lifestyle_fat_estimated else R.string.lifestyle_fat_value, it) },
+                        v.bodyFatPercent?.let { percentage ->
+                            v.fatMassKg?.let { mass ->
+                                stringResource(if (v.fatEstimate != null) R.string.household_estimated_fat else R.string.body_metric_fat_summary, percentage, mass)
+                            }
+                        },
                     ).joinToString(" · "),
                     trailing = { PillButton(stringResource(R.string.lifestyle_delete), onClick = { onDelete(record.id) }, style = PillStyle.TEXT) },
                 )
@@ -168,8 +167,9 @@ private fun CompositionCard(reading: BodyMeasurement) {
         } else {
             Text(stringResource(R.string.body_metric_no_fat), style = Omb.text.body, color = c.textSecondary)
         }
-        reading.impedanceOhms?.let { Text(stringResource(R.string.lifestyle_impedance, it), style = Omb.text.rowSub, color = c.textSecondary) }
-        Text(stringResource(R.string.lifestyle_body_explain), style = Omb.text.meta, color = c.textSecondary)
+        if (reading.fatEstimate != null) {
+            Text(stringResource(R.string.scale_estimate_note), style = Omb.text.meta, color = c.textSecondary)
+        }
     }
 }
 
@@ -197,16 +197,14 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
             BodyPointChart(points, metric)
             val first = points.first()
             val last = points.last()
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeroStat(stringResource(R.string.body_metric_change),
-                    if (first.reading.timestamp < last.reading.timestamp)
-                        stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value)
-                    else "—",
-                    Modifier.weight(1f), color = c.text)
-                HeroStat(stringResource(R.string.body_metric_readings), points.size.toString(), Modifier.weight(1f), color = c.text)
+            if (first.reading.timestamp < last.reading.timestamp) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HeroStat(stringResource(R.string.body_metric_change),
+                        stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
+                        Modifier.weight(1f), color = c.text)
+                    HeroStat(stringResource(R.string.body_metric_readings), points.size.toString(), Modifier.weight(1f), color = c.text)
+                }
             }
-            if (points.size == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.rowSub, color = c.textSecondary)
-            Text(stringResource(R.string.body_metric_chart_note), style = Omb.text.meta, color = c.textSecondary)
             if (metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
                 Text(stringResource(R.string.body_metric_fat_chart_note), style = Omb.text.meta, color = c.textSecondary)
             }

@@ -20,7 +20,7 @@
     <string name="body_metric_no_trend">Another reading is needed to show a trend.</string>
     <string name="body_metric_no_values">No readings of this metric in the selected range.</string>
     <string name="body_metric_chart_note">Each point is a recorded measurement. The horizontal axis follows its actual date.</string>
-    <string name="body_metric_fat_chart_note">Hollow points are consumer scale estimates; filled points contain a supplied or imported fat percentage.</string>
+    <string name="body_metric_fat_chart_note">Hollow points are scale estimates.</string>
     <string name="body_metric_composition">Body composition</string>
     <string name="body_metric_manual_add">Enter manually</string>
     <string name="body_metric_scale_open">Scale</string>
@@ -30,4 +30,5 @@
     <string name="body_metric_goal_none">Set your own goal in Profile and goals</string>
     <string name="body_metric_empty_hint">Enter a weight manually or use your scale to start tracking changes.</string>
     <string name="body_metric_loading">Loading measurements…</string>
+    <string name="body_metric_fat_summary">Body fat: %1$.1f%% (%2$.1f kg)</string>
 </resources>

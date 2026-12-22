@@ -262,10 +262,13 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
                 onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } })
         }
-        is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back) {
-            BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
+        is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back, footer = {
             PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { push(NutritionPanel.Recipes(null, current.date)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
+        }) {
+            SectionTitle(stringResource(R.string.nutrition_batch_current_stock))
+            BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
+            FinishedBatchHistory(batches.orEmpty()) { push(NutritionPanel.Batch(it.id, current.date)) }
         }
         is NutritionPanel.PickBatch -> NutritionPage(stringResource(R.string.nutrition_batches), ::back, mealLabel(current.meal)) {
             BatchCollection(activeBatches, loaded = batches != null) {
@@ -288,17 +291,21 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 else replace(NutritionPanel.Portion(saved, current.meal, current.date))
             }
         }
-        is NutritionPanel.Recipes -> NutritionPage(stringResource(R.string.nutrition_recipes), ::back) {
+        is NutritionPanel.Recipes -> NutritionPage(stringResource(R.string.nutrition_recipes), ::back, footer = {
             PillButton(stringResource(R.string.nutrition_new_recipe), { push(NutritionPanel.Recipe(null, current.meal, current.date)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
-            RecipeCollection(templates, onOpen = { push(NutritionPanel.RecipeDetails(it.id, current.meal, current.date)) },
-                onPrepare = { push(NutritionPanel.Prepare(it, current.meal, current.date)) })
+        }) {
+            RecipeCollection(templates, activeBatches, onOpen = { push(NutritionPanel.RecipeDetails(it.id, current.meal, current.date)) })
         }
         is NutritionPanel.RecipeDetails -> {
             val template = templates?.firstOrNull { it.id == current.id }
-            if (template != null) RecipeDetailsPage(template, ::back,
+            if (template != null) RecipeDetailsPage(template, batches.orEmpty(), ::back,
                 onEdit = { push(NutritionPanel.Recipe(template, current.meal, current.date)) },
-                onPrepare = { push(NutritionPanel.Prepare(template, current.meal, current.date)) })
+                onPrepare = { push(NutritionPanel.Prepare(template, current.meal, current.date)) },
+                onBatch = { batch ->
+                    if (current.meal != null && batch.remainingUnits > 0) push(NutritionPanel.BatchPortion(batch.id, current.meal, current.date))
+                    else push(NutritionPanel.Batch(batch.id, current.date))
+                })
             else NutritionPage(stringResource(R.string.nutrition_recipe), ::back) { Text(stringResource(R.string.nutrition_loading)) }
         }
         is NutritionPanel.Recipe -> RecipeTemplateEditor(current.existing, products, busy, failed, dismiss = ::back,
@@ -327,13 +334,14 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             if (batch != null) {
                 val compositionFlow = remember(batch.id) { vm.batchComposition(batch.id) }
                 val composition by compositionFlow.collectAsStateWithLifecycle(initialValue = null)
-                BatchDetails(batch, composition?.first, composition?.second, busy, failed, ::back,
-                    onRecipe = templates?.firstOrNull { it.id == batch.recipeId }?.let { template ->
+                val recipe = templates?.firstOrNull { it.id == batch.recipeId }
+                BatchDetails(batch, composition?.first, composition?.second, composition?.third, recipe, busy, failed, ::back,
+                    onRecipe = recipe?.let { template ->
                         { push(NutritionPanel.RecipeDetails(template.id, null, current.date)) }
                     },
                     onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal, current.date)) },
-                    consume = { grams -> vm.consumeBatch(batch.id, grams) { } },
-                    finish = { vm.finishBatch(batch.id) { } })
+                    consume = { grams, done -> vm.consumeBatch(batch.id, grams, done) },
+                    finish = { done -> vm.finishBatch(batch.id, done) })
             } else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_loading)) }
         }
         is NutritionPanel.BatchPortion -> {
@@ -673,7 +681,11 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
             maxUnits == null || BatchMass.units(value) <= maxUnits
         }.getOrDefault(false)
     }
-    NutritionPage(stringResource(R.string.nutrition_portion_title), onDismiss, mealLabel(meal)) {
+    NutritionPage(stringResource(R.string.nutrition_portion_title), onDismiss, mealLabel(meal), footer = {
+        ErrorLine(failed)
+        PillButton(stringResource(if (onRemove == null) R.string.nutrition_add else R.string.nutrition_save), { parsed?.let { onSave(it, meal) } },
+            Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
+    }) {
         RowGroup {
             row {
                 ListRow(name, listOfNotNull(productBrand, stringResource(R.string.nutrition_per100) + ": " + amountLine(facts.per100)).joinToString("\n"),
@@ -686,8 +698,12 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
                     })
             }
         }
-        if (maxUnits != null) Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
-            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (maxUnits != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
+                modifier = Modifier.weight(1f), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            if (maxUnits > 0) PillButton(stringResource(R.string.nutrition_use_remaining), { grams = input(BatchMass.grams(maxUnits)) },
+                style = PillStyle.TEXT)
+        }
         NutritionField(stringResource(R.string.nutrition_grams), grams, decimal = true, onChange = { grams = it })
         if (parsed == null && grams.isNotBlank())
             Text(stringResource(if (maxUnits != null) R.string.nutrition_batch_invalid_mass else R.string.nutrition_portion_invalid_mass),
@@ -706,9 +722,6 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
                 }
             }
         }
-        ErrorLine(failed)
-        PillButton(stringResource(if (onRemove == null) R.string.nutrition_add else R.string.nutrition_save), { parsed?.let { onSave(it, meal) } },
-            Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
         if (onRemove != null) {
             if (remove) {
                 Text(stringResource(if (returnsToBatch) R.string.nutrition_batch_delete_confirm else R.string.nutrition_delete_confirm), color = Omb.colors.textSecondary)

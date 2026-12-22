@@ -14,6 +14,7 @@ import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
 import club.touchtech.openmemeband.health.nutritionBatchIngredients
 import club.touchtech.openmemeband.health.nutritionBatchPlan
+import club.touchtech.openmemeband.health.nutritionBatchUsage
 import club.touchtech.openmemeband.health.nutritionBatches
 import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayMarks
@@ -88,7 +89,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     val batches: StateFlow<List<PreparedDish>?> = store.changes.map { store.nutritionBatches() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun batchComposition(id: Long) = store.changes.map { store.nutritionBatchIngredients(id) to store.nutritionBatchPlan(id) }.flowOn(Dispatchers.IO)
+    internal fun batchComposition(id: Long) = store.changes.map {
+        Triple(store.nutritionBatchIngredients(id), store.nutritionBatchPlan(id), store.nutritionBatchUsage(id))
+    }.flowOn(Dispatchers.IO)
 
     val settings: StateFlow<NutritionSettings> = store.changes.map { store.nutritionSettings() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionSettings(NutritionGoalMode.ESTIMATED))

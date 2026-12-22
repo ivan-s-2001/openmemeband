@@ -152,11 +152,9 @@ fun ScaleDeviceScreen() {
                 Icon(painterResource(R.drawable.ic_scale), null, tint = Omb.colors.onMintContainer)
                 Text(stringResource(R.string.household_scale_title), style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
                 Text(
-                    if (scale != null) stringResource(if (automatic) R.string.devices_saved_scale_status else R.string.scale_manual_status) + " · …" + scale.address.takeLast(8)
-                    else stringResource(R.string.devices_scale_not_added),
+                    stringResource(if (scale != null) R.string.scale_added_status else R.string.devices_scale_not_added),
                     style = Omb.text.body, color = Omb.colors.onMintContainer,
                 )
-                Text(stringResource(R.string.devices_scale_explain), style = Omb.text.meta, color = Omb.colors.onMintContainer)
             }
         }
         item {
@@ -171,6 +169,9 @@ fun ScaleDeviceScreen() {
                     )
                 }
             }
+        }
+        if (scale != null) item {
+            Text(stringResource(R.string.household_bia_warning), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
         if (scale != null) item {
             PillButton(

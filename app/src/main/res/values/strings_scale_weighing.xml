@@ -1,14 +1,14 @@
 <resources>
     <string name="scale_manual_status">Added · manual weighing</string>
     <string name="scale_automatic_title">Automatic weighing</string>
-    <string name="scale_automatic_explain">While the app is open, a new load of at least 10 kg opens the weighing screen. Results are saved only after confirmation.</string>
+    <string name="scale_automatic_explain">The weighing screen opens automatically while the app is open. Confirm before saving.</string>
     <string name="scale_weigh_start">Weigh now</string>
     <string name="scale_weigh_title">Weighing</string>
-    <string name="scale_waiting">Waiting for the scale</string>
+    <string name="scale_waiting">Step onto the scale</string>
     <string name="scale_stabilizing">Weight is stabilizing</string>
     <string name="scale_composition_progress">Measuring body composition</string>
     <string name="scale_result_ready">Measurement ready</string>
-    <string name="scale_stay_still">Stay still until the scale finishes.</string>
+    <string name="scale_stay_still">Stay still.</string>
     <string name="scale_step_on_hint">Step onto your scale and wait for a stable reading. For weight only, enter it manually if impedance is contraindicated.</string>
     <string name="scale_weight_number">%1$.2f</string>
     <string name="scale_progress_title">Measurement progress</string>
@@ -20,6 +20,12 @@
     <string name="scale_impedance_unavailable">Impedance was not received</string>
     <string name="scale_in_progress">In progress</string>
     <string name="scale_pending">Waiting</string>
-    <string name="scale_confirm_required">Check that this is your own reading</string>
+    <string name="scale_confirm_required">Check the scale display and confirm this is your own reading.</string>
     <string name="scale_not_mine">Not my measurement</string>
+    <string name="scale_estimate_note">Estimated from your profile and impedance, not a medical result.</string>
+    <string name="scale_weight_only">Only weight will be saved.</string>
+    <string name="scale_added_status">Scale added</string>
+    <string name="scale_save_own_short">Save my reading</string>
+    <string name="scale_save_weight_only">Save weight only</string>
+    <string name="scale_phone_time_short">The measurement uses your phone’s time.</string>
 </resources>
