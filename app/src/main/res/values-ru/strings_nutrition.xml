@@ -157,4 +157,8 @@
     <string name="nutrition_calendar_food_logged">Еда записана</string>
     <string name="nutrition_calendar_water_logged">Вода записана</string>
     <string name="nutrition_calendar_empty">Нет записей в дневнике</string>
+    <string name="nutrition_all_products">Все продукты</string>
+    <string name="nutrition_recent_empty">Пока нет недавно добавленных продуктов. Найдите продукт или отсканируйте штрихкод.</string>
+    <string name="nutrition_recent_no_match">Среди недавних нет совпадений. Переключитесь на все продукты.</string>
+    <string name="nutrition_scan_short">Штрихкод</string>
 </resources>

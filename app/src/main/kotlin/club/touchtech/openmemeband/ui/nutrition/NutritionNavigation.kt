@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -46,10 +47,11 @@ internal class NutritionFlowViewModel : ViewModel() {
 
 /** Standard native full page, not another bottom sheet. A child picker consumes back before its editor. */
 @Composable
-internal fun NutritionPage(title: String, onBack: () -> Unit, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun NutritionPage(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit) {
     BackHandler { onBack() }
     Box(Modifier.fillMaxSize().imePadding()) {
-        PushedScreen(title, onBack = onBack, subtitle = subtitle) {
+        PushedScreen(title, onBack = onBack, subtitle = subtitle, actions = actions) {
             item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
             }

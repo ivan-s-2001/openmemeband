@@ -127,9 +127,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     }
     val date by vm.date.collectAsStateWithLifecycle()
     val stored by vm.diary.collectAsStateWithLifecycle()
-    val storedProducts by vm.products.collectAsStateWithLifecycle()
-    val products = storedProducts?.filter { it.recipe == null }
-    val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val battery by todayVm.battery.collectAsStateWithLifecycle()
@@ -142,10 +139,8 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
     val diary = stored?.takeIf { it.date == date }
-    var quickMeal by remember { mutableStateOf<Meal?>(null) }
 
     fun begin(panel: NutritionPanel) {
-        quickMeal = null
         vm.clearError()
         flow.open(panel)
         navigator.push(Route.NutritionFlow)
@@ -202,73 +197,21 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
             }
         }
         item(key = "meals") {
-            NutritionJournal(diary, onAdd = { quickMeal = it }, onEntry = { begin(NutritionPanel.Entry(it)) })
+            NutritionJournal(diary, onAdd = { begin(NutritionPanel.Pick(it, date)) }, onEntry = { begin(NutritionPanel.Entry(it)) })
         }
     }
     if (asTab) TabScreen(modifier = swipe, content = content)
     else Box(swipe) { PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content) }
-
-    quickMeal?.let { meal ->
-        val recent = recentIds.mapNotNull { id -> products?.firstOrNull { it.id == id } }.take(5)
-        MealQuickSheet(
-            meal, recent, activeBatches.size,
-            onDismiss = { quickMeal = null },
-            onSearch = { begin(NutritionPanel.Pick(meal, date)) },
-            onBarcode = { begin(NutritionPanel.Pick(meal, date, barcode = true)) },
-            onBatch = { begin(NutritionPanel.PickBatch(meal, date)) },
-            onNewFood = { begin(NutritionPanel.Product(meal, date)) },
-            onRecent = { begin(NutritionPanel.Portion(it, meal, date)) },
-        )
-    }
 }
 
-@Composable
-private fun MealQuickSheet(
-    meal: Meal,
-    recent: List<FoodProduct>,
-    batches: Int,
-    onDismiss: () -> Unit,
-    onSearch: () -> Unit,
-    onBarcode: () -> Unit,
-    onBatch: () -> Unit,
-    onNewFood: () -> Unit,
-    onRecent: (FoodProduct) -> Unit,
-) {
-    val c = Omb.colors
-    OmbSheet(onDismiss) {
-        Text(stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)), style = Omb.text.sheetTitle, color = c.text)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickActionTile(R.drawable.ic_search, stringResource(R.string.nutrition_quick_search), c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), end = false, onClick = onSearch)
-                QuickActionTile(R.drawable.ic_qr_code, stringResource(R.string.nutrition_barcode), c.mintContainer, c.onMintContainer, Modifier.weight(1f), end = true, onClick = onBarcode)
-            }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickActionTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), c.sunContainer, c.onSunContainer, Modifier.weight(1f), end = false, onClick = onBatch,
-                    detail = if (batches > 0) stringResource(R.string.nutrition_ready_count, batches) else null)
-                QuickActionTile(R.drawable.ic_add, stringResource(R.string.nutrition_new_food), c.roseContainer, c.onRoseContainer, Modifier.weight(1f), end = true, onClick = onNewFood)
-            }
-        }
-        if (recent.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.nutrition_recent))
-            RowGroup {
-                for (product in recent) row {
-                    ListRow(product.name, listOfNotNull(product.brand, stringResource(R.string.nutrition_per100_value, fmt(product.facts.per100.kcal, 0))).joinToString(" · "),
-                        onClick = { onRecent(product) }, trailing = {
-                            Icon(painterResource(R.drawable.ic_add), null, tint = c.primary)
-                        })
-                }
-            }
-        }
-    }
-}
-
-/** Real pushed navigation for all detailed food work. Only the quick meal choice is a bottom sheet. */
+/** Real pushed navigation for the unified food picker and detailed food work. */
 @Composable
 fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val navigator = nav
     val flow: NutritionFlowViewModel = viewModel()
     val storedProducts by vm.products.collectAsStateWithLifecycle()
     val products = storedProducts?.filter { it.recipe == null }
+    val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
@@ -294,23 +237,30 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     when (val current = flow.current) {
         null -> Unit
         is NutritionPanel.Pick -> NutritionPage(
-            stringResource(if (current.meal == null) R.string.nutrition_library else R.string.nutrition_add_food), ::back,
-            subtitle = current.meal?.let { mealLabel(it) },
+            current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
+            subtitle = current.meal?.let { club.touchtech.openmemeband.ui.today.dayName(current.date) },
+            actions = {
+                IconButton(onClick = { push(NutritionPanel.Product(current.meal, current.date)) }) {
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_new_food), tint = Omb.colors.primary)
+                }
+            },
         ) {
+            val meal = current.meal
             ProductList(products, onChoose = {
-                if (current.meal == null) push(NutritionPanel.Product(null, current.date, it))
-                else push(NutritionPanel.Portion(it, current.meal, current.date))
+                if (meal == null) push(NutritionPanel.Product(null, current.date, it))
+                else push(NutritionPanel.Portion(it, meal, current.date))
             }, onOnlineChoose = { draft ->
                 val existing = draft.barcode?.let { code -> products.orEmpty().firstOrNull { sameBarcode(it.barcode, code) } }
                 val complete = draft.completeFood()
                 when {
-                    existing != null && current.meal != null -> push(NutritionPanel.Portion(existing, current.meal, current.date))
-                    current.meal != null && complete != null -> push(NutritionPanel.CatalogPortion(draft, complete, current.meal, current.date))
-                    else -> push(NutritionPanel.Product(current.meal, current.date, existing = existing, draft = draft.takeIf { existing == null }))
+                    existing != null && meal != null -> push(NutritionPanel.Portion(existing, meal, current.date))
+                    meal != null && complete != null -> push(NutritionPanel.CatalogPortion(draft, complete, meal, current.date))
+                    else -> push(NutritionPanel.Product(meal, current.date, existing = existing, draft = draft.takeIf { existing == null }))
                 }
-            }, barcodeMode = current.barcode, savedQuery = current.query)
-            PillButton(stringResource(R.string.nutrition_new_food), { push(NutritionPanel.Product(current.meal, current.date)) },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL)
+            }, barcodeMode = current.barcode, savedQuery = current.query,
+                recentIds = if (meal != null) recentIds else null,
+                onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
+                onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } })
         }
         is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back) {
             BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
@@ -416,7 +366,8 @@ internal fun sameBarcode(left: String?, right: String?): Boolean =
 @Composable
 internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -> Unit,
     onOnlineChoose: ((CatalogFoodDraft) -> Unit)? = null, initialQuery: String = "", barcodeMode: Boolean = false,
-    savedQuery: MutableState<String>? = null) {
+    savedQuery: MutableState<String>? = null,
+    recentIds: List<Long>? = null, onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null) {
     val localQuery = remember(initialQuery) { mutableStateOf(initialQuery) }
     var query by (savedQuery ?: localQuery)
     var looking by remember { mutableStateOf(false) }
@@ -431,12 +382,17 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     var imageError by remember { mutableStateOf(false) }
     var readingImage by remember { mutableStateOf(false) }
     var scannerOpen by rememberSaveable(barcodeMode) { mutableStateOf(barcodeMode && query.isBlank()) }
+    var recentOnly by rememberSaveable { mutableStateOf(recentIds != null && query.isBlank()) }
+    var stickOnRecent by rememberSaveable { mutableStateOf(false) }
+    var submittedTerm by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = scannerOpen) { scannerOpen = false }
 
     fun changeQuery(value: String) {
         scannerOpen = false
         if (query == value) return
         query = value
+        recentOnly = recentScopeAfterQuery(recentIds != null, recentOnly, stickOnRecent, value)
+        submittedTerm = null
         requestId++
         lookupJob?.cancel()
         looking = false
@@ -447,6 +403,12 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     fun submit(value: String = query) {
         val term = value.trim()
         if (term.length < 2 || onOnlineChoose == null) return
+        if (looking && submittedTerm == term) return
+        if (recentOnly) {
+            recentOnly = false
+            stickOnRecent = false
+        }
+        submittedTerm = term
         scannerOpen = false
         // Saved products already match this exact barcode, so no remote duplicate is needed.
         if (products.orEmpty().any { sameBarcode(it.barcode, term) }) return
@@ -527,6 +489,10 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
     fun openScanner() {
         if (readingImage || scannerOpen) return
+        lookupJob?.cancel()
+        requestId++
+        looking = false
+        retrySeconds = 0
         focusManager.clearFocus()
         keyboard?.hide()
         imageError = false
@@ -556,11 +522,14 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             IconButton(onClick = ::choosePhoto, enabled = !readingImage && !scannerOpen) {
                 Icon(painterResource(R.drawable.ic_image), stringResource(R.string.nutrition_barcode_image), tint = Omb.colors.primary)
             }
-        } else {
+        } else if (onBatches == null || onRecipes == null) {
             IconButton(onClick = ::openScanner, enabled = !readingImage && !scannerOpen) {
                 Icon(painterResource(R.drawable.ic_qr_code), stringResource(R.string.nutrition_scan_camera), tint = Omb.colors.primary)
             }
         }
+    }
+    if (!scannerOpen && onBatches != null && onRecipes != null) {
+        AddFoodMethods(::openScanner, onBatches, onRecipes)
     }
     if (barcodeMode && !scannerOpen) {
         PillButton(stringResource(R.string.nutrition_scan_camera), ::openScanner, Modifier.fillMaxWidth(),
@@ -569,13 +538,37 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
     if (imageError) Text(stringResource(R.string.nutrition_barcode_image_error), color = Omb.colors.error, style = Omb.text.rowSub)
     if (scannerOpen) return
+    if (recentIds != null) {
+        Segmented(listOf(true to stringResource(R.string.nutrition_recent), false to stringResource(R.string.nutrition_all_products)),
+            recentOnly, {
+                recentOnly = it
+                stickOnRecent = it
+                if (it) {
+                    requestId++
+                    lookupJob?.cancel()
+                    looking = false
+                    retrySeconds = 0
+                    submittedTerm = null
+                }
+            }, Modifier.fillMaxWidth())
+        // One search per settled text query, never on every keystroke. A scanner/manual
+        // submit records the term, so this effect will not duplicate it.
+        LaunchedEffect(query, recentOnly, scannerOpen) {
+            val term = query.trim()
+            if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, cached = false)) {
+                delay(1_200)
+                if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, OpenFoodFactsLookup.cachedSearch(term) != null)) submit(term)
+            }
+        }
+    }
     if (products == null) {
         Text(stringResource(R.string.nutrition_loading), style = Omb.text.body)
         return
     }
     val term = query.trim()
     val words = term.lowercase(Locale.ROOT).replace('ё', 'е').split(Regex("""\s+""")).filter(String::isNotBlank)
-    val matches = products.filter { product ->
+    val visible = if (recentOnly && recentIds != null) recentIds.mapNotNull { id -> products.firstOrNull { it.id == id } } else products
+    val matches = visible.filter { product ->
         val searchText = listOfNotNull(product.name, product.brand, product.barcode).joinToString(" ").lowercase(Locale.ROOT).replace('ё', 'е')
         sameBarcode(product.barcode, term) || words.all(searchText::contains)
     }
@@ -585,11 +578,15 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     )
     val shownSaved = matches.take(50).mapTo(mutableSetOf()) { it.id }
     for (product in matches.take(50)) {
-        SavedFoodResult(product, onChoose)
+        SavedFoodResult(product, onChoose, addingToMeal = recentIds != null)
+    }
+    if (recentOnly && matches.isEmpty()) {
+        Text(stringResource(if (term.isBlank()) R.string.nutrition_recent_empty else R.string.nutrition_recent_no_match),
+            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    val result = online?.takeIf { it.first == term }?.second
-    if (matches.isEmpty() && result == null && !looking) Text(
+    val result = online?.takeIf { !recentOnly && it.first == term }?.second
+    if (!recentOnly && matches.isEmpty() && result == null && !looking) Text(
         stringResource(R.string.nutrition_search_hint),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
@@ -610,7 +607,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                             (draft.sourceId != null && it.catalogSource == draft.source.name && it.catalogSourceId == draft.sourceId)
                     }
                     if (saved != null) {
-                        if (shownSaved.add(saved.id)) SavedFoodResult(saved, onChoose)
+                        if (shownSaved.add(saved.id)) SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
                         continue
                     }
                     val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
@@ -621,7 +618,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                     )
                     ListRow(draft.name, listOfNotNull(listOfNotNull(draft.brand, draft.barcode).distinct().joinToString(" · ").ifBlank { null }, subtitle).joinToString("\n"), modifier = Modifier.clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
                         onClick = { onOnlineChoose(draft) }, trailing = {
-                            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary)
+                            Icon(painterResource(if (recentIds != null) R.drawable.ic_add else R.drawable.ic_chevron_right), null,
+                                tint = if (recentIds != null) Omb.colors.primary else Omb.colors.textSecondary)
                         })
                 }
             }
@@ -630,13 +628,16 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
 }
 
 @Composable
-private fun SavedFoodResult(product: FoodProduct, onChoose: (FoodProduct) -> Unit) {
+private fun SavedFoodResult(product: FoodProduct, onChoose: (FoodProduct) -> Unit, addingToMeal: Boolean = false) {
     ListRow(
         product.name,
         listOfNotNull(listOfNotNull(product.brand, product.barcode).distinct().joinToString(" · ").ifBlank { null }, stringResource(R.string.nutrition_per100) + ": " + amountLine(product.facts.per100)).joinToString("\n"),
         modifier = Modifier.clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
         onClick = { onChoose(product) },
-        trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) },
+        trailing = {
+            Icon(painterResource(if (addingToMeal) R.drawable.ic_add else R.drawable.ic_chevron_right), null,
+                tint = if (addingToMeal) Omb.colors.primary else Omb.colors.textSecondary)
+        },
     )
 }
 

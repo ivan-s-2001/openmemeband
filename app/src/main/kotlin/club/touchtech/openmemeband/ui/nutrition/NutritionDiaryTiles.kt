@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,7 +42,6 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
-import club.touchtech.openmemeband.ui.components.corners
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.today.GoalRing
 import club.touchtech.openmemeband.ui.today.Tile
@@ -295,32 +295,31 @@ private fun MealSection(meal: Meal, diary: NutritionDay?, onAdd: () -> Unit, onE
     }
 }
 
-/** The quick add sheet borrows Today's actual asymmetric Tile and chevron components. */
+/** OpenNutriTracker's three compact method tiles; adapted to the local stock/recipe flow. */
 @Composable
-internal fun QuickActionTile(
-    @DrawableRes icon: Int,
-    title: String,
-    container: Color,
-    foreground: Color,
-    modifier: Modifier,
-    end: Boolean,
-    onClick: () -> Unit,
-    detail: String? = null,
-) {
-    val shape = if (end) corners(32.dp, 32.dp, 32.dp, 64.dp) else corners(32.dp, 32.dp, 64.dp, 32.dp)
-    Tile(container, shape, modifier, end = end, onClick = onClick) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            if (end) {
-                TileChevron(foreground)
-                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = foreground)
-            } else {
-                Icon(painterResource(icon), null, Modifier.size(24.dp), tint = foreground)
-                TileChevron(foreground)
-            }
-        }
-        Text(title, style = Omb.text.tileLabel, color = foreground, modifier = Modifier.fillMaxWidth(),
-            textAlign = if (end) TextAlign.End else TextAlign.Start)
-        if (detail != null) Text(detail, style = Omb.text.meta, color = foreground)
+internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
+    val c = Omb.colors
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AddMethodTile(R.drawable.ic_qr_code, stringResource(R.string.nutrition_scan_short),
+            c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onBarcode)
+        AddMethodTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab),
+            c.mintContainer, c.onMintContainer, Modifier.weight(1f), onBatch)
+        AddMethodTile(R.drawable.ic_check_circle, stringResource(R.string.nutrition_recipes),
+            c.sunContainer, c.onSunContainer, Modifier.weight(1f), onRecipe)
+    }
+}
+
+@Composable
+private fun AddMethodTile(@DrawableRes icon: Int, title: String, container: Color, fg: Color,
+    modifier: Modifier, open: () -> Unit) {
+    Column(
+        modifier.fillMaxHeight().clip(OmbShapes.inner).background(container)
+            .clickable(role = Role.Button, onClick = open).padding(vertical = 14.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(26.dp), tint = fg)
+        Text(title, style = Omb.text.tileLabel, color = fg, textAlign = TextAlign.Center)
     }
 }

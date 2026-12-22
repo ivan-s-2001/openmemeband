@@ -157,4 +157,8 @@
     <string name="nutrition_calendar_food_logged">Food logged</string>
     <string name="nutrition_calendar_water_logged">Water logged</string>
     <string name="nutrition_calendar_empty">No diary entries</string>
+    <string name="nutrition_all_products">All products</string>
+    <string name="nutrition_recent_empty">No recently logged products yet. Search for food or scan a barcode.</string>
+    <string name="nutrition_recent_no_match">No recent products match. Switch to all products to search.</string>
+    <string name="nutrition_scan_short">Barcode</string>
 </resources>
