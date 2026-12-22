@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="band_file_message_1">Смена циферблата</string>
+    <string name="band_file_message_2">Браслет не сменил циферблат</string>
+    <string name="band_file_message_3">Циферблат установлен</string>
+    <string name="band_file_message_4">Удаление циферблата</string>
+    <string name="band_file_message_5">Этот циферблат нельзя удалить</string>
+    <string name="band_file_message_6">Браслет не удалил циферблат</string>
+    <string name="band_file_message_7">Циферблат удалён</string>
+    <string name="band_file_message_8">Удаление приложения</string>
+    <string name="band_file_message_9">Это встроенное приложение, его нельзя удалить</string>
+    <string name="band_file_message_10">Браслет не подключён</string>
+    <string name="band_file_message_11">Приложение осталось на браслете</string>
+    <string name="band_file_message_12">Приложение удалено</string>
+    <string name="band_file_message_13">Чтение файла</string>
+    <string name="band_file_message_14">Браслет не поддерживает этот формат циферблата</string>
+    <string name="band_file_message_15">В файле нет ID циферблата (новый формат). Установка пока невозможна</string>
+    <string name="band_file_message_16">Запрос к браслету</string>
+    <string name="band_file_message_17">Браслет не ответил</string>
+    <string name="band_file_message_18">Циферблат уже был на браслете и теперь выбран</string>
+    <string name="band_file_message_19">Установка на браслет</string>
+    <string name="band_file_message_20">Браслет не сохранил циферблат</string>
+    <string name="band_file_message_21">Это не файл приложения браслета (.rpk)</string>
+    <string name="band_file_message_22">Браслет не сохранил приложение</string>
+    <string name="band_file_message_23">Ошибка</string>
+    <string name="band_file_message_24">Файл слишком большой</string>
+    <string name="band_file_message_25">Не удалось открыть файл</string>
+    <string name="band_file_message_26">Файл пуст</string>
+    <string name="band_file_message_27">Начало передачи</string>
+    <string name="band_file_message_28">Браслет не ответил на запрос передачи</string>
+    <string name="band_file_message_29">Браслет ответил на другую передачу</string>
+    <string name="band_file_message_30">Браслет пытается продолжить прошлую передачу. Повторите через минуту</string>
+    <string name="band_file_message_31">Передача</string>
+    <string name="band_file_message_32">Браслет занят. Повторите немного позже</string>
+    <string name="band_file_message_33">Недостаточно места. Удалите циферблат и повторите.</string>
+    <string name="band_file_message_34">Недостаточно места. Удалите несколько циферблатов и повторите.</string>
+    <string name="band_file_message_35">Слишком низкий заряд браслета</string>
+    <string name="band_file_message_36">Лимит циферблатов достигнут. Сначала удалите один.</string>
+    <string name="band_file_face_installed">Циферблат установлен: %1$s</string>
+    <string name="band_file_app_installed">Приложение установлено: %1$s</string>
+    <string name="band_file_rejected">Браслет отказал (код %1$d). Возможно, он занят или нет места.</string>
+    <string name="band_file_error">Ошибка: %1$s</string>
+    <string name="band_file_upload_refused">Браслет отклонил передачу (ошибка %1$d)</string>
+    <string name="band_file_send_stopped">Передача остановлена: %1$s</string>
+    <string name="band_file_install_failed">Не удалось установить циферблат (код %1$d)</string>
+    <string name="health_export_failed">Не удалось экспортировать</string>
+</resources>

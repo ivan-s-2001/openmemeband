@@ -3,11 +3,13 @@ package club.touchtech.openmemeband.ui.health
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.health.CsvExport
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.RouteExport
+import club.touchtech.openmemeband.health.healthConnectResultText
 import club.touchtech.openmemeband.protocol.activity.DailyTotals
 import club.touchtech.openmemeband.protocol.activity.ManualKind
 import java.time.LocalDate
@@ -135,18 +137,18 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun healthConnectGranted() = hub.healthConnect.granted()
 
     fun exportAllHistory() {
-        viewModelScope.launch { _toast.value = hub.healthConnect.exportAll() }
+        viewModelScope.launch { _toast.value = healthConnectResultText(getApplication<Application>(), hub.healthConnect.exportAll()) }
     }
 
     fun exportNow(full: Boolean = false) {
-        viewModelScope.launch { _toast.value = hub.healthConnect.export(full) }
+        viewModelScope.launch { _toast.value = healthConnectResultText(getApplication<Application>(), hub.healthConnect.export(full)) }
     }
 
     fun shareRoute(workout: Long, format: RouteExport.Format) {
         viewModelScope.launch {
             runCatching { RouteExport.share(getApplication(), store, workout, format) }.onFailure {
                 LogBook.w("Route export failed", it)
-                _toast.value = "Export failed"
+                _toast.value = getApplication<Application>().getString(R.string.health_export_failed)
             }
         }
     }
@@ -162,7 +164,7 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             runCatching { CsvExport.share(getApplication(), store) }.onFailure {
                 LogBook.w("CSV export failed", it)
-                _toast.value = "Export failed"
+                _toast.value = getApplication<Application>().getString(R.string.health_export_failed)
             }
         }
     }
@@ -173,7 +175,7 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
 
     fun reparse() {
         hub.syncer.reparseAll()
-        _toast.value = "Re-reading stored files"
+        _toast.value = getApplication<Application>().getString(R.string.health_reparse)
     }
 
     suspend fun counts(): Map<String, Int> = withContext(Dispatchers.IO) { store.counts() }

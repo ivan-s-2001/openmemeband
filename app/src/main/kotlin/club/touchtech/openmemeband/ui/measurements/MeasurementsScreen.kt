@@ -46,6 +46,7 @@ import club.touchtech.openmemeband.health.recordBloodPressure
 import club.touchtech.openmemeband.health.recordBodyMeasurement
 import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
@@ -56,7 +57,10 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.devices.ScaleRegistration
+import club.touchtech.openmemeband.ui.devices.ScaleWeighingViewModel
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
+import club.touchtech.openmemeband.ui.health.scaleHasPermissions
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -118,11 +122,15 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     val store = remember(context) { HealthStore.get(context) }
     val rows = rememberMeasurementRows(store, body)
     val navigator = nav
+    val scale: ScaleWeighingViewModel = viewModel()
+    val registration = remember(context) { ScaleRegistration(context) }
     val settings by features.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val error = stringResource(R.string.lifestyle_error)
     var adding by remember { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var details by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingGoal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Long?>(null) }
@@ -158,9 +166,9 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
             bodyMetricContent(
                 records = rows.body, loaded = rows.loaded, failed = rows.failed,
                 range = range, onRange = { range = it }, metric = metric, onMetric = { metric = it },
-                goals = goals, age = ageYears(settings.profile?.birthday, LocalDate.now()), height = settings.profile?.heightCm,
-                onAdd = { adding = true }, onScale = { navigator.push(Route.ScaleDevice) },
-                onGoal = { editingGoal = true }, onDelete = { deleting = it },
+                goals = goals, age = ageYears(settings.profile?.birthday, LocalDate.now()), height = settings.profile?.heightCm, sex = settings.profile?.sex,
+                onAdd = { choosing = true },
+                onGoal = { editingGoal = true }, onDetails = { details = it },
             )
         } else {
             item {
@@ -200,6 +208,52 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     if (asTab) TabScreen(content = content)
     else PushedScreen(stringResource(if (body) R.string.lifestyle_body else R.string.lifestyle_pressure), onBack = { navigator.back() }, content = content)
 
+    if (body && choosing) OmbSheet({ choosing = false }) {
+        Text(stringResource(R.string.body_metric_add), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            row {
+                NavRow(stringResource(R.string.body_metric_scale_open), stringResource(R.string.body_metric_scale_hint), icon = R.drawable.ic_scale, onClick = {
+                    choosing = false
+                    val device = registration.current()
+                    if (device != null && scaleHasPermissions(context)) {
+                        scale.startManual(device)
+                        navigator.push(Route.ScaleWeighing)
+                    } else navigator.push(Route.ScaleDevice)
+                })
+            }
+            row {
+                NavRow(stringResource(R.string.body_metric_manual_add), icon = R.drawable.ic_edit, onClick = {
+                    choosing = false
+                    adding = true
+                })
+            }
+        }
+    }
+    details?.let { id ->
+        rows.body.firstOrNull { it.id == id }?.let { record ->
+            val reading = record.value
+            OmbSheet({ details = null }) {
+                Text(stringResource(R.string.lifestyle_weight_value, reading.weightKg), style = Omb.text.sheetTitle, color = Omb.colors.text)
+                Text(measurementDate(reading.timestamp) + " · " + sourceName(reading.source), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                reading.bodyFatPercent?.let { percent ->
+                    reading.fatMassKg?.let { mass ->
+                        Text(stringResource(R.string.body_metric_fat_summary, percent, mass), style = Omb.text.rowTitle, color = Omb.colors.text)
+                    }
+                }
+                compositionMasses(reading)?.let {
+                    Text(stringResource(R.string.body_analysis_lean, it.fatFreeKg), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                }
+                reading.impedanceOhms?.let {
+                    Text(stringResource(R.string.body_analysis_impedance, it), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                }
+                if (reading.fatEstimate != null) Text(stringResource(R.string.scale_estimate_note), style = Omb.text.meta, color = Omb.colors.textSecondary)
+                PillButton(stringResource(R.string.lifestyle_delete), onClick = {
+                    details = null
+                    deleting = id
+                }, style = PillStyle.TEXT)
+            }
+        }
+    }
     if (body && editingGoal) WeightGoalEditor(settings.lifestyleGoals, rows.body.firstOrNull()?.value?.weightKg,
         ageYears(settings.profile?.birthday, LocalDate.now()), settings.profile?.heightCm, busy, onSave = { direction, target, pace, motivation ->
             if (!busy) {

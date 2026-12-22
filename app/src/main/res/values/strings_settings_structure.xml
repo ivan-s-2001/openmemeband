@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_structure_personal">Personal</string>
+    <string name="settings_structure_tracking">Tracking</string>
+    <string name="settings_structure_data">Data and backups</string>
+    <string name="settings_structure_about">About the app</string>
+    <string name="settings_structure_devices">Devices</string>
+    <string name="settings_structure_family">Family</string>
+    <string name="settings_structure_lite_app_summary">Appearance · Backups · Updates</string>
+    <string name="settings_structure_lite_app_local">Appearance · Backups</string>
+    <string name="settings_structure_open_food_facts">Open Food Facts</string>
+    <string name="settings_structure_stebi">Stebi.me</string>
+    <string name="settings_structure_theme_auto">Auto</string>
+</resources>

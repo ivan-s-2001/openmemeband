@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,13 +56,31 @@ const val SPO2_LOW = 93
 @Composable
 fun HealthTiles(d: DayData, extras: DayExtras?, live: RealtimeStats?, isToday: Boolean, connected: Boolean, vm: TodayViewModel) {
     StepsTile(d, if (isToday) live else null, isToday, vm.target(GoalKind.STANDING))
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        HeartTile(d, if (isToday) live?.heartRate else null, isToday, connected, Modifier.weight(1f))
-        StressTile(d, Modifier.weight(1f))
-    }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SleepTile(extras?.night, extras?.nightScore, Modifier.weight(1f))
-        Spo2Tile(d, Modifier.weight(1f))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val twoColumns = maxWidth >= 304.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (twoColumns) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HeartTile(d, if (isToday) live?.heartRate else null, isToday, connected, Modifier.weight(1f))
+                    StressTile(d, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SleepTile(extras?.night, extras?.nightScore, Modifier.weight(1f))
+                    Spo2Tile(d, Modifier.weight(1f))
+                }
+            } else {
+                // Very small windows and enlarged Russian text retain the same semantic tiles,
+                // but no longer compete for half a screen each.
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    HeartTile(d, if (isToday) live?.heartRate else null, isToday, connected, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { StressTile(d, Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    SleepTile(extras?.night, extras?.nightScore, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { Spo2Tile(d, Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -88,9 +110,9 @@ internal fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean =
 }
 
 @Composable
-internal fun TileTitle(@DrawableRes icon: Int, label: String, tint: Color, labelColor: Color = tint) {
+internal fun androidx.compose.foundation.layout.RowScope.TileTitle(@DrawableRes icon: Int, label: String, tint: Color, labelColor: Color = tint) {
     Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
-    Text(label, style = Omb.text.tileLabel, color = labelColor)
+    Text(label, style = Omb.text.tileLabel, color = labelColor, modifier = Modifier.weight(1f, fill = false))
 }
 
 /** Same coloured tile, title and arrow as the original Today metrics. */
@@ -117,6 +139,7 @@ internal fun SummaryTile(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepsTile(d: DayData, live: RealtimeStats?, isToday: Boolean, standingTarget: Int) {
     val c = Omb.colors
@@ -133,15 +156,13 @@ private fun StepsTile(d: DayData, live: RealtimeStats?, isToday: Boolean, standi
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TileTitle(R.drawable.ic_directions_walk, stringResource(R.string.h_steps), c.onMintContainer)
-                    TileChevron(c.onMintContainer)
-                }
-                Text(steps?.let(::formatInt) ?: "—", style = OmbType.figureXL, color = c.onMintContainer)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TileTitle(R.drawable.ic_directions_walk, stringResource(R.string.h_steps), c.onMintContainer)
+            TileChevron(c.onMintContainer)
+        }
+        Text(steps?.let(::formatInt) ?: "—", style = OmbType.figureXL, color = c.onMintContainer)
+        if (d.distanceM != null || standing != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 d.distanceM?.let { InfoChip(stringResource(R.string.today_km, formatKm(it)), R.drawable.ic_straighten, content = c.onMintContainer) }
                 standing?.let { InfoChip(stringResource(R.string.today_stood, it, standingTarget), R.drawable.ic_accessibility, content = c.onMintContainer) }
             }

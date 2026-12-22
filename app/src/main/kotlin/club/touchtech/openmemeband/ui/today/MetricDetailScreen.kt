@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -77,6 +79,7 @@ import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.theme.OmbType
+import club.touchtech.openmemeband.ui.workouts.localizedSportName
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -328,11 +331,12 @@ private fun hourTip(clock: Clock, hour: Int, value: String): String = stringReso
 internal fun stepsText(steps: Int): String = formatInt(steps) + " " + stringResource(R.string.today_steps_lower)
 
 /** "8,412 of 10,000 steps": the big figure with its goal beside it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FigureOf(figure: String, of: String, color: Color, size: Int = 56) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(figure, style = OmbType.figureXL.copy(fontSize = size.sp, letterSpacing = (-size / 28f).sp), color = color, maxLines = 1)
-        Text(of, style = Omb.text.cardTitle.copy(fontWeight = FontWeight.Bold), color = color, modifier = Modifier.padding(bottom = 8.dp))
+        Text(of, style = Omb.text.cardTitle.copy(fontWeight = FontWeight.Bold), color = color, modifier = Modifier.align(Alignment.Bottom).padding(bottom = 8.dp))
     }
 }
 
@@ -922,7 +926,7 @@ private fun CaloriesHoursCard(ex: DayExtras, x: DetailContext) {
     val peak = ex.hourlyKcal.withIndex().maxByOrNull { it.value ?: 0 }?.takeIf { (it.value ?: 0) > 0 }
     val note = peak?.let { p ->
         val w = workoutHours[p.index]
-        if (w != null) stringResource(R.string.today_sub, clock.hour(p.index), Sports.of(w).name) else stringResource(R.string.today_peak_hour, clock.hour(p.index))
+        if (w != null) stringResource(R.string.today_sub, clock.hour(p.index), localizedSportName(Sports.of(w).name)) else stringResource(R.string.today_peak_hour, clock.hour(p.index))
     }
     DetailCard {
         CardHeader(stringResource(R.string.today_through_day), note)
@@ -932,7 +936,7 @@ private fun CaloriesHoursCard(ex: DayExtras, x: DetailContext) {
                     null
                 } else {
                     val kcal = ex.hourlyKcal[h]?.let { stringResource(R.string.today_kcal, formatInt(it)) } ?: stringResource(R.string.today_nothing_recorded)
-                    hourTip(clock, h, workoutHours[h]?.let { stringResource(R.string.today_sub, kcal, Sports.of(it).name) } ?: kcal)
+                    hourTip(clock, h, workoutHours[h]?.let { stringResource(R.string.today_sub, kcal, localizedSportName(Sports.of(it).name)) } ?: kcal)
                 }
             }
         }
@@ -955,7 +959,7 @@ private fun SourcesCard(ex: DayExtras, active: Int) {
                 val minutes = ((w.durationS ?: (w.end - w.start).toInt()) / 60).coerceAtLeast(1)
                 SourceRow(
                     R.drawable.ic_directions_run, c.sunContainer, c.onSunContainer,
-                    Sports.of(w).name,
+                    localizedSportName(Sports.of(w).name),
                     stringResource(R.string.today_sub, clock.at(w.start), formatMinutes(minutes)),
                     w.kcal ?: 0,
                 ) { navigator.push(Route.Workout(w.start)) }

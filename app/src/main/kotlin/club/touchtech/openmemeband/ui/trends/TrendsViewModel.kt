@@ -65,6 +65,7 @@ data class TrendPage(
     /** Average resting heart rate over the period just before this one. */
     val previousRestingHr: Int?,
     val training: TrainingPage = TrainingPage(),
+    val personal: PersonalTrendData = PersonalTrendData(),
 )
 
 /**
@@ -213,6 +214,7 @@ class TrendsViewModel(application: Application) : AndroidViewModel(application) 
             sleepScores = scores,
             previousRestingHr = previous.takeIf { it.isNotEmpty() }?.average()?.let { Math.round(it).toInt() },
             training = training,
+            personal = store.personalTrends(first, end, range.days, zone),
         )
     }
 

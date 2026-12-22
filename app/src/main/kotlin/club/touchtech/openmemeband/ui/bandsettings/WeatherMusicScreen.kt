@@ -47,7 +47,6 @@ import club.touchtech.openmemeband.features.FeatureState
 import club.touchtech.openmemeband.features.NotificationForwarder
 import club.touchtech.openmemeband.features.PhoneLocation
 import club.touchtech.openmemeband.features.WeatherSnapshot
-import club.touchtech.openmemeband.protocol.features.Weather
 import club.touchtech.openmemeband.ui.alerts.CardSwitch
 import club.touchtech.openmemeband.ui.alerts.Chevron
 import club.touchtech.openmemeband.ui.alerts.HintRow
@@ -338,7 +337,14 @@ private fun WeatherHero(s: FeatureState, snapshot: WeatherSnapshot?, error: Stri
         if (snap != null || error != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (aqi != null) {
-                    HeroChip(stringResource(R.string.bandsettings_weather_aqi, aqi, Weather.aqiLabel(aqi).lowercase()), c.sunContainer, c.onSunContainer, bold = true)
+                    HeroChip(stringResource(R.string.bandsettings_weather_aqi, aqi, stringResource(when {
+                        aqi <= 50 -> R.string.aqi_good
+                        aqi <= 100 -> R.string.aqi_moderate
+                        aqi <= 150 -> R.string.aqi_sensitive
+                        aqi <= 200 -> R.string.aqi_unhealthy
+                        aqi <= 300 -> R.string.aqi_very_unhealthy
+                        else -> R.string.aqi_hazardous
+                    })), c.sunContainer, c.onSunContainer, bold = true)
                 }
                 if (error != null) HeroChip(stringResource(R.string.bandsettings_weather_failed), c.roseContainer, c.onRoseContainer, bold = true)
             }

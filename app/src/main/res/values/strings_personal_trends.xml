@@ -1,0 +1,28 @@
+<resources>
+    <string name="personal_trend_body">Weight and body</string>
+    <string name="personal_trend_pressure">Blood pressure</string>
+    <string name="personal_trend_food">Nutrition</string>
+    <string name="personal_trend_water">Water</string>
+    <string name="personal_trend_workouts">Workouts</string>
+    <string name="personal_trend_goal">Weight goal</string>
+    <string name="personal_trend_weight">%1$s kg</string>
+    <string name="personal_trend_weight_change">%1$s kg · 90 days</string>
+    <string name="personal_trend_fat">Fat: %1$s kg · %2$s%%</string>
+    <string name="personal_trend_fat_estimated">Estimated fat: %1$s kg · %2$s%%</string>
+    <string name="personal_trend_pressure_value">%1$d/%2$d mmHg</string>
+    <string name="personal_trend_readings">Measurements: %1$d</string>
+    <string name="personal_trend_food_value">%1$d kcal/day</string>
+    <string name="personal_trend_food_days">Logged: %1$d · Confirmed: %2$d</string>
+    <string name="personal_trend_food_unconfirmed">No confirmed days</string>
+    <string name="personal_trend_food_macros">P %1$d · F %2$d · C %3$d g</string>
+    <string name="personal_trend_water_value">%1$d ml/day</string>
+    <string name="personal_trend_water_days">Logged days: %1$d</string>
+    <string name="personal_trend_water_goal">Goal: %1$d/%2$d recorded days</string>
+    <string name="personal_trend_workout_count">%1$d workouts</string>
+    <string name="personal_trend_workout_days">Active days: %1$d</string>
+    <string name="personal_trend_weight_goal">Target: %1$s kg</string>
+    <string name="personal_trend_current">Latest: %1$s</string>
+    <string name="personal_trend_goal_progress">Progress: %1$d%%</string>
+    <string name="personal_trend_energy">Active energy</string>
+    <string name="personal_trend_energy_value">%1$d kcal</string>
+</resources>

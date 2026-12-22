@@ -8,6 +8,7 @@ import club.touchtech.openmemeband.data.LastSeen
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.DailyGoal
+import club.touchtech.openmemeband.features.DailyGoalsDraft
 import club.touchtech.openmemeband.features.FeatureState
 import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.features.selectedGoalRings
@@ -139,11 +140,17 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     val connected: Boolean get() = connection.isReady
 
-    /** Ring visibility/order is a display preference, not a second goal editor.
-     * Resolve against the latest canonical target map inside the store update. */
-    fun saveRingSelection(kinds: List<GoalKind>) {
-        if (kinds.isEmpty()) return
-        hub.update { s -> s.copy(dailyGoals = selectedGoalRings(kinds, s.activityTargets)) }
+    /** Write both visibility/order and explicit numeric edits in a single store transaction. */
+    internal fun saveDailyGoals(draft: DailyGoalsDraft, movingMinutes: Int?) {
+        if (draft.selected.isEmpty()) return
+        hub.update { s ->
+            val targets = draft.targets(s.activityTargets)
+            s.copy(
+                activityTargets = targets,
+                dailyGoals = selectedGoalRings(draft.selected, targets),
+                profile = if (movingMinutes == null) s.profile else s.profile?.copy(goalMovingMinutes = movingMinutes),
+            )
+        }
     }
 
     // ------------------------------------------------------------------ Loading

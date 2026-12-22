@@ -1,11 +1,16 @@
 package club.touchtech.openmemeband.reminders
 
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-internal enum class ReminderKind { BREAKFAST, LUNCH, DINNER, SNACK, SNACK_2, SNACK_3, WATER, WEIGHT, DIARY }
+// Keep the initial ordinals stable for previously issued Android notification IDs.
+internal enum class ReminderKind {
+    BREAKFAST, LUNCH, DINNER, SNACK, SNACK_2, SNACK_3, WATER, WEIGHT, DIARY,
+    STEPS, TRAINING, PRESSURE, BEDTIME, POSITIVE_DIARY, POSITIVE_TRAINING, POSITIVE_STEPS,
+}
 
 internal val defaultMealTimes = mapOf(
     Meal.BREAKFAST to 8 * 60, Meal.LUNCH to 13 * 60, Meal.DINNER to 19 * 60,
@@ -25,8 +30,20 @@ internal data class ReminderSettings(
     val diaryTime: Int = 20 * 60 + 30,
     val quietStart: Int = 22 * 60,
     val quietEnd: Int = 8 * 60,
+    val steps: Boolean = false,
+    val training: Boolean = false,
+    val pressure: Boolean = false,
+    val bedtime: Boolean = false,
+    val motivation: Boolean = false,
+    val stepsTime: Int = 17 * 60,
+    val trainingTime: Int = 18 * 60,
+    val trainingWeekdays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+    val pressureTime: Int = 9 * 60 + 30,
+    val pressureDays: Int = 7,
+    val bedtimeTime: Int = 21 * 60,
+    val motivationTime: Int = 18 * 60,
 ) {
-    val enabled: Boolean get() = meals || water || weight || diary
+    val enabled: Boolean get() = meals || water || weight || diary || steps || training || pressure || bedtime || motivation
 }
 
 internal data class ReminderFacts(
@@ -36,6 +53,16 @@ internal data class ReminderFacts(
     val waterGoalMl: Int?,
     val lastWeight: LocalDate?,
     val diaryComplete: Boolean,
+    /** A null observation means no trustworthy recent record, not zero activity. */
+    val stepsToday: Int? = null,
+    val stepGoal: Int? = null,
+    val stepsFresh: Boolean = false,
+    val trainedToday: Boolean = false,
+    val trainingInProgress: Boolean = false,
+    val lastPressure: LocalDate? = null,
+    val observedNights: Int = 0,
+    val completeDiaryDays: Int = 0,
+    val trainingDays: Int = 0,
 )
 
 internal data class ReminderHistory(
@@ -43,6 +70,9 @@ internal data class ReminderHistory(
     val waterDate: LocalDate? = null,
     val waterMl: Int = 0,
     val lastWeightReminder: LocalDate? = null,
+    val lastPressureReminder: LocalDate? = null,
+    val lastMotivation: LocalDate? = null,
+    val lastAlert: LocalDateTime? = null,
 )
 
 internal data class ReminderResult(val due: List<ReminderKind>, val history: ReminderHistory)
@@ -65,12 +95,17 @@ internal fun evaluateReminders(
     val day = now.toLocalDate()
     val minute = now.hour * 60 + now.minute
     val processed = history.processed.filterTo(mutableSetOf()) { key ->
-        runCatching { LocalDate.parse(key.substringBefore('|')) }.getOrNull()?.let { it >= day.minusDays(8) } == true
+        runCatching { LocalDate.parse(key.substringBefore('|')) }.getOrNull()?.let { it >= day.minusDays(8) && it <= day.plusDays(2) } == true
     }
     var waterDate = history.waterDate
     var waterMl = history.waterMl
     var lastWeight = history.lastWeightReminder
+    var lastPressure = history.lastPressureReminder
+    var lastMotivation = history.lastMotivation
     val due = mutableListOf<ReminderKind>()
+    // Combine overlapping slots into a single Android notification and avoid repeatedly
+    // interrupting the user in adjacent worker wakes. Deferred slots remain eligible in their window.
+    val cooldown = history.lastAlert?.let { ChronoUnit.MINUTES.between(it, now) in -30..29 } == true
     fun at(slot: Int): Boolean =
         slot in 0..1439 && minute - slot in 0..74 &&
             !quietAt(slot, settings.quietStart, settings.quietEnd) &&
@@ -80,7 +115,13 @@ internal fun evaluateReminders(
         if (!at(slot)) return false
         // Editing today's notification time must not send a second reminder for the same meal.
         val key = "$day|${kind.name}" + if (distinctSlot) "|$slot" else ""
-        if (!processed.add(key) || suppress) return false
+        if (key in processed) return false
+        if (suppress) {
+            processed.add(key)
+            return false
+        }
+        if (cooldown) return false
+        processed.add(key)
         due += kind
         return true
     }
@@ -102,8 +143,10 @@ internal fun evaluateReminders(
                 val increased = facts.waterMl > previous
                 process(ReminderKind.WATER, slot, increased || facts.diaryComplete ||
                     facts.waterGoalMl?.let { facts.waterMl >= it } == true, distinctSlot = true)
-                waterDate = day
-                waterMl = facts.waterMl
+                if (key in processed) {
+                    waterDate = day
+                    waterMl = facts.waterMl
+                }
             }
         }
         // A user may correct their water amount downward between windows. Don't treat old
@@ -116,5 +159,38 @@ internal fun evaluateReminders(
         if (at(settings.weightTime) && enoughDays && process(ReminderKind.WEIGHT, settings.weightTime, false)) lastWeight = day
     }
     if (settings.diary) process(ReminderKind.DIARY, settings.diaryTime, facts.diaryComplete)
-    return ReminderResult(due, ReminderHistory(processed, waterDate, waterMl, lastWeight))
+
+    // A movement reminder must never turn missing or stale telemetry into a claim of inactivity.
+    val observedProgress = facts.stepsToday?.takeIf { it >= 0 }
+    val stepGoal = facts.stepGoal?.takeIf { it > 0 }
+    if (settings.steps && observedProgress != null && stepGoal != null && facts.stepsFresh) {
+        process(ReminderKind.STEPS, settings.stepsTime, observedProgress >= stepGoal)
+    }
+    // A recurring workout is the user's intent, not an inference that they haven't moved.
+    if (settings.training && now.dayOfWeek in settings.trainingWeekdays) {
+        process(ReminderKind.TRAINING, settings.trainingTime, facts.trainedToday || facts.trainingInProgress)
+    }
+    if (settings.pressure && facts.lastPressure != null && facts.lastPressure <= day) {
+        val recent = listOfNotNull(facts.lastPressure, lastPressure?.takeIf { it <= day }).max()
+        if (ChronoUnit.DAYS.between(recent, day) >= settings.pressureDays.coerceIn(1, 30) &&
+            process(ReminderKind.PRESSURE, settings.pressureTime, false)) lastPressure = day
+    }
+    // No fabricated sleep estimate: at least two recorded nights are necessary, and the owner
+    // chooses their reminder time. The text is a neutral invitation to wind down.
+    if (settings.bedtime && facts.observedNights >= 2) process(ReminderKind.BEDTIME, settings.bedtimeTime, false)
+
+    // Positive feedback is optional, at most once in seven days, and tied to actual observations.
+    // No calorie adherence judgments, weight-loss praise, streak-loss warnings or pressure.
+    val motivationReady = lastMotivation == null || lastMotivation > day || ChronoUnit.DAYS.between(lastMotivation, day) >= 7
+    if (settings.motivation && motivationReady) {
+        val milestone = when {
+            facts.completeDiaryDays >= 3 -> ReminderKind.POSITIVE_DIARY
+            facts.trainingDays >= 2 -> ReminderKind.POSITIVE_TRAINING
+            observedProgress != null && stepGoal != null && observedProgress >= stepGoal && facts.stepsFresh -> ReminderKind.POSITIVE_STEPS
+            else -> null
+        }
+        if (milestone != null && process(milestone, settings.motivationTime, false)) lastMotivation = day
+    }
+    return ReminderResult(due, ReminderHistory(processed, waterDate, waterMl, lastWeight,
+        lastPressure, lastMotivation, if (due.isEmpty()) history.lastAlert else now))
 }

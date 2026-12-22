@@ -1,9 +1,6 @@
 package club.touchtech.openmemeband.ui.settings
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,22 +8,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.family.FamilyConnection
 import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.family.FamilyRole
-import club.touchtech.openmemeband.ui.components.OmbSheet
-import club.touchtech.openmemeband.ui.components.PillButton
-import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
-import club.touchtech.openmemeband.ui.components.TabHeader
-import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.devices.ScaleRegistration
 import club.touchtech.openmemeband.ui.devices.rememberScaleRegistration
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
@@ -34,10 +25,11 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.updater
 
 @Composable
-private fun ScaleRow() {
+internal fun ScaleSettingsRow() {
     val context = LocalContext.current
     val registration = remember(context) { ScaleRegistration(context) }
     val scale = rememberScaleRegistration(registration)
@@ -49,7 +41,7 @@ private fun ScaleRow() {
 }
 
 @Composable
-private fun FamilyRow() {
+internal fun FamilySettingsRow() {
     val context = LocalContext.current
     val manager = remember { FamilyManager.get(context) }
     val state by manager.state.collectAsStateWithLifecycle()
@@ -68,12 +60,6 @@ private fun FamilyRow() {
     }
 }
 
-/** Connections live alongside personal goals in the single standalone profile hub. */
-@Composable
-internal fun NutritionProfileConnections() {
-    RowGroup { row { ScaleRow() }; row { FamilyRow() } }
-}
-
 @Composable
 internal fun NutritionAppSettingsRow() {
     val navigation = nav
@@ -81,51 +67,49 @@ internal fun NutritionAppSettingsRow() {
     RowGroup {
         row {
             SettingsNavRow(stringResource(R.string.settings_title),
-                stringResource(if (updater.enabled) R.string.nutrition_profile_settings_summary else R.string.nutrition_profile_settings_summary_local),
+                stringResource(if (updater.enabled) R.string.settings_structure_lite_app_summary else R.string.settings_structure_lite_app_local),
                 icon = R.drawable.ic_settings) { navigation.push(Route.Settings) }
         }
     }
 }
 
 @Composable
-internal fun NutritionSettingsScreen() {
+internal fun NutritionSettingsScreen(features: FeaturesViewModel = viewModel(), settingsVm: SettingsViewModel = viewModel()) {
     val navigation = nav
-    val updater = LocalContext.current.updater
+    val updatesEnabled = LocalContext.current.updater.enabled
+    val s by features.settings.collectAsStateWithLifecycle()
     var credits by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.settings_title), onBack = { navigation.back() }) {
-        item {
-            RowGroup {
-                row {
-                    SettingsNavRow(stringResource(R.string.settings_data_hub_title), stringResource(R.string.backup_sub), R.drawable.ic_history) {
-                        navigation.push(Route.SettingsSub(SettingsPage.DATA_BACKUPS))
-                    }
-                }
-                row { SettingsNavRow(stringResource(R.string.nutrition_catalog_credits_title), null, R.drawable.ic_public) { credits = true } }
-                if (updater.enabled) row {
-                    SettingsNavRow(stringResource(R.string.upd_section), null, R.drawable.ic_download) {
-                        navigation.push(Route.SettingsSub(SettingsPage.UPDATES))
-                    }
+        settingsSection(R.string.settings_section_app) {
+            row { ThemeRow(s.themeMode) { mode -> features.update { it.copy(themeMode = mode) } } }
+            if (updatesEnabled) row { UpdateSettingsRow() }
+        }
+        settingsSection(R.string.settings_structure_data) {
+            row {
+                SettingsNavRow(stringResource(R.string.settings_data_hub_title), stringResource(R.string.backup_sub), R.drawable.ic_history) {
+                    navigation.push(Route.SettingsSub(SettingsPage.DATA_BACKUPS))
                 }
             }
         }
-    }
-    if (credits) {
-        val uri = LocalUriHandler.current
-        OmbSheet({ credits = false }) {
-            Text(stringResource(R.string.nutrition_catalog_credits_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
-            Text(stringResource(R.string.nutrition_catalog_credits), style = Omb.text.body, color = Omb.colors.textSecondary)
-            val offUrl = stringResource(R.string.nutrition_catalog_off_url)
-            val stebiUrl = stringResource(R.string.nutrition_catalog_stebi_url)
-            PillButton(offUrl, { uri.openUri(offUrl) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
-            PillButton(stebiUrl, { uri.openUri(stebiUrl) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+        settingsSection(R.string.settings_structure_about) {
+            row { CatalogCreditsRow { credits = true } }
+        }
+        item {
+            Text(
+                stringResource(R.string.settings_footer, settingsVm.appVersion),
+                style = Omb.text.meta,
+                color = Omb.colors.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            )
         }
     }
+    if (credits) CatalogCreditsSheet { credits = false }
 }
 
 @Composable
 internal fun NutritionBackupsPage() {
     val navigation = nav
     PushedScreen(stringResource(R.string.settings_data_hub_title), onBack = { navigation.back() }) {
-        item { RowGroup { row { BackupRow() }; row { RestoreRow() } } }
+        settingsSection(R.string.settings_data_section_backup) { row { BackupRow() }; row { RestoreRow() } }
     }
 }

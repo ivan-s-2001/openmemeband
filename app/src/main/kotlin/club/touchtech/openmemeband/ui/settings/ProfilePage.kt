@@ -138,9 +138,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                     { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_edit, large = true)
             }
         }
-        if (!asTab) item {
-            ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) }
-        }
+        item(key = "profile_assessment") { ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) } }
         item { SectionTitle(stringResource(R.string.profile_plan)) }
         item {
             val label = listOfNotNull(
@@ -162,11 +160,10 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                 }
             }
         }
-        item(key = "health_reminder_settings") { HealthReminderLink() }
         if (asTab) {
-            item(key = "profile_assessment") { ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) } }
-            item(key = "profile_connections_title") { SectionTitle(stringResource(R.string.nutrition_profile_connections)) }
-            item(key = "profile_connections") { NutritionProfileConnections() }
+            settingsSection(R.string.settings_structure_tracking) { row { ReminderSettingsRow() } }
+            settingsSection(R.string.settings_structure_devices) { row { ScaleSettingsRow() } }
+            settingsSection(R.string.settings_structure_family) { row { FamilySettingsRow() } }
             item(key = "profile_app_title") { SectionTitle(stringResource(R.string.nutrition_profile_app)) }
             item(key = "profile_app_settings") { NutritionAppSettingsRow() }
         }
@@ -285,21 +282,10 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     }
 }
 
-private fun activityTitle(kind: GoalKind): Int = when (kind) {
-    GoalKind.STEPS -> R.string.prof_steps
-    GoalKind.CALORIES -> R.string.profile_active_calories
-    GoalKind.STANDING -> R.string.prof_standing
-    GoalKind.SLEEP -> R.string.lifestyle_sleep_goal
-    GoalKind.DISTANCE -> R.string.profile_distance
-    GoalKind.WORKOUT -> R.string.profile_daily_workouts
-}
-
 @Composable
 internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), today: TodayViewModel = viewModel(), health: HealthViewModel = viewModel()) {
     val navigator = nav
     val s by features.settings.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<GoalKind?>(null) }
-    var editingMoving by remember { mutableStateOf(false) }
     var rings by remember { mutableStateOf(false) }
     fun target(kind: GoalKind) = s.activityTargets[kind] ?: DailyGoal.defaultTarget(kind)
     val age = ageYears(s.profile?.birthday, LocalDate.now())
@@ -309,6 +295,14 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
     val stepTarget = target(GoalKind.STEPS)
     PushedScreen(stringResource(R.string.profile_activity), onBack = { navigator.back() }) {
         item { Text(stringResource(R.string.profile_activity_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
+        item {
+            RowGroup {
+                row {
+                    SettingsNavRow(stringResource(R.string.goals_editor_title), stringResource(R.string.goals_editor_profile_hint),
+                        R.drawable.ic_target) { rings = true }
+                }
+            }
+        }
         if (reference != null) item {
             StepReferenceCard(baseline, stepTarget) { value ->
                 // The card is read-only until this explicit user action; only steps change.
@@ -319,30 +313,8 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
         }
         item { ActivityReferenceCard(reference, age) }
         item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
-        item { SectionTitle(stringResource(R.string.profile_custom_goals)) }
-        item { Text(stringResource(R.string.profile_custom_goals_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
-                for (kind in listOf(GoalKind.STEPS, GoalKind.CALORIES, GoalKind.STANDING, GoalKind.SLEEP, GoalKind.DISTANCE, GoalKind.WORKOUT)) {
-                    row {
-                        SettingsNavRow(stringResource(activityTitle(kind)),
-                            stringResource(R.string.profile_target_with_unit, target(kind), stringResource(kind.unitLabel))) { editing = kind }
-                    }
-                }
-                s.profile?.let { profile ->
-                    row {
-                        SettingsNavRow(stringResource(R.string.prof_moving),
-                            stringResource(R.string.profile_target_with_unit, profile.goalMovingMinutes, stringResource(R.string.profile_minutes_per_day))) { editingMoving = true }
-                    }
-                }
-            }
-        }
-        item {
-            RowGroup {
-                row {
-                    SettingsNavRow(stringResource(R.string.lifestyle_activity_rings), stringResource(R.string.profile_rings_hint),
-                        R.drawable.ic_target) { rings = true }
-                }
                 row {
                     SettingsNavRow(stringResource(R.string.profile_nutrition_activity), activityLabel(s.lifestyleGoals.activityLevel),
                         R.drawable.ic_restaurant) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_BODY)) }
@@ -352,17 +324,6 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
         item { Text(stringResource(R.string.profile_nutrition_activity_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
     }
     if (rings) DailyGoalsSheet(today, onDismiss = { rings = false })
-    editing?.let { kind ->
-        SingleTargetEditor(stringResource(activityTitle(kind)), target(kind), kind.min..kind.max, { value ->
-            features.update { state -> state.copy(activityTargets = state.activityTargets + (kind to value)) }
-            editing = null
-        }, { editing = null })
-    }
-    val moving = s.profile?.goalMovingMinutes
-    if (editingMoving && moving != null) SingleTargetEditor(stringResource(R.string.prof_moving), moving, 1..1440, { value ->
-        features.update { it.copy(profile = it.profile?.copy(goalMovingMinutes = value)) }
-        editingMoving = false
-    }, { editingMoving = false })
 }
 
 /** Legacy nutrition-goal entry opens the same plan, not a separate profile. */
@@ -590,18 +551,6 @@ private fun BodyGoalEditor(current: HealthLifestyleGoals, profile: club.touchtec
                     style = Omb.text.meta, color = c.onMintContainer)
             }
         }
-        ProfileEditorControls(parsed != null, onDismiss) { parsed?.let(onSave) }
-    }
-}
-
-@Composable
-private fun SingleTargetEditor(label: String, current: Int, range: IntRange, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
-    var input by remember { mutableStateOf(current.toString()) }
-    val parsed = parseActivityTarget(input, current, range)
-    OmbSheet(onDismiss) {
-        Text(label, style = Omb.text.sheetTitle, color = Omb.colors.text)
-        NumberField(label, input, Modifier.fillMaxWidth()) { input = it }
-        Text(stringResource(R.string.profile_range, range.first, range.last), style = Omb.text.meta, color = Omb.colors.textSecondary)
         ProfileEditorControls(parsed != null, onDismiss) { parsed?.let(onSave) }
     }
 }

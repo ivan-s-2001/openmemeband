@@ -61,3 +61,16 @@ influence consumer BIA; it is not medical measurement accuracy
 The app records the algorithm version and input snapshot with each estimate,
 and lets the user keep just weight and impedance instead. Never use an
 impedance mode when the device's instructions contraindicate it.
+
+The body analysis screen can also show a water fraction derived from an existing
+legacy community fat estimate, without changing its stored input profile.
+The pinned source above (GetWaterPercentage) derives this number from fat
+percentage; it is not an independent measurement of hydration. We suppress
+outliers rather than reproduce the source's artificial saturation and high-value
+jump. No muscle, bone, visceral fat, metabolic age or protein estimate is
+inferred from these readings.
+
+A separate current-profile resting-energy display uses the adult
+[Mifflin–St Jeor prediction equation](https://pubmed.ncbi.nlm.nih.gov/2305711/).
+It is not a Xiaomi reading, nutrition target, or medical recommendation;
+it is limited to the study age range and does not change dietary targets.

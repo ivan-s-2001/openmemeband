@@ -350,30 +350,31 @@ private fun Hero(
             }
             CardSwitch(s.notificationsOn, onSwitch, on = c.onPrimary, off = c.primary)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val order = recent.withIndex().associate { it.value to it.index }
             val shown = s.allowedApps.sortedWith(compareBy({ order[it] ?: Int.MAX_VALUE }, { it })).take(MAX_HERO_ICONS)
-            if (shown.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                    shown.forEach { pkg ->
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary).padding(2.dp)) {
-                            AppIcon(pkg, 32.dp, CircleShape)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (shown.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                        shown.forEach { pkg ->
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary).padding(2.dp)) {
+                                AppIcon(pkg, 32.dp, CircleShape)
+                            }
                         }
                     }
                 }
+                val n = s.allowedApps.size
+                Text(
+                    if (n == 0) stringResource(R.string.alerts_no_apps) else pluralStringResource(R.plurals.alerts_apps_count, n, n),
+                    style = Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight),
+                    color = c.onPrimary,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            val n = s.allowedApps.size
-            Text(
-                if (n == 0) stringResource(R.string.alerts_no_apps) else pluralStringResource(R.plurals.alerts_apps_count, n, n),
-                style = Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight),
-                color = c.onPrimary,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
             PillButton(
                 stringResource(R.string.feat_choose_apps),
                 onChoose,
-                Modifier.heightIn(min = 40.dp),
+                Modifier.fillMaxWidth().heightIn(min = 40.dp),
                 container = if (c.isDark) c.onPrimary else c.sunContainer,
                 content = if (c.isDark) c.primary else c.onSunContainer,
             )
@@ -381,4 +382,4 @@ private fun Hero(
     }
 }
 
-private const val MAX_HERO_ICONS = 5
+private const val MAX_HERO_ICONS = 3

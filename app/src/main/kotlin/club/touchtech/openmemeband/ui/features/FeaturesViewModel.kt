@@ -117,9 +117,9 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             hub.weather.pushFresh(force = true)
             _toast.value = when {
-                hub.weather.lastError.value != null -> "Couldn't get weather: ${hub.weather.lastError.value}"
-                !connection.isReady -> "Weather updated here; not connected to the band."
-                else -> "Weather sent."
+                hub.weather.lastError.value != null -> getApplication<Application>().getString(R.string.legacy_weather_error, hub.weather.lastError.value.orEmpty())
+                !connection.isReady -> getApplication<Application>().getString(R.string.legacy_feature_toast_1)
+                else -> getApplication<Application>().getString(R.string.legacy_feature_toast_2)
             }
         }
     }
@@ -137,12 +137,12 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setQuickReplies(replies: List<String>) {
-        _toast.value = if (hub.calls.setQuickReplies(replies)) "Quick replies saved on the band." else "Not connected."
+        _toast.value = if (hub.calls.setQuickReplies(replies)) getApplication<Application>().getString(R.string.legacy_feature_toast_3) else getApplication<Application>().getString(R.string.legacy_feature_toast_4)
     }
 
     /** [raw] is the band's setting with the user's change patched in. */
     fun writeSetting(kind: SettingKind, raw: ByteArray) {
-        if (!hub.bandSettings.write(kind, raw)) _toast.value = "Not connected."
+        if (!hub.bandSettings.write(kind, raw)) _toast.value = getApplication<Application>().getString(R.string.legacy_feature_toast_4)
     }
 
     fun retrySetting(kind: SettingKind) = hub.bandSettings.retry(kind)
@@ -150,7 +150,7 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     fun matchPhoneLanguage() {
         val code = hub.bandSettings.matchPhoneLanguage()
         if (code != null) update { it.copy(bandLanguage = code) }
-        _toast.value = if (code != null) "Language sent to the band." else "Not connected."
+        _toast.value = if (code != null) getApplication<Application>().getString(R.string.legacy_feature_toast_5) else getApplication<Application>().getString(R.string.legacy_feature_toast_4)
     }
 
     fun saveProfile(profile: UserProfile) {

@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="mi_import_opening">Открытие файла</string>
+    <string name="mi_import_none_found">В выбранных файлах нет данных здоровья Mi Fitness</string>
+    <string name="mi_import_empty">Нет данных для импорта</string>
+    <string name="mi_import_password">Неверный пароль или файл повреждён</string>
+    <string name="mi_import_label_fit">пульс, шаги и сон</string>
+    <string name="mi_import_label_daily">итоги дня</string>
+    <string name="mi_import_label_workout">тренировки</string>
+    <string name="mi_import_minutes">Минуты: %1$d</string>
+    <string name="mi_import_days">Дневные записи: %1$d</string>
+    <string name="mi_import_sleeps">Записи сна: %1$d</string>
+    <string name="mi_import_scores">(%1$d с оценкой)</string>
+    <string name="mi_import_workouts">Тренировки: %1$d</string>
+    <string name="mi_import_manual">Измерения: %1$d</string>
+    <string name="mi_import_vo2">МПК: %1$d</string>
+    <string name="mi_import_skipped">(уже было тренировок: %1$d)</string>
+    <string name="mi_import_reading">Чтение: %1$s</string>
+    <string name="mi_import_badzip">Не удалось прочитать ZIP (%1$s)</string>
+    <string name="mi_import_failed">Ошибка импорта: %1$s</string>
+    <string name="mi_import_summary">Импортировано: %1$s</string>
+    <string name="health_reparse">Повторное чтение файлов</string>
+    <string name="hc_result_unavailable">Health Connect недоступен</string>
+    <string name="hc_result_no_permissions">Нет разрешений Health Connect</string>
+    <string name="hc_result_empty">Нет данных для экспорта</string>
+    <string name="hc_result_exported">Экспортировано: %1$s</string>
+    <string name="hc_result_failed">Ошибка: %1$s</string>
+    <string name="hc_result_partial">Ошибка после частичного экспорта (%1$s): %2$s</string>
+    <string name="hc_result_count">%1$s: %2$s</string>
+    <string name="hc_result_steps">Шаги</string>
+    <string name="hc_result_distance">Дистанция</string>
+    <string name="hc_result_active_kcal">Активные калории</string>
+    <string name="hc_result_hr">Пульс</string>
+    <string name="hc_result_spo2">SpO₂</string>
+    <string name="hc_result_resting_hr">Пульс в покое</string>
+    <string name="hc_result_sleep">Сон</string>
+    <string name="hc_result_workout">Тренировки</string>
+    <string name="hc_result_vo2">МПК</string>
+    <string name="hc_result_hrv">ВСР</string>
+</resources>

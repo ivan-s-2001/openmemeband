@@ -3,10 +3,7 @@ package club.touchtech.openmemeband.ui.devices
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,11 +31,14 @@ import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.band.CardMode
 import club.touchtech.openmemeband.ui.band.bandModelName
 import club.touchtech.openmemeband.ui.band.cardMode
+import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
+import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
@@ -48,7 +48,6 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
-import club.touchtech.openmemeband.ui.today.SummaryTile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,53 +83,42 @@ fun DevicesTab(setup: SetupViewModel = viewModel()) {
         }
         if (hasBand || hasScale) {
             item { SectionTitle(stringResource(R.string.devices_my_devices)) }
-            if (hasBand) item {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    SummaryTile(
-                        R.drawable.ic_watch, stringResource(R.string.devices_band),
-                        bandModelName(link?.info?.model, state.band?.name) ?: stringResource(R.string.band_your_band),
-                        status, c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f),
-                    ) { navigator.push(Route.BandDevice) }
-                }
-            }
-            if (scale != null) item {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    SummaryTile(
-                        R.drawable.ic_scale, stringResource(R.string.devices_scale),
-                        stringResource(R.string.household_scale_title),
-                        stringResource(if (automatic) R.string.devices_saved_scale_status else R.string.scale_manual_status),
-                        c.mintContainer, c.onMintContainer, Modifier.weight(1f),
-                    ) { navigator.push(Route.ScaleDevice) }
+            item {
+                RowGroup {
+                    if (hasBand) row {
+                        NavRow(
+                            bandModelName(link?.info?.model, state.band?.name) ?: stringResource(R.string.band_your_band),
+                            status, R.drawable.ic_watch,
+                        ) { navigator.push(Route.BandDevice) }
+                    }
+                    if (scale != null) row {
+                        NavRow(
+                            stringResource(R.string.household_scale_title),
+                            stringResource(if (automatic) R.string.devices_saved_scale_status else R.string.scale_manual_status),
+                            R.drawable.ic_scale, iconContainer = c.mintContainer, iconContent = c.onMintContainer,
+                        ) { navigator.push(Route.ScaleDevice) }
+                    }
                 }
             }
         }
         item { SectionTitle(stringResource(R.string.devices_add_section)) }
-        if (!hasBand) item {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                SummaryTile(
-                    R.drawable.ic_watch, stringResource(R.string.devices_band),
-                    stringResource(R.string.devices_add_band), stringResource(R.string.devices_band_hint),
-                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f),
-                ) { navigator.push(Route.Setup) }
-            }
-        }
-        if (!hasScale) item {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                SummaryTile(
-                    R.drawable.ic_scale, stringResource(R.string.devices_scale),
-                    stringResource(R.string.devices_add_scale), stringResource(R.string.household_scale_title),
-                    c.mintContainer, c.onMintContainer, Modifier.weight(1f),
-                ) { navigator.push(Route.ScaleDevice) }
-            }
-        }
-        // No fictional connected state or unsupported pairing action for an unidentified PICOOC model.
         item {
-            Column(
-                Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.devices_pressure_monitor), style = Omb.text.cardTitle, color = c.text)
-                Text(stringResource(R.string.devices_pressure_unavailable), style = Omb.text.body, color = c.textSecondary)
+            RowGroup {
+                if (!hasBand) row {
+                    NavRow(stringResource(R.string.devices_add_band), stringResource(R.string.devices_band_hint),
+                        R.drawable.ic_watch) { navigator.push(Route.Setup) }
+                }
+                if (!hasScale) row {
+                    NavRow(stringResource(R.string.devices_add_scale), stringResource(R.string.household_scale_title),
+                        R.drawable.ic_scale, iconContainer = c.mintContainer, iconContent = c.onMintContainer,
+                    ) { navigator.push(Route.ScaleDevice) }
+                }
+                // Informational only: there is no verified pairing path for the unidentified model.
+                row {
+                    ListRow(
+                        stringResource(R.string.devices_pressure_monitor), stringResource(R.string.devices_pressure_unavailable),
+                    )
+                }
             }
         }
     }
@@ -154,16 +142,18 @@ fun ScaleDeviceScreen() {
     var confirming by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.devices_scale), onBack = { navigator.back() }) {
         item {
-            Column(
-                Modifier.fillMaxWidth().clip(OmbShapes.hero).background(Omb.colors.mintContainer).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_scale), null, tint = Omb.colors.onMintContainer)
-                Text(stringResource(R.string.household_scale_title), style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
-                Text(
-                    stringResource(if (scale != null) R.string.scale_added_status else R.string.devices_scale_not_added),
-                    style = Omb.text.body, color = Omb.colors.onMintContainer,
-                )
+            RowGroup {
+                row {
+                    ListRow(
+                        stringResource(R.string.household_scale_title),
+                        stringResource(if (scale != null) R.string.scale_added_status else R.string.devices_scale_not_added),
+                        leading = {
+                            club.touchtech.openmemeband.ui.components.IconTile(
+                                R.drawable.ic_scale, Omb.colors.mintContainer, Omb.colors.onMintContainer,
+                            )
+                        },
+                    )
+                }
             }
         }
         item {

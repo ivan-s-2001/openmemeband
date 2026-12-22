@@ -64,6 +64,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.DailyGoal
 import club.touchtech.openmemeband.features.GoalKind
+import club.touchtech.openmemeband.features.HealthLifestyleGoals
+import club.touchtech.openmemeband.features.weightGoalProgress
 import club.touchtech.openmemeband.health.NightScore
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.OmbShapes
@@ -75,15 +77,20 @@ import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Metric
 import club.touchtech.openmemeband.ui.nav.Route
+import club.touchtech.openmemeband.ui.nav.SettingsPage
+import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** How far back the pager goes: about ten years of weeks or 30-day periods. */
@@ -144,6 +151,7 @@ fun TrendsTab() {
                     goals = goals,
                     stepGoal = stepGoal,
                     sleepGoal = sleepGoal,
+                    lifestyle = settings.lifestyleGoals,
                     onShift = { d -> scope.launch { pager.animateScrollToPage((p + d).coerceIn(0, count - 1)) } },
                 )
             }
@@ -152,9 +160,10 @@ fun TrendsTab() {
 }
 
 @Composable
-private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: String, goals: List<DailyGoal>, stepGoal: Int, sleepGoal: Int, onShift: (Int) -> Unit) {
+private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: String, goals: List<DailyGoal>, stepGoal: Int, sleepGoal: Int, lifestyle: HealthLifestyleGoals, onShift: (Int) -> Unit) {
     val vm: TrendsViewModel = viewModel()
     val navigator = nav
+    val nutritionFlow: club.touchtech.openmemeband.ui.nutrition.NutritionFlowViewModel = viewModel()
     val data by remember(range, end) { vm.page(range, end) }.collectAsStateWithLifecycle()
     var info by remember { mutableStateOf<MetricInfo?>(null) }
     LazyColumn(
@@ -165,28 +174,182 @@ private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: S
         item(key = "period") { PeriodRow(range, end, back, syncLine, onShift) }
         val page = data ?: return@LazyColumn
         val t = page.trends
-        val empty = t.days.all { it.steps == null && it.sleepMin == null && it.restingHr == null && it.avgStress == null && it.avgSpo2 == null && it.activeKcal == null } && page.workouts.all { it == 0 }
-        if (empty) {
+        val wearableEmpty = t.days.all { it.steps == null && it.sleepMin == null && it.restingHr == null && it.avgStress == null && it.avgSpo2 == null && it.activeKcal == null }
+        val empty = wearableEmpty && page.workouts.all { it == 0 }
+        val hasPersonalCards = page.personal.hasData || page.workouts.any { it > 0 } || (back == 0 && lifestyle.targetWeightKg != null)
+        if (empty && !page.personal.hasData && page.training.isEmpty && !(back == 0 && lifestyle.targetWeightKg != null)) {
             item(key = "empty") { EmptyCard() }
             return@LazyColumn
         }
-        if (goals.isNotEmpty()) item(key = "goals") { GoalsCard(goalDays(goals, page), t.range) }
-        item(key = "sleep") { SleepTrendCard(t, page.sleepScores, sleepGoal) { navigator.push(Route.Sleep) } }
-        item(key = "row1") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StepsTile(t, stepGoal, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STEPS)) }
-                RestingTile(t, page.previousRestingHr, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.HEART_RATE)) }
-            }
+        if (goals.isNotEmpty() && !empty) item(key = "goals") { GoalsCard(goalDays(goals, page), t.range) }
+        if (hasPersonalCards) item(key = "personal") {
+            PersonalTrendCards(page, lifestyle, back == 0,
+                onBody = { navigator.push(Route.BodyMeasurements) },
+                onPressure = { navigator.push(Route.BloodPressure) },
+                onNutrition = {
+                    navigator.openNutrition(end)
+                    nutritionFlow.open(club.touchtech.openmemeband.ui.nutrition.NutritionPanel.Insights(end))
+                    navigator.push(Route.NutritionFlow)
+                },
+                onWater = { navigator.openNutrition(end) },
+                onWorkouts = { navigator.select(Tab.WORKOUTS) },
+                onGoal = { navigator.push(Route.BodyMeasurements) })
         }
-        item(key = "row2") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StressTile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STRESS)) }
-                Spo2Tile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.SPO2)) }
+        if (!wearableEmpty) {
+            item(key = "sleep") { SleepTrendCard(t, page.sleepScores, sleepGoal) { navigator.push(Route.Sleep) } }
+            item(key = "row1") {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StepsTile(t, stepGoal, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STEPS)) }
+                    RestingTile(t, page.previousRestingHr, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.HEART_RATE)) }
+                }
+            }
+            t.total { it.activeKcal }?.let { total ->
+                item(key = "energy") {
+                    val c = Omb.colors
+                    PersonalTrendCard(R.drawable.ic_local_fire_department, stringResource(R.string.personal_trend_energy),
+                        stringResource(R.string.personal_trend_energy_value, total), c.sunContainer, c.onSunContainer, { navigator.push(Route.MetricDetail(Metric.CALORIES)) }) {
+                        CompactTrendBars(t.days.map { it.activeKcal }, c.onSunContainer)
+                    }
+                }
+            }
+            item(key = "row2") {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StressTile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STRESS)) }
+                    Spo2Tile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.SPO2)) }
+                }
             }
         }
         trainingSection(t, page.training) { info = it }
     }
     info?.let { MetricInfoDialog(it) { info = null } }
+}
+
+@Composable
+private fun PersonalTrendCards(
+    page: TrendPage, lifestyle: HealthLifestyleGoals, current: Boolean,
+    onBody: () -> Unit, onPressure: () -> Unit, onNutrition: () -> Unit,
+    onWorkouts: () -> Unit, onGoal: () -> Unit, onWater: () -> Unit,
+) {
+    val c = Omb.colors
+    val p = page.personal
+    val locale = uiLocale()
+    fun decimal(value: Double) = String.format(locale, "%.1f", value)
+    fun date(ts: Long) = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+        .format(Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault()))
+    fun signed(value: Double) = String.format(locale, "%+.1f", value)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        p.body.lastOrNull()?.let { body ->
+            val weightChange = weightChange(p.body)
+            val fat = p.composition
+            PersonalTrendCard(R.drawable.ic_scale, stringResource(R.string.personal_trend_body),
+                stringResource(R.string.personal_trend_weight, decimal(body.weightKg)), c.mintContainer, c.onMintContainer, onBody) {
+                TileMeta(stringResource(R.string.personal_trend_current, date(body.timestamp)), c.onMintContainer)
+                if (p.body.size >= 2) PersonalLine(p.body.map { it.timestamp to it.weightKg }, c.onMintContainer)
+                weightChange?.let { TileMeta(stringResource(R.string.personal_trend_weight_change, signed(it)), c.onMintContainer) }
+                fat?.let {
+                    TileMeta(stringResource(if (it.fatEstimate != null) R.string.personal_trend_fat_estimated else R.string.personal_trend_fat,
+                        decimal(requireNotNull(it.fatMassKg)), decimal(requireNotNull(it.bodyFatPercent))), c.onMintContainer)
+                    if (it.timestamp != body.timestamp) TileMeta(date(it.timestamp), c.onMintContainer)
+                }
+            }
+        }
+        if (current) lifestyle.targetWeightKg?.let { target ->
+            PersonalTrendCard(R.drawable.ic_flag, stringResource(R.string.personal_trend_goal),
+                stringResource(R.string.personal_trend_weight_goal, decimal(target)), c.surfaceContainer, c.text, onGoal) {
+                val progress = weightGoalProgress(lifestyle, p.body, Instant.now().epochSecond, ZoneId.systemDefault(), adultForecast = false)
+                progress.currentKg?.let { TileMeta(stringResource(R.string.personal_trend_weight, decimal(it)), c.textSecondary) }
+                progress.progress?.let { TileMeta(stringResource(R.string.personal_trend_goal_progress, (100 * it).roundToInt()), c.textSecondary) }
+            }
+        }
+        p.nutrition?.takeIf { it.completeCount + it.incompleteCount > 0 }?.let { nutrition ->
+            val mean = nutrition.meanComplete
+            PersonalTrendCard(R.drawable.ic_restaurant, stringResource(R.string.personal_trend_food),
+                if (mean != null) stringResource(R.string.personal_trend_food_value, mean.kcal.roundToInt())
+                else stringResource(R.string.personal_trend_food_unconfirmed), c.sunContainer, c.onSunContainer, onNutrition) {
+                TileMeta(stringResource(R.string.personal_trend_food_days, nutrition.completeCount + nutrition.incompleteCount, nutrition.completeCount), c.onSunContainer)
+                CompactTrendBars(nutrition.days.map { if (it.confirmed) it.observed?.kcal?.roundToInt() else null }, c.onSunContainer)
+                mean?.let {
+                    TileMeta(stringResource(R.string.personal_trend_food_macros, it.protein.roundToInt(), it.fat.roundToInt(), it.carbs.roundToInt()), c.onSunContainer)
+                }
+            }
+        }
+        p.waterMean?.let { mean ->
+            PersonalTrendCard(R.drawable.ic_water_drop, stringResource(R.string.personal_trend_water),
+                stringResource(R.string.personal_trend_water_value, mean), c.primaryContainer, c.onPrimaryContainer, onWater) {
+                TileMeta(stringResource(R.string.personal_trend_water_days, p.water.size), c.onPrimaryContainer)
+                val waterByDate = p.water.associateBy { it.date }
+                CompactTrendBars(page.trends.days.map { waterByDate[it.date]?.ml }, c.onPrimaryContainer)
+                if (p.waterGoalDays > 0) TileMeta(stringResource(R.string.personal_trend_water_goal, p.waterGoalMet, p.waterGoalDays), c.onPrimaryContainer)
+            }
+        }
+        p.pressure.lastOrNull()?.let { pressure ->
+            PersonalTrendCard(R.drawable.ic_monitor_heart, stringResource(R.string.personal_trend_pressure),
+                stringResource(R.string.personal_trend_pressure_value, pressure.systolicMmHg, pressure.diastolicMmHg),
+                c.roseContainer, c.onRoseContainer, onPressure) {
+                TileMeta(stringResource(R.string.personal_trend_current, date(pressure.timestamp)), c.onRoseContainer)
+                if (p.pressure.size >= 2) {
+                    PersonalLine(p.pressure.map { it.timestamp to it.systolicMmHg.toDouble() }, c.onRoseContainer,
+                        secondary = p.pressure.map { it.timestamp to it.diastolicMmHg.toDouble() })
+                }
+                TileMeta(stringResource(R.string.personal_trend_readings, p.pressure.size), c.onRoseContainer)
+            }
+        }
+        val count = page.workouts.sum()
+        if (count > 0) {
+            PersonalTrendCard(R.drawable.ic_directions_run, stringResource(R.string.personal_trend_workouts),
+                stringResource(R.string.personal_trend_workout_count, count), c.mintContainer, c.onMintContainer, onWorkouts) {
+                CompactTrendBars(page.workouts.map { it.takeIf { it > 0 } }, c.onMintContainer)
+                TileMeta(stringResource(R.string.personal_trend_workout_days, page.workouts.count { it > 0 }), c.onMintContainer)
+            }
+        }
+    }
+}
+
+/** Missing observations are gaps, not zeros. */
+@Composable
+private fun CompactTrendBars(values: List<Int?>, color: Color) {
+    val max = (values.filterNotNull().maxOrNull() ?: return).coerceAtLeast(1).toFloat()
+    DayBars(values = values, height = 32.dp, gap = if (values.size <= 7) 4.dp else 1.5.dp,
+        corner = 3.dp, scale = { it / max }, color = { color.copy(alpha = .8f) },
+        stub = color.copy(alpha = .12f), tapToPick = false)
+}
+
+/** Real measurement timestamps retain uneven spacing. No interpolated daily observations. */
+@Composable
+private fun PersonalLine(points: List<Pair<Long, Double>>, color: Color, secondary: List<Pair<Long, Double>> = emptyList()) {
+    val sorted = points.sortedBy { it.first }
+    val start = sorted.first().first
+    val timeSpan = (sorted.last().first - start).coerceAtLeast(1)
+    val all = sorted + secondary
+    val low = all.minOf { it.second }
+    val span = (all.maxOf { it.second } - low).coerceAtLeast(.1)
+    Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+        fun point(p: Pair<Long, Double>) = androidx.compose.ui.geometry.Offset(
+            ((p.first - start).toDouble() / timeSpan * size.width).toFloat(),
+            (size.height - 4.dp.toPx() - (p.second - low) / span * (size.height - 8.dp.toPx())).toFloat())
+        sorted.zipWithNext().forEach { (a, b) -> drawLine(color.copy(alpha = .7f), point(a), point(b), strokeWidth = 2.dp.toPx()) }
+        sorted.forEach { drawCircle(color, radius = 2.dp.toPx(), center = point(it)) }
+        secondary.sortedBy { it.first }.zipWithNext().forEach { (a, b) ->
+            drawLine(color.copy(alpha = .55f), point(a), point(b), strokeWidth = 2.dp.toPx())
+        }
+        secondary.forEach { drawCircle(color.copy(alpha = .55f), radius = 2.dp.toPx(), center = point(it)) }
+    }
+}
+
+@Composable
+private fun PersonalTrendCard(
+    @DrawableRes icon: Int, title: String, figure: String, container: Color, on: Color,
+    onClick: () -> Unit, details: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.group).background(container).clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { TileTitle(icon, title, on) }
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = on, modifier = Modifier.size(20.dp))
+        }
+        Text(figure, style = Omb.text.cardTitle.copy(fontSize = 21.sp), color = on)
+        details()
+    }
 }
 
 // ------------------------------------------------------------------ Period

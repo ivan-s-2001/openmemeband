@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -49,6 +48,7 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.math.BigDecimal
 import kotlinx.coroutines.delay
 
@@ -95,45 +95,29 @@ internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolea
         Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.gym_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
         if (failed) {
             Text(stringResource(R.string.gym_save_failed), style = Omb.text.rowSub, color = Omb.colors.error)
-            PillButton(stringResource(R.string.gym_reload), retry, enabled = !busy, style = PillStyle.OUTLINED)
+            PillButton(stringResource(R.string.gym_reload), retry, enabled = !busy, style = PillStyle.TONAL)
         }
         if (state == null) return@Column
         if (draft == null) {
-            Text(stringResource(R.string.gym_intro), style = Omb.text.body, color = Omb.colors.textSecondary)
-            PillButton(stringResource(R.string.gym_start), { act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_nav_workouts)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.gym_title), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    Text(stringResource(R.string.gym_intro), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                }
+            }
+            PillButton(stringResource(R.string.gym_start), { act(GymAction.Start) }, Modifier.fillMaxWidth(), enabled = !busy)
             return@Column
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(clock(draft.elapsedSeconds(now)), style = Omb.text.screenTitle, color = Omb.colors.text)
-            if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(clock(draft.elapsedSeconds(now)), style = Omb.text.screenTitle, color = Omb.colors.text)
+                if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
+            }
             PillButton(stringResource(if (draft.pausedAt != null) R.string.gym_resume else R.string.gym_pause),
                 { act(GymAction.TogglePause) }, style = PillStyle.TONAL, enabled = !busy)
-        }
-        if (draft.blocks.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            draft.blocks.forEach { block ->
-                val label = if (block.group == GymGroup.SINGLE) gymName(block.exerciseIds.first())
-                else stringResource(R.string.gym_group_card, groupLabel(block.group), gymName(block.exerciseIds.first()))
-                PillButton(label, { act(GymAction.SelectBlock(block.id)) },
-                    style = if (draft.selectedBlockId == block.id) PillStyle.FILLED else PillStyle.TONAL,
-                    enabled = !busy && draft.cardioStartedAt == null)
-            }
-        }
-        PillButton(stringResource(R.string.gym_add), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
-            icon = R.drawable.ic_add, enabled = !busy && draft.pausedAt == null && draft.cardioStartedAt == null)
-
-        if (state.recent().isNotEmpty() && draft.pausedAt == null && draft.cardioStartedAt == null) {
-            Text(stringResource(R.string.gym_recent), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.recent().take(4).forEach { id ->
-                    PillButton(gymName(id), {
-                        val existing = draft.blocks.lastOrNull { it.group == GymGroup.SINGLE && it.exerciseIds.single() == id }
-                        act(if (existing != null) GymAction.SelectBlock(existing.id) else GymAction.AddBlock(GymGroup.SINGLE, listOf(id)))
-                    }, enabled = !busy, style = PillStyle.TONAL)
-                }
-            }
         }
         val rest = draft.remainingRest(now)
         if (rest > 0) {
@@ -170,6 +154,18 @@ internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolea
                     saveLabel = stringResource(R.string.gym_log), onSave = { act(GymAction.Record(slot, it)) })
             }
         }
+        if (draft.blocks.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            draft.blocks.forEach { block ->
+                val label = if (block.group == GymGroup.SINGLE) gymName(block.exerciseIds.first())
+                else stringResource(R.string.gym_group_card, groupLabel(block.group), gymName(block.exerciseIds.first()))
+                PillButton(label, { act(GymAction.SelectBlock(block.id)) },
+                    style = if (draft.selectedBlockId == block.id) PillStyle.FILLED else PillStyle.TONAL,
+                    enabled = !busy && draft.cardioStartedAt == null)
+            }
+        }
+        PillButton(stringResource(R.string.gym_add), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
+            icon = R.drawable.ic_add, enabled = !busy && draft.pausedAt == null && draft.cardioStartedAt == null)
+
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.gym_default_rest, draft.restSeconds), style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.weight(1f))
             PillButton("−15", { act(GymAction.SetRest(draft.restSeconds - 15)) }, style = PillStyle.TONAL, enabled = !busy)
@@ -211,6 +207,7 @@ internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolea
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, enabled: Boolean, saveLabel: String, onSave: (GymValue) -> Unit) {
     var reps by rememberSaveable { mutableStateOf(initial.reps?.toString().orEmpty()) }
@@ -225,7 +222,7 @@ private fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, 
     }
     if (exercise.measure == GymMeasure.DURATION) {
         NumberField(stringResource(R.string.gym_seconds), duration, { seconds = it }, Modifier.fillMaxWidth(), enabled)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PillButton("−60", { seconds = ((duration.toIntOrNull() ?: 60) - 60).coerceAtLeast(1).toString() }, style = PillStyle.TONAL, enabled = enabled)
             PillButton("+60", { seconds = ((duration.toIntOrNull() ?: 0) + 60).coerceAtMost(86400).toString() }, style = PillStyle.TONAL, enabled = enabled)
             if (measured != null && seconds != null) PillButton(stringResource(R.string.gym_use_timer), { seconds = null }, style = PillStyle.TEXT, enabled = enabled)
@@ -237,7 +234,7 @@ private fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, 
                 stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
                 mass, { mass = it }, Modifier.weight(1f), enabled, decimal = true)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PillButton("−1", { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() }, style = PillStyle.TONAL, enabled = enabled)
             PillButton("+1", { reps = ((reps.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() }, style = PillStyle.TONAL, enabled = enabled)
             if (exercise.measure != GymMeasure.REPS) {
@@ -251,12 +248,15 @@ private fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, 
 
 @Composable
 private fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false) {
-    OutlinedTextField(
-        value = value, onValueChange = { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
-        modifier = modifier, label = { Text(label, maxLines = 1) }, singleLine = true, enabled = enabled,
-        shape = OmbShapes.small, textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-    )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        OutlinedTextField(
+            value = value, onValueChange = { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
+            shape = OmbShapes.small, textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text),
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

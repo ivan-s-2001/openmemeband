@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +78,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewModel()) {
     val navigator = nav
+    var editingGoals by remember { mutableStateOf(false) }
     val link by vm.link.collectAsStateWithLifecycle()
     val connected = link is LinkState.Connected
     val battery by vm.battery.collectAsStateWithLifecycle()
@@ -129,7 +131,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         else goalHeadline(progress, isToday, hasActivity)
                         GoalCard(
                             progress, headline, energy, lifestyle.water, nutritionTargets?.waterMl, lifestyle.failed,
-                            onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
+                            onEdit = { editingGoals = true },
                             onNutrition = { navigator.openNutrition(date) },
                         )
                         when {
@@ -144,6 +146,10 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
             }
         }
     }
+    if (editingGoals) DailyGoalsSheet(
+        vm, onDismiss = { editingGoals = false },
+        onRecommendations = { editingGoals = false; navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
+    )
 }
 
 /** Lets the pager run to the screen edges past the list's [gutter], so pages slide in from the edge. */

@@ -269,13 +269,27 @@ fun AppShell(startOnSetup: Boolean) {
     val reminder by club.touchtech.openmemeband.reminders.ReminderLinks.pending.collectAsState()
     LaunchedEffect(reminder, navigator.setupRoot) {
         if (reminder != null && !navigator.setupRoot) {
-            if (reminder == club.touchtech.openmemeband.reminders.ReminderDestination.WEIGHT) {
-                if (BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TRENDS)
-                else {
-                    navigator.select(Tab.TODAY)
-                    navigator.push(Route.BodyMeasurements)
+            when (reminder) {
+                club.touchtech.openmemeband.reminders.ReminderDestination.WEIGHT -> {
+                    if (BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TRENDS)
+                    else {
+                        navigator.select(Tab.TODAY)
+                        navigator.push(Route.BodyMeasurements)
+                    }
                 }
-            } else navigator.openNutrition(java.time.LocalDate.now())
+                club.touchtech.openmemeband.reminders.ReminderDestination.NUTRITION -> navigator.openNutrition(java.time.LocalDate.now())
+                club.touchtech.openmemeband.reminders.ReminderDestination.ACTIVITY -> if (!BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TODAY)
+                club.touchtech.openmemeband.reminders.ReminderDestination.TRAINING -> if (!BuildConfig.NUTRITION_ONLY) navigator.select(Tab.WORKOUTS)
+                club.touchtech.openmemeband.reminders.ReminderDestination.PRESSURE -> if (!BuildConfig.NUTRITION_ONLY) {
+                    navigator.select(Tab.TODAY)
+                    navigator.push(Route.BloodPressure)
+                }
+                club.touchtech.openmemeband.reminders.ReminderDestination.SLEEP -> if (!BuildConfig.NUTRITION_ONLY) {
+                    navigator.select(Tab.TODAY)
+                    navigator.push(Route.Sleep)
+                }
+                null -> Unit
+            }
             club.touchtech.openmemeband.reminders.ReminderLinks.consume()
         }
     }

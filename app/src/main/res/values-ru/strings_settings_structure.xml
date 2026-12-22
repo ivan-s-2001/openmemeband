@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_structure_personal">Личное</string>
+    <string name="settings_structure_tracking">Отслеживание</string>
+    <string name="settings_structure_data">Данные и копии</string>
+    <string name="settings_structure_about">О приложении</string>
+    <string name="settings_structure_devices">Устройства</string>
+    <string name="settings_structure_family">Семья</string>
+    <string name="settings_structure_lite_app_summary">Внешний вид · Копии · Обновления</string>
+    <string name="settings_structure_lite_app_local">Внешний вид · Копии</string>
+    <string name="settings_structure_open_food_facts">Open Food Facts</string>
+    <string name="settings_structure_stebi">Stebi.me</string>
+    <string name="settings_structure_theme_auto">Авто</string>
+</resources>

@@ -31,4 +31,23 @@
     <string name="body_metric_empty_hint">Введите вес вручную или взвесьтесь на весах, чтобы следить за динамикой.</string>
     <string name="body_metric_loading">Загрузка измерений…</string>
     <string name="body_metric_fat_summary">Жир: %1$.1f%% (%2$.1f кг)</string>
+    <string name="body_metric_add">Добавить измерение</string>
+    <string name="body_analysis_title">Анализ тела</string>
+    <string name="body_analysis_bmi">Индекс массы тела (ИМТ)</string>
+    <string name="body_analysis_under">Ниже диапазона для взрослых</string>
+    <string name="body_analysis_reference">В пределах диапазона для взрослых</string>
+    <string name="body_analysis_above">Выше диапазона для взрослых</string>
+    <string name="body_analysis_high">Высокий ИМТ</string>
+    <string name="body_analysis_bmi_note">По росту из профиля и последнему весу. Ориентир для взрослых, не диагноз и не измерение жира.</string>
+    <string name="body_analysis_bmi_unavailable">Для оценки ИМТ нужны рост и возраст взрослого в профиле.</string>
+    <string name="body_analysis_lean">Масса без жира: %1$.1f кг</string>
+    <string name="body_analysis_lean_note">Включает воду, кости, органы и мышцы. Это не масса мышц отдельно.</string>
+    <string name="body_analysis_prior">Состав тела по предыдущему измерению, а не по последнему весу.</string>
+    <string name="body_analysis_no_composition">Взвесьтесь с анализом состава тела или укажите известную долю жира вручную.</string>
+    <string name="body_analysis_impedance">Сопротивление тела: %1$.0f Ом</string>
+    <string name="body_analysis_resting_energy">Расход в покое: %1$.0f ккал/сут.</string>
+    <string name="body_analysis_resting_note">Оценка по Миффлину — Сан Жеору, по профилю и последнему весу. Не измерение и не цель питания.</string>
+    <string name="body_analysis_water">Оценка воды: %1$.1f%%</string>
+    <string name="body_analysis_water_note">Расчёт из сохранённой оценки жира весов. Не измеряет обезвоживание.</string>
+    <string name="body_analysis_unsupported">Эти измерения не определяют отдельно мышцы, кости, висцеральный жир и метаболический возраст.</string>
 </resources>

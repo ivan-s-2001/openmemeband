@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -223,6 +224,6 @@ private fun ErrorRow(e: LinkError, expanded: Boolean, onAction: (() -> Unit)?) {
             Text(stringResource(errorSub(e)), style = Omb.text.rowSub.copy(lineHeight = 1.38.em), color = c.textSecondary)
             if (expanded) Text(stringResource(errorNote(e)), style = Omb.text.rowSub.copy(lineHeight = 1.38.em), color = c.text, modifier = Modifier.padding(top = 4.dp))
         }
-        if (action != null) Text(action, style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = c.primary, maxLines = 1)
+        if (action != null) Text(action, style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = c.primary, modifier = Modifier.widthIn(max = 112.dp))
     }
 }

@@ -155,7 +155,7 @@ internal fun StatGrid(cells: List<Pair<String, String>>, columns: Int, labelColo
 internal fun Figure(value: String, unit: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(value, style = style, color = color, maxLines = 1)
-        Text(unit, style = Omb.text.meta, color = color, maxLines = 1)
+        Text(unit, style = Omb.text.meta, color = color)
     }
 }
 

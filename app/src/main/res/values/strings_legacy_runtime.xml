@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="band_file_message_1">Switching face</string>
+    <string name="band_file_message_2">The band didn\'t switch faces</string>
+    <string name="band_file_message_3">Face set</string>
+    <string name="band_file_message_4">Deleting face</string>
+    <string name="band_file_message_5">This face can\'t be deleted</string>
+    <string name="band_file_message_6">The band didn\'t delete the face</string>
+    <string name="band_file_message_7">Face deleted</string>
+    <string name="band_file_message_8">Removing app</string>
+    <string name="band_file_message_9">This app comes with the band and can\'t be removed</string>
+    <string name="band_file_message_10">Not connected</string>
+    <string name="band_file_message_11">The app is still on the band</string>
+    <string name="band_file_message_12">App removed</string>
+    <string name="band_file_message_13">Reading the file</string>
+    <string name="band_file_message_14">This isn\'t a watch face file the band knows</string>
+    <string name="band_file_message_15">This face file has no face ID (newer format), so it can\'t be installed yet</string>
+    <string name="band_file_message_16">Asking the band</string>
+    <string name="band_file_message_17">The band didn\'t answer</string>
+    <string name="band_file_message_18">That face was already on the band; it\'s now the current one</string>
+    <string name="band_file_message_19">Installing on the band</string>
+    <string name="band_file_message_20">The band didn\'t keep the face</string>
+    <string name="band_file_message_21">This isn\'t a band app (.rpk) file</string>
+    <string name="band_file_message_22">The band didn\'t keep the app</string>
+    <string name="band_file_message_23">Failed</string>
+    <string name="band_file_message_24">The file is too big</string>
+    <string name="band_file_message_25">Couldn\'t open the file</string>
+    <string name="band_file_message_26">The file is empty</string>
+    <string name="band_file_message_27">Starting the upload</string>
+    <string name="band_file_message_28">The band didn\'t answer the upload</string>
+    <string name="band_file_message_29">The band answered a different upload</string>
+    <string name="band_file_message_30">The band wanted to resume an earlier upload; try again in a minute</string>
+    <string name="band_file_message_31">Sending</string>
+    <string name="band_file_message_32">The band is busy; try again in a moment</string>
+    <string name="band_file_message_33">Not enough room on the band. Delete a face and try again.</string>
+    <string name="band_file_message_34">Not enough room on the band. Delete some faces and try again.</string>
+    <string name="band_file_message_35">The band\'s battery is too low</string>
+    <string name="band_file_message_36">The band can\'t hold more faces. Delete one first.</string>
+    <string name="band_file_face_installed">Face installed: %1$s</string>
+    <string name="band_file_app_installed">App installed: %1$s</string>
+    <string name="band_file_rejected">The band refused (code %1$d). It may be busy or out of space.</string>
+    <string name="band_file_error">Failed: %1$s</string>
+    <string name="band_file_upload_refused">The band refused the upload (error %1$d)</string>
+    <string name="band_file_send_stopped">Sending stopped: %1$s</string>
+    <string name="band_file_install_failed">The band couldn\'t install the face (code %1$d)</string>
+    <string name="health_export_failed">Export failed</string>
+</resources>

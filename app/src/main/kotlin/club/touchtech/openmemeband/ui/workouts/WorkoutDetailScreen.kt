@@ -78,7 +78,7 @@ fun WorkoutDetailScreen(start: Long, health: HealthViewModel = viewModel(), vm: 
     val sport = Sports.of(w)
     val extras = loaded?.extras
     PushedScreen(
-        title = sport.name,
+        title = localizedSportName(sport.name),
         subtitle = stringResource(R.string.workouts_detail_when, dayName(w.start), timeOfDay(w.start), timeOfDay(w.end)),
         onBack = { n.back() },
     ) {
@@ -233,7 +233,7 @@ private fun ZoneRows(zones: HeartZones, colors: List<Color>, workoutSeconds: Int
             val color = colors[zone.index]
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.width(108.dp)) {
-                    Text(zoneName(zones.method, zone.index), style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = c.text, maxLines = 1)
+                    Text(zoneName(zones.method, zone.index), style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = c.text)
                     val low = zone.low
                     val high = zone.high
                     val range = when {
@@ -241,7 +241,7 @@ private fun ZoneRows(zones: HeartZones, colors: List<Color>, workoutSeconds: Int
                         low != null -> stringResource(R.string.workouts_zone_range_above, low)
                         else -> null
                     }
-                    if (range != null) Text(range, style = Omb.text.meta, color = c.textSecondary, maxLines = 1)
+                    if (range != null) Text(range, style = Omb.text.meta, color = c.textSecondary)
                 }
                 Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(c.surface)) {
                     if (zone.seconds > 0) {

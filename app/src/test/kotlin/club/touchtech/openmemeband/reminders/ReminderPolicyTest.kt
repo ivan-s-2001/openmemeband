@@ -99,4 +99,72 @@ class ReminderPolicyTest {
         assertEquals(listOf(ReminderKind.DIARY), reminder.due)
         assertTrue(evaluateReminders(b, dstSettings, empty, reminder.history, true).due.isEmpty())
     }
+
+    @Test fun stepsRequiresGoalAndRecentActualObservation() {
+        val settings = ReminderSettings(steps = true)
+        val due = time(17)
+        val tracked = empty.copy(stepsToday = 2000, stepGoal = 8000, stepsFresh = true)
+        assertEquals(listOf(ReminderKind.STEPS), evaluateReminders(due, settings, tracked, ReminderHistory(), true).due)
+        for (invalid in listOf(tracked.copy(stepsToday = null), tracked.copy(stepGoal = null), tracked.copy(stepsFresh = false), tracked.copy(stepsToday = 8000))) {
+            assertTrue(evaluateReminders(due, settings, invalid, ReminderHistory(), true).due.isEmpty())
+        }
+    }
+
+    @Test fun trainingUsesExplicitDaysAndSuppressesCompletedOrOngoingSessions() {
+        val settings = ReminderSettings(training = true, trainingWeekdays = setOf(today.dayOfWeek))
+        assertEquals(listOf(ReminderKind.TRAINING), evaluateReminders(time(18), settings, empty, ReminderHistory(), true).due)
+        for (tracked in listOf(empty.copy(trainedToday = true), empty.copy(trainingInProgress = true))) {
+            assertTrue(evaluateReminders(time(18), settings, tracked, ReminderHistory(), true).due.isEmpty())
+        }
+        assertTrue(evaluateReminders(time(18).plusDays(1), settings, empty, ReminderHistory(), true).due.isEmpty())
+        assertTrue(evaluateReminders(time(18), settings, empty, ReminderHistory(), false).due.isEmpty())
+    }
+
+    @Test fun pressureNeedsExistingObservationAndCadence() {
+        val settings = ReminderSettings(pressure = true, pressureDays = 7)
+        val due = time(9, 30)
+        assertTrue(evaluateReminders(due, settings, empty, ReminderHistory(), true).due.isEmpty())
+        val recent = empty.copy(lastPressure = today.minusDays(6))
+        assertTrue(evaluateReminders(due, settings, recent, ReminderHistory(), true).due.isEmpty())
+        val old = empty.copy(lastPressure = today.minusDays(7))
+        val first = evaluateReminders(due, settings, old, ReminderHistory(), true)
+        assertEquals(listOf(ReminderKind.PRESSURE), first.due)
+        assertTrue(evaluateReminders(due.plusDays(1), settings, old, first.history, true).due.isEmpty())
+    }
+
+    @Test fun bedtimeNeedsObservedNightsAndRespectsQuietHours() {
+        val settings = ReminderSettings(bedtime = true)
+        assertTrue(evaluateReminders(time(21), settings, empty.copy(observedNights = 1), ReminderHistory(), true).due.isEmpty())
+        val nights = empty.copy(observedNights = 2)
+        assertEquals(listOf(ReminderKind.BEDTIME), evaluateReminders(time(21), settings, nights, ReminderHistory(), true).due)
+        assertTrue(evaluateReminders(time(23), settings.copy(bedtimeTime = 23 * 60), nights, ReminderHistory(), true).due.isEmpty())
+    }
+
+    @Test fun motivationNeedsActualAchievementAndIsAtMostWeekly() {
+        val settings = ReminderSettings(motivation = true)
+        val due = time(18)
+        assertTrue(evaluateReminders(due, settings, empty, ReminderHistory(), true).due.isEmpty())
+        assertTrue(evaluateReminders(due, settings, empty.copy(completeDiaryDays = 2, trainingDays = 1), ReminderHistory(), true).due.isEmpty())
+        val actual = empty.copy(completeDiaryDays = 3)
+        val first = evaluateReminders(due, settings, actual, ReminderHistory(), true)
+        assertEquals(listOf(ReminderKind.POSITIVE_DIARY), first.due)
+        assertTrue(evaluateReminders(due.plusDays(6), settings, actual, first.history, true).due.isEmpty())
+        assertEquals(listOf(ReminderKind.POSITIVE_DIARY), evaluateReminders(due.plusDays(7), settings, actual, first.history, true).due)
+        assertEquals(listOf(ReminderKind.POSITIVE_TRAINING), evaluateReminders(due, settings, empty.copy(trainingDays = 2), ReminderHistory(), true).due)
+        val steps = empty.copy(stepsToday = 8000, stepGoal = 8000, stepsFresh = true)
+        assertEquals(listOf(ReminderKind.POSITIVE_STEPS), evaluateReminders(due, settings, steps, ReminderHistory(), true).due)
+    }
+
+    @Test fun adjacentWakesDeferInsteadOfSpammingAndOverlappingSlotsCanBeGrouped() {
+        val settings = ReminderSettings(meals = true, training = true, trainingTime = 19 * 60 + 15,
+            trainingWeekdays = setOf(today.dayOfWeek))
+        val meal = evaluateReminders(time(19), settings, empty, ReminderHistory(), true)
+        assertEquals(listOf(ReminderKind.DINNER), meal.due)
+        val deferred = evaluateReminders(time(19, 15), settings, empty, meal.history, true)
+        assertTrue(deferred.due.isEmpty())
+        val next = evaluateReminders(time(19, 30), settings, empty, deferred.history, true)
+        assertEquals(listOf(ReminderKind.TRAINING), next.due)
+        val batch = evaluateReminders(time(19, 15), settings, empty, ReminderHistory(), true)
+        assertEquals(listOf(ReminderKind.DINNER, ReminderKind.TRAINING), batch.due)
+    }
 }

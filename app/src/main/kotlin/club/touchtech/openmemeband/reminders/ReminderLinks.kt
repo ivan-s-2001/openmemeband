@@ -6,7 +6,7 @@ import club.touchtech.openmemeband.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal enum class ReminderDestination { NUTRITION, WEIGHT }
+internal enum class ReminderDestination { NUTRITION, WEIGHT, ACTIVITY, TRAINING, PRESSURE, SLEEP }
 
 internal object ReminderLinks {
     private const val ACTION = "club.touchtech.openmemeband.HEALTH_REMINDER"

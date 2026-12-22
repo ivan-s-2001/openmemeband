@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="mi_import_opening">Opening</string>
+    <string name="mi_import_none_found">No Mi Fitness health tables found in the chosen files</string>
+    <string name="mi_import_empty">Nothing to import</string>
+    <string name="mi_import_password">Wrong password, or the file is damaged</string>
+    <string name="mi_import_label_fit">heart rate, steps and sleep</string>
+    <string name="mi_import_label_daily">daily totals</string>
+    <string name="mi_import_label_workout">workouts</string>
+    <string name="mi_import_minutes">Minutes: %1$d</string>
+    <string name="mi_import_days">Daily records: %1$d</string>
+    <string name="mi_import_sleeps">Sleep records: %1$d</string>
+    <string name="mi_import_scores">(%1$d with scores)</string>
+    <string name="mi_import_workouts">Workouts: %1$d</string>
+    <string name="mi_import_manual">Measurements: %1$d</string>
+    <string name="mi_import_vo2">VO₂ max: %1$d</string>
+    <string name="mi_import_skipped">(%1$d workouts already present)</string>
+    <string name="mi_import_reading">Reading: %1$s</string>
+    <string name="mi_import_badzip">Couldn\'t read the zip (%1$s)</string>
+    <string name="mi_import_failed">Import failed: %1$s</string>
+    <string name="mi_import_summary">Imported: %1$s</string>
+    <string name="health_reparse">Re-reading stored files</string>
+    <string name="hc_result_unavailable">Health Connect is not available</string>
+    <string name="hc_result_no_permissions">No Health Connect permissions</string>
+    <string name="hc_result_empty">Nothing to export</string>
+    <string name="hc_result_exported">Exported: %1$s</string>
+    <string name="hc_result_failed">Failed: %1$s</string>
+    <string name="hc_result_partial">Failed after %1$s: %2$s</string>
+    <string name="hc_result_count">%1$s: %2$s</string>
+    <string name="hc_result_steps">Steps</string>
+    <string name="hc_result_distance">Distance</string>
+    <string name="hc_result_active_kcal">Active calories</string>
+    <string name="hc_result_hr">Heart rate</string>
+    <string name="hc_result_spo2">SpO₂</string>
+    <string name="hc_result_resting_hr">Resting HR</string>
+    <string name="hc_result_sleep">Sleep</string>
+    <string name="hc_result_workout">Workouts</string>
+    <string name="hc_result_vo2">VO₂ max</string>
+    <string name="hc_result_hrv">HRV</string>
+</resources>

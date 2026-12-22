@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="legacy_feature_toast_1">Погода обновлена на телефоне. Браслет не подключён.</string>
+    <string name="legacy_feature_toast_2">Погода передана.</string>
+    <string name="legacy_feature_toast_3">Быстрые ответы сохранены на браслете.</string>
+    <string name="legacy_feature_toast_4">Браслет не подключён.</string>
+    <string name="legacy_feature_toast_5">Язык передан на браслет.</string>
+    <string name="legacy_weather_error">Не удалось получить погоду: %1$s</string>
+    <string name="aqi_good">хорошее</string>
+    <string name="aqi_moderate">умеренное</string>
+    <string name="aqi_sensitive">вредно для чувствительных групп</string>
+    <string name="aqi_unhealthy">вредное</string>
+    <string name="aqi_very_unhealthy">очень вредное</string>
+    <string name="aqi_hazardous">опасное</string>
+</resources>

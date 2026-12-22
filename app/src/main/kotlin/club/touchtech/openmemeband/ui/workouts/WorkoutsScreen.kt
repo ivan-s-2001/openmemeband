@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -143,7 +144,7 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
                 subtitle = syncedText(sync),
                 trailing = {
                     if (types.size > 1) FilterChip(if (active == MANUAL_TYPE) stringResource(R.string.gym_title)
-                    else active ?: stringResource(R.string.workouts_filter_all)) { picking = true }
+                    else active?.let { localizedSportName(it) } ?: stringResource(R.string.workouts_filter_all)) { picking = true }
                 },
             )
         }
@@ -207,7 +208,7 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
                 RowGroup {
                     members.forEach { sport ->
                         row {
-                            TypeOption(sport.name, sportIcon(sport), selected = active == sport.name) {
+                            TypeOption(localizedSportName(sport.name), sportIcon(sport), selected = active == sport.name) {
                                 filter = sport.name
                                 openKey = NEWEST
                                 picking = false
@@ -245,7 +246,8 @@ private fun syncedText(sync: ActivitySyncer.Status): String {
 private fun FilterChip(label: String, onClick: () -> Unit) {
     Row(
         Modifier
-            .heightIn(min = 36.dp)
+            .widthIn(max = 132.dp)
+            .heightIn(min = 40.dp)
             .clip(CircleShape)
             .background(Omb.colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
@@ -254,7 +256,7 @@ private fun FilterChip(label: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(16.dp), tint = Omb.colors.text)
-        Text(label, style = Omb.text.chip, color = Omb.colors.text)
+        Text(label, style = Omb.text.chip, color = Omb.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -277,7 +279,7 @@ private fun TypeOption(label: String, icon: Int?, selected: Boolean, onClick: ()
 @Composable
 private fun LiveCard(gps: PhoneGps.State) {
     val c = Omb.colors
-    val sport = gps.sport?.let { SportCodes.byCode(it)?.name } ?: stringResource(R.string.workouts_live_workout)
+    val sport = gps.sport?.let { SportCodes.byCode(it)?.name?.let { name -> localizedSportName(name) } } ?: stringResource(R.string.workouts_live_workout)
     Column(
         Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primary).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -286,7 +288,7 @@ private fun LiveCard(gps: PhoneGps.State) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier
-                        .height(24.dp)
+                        .heightIn(min = 24.dp)
                         .clip(CircleShape)
                         .background(if (c.isDark) c.onPrimary else c.sunContainer)
                         .padding(horizontal = 10.dp),
@@ -302,8 +304,7 @@ private fun LiveCard(gps: PhoneGps.State) {
                     stringResource(R.string.workouts_live_on_band, sport),
                     style = Omb.text.cardTitle.copy(fontSize = 17.sp),
                     color = c.onPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -387,7 +388,7 @@ private fun WorkoutRow(w: HealthStore.Workout, onClick: () -> Unit) {
     ) {
         IconTile(sportIcon(sport))
         Column(Modifier.weight(1f)) {
-            Text(sport.name, style = Omb.text.rowTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(localizedSportName(sport.name), style = Omb.text.rowTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(whenText(w.start), style = Omb.text.meta.copy(fontWeight = Omb.text.rowSub.fontWeight), color = c.textSecondary)
             Text(summaryLine(w), style = Omb.text.rowSub.copy(fontWeight = Omb.text.meta.fontWeight), color = c.text)
         }
@@ -430,7 +431,7 @@ private fun ExpandedCard(
                     Icon(painterResource(sportIcon(sport)), null, Modifier.size(24.dp), tint = c.sunContainer)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(sport.name, style = Omb.text.cardTitle.copy(fontSize = 17.sp), color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(localizedSportName(sport.name), style = Omb.text.cardTitle.copy(fontSize = 17.sp), color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(whenText(w.start), style = Omb.text.rowSub, color = fg)
                 }
             }

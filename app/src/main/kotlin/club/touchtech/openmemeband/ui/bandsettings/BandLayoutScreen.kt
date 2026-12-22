@@ -49,6 +49,7 @@ import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.settings.BandSettingCard
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.workouts.localizedSportName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -338,4 +339,4 @@ private fun WorkoutEditor(list: WorkoutList, shown: List<Int>, reorder: ReorderS
 }
 
 @Composable
-private fun sportName(code: Int): String = SportCodes.byCode(code)?.name ?: stringResource(R.string.bandsettings_layout_sport_code, code)
+private fun sportName(code: Int): String = SportCodes.byCode(code)?.name?.let { localizedSportName(it) } ?: stringResource(R.string.bandsettings_layout_sport_code, code)

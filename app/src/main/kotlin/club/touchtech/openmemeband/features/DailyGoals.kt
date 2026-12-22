@@ -50,3 +50,27 @@ data class DailyGoal(val kind: GoalKind, val target: Int) {
  * against the latest canonical targets, including hidden rings. */
 internal fun selectedGoalRings(kinds: List<GoalKind>, targets: Map<GoalKind, Int>): List<DailyGoal> =
     kinds.distinct().take(DailyGoal.MAX).map { DailyGoal(it, targets[it] ?: DailyGoal.defaultTarget(it)) }
+
+/** One editable draft; visibility and target values are independent. Only actual edits are
+ * merged into the latest canonical values on save, so unrelated background edits survive. */
+internal data class DailyGoalsDraft(
+    val selected: List<GoalKind>,
+    val edits: Map<GoalKind, Int> = emptyMap(),
+) {
+    fun toggle(kind: GoalKind): DailyGoalsDraft = when {
+        kind in selected && selected.size > 1 -> copy(selected = selected - kind)
+        kind !in selected && selected.size < DailyGoal.MAX -> copy(selected = selected + kind)
+        else -> this
+    }
+
+    fun moveEarlier(kind: GoalKind): DailyGoalsDraft {
+        val i = selected.indexOf(kind)
+        if (i <= 0) return this
+        return copy(selected = selected.toMutableList().apply { add(i - 1, removeAt(i)) })
+    }
+
+    fun edit(kind: GoalKind, value: Int): DailyGoalsDraft =
+        if (value in kind.min..kind.max) copy(edits = edits + (kind to value)) else this
+
+    fun targets(latest: Map<GoalKind, Int>): Map<GoalKind, Int> = latest + edits
+}

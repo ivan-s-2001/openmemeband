@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.currentMealPlan
@@ -48,7 +51,10 @@ import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,6 +70,7 @@ internal fun HealthReminderLink() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HealthRemindersPage() {
     val navigation = nav
@@ -175,6 +182,68 @@ internal fun HealthRemindersPage() {
                                 value.weightDays, { save(value.copy(weightDays = it)) }, Modifier.fillMaxWidth(), equalWidth = true)
                         }
                     }
+                }
+            }
+        }
+        if (!BuildConfig.NUTRITION_ONLY) {
+            item { SectionTitle(stringResource(R.string.reminder_activity_section)) }
+            item {
+                RowGroup {
+                    row { SettingsSwitchRow(stringResource(R.string.reminder_steps), stringResource(R.string.reminder_steps_hint), value.steps) { save(value.copy(steps = it)) } }
+                    if (value.steps) row {
+                        ReminderTimeRow(stringResource(R.string.reminder_time), value.stepsTime, value) { save(value.copy(stepsTime = it)) }
+                    }
+                    row { SettingsSwitchRow(stringResource(R.string.reminder_training), stringResource(R.string.reminder_training_hint), value.training) { save(value.copy(training = it)) } }
+                    if (value.training) {
+                        row {
+                            ReminderTimeRow(stringResource(R.string.reminder_time), value.trainingTime, value) { save(value.copy(trainingTime = it)) }
+                        }
+                        row {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.reminder_weekdays), style = Omb.text.rowTitle, color = Omb.colors.text)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    DayOfWeek.entries.forEach { weekday ->
+                                        val checked = weekday in value.trainingWeekdays
+                                        PillButton(weekday.getDisplayName(TextStyle.SHORT, Locale.getDefault()), {
+                                            val next = if (checked) value.trainingWeekdays - weekday else value.trainingWeekdays + weekday
+                                            save(value.copy(trainingWeekdays = next))
+                                        }, style = if (checked) PillStyle.FILLED else PillStyle.TONAL)
+                                    }
+                                }
+                                if (value.trainingWeekdays.isEmpty()) Text(stringResource(R.string.reminder_no_weekdays),
+                                    style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            item { SectionTitle(stringResource(R.string.reminder_health_section)) }
+            item {
+                RowGroup {
+                    row { SettingsSwitchRow(stringResource(R.string.reminder_pressure), stringResource(R.string.reminder_pressure_hint), value.pressure) { save(value.copy(pressure = it)) } }
+                    if (value.pressure) {
+                        row { ReminderTimeRow(stringResource(R.string.reminder_time), value.pressureTime, value) { save(value.copy(pressureTime = it)) } }
+                        row {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.reminder_frequency), style = Omb.text.rowTitle, color = Omb.colors.text)
+                                Segmented(listOf(1, 3, 7).map { days -> days to stringResource(R.string.reminder_days, days) },
+                                    value.pressureDays, { save(value.copy(pressureDays = it)) }, Modifier.fillMaxWidth(), equalWidth = true)
+                            }
+                        }
+                    }
+                    row { SettingsSwitchRow(stringResource(R.string.reminder_bedtime), stringResource(R.string.reminder_bedtime_hint), value.bedtime) { save(value.copy(bedtime = it)) } }
+                    if (value.bedtime) row {
+                        ReminderTimeRow(stringResource(R.string.reminder_time), value.bedtimeTime, value) { save(value.copy(bedtimeTime = it)) }
+                    }
+                }
+            }
+        }
+        item { SectionTitle(stringResource(R.string.reminder_motivation)) }
+        item {
+            RowGroup {
+                row { SettingsSwitchRow(stringResource(R.string.reminder_motivation_switch), stringResource(R.string.reminder_motivation_hint), value.motivation) { save(value.copy(motivation = it)) } }
+                if (value.motivation) row {
+                    ReminderTimeRow(stringResource(R.string.reminder_time), value.motivationTime, value) { save(value.copy(motivationTime = it)) }
                 }
             }
         }

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="legacy_feature_toast_1">Weather updated here; not connected to the band.</string>
+    <string name="legacy_feature_toast_2">Weather sent.</string>
+    <string name="legacy_feature_toast_3">Quick replies saved on the band.</string>
+    <string name="legacy_feature_toast_4">Not connected.</string>
+    <string name="legacy_feature_toast_5">Language sent to the band.</string>
+    <string name="legacy_weather_error">Couldn\'t get weather: %1$s</string>
+    <string name="aqi_good">good</string>
+    <string name="aqi_moderate">moderate</string>
+    <string name="aqi_sensitive">unhealthy for sensitive groups</string>
+    <string name="aqi_unhealthy">unhealthy</string>
+    <string name="aqi_very_unhealthy">very unhealthy</string>
+    <string name="aqi_hazardous">hazardous</string>
+</resources>

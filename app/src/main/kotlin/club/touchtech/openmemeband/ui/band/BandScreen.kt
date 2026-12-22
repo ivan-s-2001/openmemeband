@@ -496,14 +496,12 @@ private fun AlarmsTile(book: club.touchtech.openmemeband.features.AlarmBook?, co
             next == null -> Text(stringResource(R.string.band_no_alarms_on), style = Omb.text.meta, color = c.onSunContainer)
             else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 alarmRepeatText(next)?.let {
-                    Text(it, style = Omb.text.meta, color = c.onSunContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = Omb.text.meta, color = c.onSunContainer)
                 }
                 Text(
                     pluralStringResource(R.plurals.band_alarms_on, on, on),
                     style = Omb.text.meta,
                     color = c.onSunContainer.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    softWrap = false,
                 )
             }
         }
@@ -546,7 +544,7 @@ private fun FacesTile(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
         ) {
             Icon(painterResource(R.drawable.ic_nav_band), null, Modifier.size(18.dp), tint = c.onRoseContainer)
-            Text(stringResource(R.string.band_row_faces), style = Omb.text.chip, color = c.onRoseContainer, maxLines = 1)
+            Text(stringResource(R.string.band_row_faces), style = Omb.text.chip, color = c.onRoseContainer)
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -571,8 +569,6 @@ private fun FacesTile(
             sub,
             style = Omb.text.meta,
             color = c.onRoseContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -1,0 +1,12 @@
+<resources>
+    <string name="goals_editor_title">Rings and goals</string>
+    <string name="goals_editor_hint">Tap a target to change it. Select up to three rings and use the up arrow to change their order. Hidden goals are still saved.</string>
+    <string name="goals_editor_visible">On the home screen · %1$d of %2$d</string>
+    <string name="goals_editor_other">Other goals</string>
+    <string name="goals_editor_done">Done</string>
+    <string name="goals_editor_move_up">Move %1$s earlier</string>
+    <string name="goals_editor_add">Show %1$s</string>
+    <string name="goals_editor_limit">Remove a ring to add another.</string>
+    <string name="goals_editor_profile_hint">Change targets and choose which rings to show</string>
+    <string name="goals_editor_recommendations">Activity recommendations</string>
+</resources>
