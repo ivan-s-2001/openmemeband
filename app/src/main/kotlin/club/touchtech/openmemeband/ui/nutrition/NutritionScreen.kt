@@ -60,6 +60,7 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
@@ -104,6 +105,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal sealed interface NutritionPanel {
+    data class MealDetail(val meal: Meal, val date: LocalDate) : NutritionPanel
+    data object MealSettings : NutritionPanel
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
     data class Stock(val date: LocalDate) : NutritionPanel
     data class PickBatch(val meal: Meal, val date: LocalDate) : NutritionPanel
@@ -133,6 +136,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     }
     val date by vm.date.collectAsStateWithLifecycle()
     val stored by vm.diary.collectAsStateWithLifecycle()
+    val planDay by vm.dayMealPlan.collectAsStateWithLifecycle()
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
@@ -215,10 +219,20 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 PillButton(stringResource(R.string.nutrition_library), { begin(NutritionPanel.Pick(null, date)) },
                     style = PillStyle.TONAL, icon = R.drawable.ic_search)
                 NutritionImportAction { navigator.push(Route.NutritionImport) }
+                IconButton(onClick = { begin(NutritionPanel.MealSettings) }) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.nutrition_meal_plan_title), tint = Omb.colors.primary)
+                }
             }
         }
         item(key = "meals") {
-            NutritionJournal(diary, onAdd = { begin(NutritionPanel.Pick(it, date)) }, onEntry = { begin(NutritionPanel.Entry(it)) })
+            val storedPlan = planDay?.takeIf { it.first == date }
+            val plan = storedPlan?.second ?: MealPlan.DEFAULT
+            NutritionJournal(diary, plan, targets.kcal.takeIf { storedPlan?.third == true },
+                onOpen = { begin(NutritionPanel.MealDetail(it, date)) },
+                onAdd = {
+                    begin(NutritionPanel.MealDetail(it, date))
+                    flow.push(NutritionPanel.Pick(it, date))
+                })
         }
     }
     if (asTab) TabScreen(modifier = swipe, content = content)
@@ -236,6 +250,11 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val familyTargets by vm.effectiveTargets.collectAsStateWithLifecycle()
+    val currentPlan by vm.mealPlan.collectAsStateWithLifecycle()
+    val planDay by vm.dayMealPlan.collectAsStateWithLifecycle()
+    val selectedDate by vm.date.collectAsStateWithLifecycle()
+    val activePlan = planDay?.takeIf { it.first == selectedDate }?.second
+        ?: if (selectedDate == LocalDate.now()) currentPlan else MealPlan.DEFAULT
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
@@ -254,6 +273,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
         }
     }
     fun backAfterSave() { if (!flow.back()) close() }
+    fun afterMeal(meal: Meal, date: LocalDate) { if (!flow.finishMeal(meal, date)) flow.open(NutritionPanel.MealDetail(meal, date)) }
+    fun mealChoices(existing: Meal): List<Meal> = activePlan.visible(listOf(existing))
     fun push(panel: NutritionPanel) { vm.clearError(); flow.push(panel) }
     fun replace(panel: NutritionPanel) { vm.clearError(); flow.replace(panel) }
 
@@ -262,6 +283,16 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
 
     when (val current = flow.current) {
         null -> Unit
+        NutritionPanel.MealSettings -> MealPlanEditor(currentPlan, familyTargets.kcal, busy, failed, ::back) { plan ->
+            vm.saveMealPlan(plan) { backAfterSave() }
+        }
+        is NutritionPanel.MealDetail -> {
+            val state = remember(current.date) { vm.mealDay(current.date) }
+            val data by state.collectAsStateWithLifecycle(initialValue = null)
+            MealDetailPage(current.meal, current.date, data, ::back,
+                onAdd = { push(NutritionPanel.Pick(current.meal, current.date)) },
+                onEntry = { push(NutritionPanel.Entry(it)) })
+        }
         is NutritionPanel.Pick -> NutritionPage(
             current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
             subtitle = current.meal?.let { club.touchtech.openmemeband.ui.today.dayName(current.date) },
@@ -296,7 +327,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 SectionTitle(stringResource(R.string.nutrition_batch_current_stock))
                 BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
             }
-            FamilyBatchRows(current.date, null, familyTargets)
+            FamilyBatchRows(current.date, null, familyTargets, availableMeals = activePlan.enabled, onLogged = { afterMeal(it, current.date) })
             FinishedBatchHistory(batches.orEmpty()) { push(NutritionPanel.Batch(it.id, current.date)) }
         }
         is NutritionPanel.PickBatch -> NutritionPage(stringResource(R.string.nutrition_batches), ::back, mealLabel(current.meal)) {
@@ -305,16 +336,16 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     push(NutritionPanel.BatchPortion(it.id, current.meal, current.date))
                 }
             }
-            FamilyBatchRows(current.date, current.meal, familyTargets)
+            FamilyBatchRows(current.date, current.meal, familyTargets, availableMeals = mealChoices(current.meal), onLogged = { afterMeal(it, current.date) })
             PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { push(NutritionPanel.Recipes(current.meal, current.date)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
         }
         is NutritionPanel.Portion -> PortionSheet(current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
-            onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { close() } }, productBrand = current.food.brand)
+            onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal))
         is NutritionPanel.CatalogPortion -> PortionSheet(
             current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
-            onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams) { close() } },
-            productBrand = current.food.brand,
+            onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } },
+            productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
             onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, draft = current.draft)) },
         )
         is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back) { food ->
@@ -355,7 +386,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             clearError = vm::clearError, saveProduct = vm::saveFood,
             onFamilySubmitted = {
                 if (current.meal == null) flow.open(NutritionPanel.Stock(current.date))
-                else flow.open(NutritionPanel.PickBatch(current.meal, current.date))
+                else flow.continueMeal(NutritionPanel.PickBatch(current.meal, current.date))
             },
             save = { draft ->
                 vm.prepare(draft) { batch ->
@@ -363,7 +394,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                         flow.open(NutritionPanel.Stock(current.date))
                         flow.push(NutritionPanel.Batch(batch.id, current.date))
                     } else {
-                        flow.open(NutritionPanel.Batch(batch.id, current.date))
+                        flow.continueMeal(NutritionPanel.Batch(batch.id, current.date))
                         flow.push(NutritionPanel.BatchPortion(batch.id, current.meal, current.date))
                     }
                 }
@@ -378,7 +409,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     onRecipe = recipe?.let { template ->
                         { push(NutritionPanel.RecipeDetails(template.id, null, current.date)) }
                     },
-                    onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal, current.date)) },
+                    onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal.takeIf { it in activePlan.weights } ?: activePlan.enabled.first(), current.date)) },
                     consume = { grams, done -> vm.consumeBatch(batch.id, grams, done) },
                     finish = { done -> vm.finishBatch(batch.id, done) })
             } else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_loading)) }
@@ -386,8 +417,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
         is NutritionPanel.BatchPortion -> {
             val batch = batches?.firstOrNull { it.id == current.id }
             if (batch != null && batch.remainingUnits > 0) PortionSheet(batch.name, batch.facts, minOf(100.0, batch.remainingGrams), current.meal, busy, failed,
-                ::back, onSave = { grams, meal -> vm.logBatch(batch.id, current.date, meal, grams) { close() } },
-                maxUnits = batch.remainingUnits)
+                ::back, onSave = { grams, meal -> vm.logBatch(batch.id, current.date, meal, grams) { afterMeal(meal, current.date) } },
+                maxUnits = batch.remainingUnits, availableMeals = mealChoices(current.meal))
             else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_batch_finished)) }
         }
         is NutritionPanel.Entry -> {
@@ -396,8 +427,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 it.remainingUnits + BatchMass.units(current.entry.grams)
             } ?: 0L else null
             PortionSheet(current.entry.name, current.entry.facts, current.entry.grams, current.entry.meal,
-                busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { close() } },
-                onRemove = { vm.remove(current.entry) { close() } }, maxUnits = limit, returnsToBatch = current.entry.batchId != null, productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local")
+                busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { afterMeal(meal, current.entry.day) } },
+                onRemove = { vm.remove(current.entry) { afterMeal(current.entry.meal, current.entry.day) } }, maxUnits = limit, availableMeals = mealChoices(current.entry.meal), returnsToBatch = current.entry.batchId != null, productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local")
         }
     }
 }
@@ -710,7 +741,8 @@ private fun FoodResultRow(name: String, brand: String?, barcode: String?, facts:
 private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, initialMeal: Meal, busy: Boolean,
     failed: Boolean, onDismiss: () -> Unit, onSave: (Double, Meal) -> Unit, onRemove: (() -> Unit)? = null,
     maxUnits: Long? = null, returnsToBatch: Boolean = false,
-    productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false) {
+    productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false,
+    availableMeals: List<Meal> = MealPlan.DEFAULT.enabled) {
     var grams by remember { mutableStateOf(input(initialGrams)) }
     var meal by remember { mutableStateOf(initialMeal) }
     var remove by remember { mutableStateOf(false) }
@@ -754,7 +786,7 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
             Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f))
             PillButton(stringResource(R.string.nutrition_change_meal), { changeMeal = !changeMeal }, style = PillStyle.TEXT)
         }
-        if (changeMeal) Meal.entries.chunked(2).forEach { pair ->
+        if (changeMeal) availableMeals.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { candidate ->
                     PillButton(mealLabel(candidate), { meal = candidate; changeMeal = false }, Modifier.weight(1f),
@@ -1012,6 +1044,8 @@ internal fun mealLabel(meal: Meal): String = stringResource(when (meal) {
     Meal.LUNCH -> R.string.nutrition_lunch
     Meal.DINNER -> R.string.nutrition_dinner
     Meal.SNACK -> R.string.nutrition_snack
+    Meal.SNACK_2 -> R.string.nutrition_meal_snack2
+    Meal.SNACK_3 -> R.string.nutrition_meal_snack3
 })
 
 @Composable

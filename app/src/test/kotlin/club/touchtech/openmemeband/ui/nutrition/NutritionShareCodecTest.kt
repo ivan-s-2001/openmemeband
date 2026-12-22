@@ -62,4 +62,11 @@ class NutritionShareCodecTest {
         val link = NutritionShareCodec.encode(NutritionSharePayload.Product(FoodProduct(0, "Творог", facts)))
         assertThrows(Exception::class.java) { NutritionShareCodec.decode(link.dropLast(5)) }
     }
+
+    @Test fun extraSnackSlotRetainsStableNameInShare() {
+        val entry = FoodEntry(0, LocalDate.of(2026, 12, 22), Meal.SNACK_3, null, "Перекус", facts, 20.0)
+        val received = roundtrip(NutritionSharePayload.MealContents(Meal.SNACK_3, listOf(entry))) as NutritionSharePayload.MealContents
+        assertEquals(Meal.SNACK_3, received.meal)
+        assertEquals(Meal.SNACK_3, received.portions.single().meal)
+    }
 }

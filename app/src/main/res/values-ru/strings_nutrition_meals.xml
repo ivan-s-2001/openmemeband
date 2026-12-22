@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_meal_counter">%1$s/%2$s ккал</string>
+    <string name="nutrition_meal_unplanned">Вне плана</string>
+    <string name="nutrition_meal_snack2">Перекус 2</string>
+    <string name="nutrition_meal_snack3">Перекус 3</string>
+    <string name="nutrition_meal_plan_title">Приёмы пищи</string>
+    <string name="nutrition_meal_plan_hint">Выберите удобные приёмы пищи. Суточная цель калорий распределится между ними. Прошлые записи сохранятся.</string>
+    <string name="nutrition_meal_plan_share_kcal">%1$d%% · %2$s ккал</string>
+    <string name="nutrition_meal_plan_share">%1$d%% от суточной цели</string>
+    <string name="nutrition_meal_distribution">Распределение</string>
+    <string name="nutrition_meal_edit_shares">Изменить доли</string>
+    <string name="nutrition_meal_weight_hint">Задайте относительные доли от 1 до 100. Они автоматически распределятся на весь день.</string>
+    <string name="nutrition_meal_auto">Автоматическое распределение</string>
+    <string name="nutrition_meal_basis" formatted="false">Ориентир: 25% на завтрак, 35% на обед, 25% на ужин, 15% на перекусы. Адаптируйте под свой режим. ВОЗ не устанавливает универсальную норму калорий на каждый приём пищи.</string>
+    <string name="nutrition_meal_basis_ru">Роспотребнадзор: распределение питания</string>
+    <string name="nutrition_meal_basis_who">ВОЗ: здоровое питание</string>
+</resources>

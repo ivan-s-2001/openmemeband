@@ -11,6 +11,7 @@ import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
+import club.touchtech.openmemeband.health.currentMealPlan
 import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
@@ -26,8 +27,10 @@ import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.nutritionSettings
 import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.health.recentNutritionProductIds
+import club.touchtech.openmemeband.health.recordedMealPlan
 import club.touchtech.openmemeband.health.removeNutritionEntry
 import club.touchtech.openmemeband.health.saveAndLogNutritionFood
+import club.touchtech.openmemeband.health.saveMealPlan
 import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.health.saveRecipeTemplate
@@ -35,6 +38,7 @@ import club.touchtech.openmemeband.health.updateNutritionEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.protocol.nutrition.NutritionActivity
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
@@ -61,6 +65,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal data class MealDayData(val diary: NutritionDay, val plan: MealPlan, val targets: NutritionTargets, val hasPlan: Boolean)
 
 data class NutritionProfileContext(
     val input: NutritionProfileInput? = null,
@@ -121,6 +127,23 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     val targets: StateFlow<NutritionTargets> = combine(date, store.changes, effectiveTargets) { day, _, current ->
         if (day == LocalDate.now()) current else store.nutritionDayTargets(day) ?: NutritionTargets()
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionTargets())
+
+    val mealPlan: StateFlow<MealPlan> = store.changes.map { store.currentMealPlan() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MealPlan.DEFAULT)
+
+    internal val dayMealPlan: StateFlow<Triple<LocalDate, MealPlan, Boolean>?> = combine(date, store.changes) { day, _ ->
+        val recorded = store.recordedMealPlan(day)
+        Triple(day, recorded ?: MealPlan.DEFAULT, recorded != null)
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    internal fun mealDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
+        val recorded = store.recordedMealPlan(day)
+        MealDayData(store.nutritionDay(day), recorded ?: MealPlan.DEFAULT,
+            if (day == LocalDate.now()) effective else store.nutritionDayTargets(day) ?: NutritionTargets(),
+            recorded != null)
+    }.flowOn(Dispatchers.IO)
+
+    internal fun saveMealPlan(plan: MealPlan, done: () -> Unit) = mutate({ store.saveMealPlan(plan) }) { done() }
 
     val water: StateFlow<Int?> = combine(date, store.changes) { day, _ -> store.nutritionWater(day) }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

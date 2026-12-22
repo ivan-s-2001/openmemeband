@@ -285,12 +285,25 @@ internal fun FamilyRecipeRows(onCopy: (RecipeTemplate) -> Unit) {
 }
 
 @Composable
-internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTargets) {
+internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTargets,
+    availableMeals: List<Meal> = listOf(Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER, Meal.SNACK),
+    onLogged: ((Meal) -> Unit)? = null) {
     val context = LocalContext.current
     val manager = remember { FamilyManager.get(context) }
     val state by manager.state.collectAsStateWithLifecycle()
     if (state.role !is FamilyRole.Guest) return
     var selectedId by remember { mutableStateOf<UUID?>(null) }
+    var pendingMeal by remember { mutableStateOf<Meal?>(null) }
+    LaunchedEffect(state.pending, state.receipt, state.problem, pendingMeal) {
+        val logged = pendingMeal
+        if (!state.pending && logged != null) {
+            when (state.receipt) {
+                FamilyReceipt.ACCEPTED -> { pendingMeal = null; onLogged?.invoke(logged) }
+                FamilyReceipt.REJECTED -> pendingMeal = null
+                FamilyReceipt.NONE -> { if (state.problem) pendingMeal = null }
+            }
+        }
+    }
     SectionTitle(stringResource(R.string.family_batches))
     Text(status(state), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     FamilyFeedback(state)
@@ -324,7 +337,7 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
             Text(amountLine(selected.facts.per100), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             NutritionField(stringResource(R.string.family_portion_grams), grams, decimal = true, onChange = { grams = it })
             if (meal == null) RowGroup {
-                for (m in Meal.entries) row {
+                for (m in availableMeals) row {
                     ListRow(mealLabel(m), onClick = { chosenMeal = m }, trailing = {
                         if (chosenMeal == m) Text(stringResource(R.string.family_selected), color = Omb.colors.primary)
                     })
@@ -335,7 +348,7 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
                 val m = chosenMeal
                 if (m != null && units != null) {
                     failed = !manager.consume(selected, units, FamilyDiaryDraft(selected, day, m, targets))
-                    if (!failed) selectedId = null
+                    if (!failed) { pendingMeal = m; selectedId = null }
                 }
             }, Modifier.fillMaxWidth(), enabled = enabled && chosenMeal != null)
             if (meal == null) PillButton(stringResource(R.string.family_reduce_only), {

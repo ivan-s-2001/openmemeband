@@ -24,6 +24,8 @@ internal object UpdatePolicy {
     const val MANIFEST_URL = "$REPO/releases/latest/download/update.json"
     const val NUTRITION_PACKAGE = "$PACKAGE.nutrition"
     const val NUTRITION_MANIFEST_URL = "$REPO/releases/latest/download/update-nutrition.json"
+    const val NUTRITION_MIRROR_REPO = "https://github.com/ivan-s-2001/nutrition-android"
+    const val NUTRITION_MIRROR_MANIFEST_URL = "$NUTRITION_MIRROR_REPO/releases/latest/download/update.json"
     const val MAX_APK_BYTES = 200L * 1024 * 1024
     const val MAX_MANIFEST_BYTES = 128 * 1024
     private val HEX = Regex("[0-9a-fA-F]{64}")
@@ -55,9 +57,22 @@ internal object UpdatePolicy {
         require(info.size in 1..MAX_APK_BYTES) { "bad size" }
         require(HEX.matches(info.sha256) && HEX.matches(info.certificateSha256)) { "bad digest" }
         val expectedUrl = "$REPO/releases/download/v${info.versionName}/$asset-${info.versionName}.apk"
-        require(info.url == expectedUrl) { "unexpected asset URL" }
+        val mirrorUrl = "$NUTRITION_MIRROR_REPO/releases/download/v${info.versionName}/$asset-${info.versionName}.apk"
+        require(info.url == expectedUrl || (expectedPackage == NUTRITION_PACKAGE && info.url == mirrorUrl)) { "unexpected asset URL" }
         require((info.changelog?.length ?: 0) <= MAX_MANIFEST_BYTES) { "oversized changelog" }
         return info
+    }
+
+    /** Prefer the separate repository only when it mirrors the exact authoritative signed artifact. */
+    fun preferNutritionMirror(upstream: UpdateInfo, mirror: UpdateInfo?): UpdateInfo {
+        validate(upstream, NUTRITION_PACKAGE)
+        val candidate = mirror?.let { runCatching { validate(it, NUTRITION_PACKAGE) }.getOrNull() }
+        return candidate?.takeIf {
+            it.url.startsWith("$NUTRITION_MIRROR_REPO/releases/download/") &&
+                it.versionCode == upstream.versionCode && it.versionName == upstream.versionName &&
+                it.size == upstream.size && it.sha256.equals(upstream.sha256, true) &&
+                it.certificateSha256.equals(upstream.certificateSha256, true)
+        } ?: upstream
     }
 
     /** Redirects are allowed only over HTTPS to GitHub's exact release hosts. */

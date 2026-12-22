@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_meal_counter">%1$s/%2$s kcal</string>
+    <string name="nutrition_meal_unplanned">Outside plan</string>
+    <string name="nutrition_meal_snack2">Snack 2</string>
+    <string name="nutrition_meal_snack3">Snack 3</string>
+    <string name="nutrition_meal_plan_title">Meal plan</string>
+    <string name="nutrition_meal_plan_hint">Choose when you usually eat. Your daily calorie goal is distributed between these meals. Previous records are preserved.</string>
+    <string name="nutrition_meal_plan_share_kcal">%1$d%% · %2$s kcal</string>
+    <string name="nutrition_meal_plan_share">%1$d%% of daily goal</string>
+    <string name="nutrition_meal_distribution">Distribution</string>
+    <string name="nutrition_meal_edit_shares">Edit shares</string>
+    <string name="nutrition_meal_weight_hint">Set relative shares from 1 to 100. They are automatically normalized to the whole day.</string>
+    <string name="nutrition_meal_auto">Automatic distribution</string>
+    <string name="nutrition_meal_basis" formatted="false">A flexible example: 25% breakfast, 35% lunch, 25% dinner, 15% snacks. Adjust for your daily routine. WHO does not prescribe a universal calorie split by meal.</string>
+    <string name="nutrition_meal_basis_ru">Russian consumer protection guidance</string>
+    <string name="nutrition_meal_basis_who">WHO: Healthy diet</string>
+</resources>

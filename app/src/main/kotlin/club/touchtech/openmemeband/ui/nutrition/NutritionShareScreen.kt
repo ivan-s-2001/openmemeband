@@ -163,9 +163,11 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     val navigator = nav
     val scope = rememberCoroutineScope()
     val targets by vm.effectiveTargets.collectAsStateWithLifecycle()
+    val mealPlan by vm.mealPlan.collectAsStateWithLifecycle()
     val shared by SharedToApp.pending.collectAsStateWithLifecycle()
     var payload by remember { mutableStateOf<NutritionSharePayload?>(null) }
     var meal by remember { mutableStateOf(Meal.BREAKFAST) }
+    var userPickedMeal by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
@@ -181,10 +183,11 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
         saveError = false
         imported = false
         payload = null
+        userPickedMeal = false
         scope.launch {
             val result = withContext(Dispatchers.Default) { runCatching { NutritionShareCodec.decode(value.trim()) }.getOrNull() }
             payload = result
-            if (result is NutritionSharePayload.MealContents) meal = result.meal
+            if (result is NutritionSharePayload.MealContents) meal = result.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
             amount = "" // Never infer that the sender's full batch is present on the recipient's phone.
             error = result == null
             busy = false
@@ -211,6 +214,12 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     }
     fun pickPhoto() { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val preview = payload
+    LaunchedEffect(mealPlan, preview) {
+        if (preview is NutritionSharePayload.MealContents) {
+            if (!userPickedMeal) meal = preview.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
+            else if (meal !in mealPlan.weights) meal = mealPlan.enabled.first()
+        }
+    }
     val available = number(amount)?.takeIf { value ->
         preview is NutritionSharePayload.Dish && runCatching {
             BatchMass.units(value) <= BatchMass.units(preview.draft.cookedGrams)
@@ -242,9 +251,9 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                 }
                 is NutritionSharePayload.MealContents -> {
                     Text(stringResource(R.string.nutrition_share_meal_today), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    Meal.entries.chunked(2).forEach { pair ->
+                    mealPlan.enabled.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (choice in pair) PillButton(mealLabel(choice), { meal = choice }, Modifier.weight(1f),
+                            for (choice in pair) PillButton(mealLabel(choice), { meal = choice; userPickedMeal = true }, Modifier.weight(1f),
                                 style = if (choice == meal) PillStyle.FILLED else PillStyle.TONAL)
                         }
                     }

@@ -237,60 +237,35 @@ internal fun NutritionWaterTile(water: Int?, goal: Int?, busy: Boolean, onChange
     }
 }
 
-/**
- * The diary is a native Section Group rather than four identical enclosing cards. Each meal
- * remains one visibly actionable row; its entries keep their direct edit/portion navigation.
- */
+/** One summary row per planned or previously recorded meal. Food rows belong to its own page. */
 @Composable
-internal fun NutritionJournal(diary: NutritionDay?, onAdd: (Meal) -> Unit, onEntry: (FoodEntry) -> Unit) {
-    RowGroup {
-        Meal.entries.forEach { meal ->
-            row { MealSection(meal, diary, onAdd = { onAdd(meal) }, onEntry = onEntry) }
-        }
-    }
-}
-
-@Composable
-private fun MealSection(meal: Meal, diary: NutritionDay?, onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit) {
+internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmemeband.protocol.nutrition.MealPlan,
+    dailyKcal: Double?, onOpen: (Meal) -> Unit, onAdd: (Meal) -> Unit) {
     val c = Omb.colors
-    val (icon, container, foreground) = when (meal) {
-        Meal.BREAKFAST -> Triple(R.drawable.ic_brightness_high, c.sunContainer, c.onSunContainer)
-        Meal.LUNCH -> Triple(R.drawable.ic_restaurant, c.mintContainer, c.onMintContainer)
-        Meal.DINNER -> Triple(R.drawable.ic_bedtime, c.primaryContainer, c.onPrimaryContainer)
-        Meal.SNACK -> Triple(R.drawable.ic_local_fire, c.roseContainer, c.onRoseContainer)
-    }
-    val entries = diary?.meal(meal).orEmpty()
-    val summary = when {
-        diary == null -> stringResource(R.string.nutrition_loading)
-        entries.isEmpty() -> stringResource(R.string.nutrition_empty_meal)
-        else -> stringResource(R.string.nutrition_kcal_value, fmt(diary.mealTotal(meal).kcal, 0))
-    }
-    val label = mealLabel(meal)
-    val addLabel = stringResource(R.string.nutrition_add_to_meal, label)
-    Column {
-        // ListRow's leading shape/spacing/typography are the native shared row layout.
-        ListRow(
-            title = label,
-            subtitle = summary,
-            modifier = Modifier.semantics { contentDescription = "$addLabel, $summary" },
-            leading = { IconTile(icon, container, foreground) },
-            onClick = onAdd,
-            trailing = {
-                if (entries.isNotEmpty()) NutritionShareAction(NutritionSharePayload.MealContents(meal, entries))
-                Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), tint = c.onPrimary)
-                }
-            },
-        )
-        entries.forEach { entry ->
-            val portion = stringResource(R.string.nutrition_portion_line, fmt(entry.grams, 3), fmt(entry.nutrients.kcal, 0))
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp).height(1.dp).background(c.surface))
+    val allocated = plan.calories(dailyKcal)
+    val visible = plan.visible(diary?.entries.orEmpty().map { it.meal })
+    RowGroup {
+        for (meal in visible) row {
+            val (icon, container, foreground) = when (meal) {
+                Meal.BREAKFAST -> Triple(R.drawable.ic_brightness_high, c.sunContainer, c.onSunContainer)
+                Meal.LUNCH -> Triple(R.drawable.ic_restaurant, c.mintContainer, c.onMintContainer)
+                Meal.DINNER -> Triple(R.drawable.ic_bedtime, c.primaryContainer, c.onPrimaryContainer)
+                else -> Triple(R.drawable.ic_local_fire, c.roseContainer, c.onRoseContainer)
+            }
+            val enabled = meal in plan.weights
+            val summary = diary?.mealTotal(meal)?.let { mealCounter(it.kcal, allocated[meal]) }
+                ?: stringResource(R.string.nutrition_loading)
             ListRow(
-                entry.name,
-                listOfNotNull(entry.brand, portion, if (entry.batchId != null) stringResource(R.string.nutrition_batch_entry_label) else null).joinToString(" · "),
-                modifier = Modifier.padding(start = 12.dp),
-                onClick = { onEntry(entry) },
-                trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = c.textSecondary) },
+                title = mealLabel(meal),
+                subtitle = if (enabled) summary else summary + " · " + stringResource(R.string.nutrition_meal_unplanned),
+                leading = { IconTile(icon, container, foreground) },
+                onClick = { onOpen(meal) },
+                trailing = {
+                    if (enabled) androidx.compose.material3.IconButton(onClick = { onAdd(meal) }) {
+                        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)),
+                            tint = c.primary)
+                    } else TileChevron(c.textSecondary)
+                },
             )
         }
     }

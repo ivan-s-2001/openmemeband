@@ -49,6 +49,20 @@ class UpdatePolicyTest {
         assertThrows(IllegalArgumentException::class.java) { UpdatePolicy.validate(info.copy(url = lite.url), UpdatePolicy.PACKAGE) }
     }
 
+    @Test fun nutritionSeparateRepositoryIsAllowedOnlyForExactEditionAndMirroredBytes() {
+        val upstream = info.copy(packageName = UpdatePolicy.NUTRITION_PACKAGE,
+            url = "${UpdatePolicy.REPO}/releases/download/v0.0.24/OpenMemeBand-Nutrition-0.0.24.apk")
+        val mirrored = upstream.copy(url = upstream.url.replace(UpdatePolicy.REPO, UpdatePolicy.NUTRITION_MIRROR_REPO))
+        assertEquals(mirrored, UpdatePolicy.validate(mirrored, UpdatePolicy.NUTRITION_PACKAGE))
+        assertEquals(mirrored, UpdatePolicy.preferNutritionMirror(upstream, mirrored))
+        assertEquals(upstream, UpdatePolicy.preferNutritionMirror(upstream, mirrored.copy(sha256 = "ff".repeat(32))))
+        assertEquals(upstream, UpdatePolicy.preferNutritionMirror(upstream, mirrored.copy(versionCode = 169L)))
+        assertEquals(upstream, UpdatePolicy.preferNutritionMirror(upstream, null))
+        assertThrows(IllegalArgumentException::class.java) {
+            UpdatePolicy.validate(info.copy(url = info.url.replace(UpdatePolicy.REPO, UpdatePolicy.NUTRITION_MIRROR_REPO)))
+        }
+    }
+
     @Test fun neverOffersDowngradesOrReinstalls() {
         assertTrue(UpdatePolicy.newer(info, 169L))
         assertFalse(UpdatePolicy.newer(info, 170L))

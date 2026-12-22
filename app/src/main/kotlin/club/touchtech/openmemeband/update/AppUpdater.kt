@@ -197,8 +197,22 @@ class AppUpdater(private val context: Context) {
 
     /** The fork's newest stable build, or null until one has been published. */
     private fun fetchLatest(): UpdateInfo? {
+        if (expectedPackage != UpdatePolicy.NUTRITION_PACKAGE) return fetchManifest(UpdatePolicy.manifestUrl(expectedPackage))
+        // The source repository is the build authority. The separate nutrition release feed
+        // normally contains that identical APK, but its scheduled mirror can briefly lag.
+        val upstreamResult = runCatching { fetchManifest(UpdatePolicy.NUTRITION_MANIFEST_URL) }
+        val upstream = upstreamResult.getOrNull()
+        if (upstream != null && !UpdatePolicy.newer(upstream, BuildConfig.VERSION_CODE.toLong())) return upstream
+        val mirrorResult = runCatching { fetchManifest(UpdatePolicy.NUTRITION_MIRROR_MANIFEST_URL) }
+        val mirror = mirrorResult.getOrNull()
+        if (upstream != null) return UpdatePolicy.preferNutritionMirror(upstream, mirror)
+        if (mirror != null) return mirror
+        return upstreamResult.getOrThrow() ?: mirrorResult.getOrThrow()
+    }
+
+    private fun fetchManifest(url: String): UpdateInfo? {
         val text = try {
-            get(UpdatePolicy.manifestUrl(expectedPackage)).use { conn ->
+            get(url).use { conn ->
                 if (conn.contentLengthLong > UpdatePolicy.MAX_MANIFEST_BYTES) throw BadFile("manifest size")
                 conn.inputStream.use(UpdatePolicy::readManifest)
             }

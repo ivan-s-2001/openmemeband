@@ -35,7 +35,8 @@ public fun nutritionName(name: String): String = name.trim().also {
     require(it.isNotBlank() && it.length <= 120)
 }
 
-public enum class Meal { BREAKFAST, LUNCH, DINNER, SNACK }
+/** Existing persisted names remain stable. Extra snack slots are additive. */
+public enum class Meal { BREAKFAST, LUNCH, DINNER, SNACK, SNACK_2, SNACK_3 }
 
 public data class RecipeIngredient(public val name: String, public val facts: FoodFacts, public val grams: Double) {
     init { nutritionName(name); validGrams(grams) }

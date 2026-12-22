@@ -64,4 +64,18 @@ class NutritionNavigationTest {
         assertEquals(Meal.DINNER, defaultMeal(LocalTime.of(19, 0)))
         assertEquals(Meal.SNACK, defaultMeal(LocalTime.of(16, 0)))
     }
+
+    @Test
+    fun savingFromDeepPickerReturnsToMealPageAndDate() {
+        val flow = NutritionFlowViewModel()
+        val date = LocalDate.of(2026, 12, 21)
+        flow.open(NutritionPanel.MealDetail(Meal.LUNCH, date))
+        flow.push(NutritionPanel.Pick(Meal.LUNCH, date))
+        flow.push(NutritionPanel.Recipes(Meal.LUNCH, date))
+        flow.continueMeal(NutritionPanel.Batch(7, date))
+        flow.push(NutritionPanel.BatchPortion(7, Meal.LUNCH, date))
+        assertTrue(flow.finishMeal(Meal.SNACK_2, date))
+        assertEquals(NutritionPanel.MealDetail(Meal.SNACK_2, date), flow.current)
+        assertFalse(flow.back())
+    }
 }

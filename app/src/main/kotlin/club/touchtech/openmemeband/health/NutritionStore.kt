@@ -329,6 +329,7 @@ internal fun HealthStore.saveNutritionSettings(settings: NutritionSettings, effe
             put("id", 1); putTargets(settings.manual); put("mode", settings.mode.name); put("strategy", settings.strategy.name)
         }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
         // A change is effective today, never retroactive on previous dates.
+        db.snapshotMealPlan(LocalDate.now())
         db.insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
             put("day", LocalDate.now().toString()); putTargets(effective)
         }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
@@ -338,6 +339,7 @@ internal fun HealthStore.saveNutritionSettings(settings: NutritionSettings, effe
 }
 
 private fun SQLiteDatabase.snapshotNutritionTargets(date: LocalDate, targets: NutritionTargets) {
+    snapshotMealPlan(date)
     insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
         put("day", date.toString()); putTargets(targets)
     }, if (date == LocalDate.now()) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_IGNORE)
