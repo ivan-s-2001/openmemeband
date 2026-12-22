@@ -1,12 +1,8 @@
 package club.touchtech.openmemeband.ui.nutrition
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -16,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,7 +22,6 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -35,7 +29,6 @@ import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.SwitchListRow
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.Track
 import club.touchtech.openmemeband.ui.today.dayName
 import java.time.LocalDate
 
@@ -62,15 +55,9 @@ internal fun MealDetailPage(
         if (data == null || total == null) {
             Text(stringResource(R.string.nutrition_loading), color = c.textSecondary)
         } else {
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!enabled) Text(stringResource(R.string.nutrition_meal_unplanned), style = Omb.text.meta, color = c.textSecondary)
-                Text(mealCounter(total.kcal, goal), style = Omb.text.figureL, color = c.text)
-                if (goal != null && goal > 0) Track((total.kcal / goal).coerceIn(0.0, 1.0).toFloat(), c.surface, c.primary, height = 8.dp)
-                Text(stringResource(R.string.nutrition_estimate_macros, fmt(total.protein), fmt(total.fat), fmt(total.carbs)),
-                    style = Omb.text.rowSub, color = c.textSecondary)
-            }
-            if (entries.isEmpty()) Text(stringResource(R.string.nutrition_empty_meal), style = Omb.text.body, color = c.textSecondary)
+            NutritionPortionCard(total, title = stringResource(R.string.nutrition_meal_total_summary),
+                subtitle = if (!enabled) stringResource(R.string.nutrition_meal_unplanned) else null, energyGoal = goal)
+            if (entries.isEmpty()) NutritionStateCard(R.drawable.ic_restaurant, stringResource(R.string.nutrition_empty_meal))
             else RowGroup {
                 for (entry in entries) row {
                     ListRow(entry.name, listOfNotNull(entry.brand,

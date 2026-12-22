@@ -3,7 +3,7 @@
     <string name="gym_title">Тренировка в зале</string>
     <string name="gym_intro">Начните свободную тренировку, добавляйте упражнения по ходу и записывайте фактические подходы.</string>
     <string name="gym_start">Начать тренировку</string>
-    <string name="gym_add">Добавить упражнение</string>
+    <string name="gym_add">Упражнение</string>
     <string name="gym_pause">Пауза</string>
     <string name="gym_resume">Продолжить</string>
     <string name="gym_rest_time">Отдых · %1$s</string>
@@ -16,7 +16,7 @@
     <string name="gym_log">Записать подход</string>
     <string name="gym_logged">Подходы · нажмите для правки</string>
     <string name="gym_edit">Изменить подход</string>
-    <string name="gym_finish">Завершить тренировку</string>
+    <string name="gym_finish">Завершить</string>
     <string name="gym_discard">Удалить черновик</string>
     <string name="gym_discard_confirm">Удалить незавершённую тренировку?</string>
     <string name="gym_cancel">Отмена</string>
@@ -33,7 +33,7 @@
     <string name="gym_set_value">Подход %1$d · %2$s</string>
     <string name="gym_search">Поиск упражнений</string>
     <string name="gym_recent_first">Недавние упражнения в начале</string>
-    <string name="gym_add_group">Добавить группу по порядку</string>
+    <string name="gym_add_group">Добавить группу</string>
     <string name="gym_single">Одиночное</string>
     <string name="gym_superset">Суперсет</string>
     <string name="gym_triset">Трисет</string>

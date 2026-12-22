@@ -31,7 +31,7 @@
     <string name="profile_summary_value">%1$d см · %2$s кг</string>
     <string name="profile_ring_selection">Кольца на главной</string>
     <string name="profile_ring_selection_hint">Выберите до трёх целей и перетащите для изменения порядка. Значения целей меняются на странице активности.</string>
-    <string name="profile_accept_step_goal">Установить: %1$d шагов/день</string>
+    <string name="profile_accept_step_goal">Цель: %1$d шагов/день</string>
     <string name="profile_step_goal_matches">Эта цель уже установлена.</string>
     <string name="profile_custom_goals">Мои ежедневные цели</string>
     <string name="profile_custom_goals_hint">Это настраиваемые цели, а не индивидуальные медицинские нормы. Исходные значения — ориентиры для старта. Выбирайте посильную нагрузку и корректируйте при необходимости.</string>

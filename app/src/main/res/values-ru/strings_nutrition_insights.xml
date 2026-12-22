@@ -25,4 +25,5 @@
     <string name="nutrition_insight_weight_explanation">Сравниваем типичный вес за первую и вторую половину месяца, чтобы не реагировать на ежедневные колебания.</string>
     <string name="nutrition_insight_top_foods">Больше всего калорий</string>
     <string name="nutrition_insight_top_foods_sub">Всего за заполненные дни выбранного периода.</string>
+    <string name="nutrition_insight_complete_positive">День записан. Ещё один шаг к цели!</string>
 </resources>

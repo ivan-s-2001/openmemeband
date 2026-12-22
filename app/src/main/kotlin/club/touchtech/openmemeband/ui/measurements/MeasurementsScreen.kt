@@ -32,7 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.features.BodyGoalDirection
 import club.touchtech.openmemeband.health.BloodPressureMeasurement
 import club.touchtech.openmemeband.health.BodyMeasurement
 import club.touchtech.openmemeband.health.HealthStore
@@ -60,11 +59,12 @@ import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
-import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
+import club.touchtech.openmemeband.ui.settings.ageYears
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -123,6 +123,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     val snackbar = LocalSnackbar.current
     val error = stringResource(R.string.lifestyle_error)
     var adding by remember { mutableStateOf(false) }
+    var editingGoal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Long?>(null) }
     var range by rememberSaveable { mutableStateOf(BodyRange.QUARTER) }
@@ -157,9 +158,9 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
             bodyMetricContent(
                 records = rows.body, loaded = rows.loaded, failed = rows.failed,
                 range = range, onRange = { range = it }, metric = metric, onMetric = { metric = it },
-                targetKg = goals.targetWeightKg?.takeIf { goals.bodyDirection == BodyGoalDirection.LOSE || goals.bodyDirection == BodyGoalDirection.GAIN },
+                goals = goals, age = ageYears(settings.profile?.birthday, LocalDate.now()), height = settings.profile?.heightCm,
                 onAdd = { adding = true }, onScale = { navigator.push(Route.ScaleDevice) },
-                onProfile = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_BODY)) }, onDelete = { deleting = it },
+                onGoal = { editingGoal = true }, onDelete = { deleting = it },
             )
         } else {
             item {
@@ -199,6 +200,24 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     if (asTab) TabScreen(content = content)
     else PushedScreen(stringResource(if (body) R.string.lifestyle_body else R.string.lifestyle_pressure), onBack = { navigator.back() }, content = content)
 
+    if (body && editingGoal) WeightGoalEditor(settings.lifestyleGoals, rows.body.firstOrNull()?.value?.weightKg,
+        ageYears(settings.profile?.birthday, LocalDate.now()), settings.profile?.heightCm, busy, onSave = { direction, target, pace, motivation ->
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    try {
+                        features.saveWeightGoal(direction, target, pace, motivation)
+                        editingGoal = false
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        snackbar.showSnackbar(error)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        }, onDismiss = { if (!busy) editingGoal = false })
     if (adding) MeasurementEditor(body, busy, onDismiss = { if (!busy) adding = false },
         onBody = { value -> write { store.recordBodyMeasurement(value) } },
         onPressure = { value -> write { store.recordBloodPressure(value) } })

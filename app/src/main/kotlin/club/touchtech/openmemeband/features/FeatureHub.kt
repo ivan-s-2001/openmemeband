@@ -170,6 +170,19 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         }
     }
 
+    /** A lightweight weight-screen edit changes only the canonical goal, never the personal profile. */
+    internal suspend fun saveWeightGoal(direction: BodyGoalDirection?, targetKg: Double?, paceKgPerWeek: Double?,
+        motivation: Boolean) = profileSyncMutex.withLock {
+        val existing = store.current()
+        val latest = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing.profile).latestBody }
+        val now = Instant.now().epochSecond
+        val baseline = latest?.let { WeightGoalBaseline(it.weightKg, it.timestamp) }
+        store.update { state ->
+            state.copy(lifestyleGoals = state.lifestyleGoals.reviseWeightGoal(direction, targetKg, paceKgPerWeek, now, baseline)
+                .copy(weightMotivationEnabled = motivation))
+        }
+    }
+
     /** One explicit questionnaire save, not a series of intermediate profile edits.
      * A confirmed scale observation must still be the current one; a manual weight is recorded only when changed.
      * If saving the second local store fails, retrying is idempotent for the manual weight.
@@ -188,9 +201,10 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         store.update { state ->
             val saved = state.profile
             val personal = saved?.copy(heightCm = profile.heightCm, birthday = profile.birthday, sex = profile.sex) ?: profile
+            val now = Instant.now().epochSecond
             state.copy(profile = personal,
-                lifestyleGoals = state.lifestyleGoals.copy(bodyDirection = goals.bodyDirection, targetWeightKg = goals.targetWeightKg,
-                    paceKgPerWeek = goals.paceKgPerWeek, activityLevel = goals.activityLevel))
+                lifestyleGoals = state.lifestyleGoals.reviseWeightGoal(goals.bodyDirection, goals.targetWeightKg,
+                    goals.paceKgPerWeek, now, WeightGoalBaseline(weightKg, now)).copy(activityLevel = goals.activityLevel))
         }
         withContext(Dispatchers.IO) { health.store.saveNutritionSettings(nutrition, effective) }
     }

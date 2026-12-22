@@ -254,7 +254,7 @@ private fun FilterChip(label: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(16.dp), tint = Omb.colors.text)
-        Text(label, style = Omb.text.chip, color = Omb.colors.text, maxLines = 1)
+        Text(label, style = Omb.text.chip, color = Omb.colors.text)
     }
 }
 
@@ -387,7 +387,7 @@ private fun WorkoutRow(w: HealthStore.Workout, onClick: () -> Unit) {
     ) {
         IconTile(sportIcon(sport))
         Column(Modifier.weight(1f)) {
-            Text(sport.name, style = Omb.text.rowTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sport.name, style = Omb.text.rowTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(whenText(w.start), style = Omb.text.meta.copy(fontWeight = Omb.text.rowSub.fontWeight), color = c.textSecondary)
             Text(summaryLine(w), style = Omb.text.rowSub.copy(fontWeight = Omb.text.meta.fontWeight), color = c.text)
         }
@@ -430,7 +430,7 @@ private fun ExpandedCard(
                     Icon(painterResource(sportIcon(sport)), null, Modifier.size(24.dp), tint = c.sunContainer)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(sport.name, style = Omb.text.cardTitle.copy(fontSize = 17.sp), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sport.name, style = Omb.text.cardTitle.copy(fontSize = 17.sp), color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(whenText(w.start), style = Omb.text.rowSub, color = fg)
                 }
             }

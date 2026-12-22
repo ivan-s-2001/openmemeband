@@ -471,21 +471,5 @@ private fun nextHour() = ZonedDateTime.now().plusHours(1).withMinute(0).withSeco
 /** The editor's full-width segmented choice (Once / Weekly / Monthly / Yearly). */
 @Composable
 private fun <T> WideSegmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    val c = Omb.colors
-    Row(Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceContainer).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(CircleShape)
-                    .background(if (on) c.primary else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(value) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = Omb.text.chip, color = if (on) c.onPrimary else c.text, maxLines = 1)
-            }
-        }
-    }
+    club.touchtech.openmemeband.ui.components.Segmented(options, selected, onSelect, Modifier.fillMaxWidth(), equalWidth = true)
 }

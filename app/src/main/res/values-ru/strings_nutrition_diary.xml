@@ -9,4 +9,8 @@
     <string name="nutrition_diary_water_plus_accessibility">Добавить 250 мл воды</string>
     <string name="nutrition_compact_macro">%1$s/%2$s г</string>
     <string name="nutrition_compact_water">%1$d/%2$d мл</string>
+    <string name="nutrition_water_edit">Вода за день</string>
+    <string name="nutrition_water_current">Записано: %1$d мл</string>
+    <string name="nutrition_water_amount">Объём, мл</string>
+    <string name="nutrition_water_remove">Убрать воду</string>
 </resources>

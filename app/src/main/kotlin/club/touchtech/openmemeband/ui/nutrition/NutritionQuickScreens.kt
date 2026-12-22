@@ -1,6 +1,8 @@
 package club.touchtech.openmemeband.ui.nutrition
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
@@ -12,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -55,7 +58,7 @@ internal fun RepeatMealPage(targetDay: LocalDate, targetMeal: Meal, vm: Nutritio
             }, Modifier.fillMaxWidth(), enabled = !busy && selected != null, large = true)
         }) {
         DiaryDateRow(sourceDay, targetDay.minusDays(1), enabled = !busy) { sourceDay = it }
-        DiaryMealChoice(sourceMeal, Meal.entries, !busy) { sourceMeal = it }
+        NutritionMealChoices(sourceMeal, Meal.entries, !busy) { sourceMeal = it }
         if (data?.diary?.date != sourceDay) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         else if (entries.isEmpty()) Text(stringResource(R.string.nutrition_empty_meal), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         else {
@@ -91,7 +94,7 @@ internal fun TransferDiaryPage(entry: FoodEntry, vm: NutritionViewModel, busy: B
         Segmented(listOf(false to stringResource(R.string.nutrition_move_entry), true to stringResource(R.string.nutrition_duplicate_entry)),
             copying, { if (!busy) copying = it }, Modifier.fillMaxWidth(), equalWidth = true)
         DiaryDateRow(day, LocalDate.now(), enabled = !busy) { day = it }
-        DiaryMealChoice(meal, available, !busy) { meal = it }
+        NutritionMealChoices(meal, available, !busy) { meal = it }
         NutritionPortionCard(entry.nutrients)
         if (copying && (entry.batchId != null || entry.catalogSource == "family_local")) {
             Text(stringResource(R.string.nutrition_repeat_stock_note), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -111,13 +114,26 @@ private fun DiaryDateRow(day: LocalDate, latest: LocalDate, enabled: Boolean, se
     if (choosing) PickDateDialog(day, select, { choosing = false }, latest = latest)
 }
 
+/** Same meal selector in repeat, transfer, portions and imported meals. The 2-up
+ * layout accommodates translated snack names; larger fonts get one item per row. */
 @Composable
-private fun DiaryMealChoice(meal: Meal, choices: List<Meal>, enabled: Boolean, select: (Meal) -> Unit) {
-    choices.chunked(3).forEach { chunk ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            chunk.forEach {
-                PillButton(mealLabel(it), { select(it) }, Modifier.weight(1f), enabled = enabled,
-                    style = if (it == meal) PillStyle.FILLED else PillStyle.TONAL)
+internal fun NutritionMealChoices(meal: Meal, choices: List<Meal>, enabled: Boolean, select: (Meal) -> Unit) {
+    NutritionChoiceRows(choices, meal, enabled, label = { mealLabel(it) }, select = select)
+}
+
+@Composable
+private fun <T> NutritionChoiceRows(choices: List<T>, selected: T, enabled: Boolean,
+    label: @Composable (T) -> String, select: (T) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth < 265.dp || LocalDensity.current.fontScale > 1.25f) 1 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.chunked(columns).forEach { chunk ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    chunk.forEach {
+                        PillButton(label(it), { select(it) }, Modifier.weight(1f), enabled = enabled,
+                            style = if (it == selected) PillStyle.FILLED else PillStyle.TONAL)
+                    }
+                }
             }
         }
     }
@@ -154,15 +170,10 @@ internal fun ProductMeasuresEditor(preferences: ProductPreferences, busy: Boolea
         }, style = PillStyle.TEXT, enabled = !busy)
     } else {
         Text(stringResource(R.string.nutrition_measure_help), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }.chunked(2).forEach { chunk ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                chunk.forEach { option ->
-                    PillButton(measureLabel(option), {
-                        measure = option
-                        value = measureEditorText(preferences, option)
-                    }, Modifier.weight(1f), style = if (option == measure) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
-                }
-            }
+        NutritionChoiceRows(PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }, measure, !busy,
+            label = { measureLabel(it) }) { option ->
+            measure = option
+            value = measureEditorText(preferences, option)
         }
         NutritionField(stringResource(if (measure == PortionMeasure.ML) R.string.nutrition_measure_density else R.string.nutrition_measure_mass), value,
             decimal = true) { value = it }
@@ -180,14 +191,7 @@ internal fun ProductMeasuresEditor(preferences: ProductPreferences, busy: Boolea
 @Composable
 internal fun PortionMeasureChoices(preferences: ProductPreferences, selected: PortionMeasure, choose: (PortionMeasure) -> Unit) {
     if (preferences.measures.size <= 1) return
-    preferences.measures.chunked(3).forEach { choices ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.forEach { unit ->
-                PillButton(measureLabel(unit), { choose(unit) }, Modifier.weight(1f),
-                    style = if (unit == selected) PillStyle.FILLED else PillStyle.TONAL)
-            }
-        }
-    }
+    NutritionChoiceRows(preferences.measures, selected, true, label = { measureLabel(it) }, select = choose)
 }
 
 /** Asking for the weight of 100 ml is easier than asking people to calculate density. */

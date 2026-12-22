@@ -189,8 +189,8 @@ private fun GoalRow(goal: DailyGoal, canRemove: Boolean, modifier: Modifier, gri
             Icon(painterResource(kind.icon), null, Modifier.size(22.dp), tint = onDisc)
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(kind.label), style = Omb.text.cardTitle, color = c.text, maxLines = 1)
-            Text(stringResource(kind.unitLabel), style = Omb.text.rowSub, color = c.textSecondary, maxLines = 1)
+            Text(stringResource(kind.label), style = Omb.text.cardTitle, color = c.text)
+            Text(stringResource(kind.unitLabel), style = Omb.text.rowSub, color = c.textSecondary)
         }
         Text(
             if (kind == GoalKind.STEPS) formatInt(goal.target) else goal.target.toString(),

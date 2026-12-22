@@ -138,7 +138,7 @@ private fun Hero(w: HealthStore.Workout, sport: Sports.Sport) {
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(wash).padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Text(label, style = Omb.text.meta, color = fg, maxLines = 1)
+                        Text(label, style = Omb.text.meta, color = fg)
                         Text(value, style = heroStatFigure, color = fg, maxLines = 1)
                     }
                 }

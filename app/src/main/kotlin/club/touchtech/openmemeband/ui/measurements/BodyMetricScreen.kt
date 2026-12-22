@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.features.HealthLifestyleGoals
 import club.touchtech.openmemeband.health.BodyMeasurement
 import club.touchtech.openmemeband.health.RecordedBodyMeasurement
 import club.touchtech.openmemeband.ui.components.ChartScrub
@@ -55,10 +56,12 @@ internal fun LazyListScope.bodyMetricContent(
     onRange: (BodyRange) -> Unit,
     metric: BodyMetric,
     onMetric: (BodyMetric) -> Unit,
-    targetKg: Double?,
+    goals: HealthLifestyleGoals,
+    age: Int?,
+    height: Int?,
     onAdd: () -> Unit,
     onScale: () -> Unit,
-    onProfile: () -> Unit,
+    onGoal: () -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val latest = records.firstOrNull()?.value
@@ -78,6 +81,7 @@ internal fun LazyListScope.bodyMetricContent(
         if (failed && latest != null) Text(stringResource(R.string.lifestyle_error),
             modifier = Modifier.padding(vertical = 8.dp), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
+    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
     item(key = "weight_actions") {
         RowGroup {
             row {
@@ -85,11 +89,6 @@ internal fun LazyListScope.bodyMetricContent(
             }
             row {
                 NavRow(stringResource(R.string.body_metric_manual_add), icon = R.drawable.ic_add, onClick = onAdd)
-            }
-            row {
-                NavRow(stringResource(R.string.body_metric_weight_plan),
-                    targetKg?.let { stringResource(R.string.lifestyle_weight_value, it) },
-                    icon = R.drawable.ic_target, onClick = onProfile)
             }
         }
     }

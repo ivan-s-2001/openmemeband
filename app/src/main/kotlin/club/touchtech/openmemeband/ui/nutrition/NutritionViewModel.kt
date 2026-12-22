@@ -230,9 +230,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun remove(entry: FoodEntry, done: () -> Unit) =
         mutate({ store.removeNutritionEntry(entry.id) }) { done() }
 
-    fun adjustWater(deltaMl: Int) {
+    fun adjustWater(deltaMl: Int, done: () -> Unit = {}) {
         val day = date.value
-        mutate({ store.adjustNutritionWater(day, deltaMl, effectiveTargets.value) }) {}
+        mutate({ store.adjustNutritionWater(day, deltaMl, effectiveTargets.value) }) { done() }
     }
 
     fun saveSettings(settings: NutritionSettings, done: () -> Unit) =

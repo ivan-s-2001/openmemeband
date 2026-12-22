@@ -137,4 +137,5 @@
     <string name="workouts_stride">Длина шага</string>
     <string name="workouts_not_found">Эта тренировка больше не хранится на телефоне.</string>
     <string name="workouts_saved_hc">Сохранено в Health Connect</string>
+    <string name="tab_workouts_short">Спорт</string>
 </resources>

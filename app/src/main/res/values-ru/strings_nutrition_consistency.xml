@@ -1,0 +1,6 @@
+<resources>
+    <string name="nutrition_meal_total_summary">Итого за приём</string>
+    <string name="nutrition_product_details_section">О продукте</string>
+    <string name="nutrition_estimate_manual_title">Примерное КБЖУ</string>
+    <string name="nutrition_estimate_pick_title">Выбрать продукт</string>
+</resources>

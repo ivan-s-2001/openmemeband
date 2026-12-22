@@ -9,7 +9,7 @@
     <string name="lifestyle_manual">Вручную</string>
     <string name="lifestyle_ble">Измерение по Bluetooth</string>
     <string name="lifestyle_health_connect">Health Connect</string>
-    <string name="lifestyle_add">Добавить измерение</string>
+    <string name="lifestyle_add">Добавить замер</string>
     <string name="lifestyle_weight">Вес (кг)</string>
     <string name="lifestyle_weight_value">%1$.1f кг</string>
     <string name="lifestyle_fat" formatted="false">Доля жира (%, необязательно)</string>
@@ -35,7 +35,7 @@
     <string name="lifestyle_profile_open">Открыть профиль</string>
     <string name="lifestyle_update_profile">Использовать последний вес в профиле</string>
     <string name="lifestyle_error">Не удалось выполнить действие. Попробуй ещё раз.</string>
-    <string name="lifestyle_without_band">Продолжить без браслета</string>
+    <string name="lifestyle_without_band">Без браслета</string>
     <string name="lifestyle_body_explain">Жировая масса вычисляется по введённой доле жира или явно отмеченной оценке бытовых весов. Это не медицинское измерение.</string>
     <string name="lifestyle_pressure_explain">Дневник показаний, а не медицинское заключение. Проверяй показания и пользователя перед сохранением.</string>
     <string name="lifestyle_profile_goals">Профиль и цели</string>

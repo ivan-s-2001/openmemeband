@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weight_goal_set">Поставить цель</string>
+    <string name="weight_goal_edit">Изменить цель по весу</string>
+    <string name="weight_goal_prompt">Выберите цель, чтобы видеть свой путь, а не только отдельные замеры.</string>
+    <string name="weight_goal_remaining">До цели %1$.1f кг</string>
+    <string name="weight_goal_completed">Прогресс</string>
+    <string name="weight_goal_percent">%1$d%%</string>
+    <string name="weight_goal_started">Старт: %1$.1f кг · %2$s</string>
+    <string name="weight_goal_no_baseline">Нет точки отсчёта. Сохраните цель и сделайте замер.</string>
+    <string name="weight_goal_trend_basis">Тренд веса: %1$.1f кг</string>
+    <string name="weight_goal_latest_basis">Последний известный вес: %1$.1f кг</string>
+    <string name="weight_goal_when_one">Ориентир: %1$s</string>
+    <string name="weight_goal_when_range">Ориентир: %1$s – %2$s</string>
+    <string name="weight_goal_forecast_trend">Если сохранится динамика. Это ориентир для взрослых, не при беременности и ГВ.</string>
+    <string name="weight_goal_forecast_plan">По выбранному темпу, не по замерам. Для взрослых, не при беременности и ГВ.</string>
+    <string name="weight_goal_no_forecast">Для оценки срока пока не хватает стабильной динамики. Не нужно спешить.</string>
+    <string name="weight_goal_motivation">Поддержка и мотивация</string>
+    <string name="weight_goal_motivation_begin">Начните с маленького шага.</string>
+    <string name="weight_goal_motivation_recording">Вы уже собираете полезные данные. Так держать!</string>
+    <string name="weight_goal_motivation_moving">Есть прогресс! Продолжайте в своём темпе.</string>
+    <string name="weight_goal_motivation_near">Вы уже близко к цели. Не нужно торопиться.</string>
+    <string name="weight_goal_motivation_reached">Вес у цели! Поддерживать результат тоже важно.</string>
+    <string name="weight_goal_motivation_steady">Вес колеблется. Привычки важнее одного замера.</string>
+    <string name="weight_goal_motivation_maintain">Регулярные маленькие шаги помогают удерживать результат.</string>
+    <string name="weight_goal_next_milestone">Следующий рубеж: %1$.1f кг</string>
+    <string name="weight_goal_lose">Снизить</string>
+    <string name="weight_goal_keep">Поддерживать</string>
+    <string name="weight_goal_gain">Набрать</string>
+    <string name="weight_goal_optional_pace">Темп, кг/нед. (необязательно)</string>
+    <string name="weight_goal_health_note">Темп выбираете вы, это не рекомендация. Оценка срока для взрослых, не при беременности и ГВ.</string>
+    <string name="weight_goal_invalid">Проверьте направление и цель. При низком весе или до 20 лет обсудите цель со специалистом.</string>
+    <string name="weight_goal_clear">Удалить цель</string>
+    <string name="weight_goal_need_profile">Укажите возраст и рост в профиле для оценки срока.</string>
+    <string name="weight_goal_forecast_unavailable">Для этой цели оценка срока недоступна.</string>
+</resources>

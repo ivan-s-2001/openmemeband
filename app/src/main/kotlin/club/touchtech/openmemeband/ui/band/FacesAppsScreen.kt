@@ -413,7 +413,7 @@ private fun FaceRow(
                 Text(stringResource(R.string.band_in_use), style = Omb.text.chip, color = c.onPrimary)
             }
         } else {
-            PillButton(stringResource(R.string.fa_use), onUse, Modifier.height(32.dp), style = PillStyle.OUTLINED, enabled = enabled, content = c.primary)
+            PillButton(stringResource(R.string.fa_use), onUse, Modifier.heightIn(min = 44.dp), style = PillStyle.OUTLINED, enabled = enabled, content = c.primary)
             if (face.canRemove) {
                 TrashButton(stringResource(R.string.alarms_delete), enabled, onDelete)
             } else if (reserveDelete) {

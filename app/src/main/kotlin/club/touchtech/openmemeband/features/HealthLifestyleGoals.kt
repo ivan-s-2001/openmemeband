@@ -28,6 +28,11 @@ data class HealthLifestyleGoals(
     /** Personal body-composition targets only; never used to invent a calorie budget. */
     val targetFatMassKg: Double? = null,
     val targetFatPercent: Double? = null,
+    /** Explicit goal revision and observed/confirmed baseline; absent on legacy goals. */
+    val weightGoalStartedAt: Long? = null,
+    val weightGoalBaselineKg: Double? = null,
+    val weightGoalBaselineAt: Long? = null,
+    val weightMotivationEnabled: Boolean = true,
 ) {
     companion object {
         // A delimiter encoding for typed values and optional short text with escaping;
@@ -36,6 +41,7 @@ data class HealthLifestyleGoals(
             g.bodyDirection?.name, g.targetWeightKg, g.paceKgPerWeek, g.activityLevel?.name,
             g.workoutsPerWeek, g.workoutGoal, g.experience, g.equipment,
             g.bloodPressureEveryDays, g.systolicTarget, g.diastolicTarget, g.targetFatMassKg, g.targetFatPercent,
+            g.weightGoalStartedAt, g.weightGoalBaselineKg, g.weightGoalBaselineAt, g.weightMotivationEnabled,
         ).joinToString("|") { value ->
             value?.toString()?.replace("%", "%25")?.replace("|", "%7C").orEmpty()
         }
@@ -52,6 +58,9 @@ data class HealthLifestyleGoals(
                 int(4, 1..21), text(5), text(6), text(7), int(8, 1..365),
                 int(9, 1..1000), int(10, 1..1000),
                 decimal(11, 0.1, 1000.0), decimal(12, 0.1, 100.0),
+                text(13)?.toLongOrNull()?.takeIf { it > 0 },
+                decimal(14, 20.0, 300.0), text(15)?.toLongOrNull()?.takeIf { it > 0 },
+                text(16)?.toBooleanStrictOrNull() ?: true,
             )
         }
     }

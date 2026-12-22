@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_title">Reminders</string>
+    <string name="reminder_enabled">Set up</string>
+    <string name="reminder_disabled">Off</string>
+    <string name="reminder_explanation">Choose what to remember. Reminders use only this phone’s diary. Android may postpone delivery.</string>
+    <string name="reminder_permission_title">Notifications are off</string>
+    <string name="reminder_permission_hint">Allow app notifications to receive your reminders.</string>
+    <string name="reminder_permission_allow">Allow notifications</string>
+    <string name="reminder_permission_settings">System settings</string>
+    <string name="reminder_nutrition_section">Nutrition</string>
+    <string name="reminder_meals">Meals</string>
+    <string name="reminder_meals_hint">Only meals in your plan that have no entry.</string>
+    <string name="reminder_meals_unavailable">Meal plan unavailable. Reopen this page to retry.</string>
+    <string name="reminder_diary">Finish diary</string>
+    <string name="reminder_diary_hint">Only if today is not marked complete.</string>
+    <string name="reminder_water">Water</string>
+    <string name="reminder_repeat">Remind me</string>
+    <string name="reminder_water_hint">Skip after a new water entry in a reminder window or when your goal is reached.</string>
+    <string name="reminder_weight">Weight</string>
+    <string name="reminder_weigh">Weigh-in</string>
+    <string name="reminder_weight_hint">Skip if you already weighed in recently.</string>
+    <string name="reminder_frequency">Frequency</string>
+    <string name="reminder_hours">%1$d h</string>
+    <string name="reminder_days">%1$d d</string>
+    <string name="reminder_first_time">Start time</string>
+    <string name="reminder_time">Time</string>
+    <string name="reminder_quiet">Quiet hours</string>
+    <string name="reminder_quiet_from">From</string>
+    <string name="reminder_quiet_to">Until</string>
+    <string name="reminder_quiet_hint">No health reminders in this interval. Equal times turn quiet hours off.</string>
+    <string name="reminder_time_quiet">%1$s · quiet hours</string>
+    <string name="reminder_meal_notification">%1$s: log your meal if you have eaten.</string>
+    <string name="reminder_water_notification">Time for a water break, if you need one.</string>
+    <string name="reminder_weight_notification">Would you like to record your weight?</string>
+    <string name="reminder_diary_notification">Review and finish your diary when ready.</string>
+    <string name="reminder_link_hint">Meals, water and weighing</string>
+</resources>

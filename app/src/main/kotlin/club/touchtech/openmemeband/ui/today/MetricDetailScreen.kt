@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -435,7 +436,7 @@ private fun LazyListScope.heartDetail(x: DetailContext) {
 private fun LivePill() {
     val c = Omb.colors
     Row(
-        Modifier.height(28.dp).clip(CircleShape).background(c.onRoseContainer).padding(horizontal = 10.dp),
+        Modifier.heightIn(min = 28.dp).clip(CircleShape).background(c.onRoseContainer).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -448,7 +449,7 @@ private fun LivePill() {
 internal fun HeroStat(label: String, value: String?, modifier: Modifier, color: Color = Omb.colors.onRoseContainer) {
     val c = Omb.colors
     Column(modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(c.surface.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, style = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1)
+        Text(label, style = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold), color = color)
         Text(value ?: "—", style = OmbType.figureM, color = color, maxLines = 1)
     }
 }
@@ -620,7 +621,7 @@ internal fun HeroTile(bg: Color, fg: Color, icon: Int, label: String, value: Str
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(painterResource(icon), null, Modifier.size(18.dp), tint = fg)
-            Text(label, style = Omb.text.chip.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1)
+            Text(label, style = Omb.text.chip.copy(fontWeight = FontWeight.Bold), color = fg)
         }
         Text(value, style = OmbType.figureHero, color = fg, maxLines = 1)
         Spacer(Modifier.weight(1f))
@@ -895,7 +896,7 @@ internal fun InverseStat(label: String, value: String, end: Boolean, modifier: M
         modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(c.onPrimary.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
     ) {
-        Text(label, style = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold), color = c.onPrimary.copy(alpha = 0.85f), maxLines = 1)
+        Text(label, style = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold), color = c.onPrimary.copy(alpha = 0.85f))
         Text(value, style = OmbType.figureM, color = c.onPrimary, maxLines = 1)
     }
 }
@@ -977,8 +978,8 @@ private fun SourceRow(icon: Int, bg: Color, fg: Color, title: String, subtitle: 
     ) {
         Disc(icon, bg, fg, size = 40.dp)
         Column(Modifier.weight(1f)) {
-            Text(title, style = Omb.text.rowTitle, color = c.text, maxLines = 1)
-            Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary, maxLines = 1)
+            Text(title, style = Omb.text.rowTitle, color = c.text)
+            Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary)
         }
         Text(formatInt(kcal), style = OmbType.figureM.copy(fontSize = 18.sp), color = c.text)
     }

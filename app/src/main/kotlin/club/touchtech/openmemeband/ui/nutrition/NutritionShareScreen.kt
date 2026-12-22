@@ -10,11 +10,14 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -29,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -46,7 +50,9 @@ import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
+import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -125,7 +131,7 @@ internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -
         else if (ready == null) Text(stringResource(R.string.nutrition_share_too_large), color = Omb.colors.error)
         else {
             qr?.let { image ->
-                Image(image.asImageBitmap(), stringResource(R.string.nutrition_share_qr), Modifier.align(Alignment.CenterHorizontally).size(272.dp))
+                Image(image.asImageBitmap(), stringResource(R.string.nutrition_share_qr), Modifier.align(Alignment.CenterHorizontally).widthIn(max = 272.dp).fillMaxWidth().aspectRatio(1f))
             } ?: Text(stringResource(R.string.nutrition_share_link_only), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             PillButton(stringResource(R.string.nutrition_share_link), {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
@@ -143,11 +149,15 @@ internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -
 
 @Composable
 private fun SharePreview(payload: NutritionSharePayload, details: Boolean = true) {
+    val c = Omb.colors
     RowGroup {
         when (payload) {
-            is NutritionSharePayload.Product -> row { ListRow(payload.food.name, listOfNotNull(payload.food.brand, amountLine(payload.food.facts.per100)).joinToString(" · ")) }
+            is NutritionSharePayload.Product -> row {
+                ListRow(payload.food.name, listOfNotNull(payload.food.brand, amountLine(payload.food.facts.per100)).joinToString(" · "),
+                    leading = { IconTile(R.drawable.ic_restaurant, c.primaryContainer, c.onPrimaryContainer) })
+            }
             is NutritionSharePayload.Recipe -> {
-                row { ListRow(payload.template.name, stringResource(R.string.nutrition_share_recipe)) }
+                row { ListRow(payload.template.name, stringResource(R.string.nutrition_share_recipe), leading = { IconTile(R.drawable.ic_event_note, c.roseContainer, c.onRoseContainer) }) }
                 if (details) for (slot in payload.template.slots) row { ListRow(slot.name, stringResource(R.string.nutrition_grams_value, fmt(slot.plannedGrams, 3))) }
                 if (payload.template.notes.isNotBlank()) row {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,13 +167,13 @@ private fun SharePreview(payload: NutritionSharePayload, details: Boolean = true
                 }
             }
             is NutritionSharePayload.Dish -> {
-                row { ListRow(payload.draft.name, stringResource(R.string.nutrition_share_dish_yield, fmt(payload.draft.cookedGrams, 3))) }
+                row { ListRow(payload.draft.name, stringResource(R.string.nutrition_share_dish_yield, fmt(payload.draft.cookedGrams, 3)), leading = { IconTile(R.drawable.ic_restaurant, c.sunContainer, c.onSunContainer) }) }
                 row { ListRow(stringResource(R.string.nutrition_per100), amountLine(payload.draft.facts.per100)) }
                 if (details) for (ingredient in payload.draft.ingredients) row { ListRow(ingredient.productName, stringResource(R.string.nutrition_grams_value, fmt(ingredient.grams, 3))) }
             }
             is NutritionSharePayload.MealContents -> {
                 val total = payload.portions.fold(Nutrients.ZERO) { acc, item -> acc + item.nutrients }
-                row { ListRow(mealLabel(payload.meal), amountLine(total)) }
+                row { ListRow(mealLabel(payload.meal), amountLine(total), leading = { IconTile(R.drawable.ic_restaurant) }) }
                 if (details) for (item in payload.portions) row { ListRow(item.name, stringResource(R.string.nutrition_grams_value, fmt(item.grams, 3))) }
             }
         }
@@ -297,7 +307,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
         }
     } else null) {
         if (imported) {
-            Text(stringResource(R.string.nutrition_share_imported), style = Omb.text.cardTitle, color = Omb.colors.text)
+            NutritionStateCard(R.drawable.ic_check_circle, stringResource(R.string.nutrition_share_imported))
             val result = importedMeal
             PillButton(stringResource(if (result != null) R.string.nutrition_copy_open_meal else R.string.nutrition_share_done), {
                 if (result != null) {
@@ -311,11 +321,15 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
             if (scanning) LiveBarcodeScanner({ read(it) }, { scanning = false }, ::pickPhoto, qrMode = true)
             else {
                 PillButton(stringResource(R.string.nutrition_share_scan), { scanning = true }, Modifier.fillMaxWidth(), enabled = !busy, large = true, icon = R.drawable.ic_qr_code)
-                PillButton(stringResource(R.string.nutrition_share_paste), {
-                    val text = context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-                    if (text == null) error = true else read(text)
-                }, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TONAL)
-                PillButton(stringResource(R.string.nutrition_share_photo), ::pickPhoto, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TONAL)
+                RowGroup {
+                    row {
+                        NavRow(stringResource(R.string.nutrition_share_paste), icon = R.drawable.ic_content_copy, enabled = !busy, onClick = {
+                            val text = context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                            if (text == null) error = true else read(text)
+                        })
+                    }
+                    row { NavRow(stringResource(R.string.nutrition_share_photo), icon = R.drawable.ic_image, enabled = !busy, onClick = ::pickPhoto) }
+                }
             }
         } else {
             if (preview !is NutritionSharePayload.MealContents) SharePreview(preview)
@@ -339,11 +353,9 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                     }
                     if (selectingDate) PickDateDialog(destinationDate, onPick = { if (!it.isAfter(today)) destinationDate = it }, onDismiss = { selectingDate = false }, latest = today)
                     Text(stringResource(R.string.nutrition_copy_destination), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    destinationPlan.enabled.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (choice in pair) PillButton(mealLabel(choice), { meal = choice; userPickedMeal = true }, Modifier.weight(1f),
-                                enabled = !busy && dayPlan != null, style = if (choice == meal) PillStyle.FILLED else PillStyle.TONAL)
-                        }
+                    NutritionMealChoices(meal, destinationPlan.enabled, !busy && dayPlan != null) {
+                        meal = it
+                        userPickedMeal = true
                     }
                     Text(stringResource(R.string.nutrition_copy_diary_only), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
                 }
@@ -371,13 +383,23 @@ internal fun SharedMealChoices(preview: NutritionSharePayload.MealContents, line
                         stringResource(R.string.nutrition_copy_original, fmt(item.grams, 3))).joinToString(" · "),
                         checked = line.selected, enabled = !busy, onChange = { onChange(line.copy(selected = it)) })
                     if (line.selected) {
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NutritionField(stringResource(R.string.nutrition_grams), line.grams, Modifier.weight(1f), decimal = true) { value ->
-                                if (!busy) onChange(line.copy(grams = value))
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+                            val field: @Composable (Modifier) -> Unit = { modifier ->
+                                NutritionField(stringResource(R.string.nutrition_grams), line.grams, modifier, decimal = true, container = c.surface) { value ->
+                                    if (!busy) onChange(line.copy(grams = value))
+                                }
                             }
-                            if (grams != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(item.facts.portion(grams).kcal, 0)),
-                                style = Omb.text.rowTitle, color = c.text)
+                            if (maxWidth < 220.dp || LocalDensity.current.fontScale > 1.25f) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    field(Modifier.fillMaxWidth())
+                                    if (grams != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(item.facts.portion(grams).kcal, 0)),
+                                        style = Omb.text.rowTitle, color = c.text)
+                                }
+                            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                field(Modifier.weight(1f))
+                                if (grams != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(item.facts.portion(grams).kcal, 0)),
+                                    style = Omb.text.rowTitle, color = c.text)
+                            }
                         }
                         if (grams == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = Omb.text.rowSub, color = c.error)

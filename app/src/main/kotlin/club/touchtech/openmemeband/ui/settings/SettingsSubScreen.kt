@@ -10,6 +10,7 @@ import club.touchtech.openmemeband.ui.nav.SettingsPage
 fun SettingsSubScreen(page: SettingsPage) {
     when (page) {
         SettingsPage.FAMILY -> FamilyPage()
+        SettingsPage.HEALTH_REMINDERS -> HealthRemindersPage()
         SettingsPage.HEALTH_TRACKING -> HealthTrackingPage()
         SettingsPage.CONNECTION -> ConnectionPage()
         SettingsPage.DATA_BACKUPS -> if (BuildConfig.NUTRITION_ONLY) NutritionBackupsPage() else DataBackupsPage()

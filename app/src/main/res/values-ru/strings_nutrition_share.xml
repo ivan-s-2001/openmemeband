@@ -11,10 +11,10 @@
     <string name="nutrition_share_recipe">Рецепт</string>
     <string name="nutrition_share_dish_yield">Вес готового блюда: %1$s г</string>
     <string name="nutrition_share_import_hint">Отсканируйте QR-код или вставьте полученную ссылку. Перед импортом проверьте содержимое.</string>
-    <string name="nutrition_share_scan">Сканировать QR-код</string>
+    <string name="nutrition_share_scan">Сканировать QR</string>
     <string name="nutrition_share_scan_hint">Поместите весь QR-код в кадр.</string>
     <string name="nutrition_share_paste">Вставить ссылку</string>
-    <string name="nutrition_share_photo">QR-код с фотографии</string>
+    <string name="nutrition_share_photo">QR с фото</string>
     <string name="nutrition_share_imported">Данные импортированы</string>
     <string name="nutrition_share_done">Готово</string>
     <string name="nutrition_share_own_stock_hint">Создаётся отдельное блюдо. Укажите вес, который есть у вас. Остальное не попадёт в дневник и остаток.</string>

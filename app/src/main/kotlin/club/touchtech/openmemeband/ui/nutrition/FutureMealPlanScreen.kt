@@ -37,6 +37,7 @@ import club.touchtech.openmemeband.protocol.nutrition.PlannedNutritionSummary
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -149,7 +150,7 @@ internal fun FutureMealPlanScreen(
                     summary.known, stringResource(R.string.future_meal_planned_total),
                     summary.unknownCount.takeIf { it > 0 }?.let { stringResource(R.string.future_meal_partial, it) },
                 )
-                else Text(stringResource(R.string.future_meal_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
+                else NutritionStateCard(R.drawable.ic_calendar_today, stringResource(R.string.future_meal_empty))
                 for (meal in mealPlan.visible(loaded.map { it.meal })) {
                     val mealItems = loaded.filter { it.meal == meal }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -194,8 +195,7 @@ internal fun FutureMealPlanScreen(
                 }
             } else RowGroup {
                 for (batch in candidates) row {
-                    ListRow(batch.name, stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
-                        onClick = { move(FuturePlannerPage.Confirm(current.item, batch)) })
+                    BatchListRow(batch) { move(FuturePlannerPage.Confirm(current.item, batch)) }
                 }
             }
         }
@@ -247,7 +247,8 @@ private fun PlanPicker(
                 else if (recipes.isEmpty()) Text(stringResource(R.string.nutrition_recipe_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 else RowGroup {
                     for (recipe in recipes) row {
-                        ListRow(recipe.name, recipe.estimatedTotal?.let { amountLine(it) } ?: stringResource(R.string.future_meal_estimate_unknown),
+                        NavRow(recipe.name, recipe.estimatedTotal?.let { amountLine(it) } ?: stringResource(R.string.future_meal_estimate_unknown),
+                            icon = R.drawable.ic_event_note, iconContainer = Omb.colors.roseContainer, iconContent = Omb.colors.onRoseContainer,
                             onClick = { choose(PlannedMealFood.recipe(day, meal, recipe, 100.0)) })
                     }
                 }
@@ -259,8 +260,7 @@ private fun PlanPicker(
                 else if (active.isEmpty()) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 else RowGroup {
                     for (batch in active) row {
-                        ListRow(batch.name, stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
-                            onClick = { choose(PlannedMealFood.batch(day, meal, batch, minOf(100.0, batch.remainingGrams))) })
+                        BatchListRow(batch) { choose(PlannedMealFood.batch(day, meal, batch, minOf(100.0, batch.remainingGrams))) }
                     }
                 }
             }

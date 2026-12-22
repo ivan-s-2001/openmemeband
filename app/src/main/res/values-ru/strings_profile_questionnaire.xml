@@ -2,7 +2,7 @@
 <resources>
     <string name="profile_wizard_title">Ваш план</string>
     <string name="profile_wizard_start">Настроить профиль</string>
-    <string name="profile_wizard_edit">Изменить мой план</string>
+    <string name="profile_wizard_edit">Изменить план</string>
     <string name="profile_wizard_step">Шаг %1$d из %2$d</string>
     <string name="profile_wizard_next">Продолжить</string>
     <string name="profile_wizard_save">Сохранить мой план</string>
@@ -20,7 +20,7 @@
     <string name="profile_wizard_age">Возраст: %1$d</string>
     <string name="profile_wizard_height">Какой у вас рост?</string>
     <string name="profile_wizard_weight">Сколько вы сейчас весите?</string>
-    <string name="profile_wizard_weigh">Взвеситься на весах</string>
+    <string name="profile_wizard_weigh">Взвеситься</string>
     <string name="profile_wizard_scale_confirmed">Ваш подтверждённый замер</string>
     <string name="profile_wizard_weight_existing">Ваш текущий сохранённый вес</string>
     <string name="profile_wizard_activity">Сколько вы обычно двигаетесь?</string>

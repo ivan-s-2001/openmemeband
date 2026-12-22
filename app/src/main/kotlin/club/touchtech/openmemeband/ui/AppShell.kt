@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -220,7 +222,7 @@ private val tabs = editionTabs(BuildConfig.NUTRITION_ONLY).map { tab ->
     val (label, icon) = when (tab) {
         Tab.TODAY -> R.string.tab_today to R.drawable.ic_nav_today
         Tab.TRENDS -> if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight to R.drawable.ic_scale else R.string.tab_trends to R.drawable.ic_nav_trends
-        Tab.WORKOUTS -> R.string.tab_workouts to R.drawable.ic_nav_workouts
+        Tab.WORKOUTS -> R.string.tab_workouts_short to R.drawable.ic_nav_workouts
         Tab.NUTRITION -> R.string.nutrition_title to R.drawable.ic_restaurant
         Tab.DEVICES -> R.string.tab_devices to R.drawable.ic_nav_devices
         Tab.PROFILE -> R.string.profile_title to R.drawable.ic_nav_profile
@@ -262,6 +264,19 @@ fun AppShell(startOnSetup: Boolean) {
                 navigator.select(if (nutrition) Tab.NUTRITION else Tab.DEVICES)
                 navigator.push(destination)
             }
+        }
+    }
+    val reminder by club.touchtech.openmemeband.reminders.ReminderLinks.pending.collectAsState()
+    LaunchedEffect(reminder, navigator.setupRoot) {
+        if (reminder != null && !navigator.setupRoot) {
+            if (reminder == club.touchtech.openmemeband.reminders.ReminderDestination.WEIGHT) {
+                if (BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TRENDS)
+                else {
+                    navigator.select(Tab.TODAY)
+                    navigator.push(Route.BodyMeasurements)
+                }
+            } else navigator.openNutrition(java.time.LocalDate.now())
+            club.touchtech.openmemeband.reminders.ReminderLinks.consume()
         }
     }
     val entry = navigator.top?.let { PushedEntry(navigator.stack.size, it) }
@@ -433,8 +448,8 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxWidth()
             .background(Omb.colors.surfaceContainer)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .height(80.dp)
-            .padding(horizontal = 8.dp),
+            .heightIn(min = 80.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -459,7 +474,8 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     stringResource(label),
                     style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold),
                     color = if (on) Omb.colors.text else Omb.colors.textSecondary,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

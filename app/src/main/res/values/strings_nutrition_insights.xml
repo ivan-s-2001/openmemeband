@@ -25,4 +25,5 @@
     <string name="nutrition_insight_weight_explanation">Compares median weights in the first and last 15 days. Weight fluctuates for many reasons; this does not change your nutrition goals automatically.</string>
     <string name="nutrition_insight_top_foods">Top calorie sources</string>
     <string name="nutrition_insight_top_foods_sub">Totals from completed diary days in this period.</string>
+    <string name="nutrition_insight_complete_positive">Day logged. One more step toward your goal!</string>
 </resources>

@@ -162,6 +162,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                 }
             }
         }
+        item(key = "health_reminder_settings") { HealthReminderLink() }
         if (asTab) {
             item(key = "profile_assessment") { ProfileAssessmentLink(reference) { open(SettingsPage.PROFILE_ASSESSMENT) } }
             item(key = "profile_connections_title") { SectionTitle(stringResource(R.string.nutrition_profile_connections)) }

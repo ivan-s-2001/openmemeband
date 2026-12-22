@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -46,11 +48,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -145,7 +150,7 @@ fun OmbTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, ac
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(title, style = Omb.text.barTitle, color = Omb.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            Text(title, style = Omb.text.barTitle, color = Omb.colors.text, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
         actions()
@@ -247,7 +252,10 @@ fun ListRow(
             Text(title, style = Omb.text.rowTitle, color = Omb.colors.text.copy(alpha = alpha))
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary.copy(alpha = alpha))
         }
-        trailing?.invoke(this)
+        // Long trailing actions or numbers cannot consume all of the title column.
+        if (trailing != null) Row(Modifier.widthIn(max = 132.dp), verticalAlignment = Alignment.CenterVertically) {
+            trailing()
+        }
     }
 }
 
@@ -326,7 +334,7 @@ fun OmbSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = 
 enum class PillStyle { FILLED, TONAL, OUTLINED, TEXT }
 
 /**
- * The designs' pill buttons (36 dp small, 52 dp large). [container]/[content] override the
+ * The designs' pill buttons (at least 44 dp small, 52 dp large). [container]/[content] override the
  * colours, e.g. on-sun-container on a sun banner.
  */
 @Composable
@@ -355,18 +363,19 @@ fun PillButton(
     }
     Row(
         modifier
-            .heightIn(min = if (large) 52.dp else 36.dp)
+            .heightIn(min = if (large) 52.dp else 44.dp)
             .clip(CircleShape)
             .background(bg.copy(alpha = if (enabled) bg.alpha else bg.alpha * 0.4f))
             .then(if (style == PillStyle.OUTLINED) Modifier.border(BorderStroke(1.5.dp, fg), CircleShape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (large) 24.dp else 14.dp),
+            .padding(horizontal = if (large) 20.dp else 12.dp, vertical = if (large) 10.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         val tint = fg.copy(alpha = if (enabled) 1f else 0.5f)
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
-        Text(text, style = if (large) Omb.text.button else Omb.text.chip, color = tint, maxLines = 1)
+        Text(text, modifier = Modifier.weight(1f, fill = false), style = if (large) Omb.text.button else Omb.text.chip,
+            color = tint, textAlign = TextAlign.Center)
     }
 }
 
@@ -374,7 +383,8 @@ fun PillButton(
 @Composable
 fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Omb.colors.surface, content: Color = Omb.colors.text, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(32.dp).clip(CircleShape).background(container).padding(start = if (icon != null) 10.dp else 12.dp, end = 12.dp),
+        modifier.heightIn(min = 32.dp).clip(CircleShape).background(container)
+            .padding(start = if (icon != null) 10.dp else 12.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -383,24 +393,45 @@ fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Om
     }
 }
 
-/** A two-or-three-way segmented choice in a pill track (Week / Month, Light / Dark / System). */
+/** Segments reserve room for full translated labels; long or enlarged labels switch to stacked rows. */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false) {
-    Row(modifier.clip(CircleShape).background(Omb.colors.surfaceContainer).padding(4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier
-                    .then(if (equalWidth) Modifier.weight(1f).heightIn(min = 44.dp) else Modifier)
-                    .clip(CircleShape)
-                    .background(if (on) Omb.colors.primary else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(value) })
-                    .padding(horizontal = if (equalWidth) 8.dp else 18.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = Omb.text.chip, color = if (on) Omb.colors.onPrimary else Omb.colors.textSecondary, textAlign = TextAlign.Center)
+    if (options.isEmpty()) return
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val style = Omb.text.chip
+    val widths = options.map { (_, label) ->
+        with(density) { measurer.measure(AnnotatedString(label), style = style, softWrap = false, maxLines = 1).size.width.toDp().value }
+    }
+    BoxWithConstraints(modifier) {
+        val layout = segmentLayout(maxWidth.value, widths, equalWidth)
+        val equal = layout == SegmentLayout.EQUAL
+        val stack = layout == SegmentLayout.STACKED
+        val shape = if (stack) OmbShapes.banner else CircleShape
+        val track = Modifier.clip(shape).background(Omb.colors.surfaceContainer).padding(4.dp).selectableGroup()
+        if (stack) {
+            Column(track.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                options.forEach { (value, label) ->
+                    SegmentItem(value == selected, label, Modifier.fillMaxWidth(), 12.dp) { onSelect(value) }
+                }
+            }
+        } else {
+            Row(track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                options.forEach { (value, label) ->
+                    SegmentItem(value == selected, label, if (equal) Modifier.weight(1f) else Modifier,
+                        if (equal) 8.dp else 18.dp) { onSelect(value) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SegmentItem(on: Boolean, label: String, modifier: Modifier, padding: Dp, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (on) Omb.colors.primary else Color.Transparent)
+        .selectable(selected = on, role = Role.Tab, onClick = onClick).padding(horizontal = padding, vertical = 8.dp),
+        contentAlignment = Alignment.Center) {
+        Text(label, style = Omb.text.chip, color = if (on) Omb.colors.onPrimary else Omb.colors.textSecondary, textAlign = TextAlign.Center)
     }
 }
 

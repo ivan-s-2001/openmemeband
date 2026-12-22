@@ -8,6 +8,8 @@ import club.touchtech.openmemeband.data.LastSeenStore
 import club.touchtech.openmemeband.data.StarNudge
 import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.features.FeatureHub
+import club.touchtech.openmemeband.reminders.HealthReminders
+import club.touchtech.openmemeband.reminders.ReminderStore
 import club.touchtech.openmemeband.update.AppUpdater
 
 class OpenMemeBandApp : Application() {
@@ -22,6 +24,8 @@ class OpenMemeBandApp : Application() {
         LogBook.init(this)
         // Before anything opens the database or reads settings.
         AppBackup.applyPending(this)
+        val reminders = ReminderStore(this).settings()
+        if (reminders.enabled) runCatching { HealthReminders.configure(this, reminders) }
         if (!BuildConfig.NUTRITION_ONLY) {
             features.start()
             lastSeen

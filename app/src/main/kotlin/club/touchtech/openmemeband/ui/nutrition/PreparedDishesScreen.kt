@@ -84,12 +84,8 @@ internal fun BatchCollection(batches: List<PreparedDish>, loaded: Boolean, onBat
     val c = Omb.colors
     when {
         !loaded -> Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = c.textSecondary)
-        batches.isEmpty() -> Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_restaurant), null, tint = c.primary)
-            Text(stringResource(R.string.nutrition_stock_empty_title), style = Omb.text.cardTitle, color = c.text)
-            Text(stringResource(R.string.nutrition_batch_empty), style = Omb.text.body, color = c.textSecondary)
-        }
+        batches.isEmpty() -> NutritionStateCard(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_empty_title),
+            stringResource(R.string.nutrition_batch_empty))
         else -> RowGroup {
             for (batch in batches) row { BatchListRow(batch) { onBatch(batch) } }
         }
@@ -109,20 +105,18 @@ internal fun BatchListRow(batch: PreparedDish, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(R.drawable.ic_restaurant, if (hasStock) c.mintContainer else c.surface, if (hasStock) c.onMintContainer else c.textSecondary)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            IconTile(R.drawable.ic_restaurant, if (hasStock) c.sunContainer else c.surface, if (hasStock) c.onSunContainer else c.textSecondary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(batch.name, style = Omb.text.rowTitle, color = c.text)
                 Text(batchDate(batch), style = Omb.text.rowSub, color = c.textSecondary)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
-                    style = Omb.text.figureM, color = if (hasStock) c.text else c.textSecondary)
-                Text(stringResource(R.string.nutrition_stock_left), style = Omb.text.meta, color = c.textSecondary)
+                Text(stringResource(R.string.nutrition_stock_left) + " · " +
+                    stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
+                    style = Omb.text.rowSub, color = if (hasStock) c.text else c.textSecondary)
             }
             club.touchtech.openmemeband.ui.today.TileChevron(c.textSecondary)
         }
         if (hasStock) Track((batch.remainingUnits.toDouble() / batch.cookedUnits).toFloat(),
-            c.surface, c.primary, height = 6.dp)
+            c.surface, c.primary, height = 5.dp)
     }
 }
 
@@ -135,12 +129,8 @@ internal fun RecipeCollection(templates: List<RecipeTemplate>?, batches: List<Pr
         clearLabel = stringResource(R.string.nutrition_clear_search))
     if (templates == null) Text(stringResource(R.string.nutrition_loading), color = c.textSecondary)
     else if (templates.isEmpty()) {
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_event_note), null, tint = c.primary)
-            Text(stringResource(R.string.nutrition_recipe_empty), style = Omb.text.cardTitle, color = c.text)
-            Text(stringResource(R.string.nutrition_recipe_template_explain), style = Omb.text.body, color = c.textSecondary)
-        }
+        NutritionStateCard(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipe_empty),
+            stringResource(R.string.nutrition_recipe_template_explain))
     } else {
         val matching = templates.filter {
             it.name.contains(query.trim(), ignoreCase = true) ||
@@ -174,6 +164,7 @@ internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedD
     }, footer = {
         PillButton(stringResource(R.string.nutrition_prepare), onPrepare, Modifier.fillMaxWidth(), icon = R.drawable.ic_restaurant, large = true)
     }) {
+        RecipeSummary(template.estimatedTotal, template.plannedRawGrams, template.estimatedSlots, template.slots.size)
         if (active.isNotEmpty()) {
             SectionTitle(stringResource(R.string.nutrition_batch_current_stock))
             BatchCollection(active, true, onBatch)
@@ -185,7 +176,6 @@ internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedD
                     trailing = { MassValue(slot.plannedGrams) })
             }
         }
-        RecipeSummary(template.estimatedTotal, template.plannedRawGrams, template.estimatedSlots, template.slots.size)
         RecipeNotes(template.notes)
         FamilyShareAction("recipe", template.id, template)
         KitchenDeleteAction(recipe = true, id = template.id, busy = busy, failed = failed, onDelete = onDelete)
@@ -223,18 +213,11 @@ private fun MassValue(grams: Double, label: String? = null) {
 
 @Composable
 private fun RecipeSummary(total: Nutrients?, raw: Double?, known: Int, count: Int) {
-    val c = Omb.colors
-    RowGroup {
-        row {
-            ListRow(stringResource(R.string.nutrition_weight_plan), trailing = {
-                if (raw != null) MassValue(raw) else Text("—", color = c.textSecondary)
-            })
-        }
-        row {
-            ListRow(stringResource(R.string.nutrition_recipe_estimate_title),
-                total?.let { amountLine(it) } ?: stringResource(R.string.nutrition_estimate_partial, known, count))
-        }
-    }
+    val detail = listOfNotNull(
+        stringResource(R.string.nutrition_weight_plan_short) + " · " + (raw?.let { stringResource(R.string.nutrition_grams_value, fmt(it, 3)) } ?: "—"),
+        if (total == null) stringResource(R.string.nutrition_estimate_partial, known, count) else null,
+    ).joinToString(" · ").ifBlank { null }
+    NutritionPortionCard(total, title = stringResource(R.string.nutrition_recipe_estimate_title), subtitle = detail)
 }
 
 @Composable
@@ -280,7 +263,7 @@ internal fun RecipeTemplateEditor(existing: RecipeTemplate?, products: List<Food
         if (manual) {
             ManualRecipeEstimate(slot, dismiss = { manual = false }, save = { choose(index, it) })
         } else {
-            NutritionPage(stringResource(R.string.nutrition_estimate_for, slot.name), { selecting = null; estimateError = false }) {
+            NutritionPage(stringResource(R.string.nutrition_estimate_pick_title), { selecting = null; estimateError = false }, subtitle = slot.name) {
                 Text(stringResource(R.string.nutrition_recipe_estimate_explain), style = Omb.text.body, color = Omb.colors.textSecondary)
                 ProductList(products, onChoose = { product ->
                     choose(index, RecipeEstimate(product.name, product.facts, product.catalogSource, product.catalogSourceId))
@@ -420,15 +403,14 @@ private fun ManualRecipeEstimate(slot: SlotDraft, dismiss: () -> Unit, save: (Re
             requireNotNull(number(kcal)), requireNotNull(number(protein)), requireNotNull(number(fat)), requireNotNull(number(carbs)),
         )))
     }.getOrNull()
-    NutritionPage(stringResource(R.string.nutrition_estimate_for, slot.name), dismiss) {
-        Text(stringResource(R.string.nutrition_estimate_per100), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NutritionField(stringResource(R.string.nutrition_protein), protein, Modifier.weight(1f), decimal = true, onChange = { protein = it })
-            NutritionField(stringResource(R.string.nutrition_fat), fat, Modifier.weight(1f), decimal = true, onChange = { fat = it })
-        }
-        NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+    NutritionPage(stringResource(R.string.nutrition_estimate_manual_title), dismiss, subtitle = slot.name, footer = {
         PillButton(stringResource(R.string.nutrition_save), { parsed?.let(save) }, Modifier.fillMaxWidth(), enabled = parsed != null, large = true)
+    }) {
+        SectionTitle(stringResource(R.string.nutrition_estimate_per100))
+        NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
+        NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
+        NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
+        NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
     }
 }
 
@@ -509,7 +491,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             ProductEditor(null, onlineDraft, busy, failed, dismiss = {
                 if (!busy) { newProduct = false; onlineDraft = null; clearError() }
             }, save = { product -> saveProduct(product) { choose(index, it) } })
-        } else NutritionPage(stringResource(R.string.nutrition_actual_for, slots[index].plannedName), { cancelPick(index) }) {
+        } else NutritionPage(stringResource(R.string.nutrition_choose_product_short), { cancelPick(index) }, subtitle = slots[index].plannedName) {
             ProductList(products, onChoose = { if (!busy) choose(index, it) }, onOnlineChoose = { draft ->
                 if (busy) return@ProductList
                 val existing = draft.barcode?.let { code -> products.orEmpty().firstOrNull { sameBarcode(it.barcode, code) } }
@@ -552,9 +534,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             NutritionField(stringResource(R.string.nutrition_actual_grams), editGrams, decimal = true, onChange = { editGrams = it })
             if (editGrams.isNotBlank() && mass == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = c.error)
-            if (product != null && mass != null) RowGroup {
-                row { ListRow(stringResource(R.string.nutrition_portion_summary), amountLine(product.facts.portion(mass))) }
-            }
+            if (product != null && mass != null) NutritionPortionCard(product.facts.portion(mass))
             PillButton(stringResource(if (slot.extra) R.string.nutrition_delete else R.string.nutrition_ingredient_skip), {
                 if (slot.extra) slots = slots.filterIndexed { k, _ -> k != i }
                 else change(i) { it.copy(omitted = true) }
@@ -749,15 +729,15 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
                 Modifier.fillMaxWidth(), enabled = !busy, icon = R.drawable.ic_add, large = true)
         }
     } else null) {
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.mintContainer).padding(20.dp),
+        Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (hasStock) R.string.nutrition_stock_left else R.string.nutrition_batch_finished),
-                style = Omb.text.cardTitle, color = c.onMintContainer)
+                style = Omb.text.cardTitle, color = c.text)
             Text(stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
-                style = Omb.text.figureL, color = c.onMintContainer)
+                style = Omb.text.figureL, color = c.primary)
             Track((batch.remainingUnits.toDouble() / batch.cookedUnits).toFloat(),
-                c.onMintContainer.copy(alpha = .18f), c.onMintContainer, height = 8.dp)
-            Text(stringResource(R.string.nutrition_cooked_total, fmt(batch.cookedGrams, 3)), style = Omb.text.rowSub, color = c.onMintContainer)
+                c.textSecondary.copy(alpha = .18f), c.primary, height = 5.dp)
+            Text(stringResource(R.string.nutrition_cooked_total, fmt(batch.cookedGrams, 3)), style = Omb.text.rowSub, color = c.textSecondary)
         }
         FamilyShareAction("batch", batch.id)
         FamilyYieldCorrection(batch)

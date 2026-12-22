@@ -75,6 +75,9 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
 
     fun update(change: (FeatureState) -> FeatureState) = hub.update(change)
 
+    internal suspend fun saveWeightGoal(direction: club.touchtech.openmemeband.features.BodyGoalDirection?, targetKg: Double?,
+        paceKgPerWeek: Double?, motivation: Boolean) = hub.saveWeightGoal(direction, targetKg, paceKgPerWeek, motivation)
+
     /** Starred contacts with a number: what "favourite contacts" would send. */
     suspend fun starredCount(): Int = withContext(Dispatchers.IO) { hub.contacts.starredCount() }
 

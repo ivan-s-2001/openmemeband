@@ -72,6 +72,7 @@ internal fun NutritionDayCompletionControl(date: LocalDate) {
                     status?.isFailure == true -> R.string.nutrition_insight_load_failed
                     value == null -> R.string.nutrition_loading
                     !value.hasEntries -> R.string.nutrition_insight_empty_day
+                    value.confirmed -> R.string.nutrition_insight_complete_positive
                     else -> R.string.nutrition_insight_complete_explanation
                 }),
                 checked = value?.confirmed == true,
@@ -159,15 +160,14 @@ internal fun NutritionInsightsScreen(end: LocalDate, onBack: () -> Unit, onDay: 
 private fun InsightAverage(summary: NutritionInsightSummary) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(18.dp),
+        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.nutrition_insight_average), color = c.text, style = Omb.text.hero)
+        Text(stringResource(R.string.nutrition_insight_average), color = c.text, style = Omb.text.cardTitle)
         val average = summary.meanComplete
         Text(average?.let { stringResource(R.string.nutrition_kcal_value, fmt(it.kcal, 0)) } ?: "—",
-            color = c.primary, style = Omb.text.figureXL)
-        if (average != null) Text(stringResource(R.string.nutrition_estimate_macros,
-            fmt(average.protein, 0), fmt(average.fat, 0), fmt(average.carbs, 0)), color = c.text, style = Omb.text.rowSub)
+            color = c.primary, style = Omb.text.figureL)
+        NutritionMacroRow(average, digits = 0)
         Text(stringResource(R.string.nutrition_insight_coverage, summary.completeCount, summary.days.size,
             summary.incompleteCount, summary.missingCount), color = c.textSecondary, style = Omb.text.rowSub)
         Text(stringResource(R.string.nutrition_insight_average_explanation), color = c.textSecondary, style = Omb.text.rowSub)

@@ -86,7 +86,7 @@
     <string name="nutrition_batch_total">КБЖУ всех ингредиентов</string>
     <string name="nutrition_choose_all">Выберите все фактические продукты и их вес, чтобы рассчитать КБЖУ.</string>
     <string name="nutrition_batch_invalid_yield">Укажите корректный вес готового блюда с учётом массы и КБЖУ ингредиентов.</string>
-    <string name="nutrition_batch_save">Сохранить готовое блюдо</string>
+    <string name="nutrition_batch_save">Сохранить блюдо</string>
     <string name="nutrition_batch_prepared_at">Приготовлено %1$s</string>
     <string name="nutrition_batch_log">Добавить порцию в мой дневник</string>
     <string name="nutrition_family_consumption">Для семьи или другое списание</string>
@@ -95,7 +95,7 @@
     <string name="nutrition_batch_consume">Списать из остатка</string>
     <string name="nutrition_finish">Блюдо закончилось</string>
     <string name="nutrition_finish_confirm">Списать весь оставшийся вес без записи в дневник?</string>
-    <string name="nutrition_finish_confirm_action">Да, блюдо закончилось</string>
+    <string name="nutrition_finish_confirm_action">Да, закончилось</string>
     <string name="nutrition_batch_finished">Порций не осталось</string>
     <string name="nutrition_actual_ingredients">Фактические ингредиенты</string>
     <string name="nutrition_batch_delete_confirm">Удалить запись из дневника и вернуть её вес в остаток блюда?</string>
@@ -115,7 +115,7 @@
     <string name="nutrition_estimate_per100">Примерное КБЖУ на 100 г</string>
     <string name="nutrition_estimate_optional">Необязательно — укажите название для подбора справочного значения</string>
     <string name="nutrition_estimate_remove">Убрать ориентир</string>
-    <string name="nutrition_estimate_manual">Указать примерное КБЖУ вручную</string>
+    <string name="nutrition_estimate_manual">Ввести КБЖУ вручную</string>
     <string name="nutrition_estimate_missing_values">Не удалось проверить КБЖУ. Выберите другой продукт или укажите оценку вручную.</string>
     <string name="nutrition_estimate_partial">Оценки для %1$d из %2$d ингредиентов. Итог пока неполный.</string>
     <string name="nutrition_estimated_reference">Ориентир, не факт: %1$s на 100 г</string>
@@ -126,7 +126,7 @@
     <string name="nutrition_quick_search">Поиск продуктов</string>
     <string name="nutrition_ready_count">В наличии: %1$d</string>
     <string name="nutrition_recent">Недавние продукты</string>
-    <string name="nutrition_prepare_from_recipe">Приготовить по рецепту</string>
+    <string name="nutrition_prepare_from_recipe">Приготовить</string>
     <string name="nutrition_find_recipe">Найти рецепт</string>
     <string name="nutrition_stock_empty_title">Пока ничего не приготовлено</string>
     <string name="nutrition_yield_title">Вес готового блюда</string>
@@ -136,14 +136,14 @@
     <string name="nutrition_retry_later">Поиск временно недоступен. Повторите через %1$d с.</string>
     <string name="nutrition_change_meal">Изменить</string>
     <string name="nutrition_barcode_help">Введите штрихкод с упаковки, отсканируйте его или выберите фото.</string>
-    <string name="nutrition_scan_camera">Сканировать штрихкод</string>
+    <string name="nutrition_scan_camera">Сканировать</string>
     <string name="nutrition_scan_close">Закрыть камеру</string>
     <string name="nutrition_scan_align">Наведите рамку на штрихкод. Распознавание автоматическое.</string>
     <string name="nutrition_scan_permission">Разрешите доступ к камере для сканирования или введите штрихкод вручную либо выберите фото.</string>
     <string name="nutrition_scan_grant">Разрешить камеру</string>
     <string name="nutrition_scan_open_settings">Открыть настройки приложения</string>
     <string name="nutrition_scan_unavailable">Камера недоступна. Можно ввести штрихкод или выбрать фото.</string>
-    <string name="nutrition_scan_retry">Повторить попытку</string>
+    <string name="nutrition_scan_retry">Повторить</string>
     <string name="nutrition_scan_torch_on">Включить фонарик</string>
     <string name="nutrition_scan_torch_off">Выключить фонарик</string>
     <string name="nutrition_intake_kcal">Съедено · ккал</string>
@@ -157,7 +157,7 @@
     <string name="nutrition_calendar_food_logged">Еда записана</string>
     <string name="nutrition_calendar_water_logged">Вода записана</string>
     <string name="nutrition_calendar_empty">Нет записей в дневнике</string>
-    <string name="nutrition_all_products">Все продукты</string>
+    <string name="nutrition_all_products">Все</string>
     <string name="nutrition_recent_empty">Пока нет недавно добавленных продуктов. Найдите продукт или отсканируйте штрихкод.</string>
     <string name="nutrition_recent_no_match">Среди недавних нет совпадений. Переключитесь на все продукты.</string>
     <string name="nutrition_scan_short">Штрихкод</string>
@@ -165,7 +165,7 @@
     <string name="nutrition_recent_short">Недавние</string>
     <string name="nutrition_edit_product">Изменить продукт</string>
     <string name="nutrition_portion_summary">КБЖУ порции</string>
-    <string name="nutrition_search_short">Поиск продуктов</string>
+    <string name="nutrition_search_short">Поиск</string>
     <string name="nutrition_portion_title">Порция</string>
     <string name="nutrition_portion_invalid_mass">Укажите вес больше нуля, не более 100 000 г.</string>
     <string name="nutrition_recipe_estimate_title">Примерное КБЖУ</string>
@@ -195,11 +195,11 @@
     <string name="nutrition_weight_plan_short">Вес по рецепту</string>
     <string name="nutrition_mass_actual">факт</string>
     <string name="nutrition_mass_plan">план</string>
-    <string name="nutrition_choose_product_short">Выбрать продукт</string>
+    <string name="nutrition_choose_product_short">Продукт</string>
     <string name="nutrition_confirm_actual_weight">Подтвердить вес</string>
     <string name="nutrition_prepare_stage">1 из 2 · Ингредиенты</string>
     <string name="nutrition_yield_hint">Взвесьте всё готовое блюдо без посуды.</string>
-    <string name="nutrition_other_consumption_short">Семья и прочее</string>
+    <string name="nutrition_other_consumption_short">Прочее</string>
     <string name="nutrition_my_logged_mass">В моём дневнике</string>
     <string name="nutrition_batch_log_short">Добавить порцию</string>
     <string name="nutrition_use_remaining">Весь вес</string>

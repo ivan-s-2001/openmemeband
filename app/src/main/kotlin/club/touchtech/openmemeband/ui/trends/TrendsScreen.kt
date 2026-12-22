@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -108,9 +111,17 @@ fun TrendsTab() {
     val sleepGoal = settings.activityTargets[GoalKind.SLEEP] ?: 8
 
     Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars)) {
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
-            TabHeader(stringResource(R.string.tab_trends), subtitle = null) {
-                Segmented(options = listOf(TrendRange.WEEK to week, TrendRange.MONTH to month), selected = range, onSelect = { range = it })
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
+            val options = listOf(TrendRange.WEEK to week, TrendRange.MONTH to month)
+            if (maxWidth < 330.dp || LocalDensity.current.fontScale > 1.15f) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TabHeader(stringResource(R.string.tab_trends))
+                    Segmented(options, range, { range = it }, Modifier.fillMaxWidth(), equalWidth = true)
+                }
+            } else {
+                TabHeader(stringResource(R.string.tab_trends), subtitle = null) {
+                    Segmented(options, range, { range = it })
+                }
             }
         }
         // A new range starts again on the period ending today.
@@ -333,11 +344,11 @@ private fun GoalRow(row: GoalDays, range: TrendRange) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(faint), contentAlignment = Alignment.Center) {
             Icon(painterResource(row.goal.kind.icon()), null, Modifier.size(18.dp), tint = c.onPrimary)
         }
-        Text(name, style = Omb.text.chip, color = c.onPrimary, maxLines = 1, modifier = Modifier.width(72.dp))
+        Text(name, style = Omb.text.chip, color = c.onPrimary, modifier = Modifier.width(72.dp))
         val met = row.met ?: List(days) { false }
         if (range == TrendRange.WEEK) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
-                met.forEach { Box(Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(if (it) hit else faint)) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                met.forEach { Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(5.dp)).background(if (it) hit else faint)) }
             }
         } else {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -396,10 +407,10 @@ private fun SleepTrendCard(t: Trends, scores: List<NightScore?>, goalHours: Int,
 private fun SmallChip(text: String) {
     val c = Omb.colors
     Box(
-        Modifier.height(28.dp).clip(CircleShape).background(if (c.isDark) c.surface.copy(alpha = 0.4f) else c.surface).padding(horizontal = 10.dp),
+        Modifier.heightIn(min = 28.dp).clip(CircleShape).background(if (c.isDark) c.surface.copy(alpha = 0.4f) else c.surface).padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Omb.text.meta.copy(fontWeight = FontWeight.ExtraBold), color = c.onPrimaryContainer, maxLines = 1)
+        Text(text, style = Omb.text.meta.copy(fontWeight = FontWeight.ExtraBold), color = c.onPrimaryContainer)
     }
 }
 

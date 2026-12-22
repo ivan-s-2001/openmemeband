@@ -25,7 +25,7 @@
     <string name="scale_estimate_note">Расчёт по профилю и импедансу, не медицинское измерение.</string>
     <string name="scale_weight_only">Сохранится только вес.</string>
     <string name="scale_added_status">Весы добавлены</string>
-    <string name="scale_save_own_short">Сохранить мой замер</string>
-    <string name="scale_save_weight_only">Сохранить только вес</string>
+    <string name="scale_save_own_short">Мой замер</string>
+    <string name="scale_save_weight_only">Только вес</string>
     <string name="scale_phone_time_short">Время измерения взято с телефона.</string>
 </resources>

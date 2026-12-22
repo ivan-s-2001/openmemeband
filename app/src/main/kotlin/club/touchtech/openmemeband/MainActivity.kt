@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.family.FamilyManager
+import club.touchtech.openmemeband.reminders.ReminderLinks
 import club.touchtech.openmemeband.ui.AppShell
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.theme.OpenMemeBandTheme
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // "Add to band QR codes" from another app's share sheet; only once, not again after rotation.
-        if (savedInstanceState == null) SharedToApp.take(intent)
+        if (savedInstanceState == null && !ReminderLinks.take(intent)) SharedToApp.take(intent)
         setContent {
             val features: FeaturesViewModel = viewModel()
             val settings by features.settings.collectAsStateWithLifecycle()
@@ -45,6 +46,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        SharedToApp.take(intent)
+        if (!ReminderLinks.take(intent)) SharedToApp.take(intent)
     }
 }

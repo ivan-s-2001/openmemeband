@@ -429,8 +429,8 @@ internal fun HealthStore.adjustNutritionWater(date: LocalDate, deltaMl: Int, tar
     val db = writableDatabase
     db.beginTransaction()
     try {
-        val total = (nutritionWater(date) + deltaMl).coerceIn(0, 20_000)
-        db.snapshotNutritionTargets(date, targets)
+        val total = requireNotNull(waterTotalAfterChange(nutritionWater(date), deltaMl))
+        if (date == LocalDate.now()) db.snapshotNutritionTargets(date, targets)
         db.insertWithOnConflict("nutrition_water", null, ContentValues().apply {
             put("day", date.toString()); put("ml", total)
         }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }

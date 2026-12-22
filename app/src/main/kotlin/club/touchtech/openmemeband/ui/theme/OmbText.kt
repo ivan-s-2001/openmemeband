@@ -45,6 +45,10 @@ internal fun OmbText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     val usesFigureFont = (fontFamily ?: style.fontFamily) == Bricolage
+    // A caller asking for a bounded label must never render a cut-off half letter.
+    // Numeric figures keep their existing behavior rather than masking a measurement.
+    val effectiveOverflow = if (!usesFigureFont && overflow == TextOverflow.Clip && maxLines < Int.MAX_VALUE)
+        TextOverflow.Ellipsis else overflow
     val wordRanges = remember(text, usesFigureFont) {
         if (usesFigureFont) figureWordRanges(text) else emptyList()
     }
@@ -53,7 +57,7 @@ internal fun OmbText(
             text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
             fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing,
             textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
-            overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
+            overflow = effectiveOverflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
             onTextLayout = onTextLayout, style = style,
         )
     } else {
@@ -67,7 +71,7 @@ internal fun OmbText(
             text = attributed, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
             fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing,
             textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
-            overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
+            overflow = effectiveOverflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
             onTextLayout = onTextLayout, style = style,
         )
     }

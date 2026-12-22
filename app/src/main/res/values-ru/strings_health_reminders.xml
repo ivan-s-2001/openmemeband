@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_title">Напоминания</string>
+    <string name="reminder_enabled">Настроены</string>
+    <string name="reminder_disabled">Выключены</string>
+    <string name="reminder_explanation">Выберите нужные напоминания. Они работают по данным дневника на этом телефоне. Android может задерживать доставку.</string>
+    <string name="reminder_permission_title">Уведомления отключены</string>
+    <string name="reminder_permission_hint">Разрешите уведомления приложения, чтобы получать напоминания.</string>
+    <string name="reminder_permission_allow">Разрешить</string>
+    <string name="reminder_permission_settings">Настройки системы</string>
+    <string name="reminder_nutrition_section">Питание</string>
+    <string name="reminder_meals">Приёмы пищи</string>
+    <string name="reminder_meals_hint">Только приёмы из вашего плана, ещё не записанные.</string>
+    <string name="reminder_meals_unavailable">Не удалось прочитать план. Откройте настройки заново.</string>
+    <string name="reminder_diary">Завершить дневник</string>
+    <string name="reminder_diary_hint">Если день ещё не отмечен завершённым.</string>
+    <string name="reminder_water">Вода</string>
+    <string name="reminder_repeat">Напоминать</string>
+    <string name="reminder_water_hint">Пропуск, если добавлена вода за интервал или достигнута цель.</string>
+    <string name="reminder_weight">Вес</string>
+    <string name="reminder_weigh">Взвешивание</string>
+    <string name="reminder_weight_hint">Если давно не взвешивались.</string>
+    <string name="reminder_frequency">Интервал</string>
+    <string name="reminder_hours">%1$d ч</string>
+    <string name="reminder_days">%1$d дн.</string>
+    <string name="reminder_first_time">Начало</string>
+    <string name="reminder_time">Время</string>
+    <string name="reminder_quiet">Тихие часы</string>
+    <string name="reminder_quiet_from">С</string>
+    <string name="reminder_quiet_to">До</string>
+    <string name="reminder_quiet_hint">В этот период напоминаний нет. Одинаковое время отключает тихие часы.</string>
+    <string name="reminder_time_quiet">%1$s · тихие часы</string>
+    <string name="reminder_meal_notification">%1$s: запишите еду, если уже поели.</string>
+    <string name="reminder_water_notification">Можно сделать паузу и выпить воды, если хочется.</string>
+    <string name="reminder_weight_notification">Хотите записать вес?</string>
+    <string name="reminder_diary_notification">Проверьте дневник и завершите день, когда будете готовы.</string>
+    <string name="reminder_link_hint">Еда, вода, взвешивание</string>
+</resources>
