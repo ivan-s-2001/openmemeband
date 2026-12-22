@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_delete_recipe">Удалить рецепт</string>
+    <string name="nutrition_delete_batch">Удалить готовое блюдо</string>
+    <string name="nutrition_delete_recipe_confirm">Удалить рецепт? Приготовленные ранее блюда и записи дневника останутся.</string>
+    <string name="nutrition_delete_batch_confirm">Удалить блюдо вместе с остатком? Записанные приёмы пищи сохранятся. Их редактирование не вернёт остаток.</string>
+    <string name="nutrition_deleted_batch_diary_notice">Блюдо удалено. Изменения коснутся только дневника, не запасов.</string>
+    <string name="nutrition_delete_unshare_first">Блюдо или рецепт доступны семье. Отключите общий доступ на этой странице перед удалением.</string>
+    <string name="nutrition_delete_family_pending">Дождитесь завершения семейной операции.</string>
+    <string name="nutrition_delete_failed">Не удалось удалить. Проверьте общий доступ или ожидающие семейные операции и попробуйте ещё раз.</string>
+</resources>

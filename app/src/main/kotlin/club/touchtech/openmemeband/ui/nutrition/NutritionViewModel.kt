@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import club.touchtech.openmemeband.family.FamilyManager
+import club.touchtech.openmemeband.family.FamilyRole
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.health.HealthStore
@@ -12,6 +13,8 @@ import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.currentMealPlan
+import club.touchtech.openmemeband.health.deletePreparedDish
+import club.touchtech.openmemeband.health.deleteRecipeTemplate
 import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
@@ -161,7 +164,7 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectDate(day: LocalDate) { _date.value = day.coerceAtMost(LocalDate.now()) }
     fun clearError() { _failed.value = false }
 
-    fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food) }, done)
+    fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food).also { if (food.id == 0L) family.autoShareProduct(it) } }, done)
     fun log(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
         mutate({
             require(food.recipe == null) { "Prepare a recipe before logging it" }
@@ -176,6 +179,19 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun copyFamilyRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
         mutate({ store.importSharedRecipe(template.copy(id = 0)) }, done)
+
+    private fun checkedDeletionRole(): FamilyRole {
+        val role = family.deletionRole()
+        val state = family.state.value
+        if (role is FamilyRole.Guest) check(!state.pending && !state.recoveryBusy && state.rejectedDish == null)
+        return role
+    }
+
+    fun deleteRecipe(id: Long, done: () -> Unit) =
+        mutate({ store.deleteRecipeTemplate(id, checkedDeletionRole()) }) { done() }
+
+    fun deleteBatch(id: Long, done: () -> Unit) =
+        mutate({ store.deletePreparedDish(id, checkedDeletionRole()) }) { done() }
 
     fun prepare(draft: PreparedDishDraft, done: (PreparedDish) -> Unit) =
         mutate({ store.createPreparedDish(draft).also { family.autoShareNew("batch", it.id) } }, done)

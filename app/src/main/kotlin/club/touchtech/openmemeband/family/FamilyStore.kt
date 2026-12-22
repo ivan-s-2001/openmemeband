@@ -8,6 +8,7 @@ import club.touchtech.openmemeband.health.importSharedDish
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.nutritionBatchIngredients
 import club.touchtech.openmemeband.health.nutritionBatches
+import club.touchtech.openmemeband.health.nutritionFoods
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.preparedDish
 import club.touchtech.openmemeband.health.saveRecipeTemplate
@@ -22,9 +23,8 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
 
-internal data class FamilySelection(val recipes: Set<Long> = emptySet(), val batches: Set<Long> = emptySet())
+internal data class FamilySelection(val recipes: Set<Long> = emptySet(), val batches: Set<Long> = emptySet(), val products: Set<Long> = emptySet())
 internal data class FamilyDiaryDraft(val batch: FamilyBatch, val day: LocalDate, val meal: Meal, val targets: NutritionTargets)
-internal data class FamilyPending(val request: FamilyRequest, val diary: FamilyDiaryDraft?)
 
 internal class FamilyStore(private val store: HealthStore) {
     // Additive and idempotent, including on restoring an older health.db backup.
@@ -49,6 +49,9 @@ internal class FamilyStore(private val store: HealthStore) {
             group_id TEXT NOT NULL, peer TEXT NOT NULL, request BLOB NOT NULL,
             PRIMARY KEY(group_id, peer))""")
             }
+            database.ensureFamilyLedger()
+            database.ensureFamilyOperations()
+            database.ensureFamilyProducts()
             schemaReady = true
         }
     }
@@ -61,19 +64,21 @@ internal class FamilyStore(private val store: HealthStore) {
 
     fun selection(group: UUID): FamilySelection {
         val db = db()
-        return FamilySelection(db.objects(group, "recipe").keys, db.objects(group, "batch").keys)
+        return FamilySelection(db.objects(group, "recipe").keys, db.objects(group, "batch").keys, db.objects(group, "product").keys)
     }
 
     fun setShared(group: UUID, kind: String, localId: Long, shared: Boolean) {
-        require(kind == "recipe" || kind == "batch")
+        require(kind in setOf("recipe", "batch", "product"))
         val db = db()
         db.beginTransaction()
         try {
             if (shared) {
                 val existing = db.objects(group, kind)
+                if (kind == "product") require(existing.size + db.publishedProducts(group).size < FamilyWire.MAX_OBJECTS || localId in existing)
                 if (localId !in existing) {
                     require(existing.size < FamilyWire.MAX_OBJECTS)
                     when (kind) {
+                        "product" -> require(store.nutritionFoods().any { it.id == localId && it.customForFamily() })
                         "recipe" -> require(store.nutritionRecipeTemplates().any { it.id == localId && it.slots.size <= FamilyWire.MAX_INGREDIENTS })
                         "batch" -> {
                             require(store.nutritionBatches().any { it.id == localId })
@@ -96,12 +101,12 @@ internal class FamilyStore(private val store: HealthStore) {
     }
 
     /** A local recipe is sent as one stable shared identity, not a duplicate every tap. */
-    fun guestRecipeId(group: UUID, localId: Long): UUID {
+    fun guestRecipeId(group: UUID, localId: Long, kind: String = "guestrecipe"): UUID {
         require(localId > 0)
         val db = db()
         db.beginTransaction()
         try {
-            val result = db.objects(group, "guestrecipe")[localId] ?: UUID.randomUUID().also { db.addObject(group, "guestrecipe", localId, it) }
+            val result = db.objects(group, kind)[localId] ?: UUID.randomUUID().also { db.addObject(group, kind, localId, it) }
             db.setTransactionSuccessful()
             return result
         } finally { db.endTransaction() }
@@ -124,7 +129,90 @@ internal class FamilyStore(private val store: HealthStore) {
                             store.nutritionBatchIngredients(b.id).map { FamilyIngredient(it.plannedName, it.productName, it.grams) })
                     }
                 },
+                products = products(group),
             )
+            db.setTransactionSuccessful()
+            return result
+        } finally { db.endTransaction() }
+    }
+
+    fun remotePublishedProducts(group: UUID): List<FamilyProduct> = db().publishedProducts(group)
+
+    fun products(group: UUID): List<FamilyProduct> {
+        val db = db()
+        val local = db.objects(group, "product")
+        return store.nutritionFoods().mapNotNull { food ->
+            local[food.id]?.let { FamilyProduct(it, food.familyContent()) }
+        } + db.publishedProducts(group)
+    }
+
+    /** Owner only: compare expected content before edit or tombstone. */
+    fun editPublishedProduct(group: UUID, expected: FamilyProduct, updated: FamilyProduct?): Boolean {
+        require(updated == null || updated.id == expected.id)
+        val db = db()
+        db.beginTransaction()
+        try {
+            val current = db.publishedProducts(group).firstOrNull { it.id == expected.id } ?: return false
+            if (current != expected) return false
+            val values = ContentValues().apply {
+                if (updated == null) put("removed", 1) else put("content", FamilyWire.encodeProduct(updated))
+            }
+            check(db.update("family_published_products", values, "group_id=? AND global_id=? AND removed=0",
+                arrayOf(group.toString(), expected.id.toString())) == 1)
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction(); store.notifyChanged() }
+    }
+
+    fun productCacheSupported(invite: FamilyInvite): Boolean = db().productCacheSupported(invite)
+
+    data class RevisionView(val snapshot: FamilySnapshot, val revision: FamilyRevision)
+
+    fun revisionView(group: UUID, known: Long): RevisionView {
+        val db = db()
+        db.beginTransactionNonExclusive()
+        try {
+            val revision = db.familyRevision(group, known)
+            val result = RevisionView(if (revision.unchanged) FamilySnapshot() else snapshot(group), revision)
+            db.setTransactionSuccessful()
+            return result
+        } finally { db.endTransaction() }
+    }
+
+    fun cached(invite: FamilyInvite): FamilyCached? =
+        db().rawQuery("SELECT revision,snapshot,last_sync FROM family_guest_cache WHERE group_id=? AND peer=?",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c ->
+            if (!c.moveToFirst()) null else FamilyCached(FamilyWire.response(c.getBlob(1)).snapshot.copy(products = db().cachedProducts(invite)), c.getLong(0), c.getLong(2))
+        }
+
+    /** Persist the revision and sanitized event log with the reconciled snapshot in one transaction. */
+    fun acceptSync(invite: FamilyInvite, response: FamilyResponse, revision: FamilyRevision?, products: Boolean = false): FamilyCached? {
+        val db = db()
+        db.beginTransaction()
+        try {
+            val previous = cached(invite)
+            if (!products && productCacheSupported(invite)) return null // no downgrade may erase products
+            val previousForVersion = if (products && !productCacheSupported(invite)) previous?.copy(revision = -1) else previous
+            val accepted = reconcileFamily(previousForVersion, response, revision) ?: return null
+            val result = accepted.copy(lastSync = System.currentTimeMillis())
+            if (previous != null && previous.revision == result.revision && previous.snapshot == result.snapshot) {
+                db.update("family_guest_cache", ContentValues().apply { put("last_sync", result.lastSync) },
+                    "group_id=? AND peer=?", arrayOf(invite.group.toString(), invite.peer.toString()))
+            } else {
+                db.insertWithOnConflict("family_guest_cache", null, ContentValues().apply {
+                    put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("revision", result.revision)
+                    put("snapshot", FamilyWire.encode(FamilyResponse(FamilyReceipt.NONE, result.snapshot))); put("last_sync", result.lastSync)
+                }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
+            }
+            if (products && revision?.unchanged != true) db.replaceCachedProducts(invite, result.snapshot.products)
+            revision?.events?.forEach { e ->
+                db.insertWithOnConflict("family_guest_events", null, ContentValues().apply {
+                    put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("revision", e.revision)
+                    put("global_id", e.objectId.toString()); put("kind", e.kind.name); put("stock_before", e.before); put("stock_after", e.after)
+                }, SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.delete("family_guest_events", "group_id=? AND peer=? AND revision<=?",
+                arrayOf(invite.group.toString(), invite.peer.toString(), (result.revision - 2000).toString()))
             db.setTransactionSuccessful()
             return result
         } finally { db.endTransaction() }
@@ -134,12 +222,7 @@ internal class FamilyStore(private val store: HealthStore) {
      * occur in the same writer transaction, even if the response or socket is lost. */
     fun apply(group: UUID, peer: UUID, request: FamilyRequest): FamilyReceipt {
         if (request == FamilyRequest.Snapshot) return FamilyReceipt.NONE
-        val operation = when (request) {
-            is FamilyRequest.Consume -> request.operation
-            is FamilyRequest.PublishRecipe -> request.operation
-            is FamilyRequest.PublishDish -> request.operation
-            FamilyRequest.Snapshot -> error("Unreachable")
-        }
+        val operation = request.operationId()
         val digest = MessageDigest.getInstance("SHA-256").digest(FamilyWire.encode(request))
         val db = db()
         val key = arrayOf(group.toString(), peer.toString(), operation.toString())
@@ -160,8 +243,52 @@ internal class FamilyStore(private val store: HealthStore) {
                     val local = db.objects(group, "batch").entries.firstOrNull { it.value == request.batch }?.key
                     if (local == null || request.units > db.preparedDish(local).remainingUnits) false else {
                         db.changeBatchStock(local, 0, request.units)
-                        db.insertOrThrow("nutrition_batch_family", null, ContentValues().apply {
+                        val entry = db.insertOrThrow("nutrition_batch_family", null, ContentValues().apply {
                             put("batch_id", local); put("units", request.units); put("created_at", System.currentTimeMillis())
+                        })
+                        db.insertOrThrow("family_owner_deductions", null, ContentValues().apply {
+                            put("group_id", group.toString()); put("peer", peer.toString()); put("operation", operation.toString())
+                            put("batch_global", request.batch.toString()); put("local_batch", local); put("family_entry", entry); put("units", request.units)
+                        })
+                        true
+                    }
+                }
+                is FamilyRequest.Return -> {
+                    data class Deduction(val batch: UUID, val local: Long, val entry: Long, val remaining: Long)
+                    val deduction = db.rawQuery("""SELECT batch_global,local_batch,family_entry,units-returned
+                        FROM family_owner_deductions WHERE group_id=? AND peer=? AND operation=?""",
+                        arrayOf(group.toString(), peer.toString(), request.original.toString())).use { c ->
+                        if (!c.moveToFirst()) null else Deduction(UUID.fromString(c.getString(0)), c.getLong(1), c.getLong(2), c.getLong(3))
+                    }
+                    if (deduction == null || request.units > deduction.remaining ||
+                        db.objects(group, "batch")[deduction.local] != deduction.batch ||
+                        db.preparedDish(deduction.local).let { request.units > it.cookedUnits - it.remainingUnits }) false
+                    else {
+                        // Only the same peer's precise accepted deduction can be returned. No arbitrary gains.
+                        val left = deduction.remaining - request.units
+                        db.changeBatchStock(deduction.local, request.units, 0)
+                        if (left == 0L) check(db.delete("nutrition_batch_family", "id=?", arrayOf(deduction.entry.toString())) == 1)
+                        else check(db.update("nutrition_batch_family", ContentValues().apply { put("units", left) },
+                            "id=?", arrayOf(deduction.entry.toString())) == 1)
+                        db.execSQL("""UPDATE family_owner_deductions SET returned=returned+?
+                            WHERE group_id=? AND peer=? AND operation=?""",
+                            arrayOf(request.units, group.toString(), peer.toString(), request.original.toString()))
+                        true
+                    }
+                }
+                is FamilyRequest.PublishProduct -> {
+                    val product = request.product
+                    val keyProduct = arrayOf(group.toString(), product.id.toString())
+                    val previousProduct = db.rawQuery("SELECT content,removed FROM family_published_products WHERE group_id=? AND global_id=?", keyProduct).use { c ->
+                        if (!c.moveToFirst()) null else FamilyWire.decodeProduct(c.getBlob(0)) to (c.getInt(1) != 0)
+                    }
+                    if (previousProduct != null) !previousProduct.second && previousProduct.first == product
+                    else if (products(group).size >= FamilyWire.MAX_OBJECTS ||
+                        db.rawQuery("SELECT 1 FROM family_objects WHERE group_id=? AND global_id=?", keyProduct).use { it.moveToFirst() }) false
+                    else {
+                        db.insertOrThrow("family_published_products", null, ContentValues().apply {
+                            put("group_id", group.toString()); put("global_id", product.id.toString())
+                            put("content", FamilyWire.encodeProduct(product))
                         })
                         true
                     }
@@ -213,33 +340,116 @@ internal class FamilyStore(private val store: HealthStore) {
         } finally { db.endTransaction(); store.notifyChanged() }
     }
 
-    /** Guest persists the operation before sending any bytes. Personal meal/date/targets do not go on the wire. */
+    /** Keep actual private meals immediately, even offline. The stock operation is separate and durable.
+     * If owner refuses it, the diary remains factual; a new explicit correction never duplicates it. */
     fun queue(invite: FamilyInvite, request: FamilyRequest, diary: FamilyDiaryDraft? = null) {
         require(request != FamilyRequest.Snapshot)
         if (diary != null) require(request is FamilyRequest.Consume && request.batch == diary.batch.id)
-        db().insertOrThrow("family_pending", null, ContentValues().apply {
-            put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("request", FamilyWire.encode(request))
-            diary?.let {
-                put("diary_batch", FamilyWire.encode(FamilyResponse(FamilyReceipt.NONE, FamilySnapshot(batches = listOf(it.batch)))))
-                put("day", it.day.toString()); put("meal", it.meal.name)
-                put("kcal", it.targets.kcal); put("protein", it.targets.protein); put("fat", it.targets.fat); put("carbs", it.targets.carbs); put("water", it.targets.waterMl)
-            }
-        })
+        val db = db()
+        db.beginTransaction()
+        try {
+            require(pendingCount(invite) < 200)
+            val queued = FamilyQueued(request, diary, diary != null, (request as? FamilyRequest.Consume)?.units?.takeIf { diary != null })
+            db.insertOrThrow("family_ops", null, queued.values(invite))
+            if (diary != null) writeDiary(queued)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction(); store.notifyChanged() }
     }
 
-    fun pending(invite: FamilyInvite): FamilyPending? {
-        return db().rawQuery("SELECT * FROM family_pending WHERE group_id=? AND peer=?", arrayOf(invite.group.toString(), invite.peer.toString())).use { c ->
-            if (!c.moveToFirst()) null else {
-                val idx = c.getColumnIndexOrThrow("diary_batch")
-                fun n(col: String): Double? = c.getColumnIndexOrThrow(col).let { if (c.isNull(it)) null else c.getDouble(it) }
-                val diary = if (c.isNull(idx)) null else FamilyDiaryDraft(
-                    FamilyWire.response(c.getBlob(idx)).snapshot.batches.single(),
-                    LocalDate.parse(c.getString(c.getColumnIndexOrThrow("day"))), Meal.valueOf(c.getString(c.getColumnIndexOrThrow("meal"))),
-                    NutritionTargets(n("kcal"), n("protein"), n("fat"), n("carbs"), n("water")?.toInt()),
-                )
-                FamilyPending(FamilyWire.request(c.getBlob(c.getColumnIndexOrThrow("request"))), diary)
+    private fun writeDiary(op: FamilyQueued) {
+        val diary = requireNotNull(op.diary)
+        val request = op.request as FamilyRequest.Consume
+        val units = op.diaryUnits ?: request.units
+        store.logNutritionFood(FoodEntry(0, diary.day, diary.meal, null, diary.batch.name, diary.batch.facts, BatchMass.grams(units),
+            catalogSource = "family_local", catalogSourceId = request.operation.toString()), diary.targets)
+    }
+
+    fun pending(invite: FamilyInvite, includeProducts: Boolean = true): FamilyQueued? =
+        db().rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'" +
+            (if (includeProducts) "" else " AND substr(request,1,1)!=X'05'") + " ORDER BY seq LIMIT 1",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c -> if (c.moveToFirst()) c.queuedFamilyOp() else null }
+
+    fun pendingCount(invite: FamilyInvite): Int =
+        db().rawQuery("SELECT COUNT(*) FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c -> check(c.moveToFirst()); c.getInt(0) }
+
+    fun pendingOperations(invite: FamilyInvite): Set<UUID> =
+        db().rawQuery("SELECT operation FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c -> buildSet { while (c.moveToNext()) add(UUID.fromString(c.getString(0))) } }
+
+    fun conflicts(invite: FamilyInvite): List<FamilyStockConflict> =
+        db().rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND state='CONFLICT' ORDER BY seq",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val op = c.queuedFamilyOp()
+                    val r = op.request
+                    val requested = when (r) {
+                        is FamilyRequest.Consume -> r.units
+                        is FamilyRequest.Return -> r.units
+                        else -> continue
+                    }
+                    val available = c.getColumnIndexOrThrow("available")
+                    add(FamilyStockConflict(r.operationId(), (r as? FamilyRequest.Consume)?.batch, requested,
+                        if (c.isNull(available)) null else c.getLong(available), op.diaryUnits,
+                        r is FamilyRequest.Return, c.getInt(c.getColumnIndexOrThrow("notified")) != 0))
+                }
             }
         }
+
+    fun productConflicts(invite: FamilyInvite): List<FamilyProduct> =
+        db().rawQuery("SELECT request FROM family_ops WHERE group_id=? AND peer=? AND state='REJECTED' ORDER BY seq DESC LIMIT 40",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c ->
+            buildList { while (c.moveToNext()) (FamilyWire.request(c.getBlob(0)) as? FamilyRequest.PublishProduct)?.let { add(it.product) } }
+        }.distinctBy { it.id }
+
+    fun markNotified(invite: FamilyInvite, op: UUID) {
+        db().update("family_ops", ContentValues().apply { put("notified", 1) },
+            "group_id=? AND peer=? AND operation=? AND state='CONFLICT'", arrayOf(invite.group.toString(), invite.peer.toString(), op.toString()))
+    }
+
+    fun deductions(invite: FamilyInvite): List<FamilyDeduction> =
+        db().rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND state='ACCEPTED' ORDER BY seq DESC LIMIT 200",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val op = c.queuedFamilyOp()
+                    val consume = op.request as? FamilyRequest.Consume ?: continue
+                    add(FamilyDeduction(consume.operation, consume.batch, consume.units, c.getLong(c.getColumnIndexOrThrow("returned")), op.diary?.batch?.name))
+                }
+            }
+        }.filter { it.returned < it.units }
+
+    /** Replace a confirmed-rejected stock command with a NEW explicit request.
+     * Preserve its already recorded actual diary; partial shared deduction is a user choice. */
+    fun resolveConflict(invite: FamilyInvite, operation: UUID, units: Long?): Boolean {
+        val db = db()
+        val key = arrayOf(invite.group.toString(), invite.peer.toString(), operation.toString())
+        db.beginTransaction()
+        try {
+            val existing = db.rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND operation=? AND state='CONFLICT'", key).use { c ->
+                if (c.moveToFirst()) c.queuedFamilyOp() else null
+            } ?: return false
+            if (units != null) {
+                require(pendingCount(invite) < 200)
+                val retry = when (val r = existing.request) {
+                    is FamilyRequest.Consume -> {
+                        require(units in 1..r.units)
+                        r.copy(operation = UUID.randomUUID(), units = units)
+                    }
+                    is FamilyRequest.Return -> {
+                        require(units in 1..r.units)
+                        r.copy(operation = UUID.randomUUID(), units = units)
+                    }
+                    else -> return false
+                }
+                db.insertOrThrow("family_ops", null, existing.copy(request = retry).values(invite))
+            }
+            check(db.update("family_ops", ContentValues().apply { put("state", "RESOLVED") },
+                "group_id=? AND peer=? AND operation=? AND state='CONFLICT'", key) == 1)
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction(); store.notifyChanged() }
     }
 
     fun rejectedDish(invite: FamilyInvite): FamilyRequest.PublishDish? =
@@ -275,32 +485,68 @@ internal class FamilyStore(private val store: HealthStore) {
 
     /** Explicit recovery only: the owner may already have accepted this request. */
     fun abandonPending(invite: FamilyInvite) {
-        db().delete("family_pending", "group_id=? AND peer=?", arrayOf(invite.group.toString(), invite.peer.toString()))
+        db().update("family_ops", ContentValues().apply { put("state", "ABANDONED") },
+            "group_id=? AND peer=? AND state='PENDING'", arrayOf(invite.group.toString(), invite.peer.toString()))
     }
 
-    /** A confirmed deduction inserts the guest's private snapshot and removes the pending row atomically.
-     * If killed between these actions, retrying the same receipt is safe. */
-    fun finish(invite: FamilyInvite, receipt: FamilyReceipt) {
+    /** Each signed receipt names the specific operation we just sent; a later queued operation cannot
+     * consume the previous ack. Legacy queued diaries are recorded once, even on rejection. */
+    fun finish(invite: FamilyInvite, operation: UUID, receipt: FamilyReceipt, available: Long?) {
         require(receipt != FamilyReceipt.NONE)
+        val db = db()
+        val key = arrayOf(invite.group.toString(), invite.peer.toString(), operation.toString())
+        db.beginTransaction()
+        try {
+            val pending = db.rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND operation=? AND state='PENDING'", key).use { c ->
+                if (c.moveToFirst()) c.queuedFamilyOp() else null
+            }
+            if (pending != null) {
+                val r = pending.request
+                if (pending.diary != null && !pending.diaryRecorded) writeDiary(pending)
+                if (receipt == FamilyReceipt.REJECTED && r is FamilyRequest.PublishDish) {
+                    db.insertOrThrow("family_rejected_dish", null, ContentValues().apply {
+                        put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("request", FamilyWire.encode(r))
+                    })
+                }
+                if (receipt == FamilyReceipt.ACCEPTED && r is FamilyRequest.Return) {
+                    db.execSQL("""UPDATE family_ops SET returned=returned+? WHERE group_id=? AND peer=? AND operation=?
+                        AND state='ACCEPTED'""", arrayOf(r.units, invite.group.toString(), invite.peer.toString(), r.original.toString()))
+                }
+                val state = when {
+                    receipt == FamilyReceipt.ACCEPTED -> "ACCEPTED"
+                    r is FamilyRequest.Consume || r is FamilyRequest.Return -> "CONFLICT"
+                    else -> "REJECTED"
+                }
+                check(db.update("family_ops", ContentValues().apply {
+                    put("state", state); put("available", available)
+                    if (pending.diary != null) put("diary_recorded", 1)
+                }, "group_id=? AND peer=? AND operation=? AND state='PENDING'", key) == 1)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction(); store.notifyChanged() }
+    }
+
+    /** Correct the owner-recorded original cooked yield, retaining already-spent grams and diary snapshots.
+     * Future nutrition density is recalculated from actual original ingredients; impossible corrections fail. */
+    fun correctYield(group: UUID, localId: Long, newGrams: Double): Boolean {
+        val units = BatchMass.units(newGrams)
         val db = db()
         db.beginTransaction()
         try {
-            val pending = pending(invite)
-            if (pending != null) {
-                val diary = pending.diary
-                if (receipt == FamilyReceipt.REJECTED && pending.request is FamilyRequest.PublishDish) {
-                    db.insertOrThrow("family_rejected_dish", null, ContentValues().apply {
-                        put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("request", FamilyWire.encode(pending.request))
-                    })
-                }
-                if (receipt == FamilyReceipt.ACCEPTED && diary != null) {
-                    val request = pending.request as FamilyRequest.Consume
-                    store.logNutritionFood(FoodEntry(0, diary.day, diary.meal, null, diary.batch.name, diary.batch.facts, BatchMass.grams(request.units),
-                        catalogSource = "family_local", catalogSourceId = request.operation.toString()), diary.targets)
-                }
-                check(db.delete("family_pending", "group_id=? AND peer=?", arrayOf(invite.group.toString(), invite.peer.toString())) == 1)
-            }
+            if (localId !in db.objects(group, "batch")) return false
+            val batch = db.preparedDish(localId)
+            val spent = batch.cookedUnits - batch.remainingUnits
+            require(units >= spent)
+            val ingredients = store.nutritionBatchIngredients(localId)
+            require(ingredients.isNotEmpty())
+            val total = ingredients.fold(club.touchtech.openmemeband.protocol.nutrition.Nutrients.ZERO) { acc, item -> acc + item.nutrients }
+            val facts = club.touchtech.openmemeband.protocol.nutrition.FoodFacts(total * (100.0 / newGrams)).per100
+            check(db.update("nutrition_batches", ContentValues().apply {
+                put("cooked_units", units); put("remaining_units", units - spent)
+                put("kcal", facts.kcal); put("protein", facts.protein); put("fat", facts.fat); put("carbs", facts.carbs)
+            }, "id=?", arrayOf(localId.toString())) == 1)
             db.setTransactionSuccessful()
+            return true
         } finally { db.endTransaction(); store.notifyChanged() }
     }
 }

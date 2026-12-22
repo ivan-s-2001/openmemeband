@@ -100,14 +100,14 @@ internal fun HealthStore.nutritionRecipeTemplates(): List<RecipeTemplate> {
     db.beginTransactionNonExclusive()
     try {
         val slots = mutableMapOf<Long, MutableList<RecipeSlot>>()
-        db.rawQuery("SELECT * FROM nutrition_recipe_slots ORDER BY template_id, ordinal", null).use { c ->
+        db.rawQuery("SELECT s.* FROM nutrition_recipe_slots s JOIN nutrition_recipe_templates t ON t.id=s.template_id WHERE t.archived=0 ORDER BY s.template_id, s.ordinal", null).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(c.getColumnIndexOrThrow("template_id"))
                 slots.getOrPut(id) { mutableListOf() }.add(RecipeSlot(c.getString(c.getColumnIndexOrThrow("name")),
                     c.getDouble(c.getColumnIndexOrThrow("planned_grams")), c.slotEstimate()))
             }
         }
-        val result = db.rawQuery("SELECT id, name FROM nutrition_recipe_templates ORDER BY name COLLATE NOCASE, id", null).use { c ->
+        val result = db.rawQuery("SELECT id, name FROM nutrition_recipe_templates WHERE archived=0 ORDER BY name COLLATE NOCASE, id", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
@@ -127,7 +127,7 @@ internal fun HealthStore.saveRecipeTemplate(template: RecipeTemplate): RecipeTem
     try {
         val values = ContentValues().apply { put("name", nutritionName(template.name)) }
         id = if (template.id == 0L) db.insertOrThrow("nutrition_recipe_templates", null, values) else template.id.also {
-            check(db.update("nutrition_recipe_templates", values, "id = ?", arrayOf(it.toString())) == 1)
+            check(db.update("nutrition_recipe_templates", values, "id = ? AND archived=0", arrayOf(it.toString())) == 1)
         }
         db.delete("nutrition_recipe_slots", "template_id = ?", arrayOf(id.toString()))
         template.slots.forEachIndexed { index, slot ->
@@ -163,7 +163,7 @@ private fun Cursor.dish(): PreparedDish =
     PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7))
 
 internal fun HealthStore.nutritionBatches(): List<PreparedDish> =
-    readableDatabase.rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches ORDER BY created_at DESC, id DESC", null).use { c ->
+    readableDatabase.rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE archived=0 ORDER BY created_at DESC, id DESC", null).use { c ->
         buildList { while (c.moveToNext()) add(c.dish()) }
     }
 
@@ -190,7 +190,7 @@ internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIng
     }
 
 internal fun SQLiteDatabase.preparedDish(id: Long): PreparedDish =
-    rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE id = ?", arrayOf(id.toString())).use { c ->
+    rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE id = ? AND archived=0", arrayOf(id.toString())).use { c ->
         check(c.moveToFirst()) { "Prepared dish not found" }
         c.dish()
     }
@@ -200,7 +200,7 @@ internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedD
     val id: Long
     db.beginTransaction()
     try {
-        db.rawQuery("SELECT 1 FROM nutrition_recipe_templates WHERE id = ?", arrayOf(draft.recipeId.toString())).use {
+        db.rawQuery("SELECT 1 FROM nutrition_recipe_templates WHERE id = ? AND archived=0", arrayOf(draft.recipeId.toString())).use {
             check(it.moveToFirst()) { "Recipe template not found" }
         }
         val units = BatchMass.units(draft.cookedGrams)

@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.family
 
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
+import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
@@ -49,12 +50,20 @@ internal data class FamilyBatch(
     }
 }
 
-internal data class FamilySnapshot(val recipes: List<FamilyRecipe> = emptyList(), val batches: List<FamilyBatch> = emptyList())
+internal data class FamilySnapshot(val recipes: List<FamilyRecipe> = emptyList(), val batches: List<FamilyBatch> = emptyList(), val products: List<FamilyProduct> = emptyList()) {
+    init { require(products.size <= FamilyWire.MAX_OBJECTS && products.map { it.id }.distinct().size == products.size) }
+}
 internal sealed interface FamilyRequest {
     data object Snapshot : FamilyRequest
     data class Consume(val operation: UUID, val batch: UUID, val units: Long) : FamilyRequest {
         init { require(units in 1..BatchMass.MAX_UNITS) }
     }
+
+    /** Return part of an exact previously accepted deduction; not an unrestricted increase. */
+    data class Return(val operation: UUID, val original: UUID, val units: Long) : FamilyRequest {
+        init { require(units in 1..BatchMass.MAX_UNITS) }
+    }
+    data class PublishProduct(val operation: UUID, val product: FamilyProduct) : FamilyRequest
     data class PublishRecipe(val operation: UUID, val recipeId: UUID, val recipe: RecipeTemplate) : FamilyRequest
     data class PublishDish(val operation: UUID, val encoded: String) : FamilyRequest {
         init {
@@ -63,12 +72,21 @@ internal sealed interface FamilyRequest {
         }
     }
 }
+internal fun FamilyRequest.operationId(): UUID = when (this) {
+    FamilyRequest.Snapshot -> error("Snapshot has no operation ID")
+    is FamilyRequest.Consume -> operation
+    is FamilyRequest.Return -> operation
+    is FamilyRequest.PublishRecipe -> operation
+    is FamilyRequest.PublishProduct -> operation
+    is FamilyRequest.PublishDish -> operation
+}
 internal enum class FamilyReceipt { NONE, ACCEPTED, REJECTED }
 internal data class FamilyResponse(val receipt: FamilyReceipt, val snapshot: FamilySnapshot, val snapshotValid: Boolean = true)
 
 /** One bounded authenticated message per connection. Frame/challenge are public, food data are not.
  * AEAD binds the fresh challenge, peer and direction; old requests cannot be replayed as a new session. */
 internal object FamilyWire {
+    private val PRODUCT_EVENTS = setOf(FamilyEventKind.SHARE_PRODUCT, FamilyEventKind.EDIT_PRODUCT, FamilyEventKind.UNSHARE_PRODUCT)
     const val MAX_FRAME = 4 * 1024 * 1024
     const val MAX_OBJECTS = 40
     const val MAX_INGREDIENTS = 50
@@ -128,6 +146,8 @@ internal object FamilyWire {
             is FamilyRequest.Consume -> { writeByte(1); uuid(request.operation); uuid(request.batch); writeLong(request.units) }
             is FamilyRequest.PublishRecipe -> { writeByte(2); uuid(request.operation); uuid(request.recipeId); recipe(request.recipe) }
             is FamilyRequest.PublishDish -> { writeByte(3); uuid(request.operation); writeUTF(request.encoded) }
+            is FamilyRequest.Return -> { writeByte(4); uuid(request.operation); uuid(request.original); writeLong(request.units) }
+            is FamilyRequest.PublishProduct -> { writeByte(5); uuid(request.operation); product(request.product) }
         }
     }
 
@@ -137,7 +157,70 @@ internal object FamilyWire {
             1 -> FamilyRequest.Consume(uuid(), uuid(), readLong())
             2 -> FamilyRequest.PublishRecipe(uuid(), uuid(), recipe())
             3 -> FamilyRequest.PublishDish(uuid(), readUTF())
+            4 -> FamilyRequest.Return(uuid(), uuid(), readLong())
+            5 -> FamilyRequest.PublishProduct(uuid(), product())
             else -> error("Unknown operation")
+        }
+    }
+
+    /** New clients ask for revision/logs inside an optional envelope. Version-one clients keep working;
+     * old owners reject the extension before mutation, and the same original operation can be retried. */
+    data class SyncRequest(val request: FamilyRequest, val knownRevision: Long?, val products: Boolean = false)
+    data class SyncResponse(val response: FamilyResponse, val revision: FamilyRevision?)
+
+    fun encodeSync(request: FamilyRequest, knownRevision: Long, products: Boolean = false): ByteArray = output {
+        require(knownRevision >= -1)
+        writeByte(if (products) 126 else 127)
+        writeLong(knownRevision)
+        val raw = encode(request)
+        writeInt(raw.size)
+        write(raw)
+    }
+
+    fun syncRequest(bytes: ByteArray): SyncRequest {
+        if (bytes.firstOrNull()?.toInt() !in listOf(126, 127)) return SyncRequest(request(bytes), null)
+        return input(bytes) {
+            val format = readUnsignedByte()
+            require(format == 126 || format == 127)
+            val known = readLong().also { require(it >= -1) }
+            val raw = ByteArray(readInt().also { require(it in 1..MAX_FRAME) }).also(::readFully)
+            SyncRequest(request(raw), known, format == 126)
+        }
+    }
+
+    fun encodeSync(response: FamilyResponse, revision: FamilyRevision, products: Boolean = false): ByteArray = output {
+        val raw = encode(response)
+        writeInt(raw.size)
+        write(raw)
+        writeLong(revision.revision)
+        writeBoolean(revision.unchanged)
+        count(revision.events.size, FamilyRevision.MAX_EVENTS)
+        for (e in revision.events) {
+            writeLong(e.revision)
+            uuid(e.objectId)
+            writeByte(if (!products && e.kind in PRODUCT_EVENTS) FamilyEventKind.EDIT_RECIPE.ordinal else e.kind.ordinal)
+            writeLong(e.before ?: -1)
+            writeLong(e.after ?: -1)
+        }
+        if (products) {
+            count(response.snapshot.products.size, MAX_OBJECTS)
+            response.snapshot.products.forEach { product(it) }
+        }
+    }.also { require(it.size <= MAX_FRAME - 28) }
+
+    fun syncResponse(bytes: ByteArray, extended: Boolean, products: Boolean = false): SyncResponse {
+        if (!extended) return SyncResponse(response(bytes), null)
+        return input(bytes) {
+            val raw = ByteArray(readInt().also { require(it in 1..MAX_FRAME) }).also(::readFully)
+            val latest = readLong()
+            val unchanged = readBoolean()
+            fun mass(): Long? = readLong().also { require(it >= -1) }.takeIf { it >= 0 }
+            val events = List(count(FamilyRevision.MAX_EVENTS)) {
+                FamilyEvent(readLong(), uuid(), FamilyEventKind.entries[readUnsignedByte()], mass(), mass())
+            }
+            val response = response(raw)
+            val sharedProducts = if (products) List(count(MAX_OBJECTS)) { product() } else emptyList()
+            SyncResponse(response.copy(snapshot = response.snapshot.copy(products = sharedProducts)), FamilyRevision(latest, unchanged, events))
         }
     }
 
@@ -164,6 +247,26 @@ internal object FamilyWire {
             })
         }
         FamilyResponse(receipt, FamilySnapshot(recipes, batches), valid)
+    }
+
+    fun encodeProduct(value: FamilyProduct): ByteArray = output { product(value) }
+    fun decodeProduct(bytes: ByteArray): FamilyProduct = input(bytes) { product() }
+
+    private fun DataOutputStream.product(value: FamilyProduct) {
+        uuid(value.id)
+        name(value.food.name)
+        facts(value.food.facts)
+        writeUTF(value.food.barcode.orEmpty())
+        writeUTF(value.food.brand.orEmpty())
+    }
+
+    private fun DataInputStream.product(): FamilyProduct {
+        val id = uuid()
+        val name = name()
+        val facts = facts()
+        val code = readUTF().ifBlank { null }
+        val brand = readUTF().ifBlank { null }
+        return FamilyProduct(id, FoodProduct(0, name, facts, code, brand = brand))
     }
 
     private fun DataOutputStream.uuid(id: UUID) { writeLong(id.mostSignificantBits); writeLong(id.leastSignificantBits) }

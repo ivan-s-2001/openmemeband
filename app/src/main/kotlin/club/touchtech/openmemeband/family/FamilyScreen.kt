@@ -77,8 +77,20 @@ internal fun FamilyPage() {
     var revoke by remember { mutableStateOf<UUID?>(null) }
     var problem by remember { mutableStateOf(false) }
     var autoShare by remember(state.role) { mutableStateOf(manager.autoShareEnabled()) }
+    var autoProducts by remember(state.role) { mutableStateOf(manager.productSharingEnabled()) }
     var permission by remember { mutableStateOf(manager.permissionGranted()) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> permission = allowed }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        problem = !granted || !manager.enableBackground(true)
+    }
+    fun toggleBackground(enabled: Boolean) {
+        if (!enabled) { problem = !manager.enableBackground(false); return }
+        if (!permission) { problem = true; return }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else problem = !manager.enableBackground(true)
+    }
     fun askPermission() { if (!manager.permissionGranted()) launcher.launch(FamilyManager.LOCAL_PERMISSION) }
     LaunchedEffect(state.connection) { permission = manager.permissionGranted() }
     PushedScreen(stringResource(R.string.family_title), onBack = { nav.back() }) {
@@ -97,7 +109,21 @@ internal fun FamilyPage() {
                 Text(stringResource(R.string.family_permission_hint), color = Omb.colors.textSecondary, style = Omb.text.body)
                 PillButton(stringResource(R.string.family_permission), ::askPermission, Modifier.fillMaxWidth())
             }
-            item { RowGroup { row { ListRow(status(state), stringResource(R.string.family_foreground)) } } }
+            item {
+                RowGroup {
+                    row {
+                        ListRow(status(state), stringResource(when {
+                            state.backgroundService -> R.string.family_background_active
+                            state.backgroundEnabled -> R.string.family_background_waiting
+                            else -> R.string.family_foreground
+                        }))
+                    }
+                    row {
+                        SwitchListRow(stringResource(R.string.family_background_title), stringResource(R.string.family_background_hint),
+                            checked = state.backgroundEnabled, enabled = permission, onChange = ::toggleBackground)
+                    }
+                }
+            }
             if (state.role is FamilyRole.Owner) {
                 item {
                     PillButton(stringResource(R.string.family_invite), {
@@ -127,10 +153,23 @@ internal fun FamilyPage() {
             } else {
                 item { Text(stringResource(R.string.family_guest_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
             }
+            if (state.legacyProducts) item { Text(stringResource(R.string.family_products_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            item {
+                RowGroup {
+                    row {
+                        SwitchListRow(stringResource(R.string.family_auto_products), stringResource(R.string.family_auto_products_hint),
+                            checked = autoProducts, onChange = { autoProducts = it; manager.setProductSharing(it) })
+                    }
+                }
+            }
             item {
                 PillButton(stringResource(R.string.family_leave), { leave = true }, Modifier.fillMaxWidth(),
                     style = PillStyle.TEXT)
-                if (problem || state.problem) Text(stringResource(if (state.rejectedDish != null) R.string.family_dish_recover_before_leave else R.string.family_operation_error), color = Omb.colors.error)
+                if (problem || state.problem) Text(stringResource(when {
+                    state.rejectedDish != null -> R.string.family_dish_recover_before_leave
+                    !FamilySyncService.canNotify(context) && !state.backgroundEnabled -> R.string.family_background_permission
+                    else -> R.string.family_operation_error
+                }), color = Omb.colors.error)
             }
         }
     }
@@ -294,15 +333,12 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
     if (state.role !is FamilyRole.Guest) return
     var selectedId by remember { mutableStateOf<UUID?>(null) }
     var pendingMeal by remember { mutableStateOf<Meal?>(null) }
-    LaunchedEffect(state.pending, state.receipt, state.problem, pendingMeal) {
+    LaunchedEffect(state.pendingStored, state.receipt, state.problem, pendingMeal) {
         val logged = pendingMeal
-        if (!state.pending && logged != null) {
-            when (state.receipt) {
-                FamilyReceipt.ACCEPTED -> { pendingMeal = null; onLogged?.invoke(logged) }
-                FamilyReceipt.REJECTED -> pendingMeal = null
-                FamilyReceipt.NONE -> { if (state.problem) pendingMeal = null }
-            }
-        }
+        if (logged != null && (state.pendingStored || state.receipt != FamilyReceipt.NONE)) {
+            pendingMeal = null
+            onLogged?.invoke(logged)
+        } else if (state.problem) pendingMeal = null
     }
     SectionTitle(stringResource(R.string.family_batches))
     Text(status(state), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -315,6 +351,78 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
             Modifier.fillMaxWidth(), enabled = !state.recoveryBusy && !state.pending && state.connection == FamilyConnection.CONNECTED)
         PillButton(stringResource(R.string.family_dish_save_local), { manager.recoverDish(saveLocal = true) },
             Modifier.fillMaxWidth(), enabled = !state.recoveryBusy && !state.pending, style = PillStyle.TONAL)
+    }
+    if (state.pendingCount > 0) Text(stringResource(R.string.family_queued_count, state.pendingCount),
+        style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    for (conflict in state.conflicts) {
+        var correcting by remember(conflict.operation) { mutableStateOf(false) }
+        var dismissing by remember(conflict.operation) { mutableStateOf(false) }
+        val remaining = conflict.batch?.let { id -> state.snapshot.batches.find { it.id == id }?.remaining }
+            ?: conflict.available
+        val asked = fmt(BatchMass.grams(conflict.asked), 3)
+        val available = remaining?.let { fmt(BatchMass.grams(it), 3) }
+        RowGroup {
+            row {
+                ListRow(stringResource(R.string.family_conflict_title), if (available == null)
+                    stringResource(R.string.family_conflict_asked, asked)
+                else stringResource(R.string.family_conflict_available, asked, available))
+            }
+            if (conflict.diaryUnits != null) row {
+                ListRow(stringResource(R.string.family_conflict_diary,
+                    fmt(BatchMass.grams(conflict.diaryUnits), 3)))
+            }
+            row { ListRow(stringResource(R.string.family_conflict_correct), onClick = { correcting = true }) }
+            row { ListRow(stringResource(R.string.family_conflict_dismiss), onClick = { dismissing = true }) }
+        }
+        if (correcting) {
+            var grams by remember { mutableStateOf("") }
+            val units = runCatching { BatchMass.units(grams.replace(',', '.').toDouble()) }.getOrNull()
+            OmbSheet({ correcting = false }) {
+                Text(stringResource(R.string.family_conflict_correct), style = Omb.text.sheetTitle)
+                Text(stringResource(R.string.family_conflict_keep_diary), style = Omb.text.rowSub)
+                NutritionField(stringResource(R.string.family_portion_grams), grams, decimal = true, onChange = { grams = it })
+                PillButton(stringResource(R.string.family_conflict_retry), {
+                    manager.resolveConflict(conflict.operation, units); correcting = false
+                }, Modifier.fillMaxWidth(), enabled = units != null && units <= conflict.asked && (remaining == null || units <= remaining))
+            }
+        }
+        if (dismissing) OmbSheet({ dismissing = false }) {
+            Text(stringResource(R.string.family_conflict_dismiss), style = Omb.text.sheetTitle)
+            Text(stringResource(R.string.family_conflict_keep_diary), style = Omb.text.rowSub)
+            PillButton(stringResource(R.string.family_conflict_dismiss), {
+                manager.resolveConflict(conflict.operation, null); dismissing = false
+            }, Modifier.fillMaxWidth())
+        }
+    }
+    var history by remember { mutableStateOf(false) }
+    if (state.deductions.isNotEmpty() && state.revision >= 0) {
+        RowGroup { row { ListRow(stringResource(R.string.family_deduction_history), onClick = { history = !history }) } }
+        if (history) for (deduction in state.deductions.take(30)) {
+            var returning by remember(deduction.operation) { mutableStateOf(false) }
+            val left = deduction.units - deduction.returned
+            RowGroup {
+                row {
+                    ListRow(deduction.name ?: state.snapshot.batches.find { it.id == deduction.batch }?.name
+                        ?: stringResource(R.string.family_batches), stringResource(R.string.nutrition_grams_value,
+                        fmt(BatchMass.grams(left), 3)), onClick = { returning = true })
+                }
+            }
+            if (returning) {
+                var grams by remember { mutableStateOf("") }
+                var failed by remember { mutableStateOf(false) }
+                val units = runCatching { BatchMass.units(grams.replace(',', '.').toDouble()) }.getOrNull()
+                OmbSheet({ returning = false }) {
+                    Text(stringResource(R.string.family_return_stock), style = Omb.text.sheetTitle)
+                    Text(stringResource(R.string.family_return_hint), style = Omb.text.rowSub)
+                    NutritionField(stringResource(R.string.family_portion_grams), grams, decimal = true, onChange = { grams = it })
+                    PillButton(stringResource(R.string.family_return_stock), {
+                        failed = units == null || !manager.returnStock(deduction, units)
+                        if (!failed) returning = false
+                    }, Modifier.fillMaxWidth(), enabled = units != null && units <= left)
+                    if (failed) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
+                }
+            }
+        }
     }
     val batches = state.snapshot.batches.filter { it.remaining > 0L }
     if (batches.isNotEmpty()) RowGroup {
@@ -330,7 +438,7 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
         var chosenMeal by remember(selected.id, meal) { mutableStateOf(meal) }
         var failed by remember(selected.id) { mutableStateOf(false) }
         val units = runCatching { BatchMass.units(grams.replace(',', '.').toDouble()) }.getOrNull()
-        val enabled = state.connection == FamilyConnection.CONNECTED && !state.pending && units != null && units <= selected.remaining
+        val enabled = state.lastSync > 0 && units != null && units <= selected.remaining
         OmbSheet({ selectedId = null }) {
             Text(selected.name, style = Omb.text.sheetTitle, color = Omb.colors.text)
             Text(stringResource(R.string.nutrition_grams_value, fmt(BatchMass.grams(selected.remaining), 3)), style = Omb.text.figureM, color = Omb.colors.primary)
@@ -357,4 +465,83 @@ internal fun FamilyBatchRows(day: LocalDate, meal: Meal?, targets: NutritionTarg
             if (failed) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
         }
     }
+}
+
+@Composable
+internal fun FamilyYieldCorrection(batch: club.touchtech.openmemeband.protocol.nutrition.PreparedDish) {
+    val context = LocalContext.current
+    val manager = remember { FamilyManager.get(context) }
+    val state by manager.state.collectAsStateWithLifecycle()
+    if (state.role !is FamilyRole.Owner) return
+    var shared by remember(batch.id) { mutableStateOf(false) }
+    var editing by remember(batch.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(batch.id, state.role) { shared = batch.id in manager.selection().batches }
+    // Store also verifies that the batch is shared in the transaction, so stale UI cannot mutate it.
+    if (!shared) return
+    PillButton(stringResource(R.string.family_correct_yield), { editing = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+    if (editing) {
+        var grams by remember { mutableStateOf(fmt(BatchMass.grams(batch.cookedUnits), 3)) }
+        var error by remember { mutableStateOf(false) }
+        val value = grams.replace(',', '.').toDoubleOrNull()
+        val units = runCatching { BatchMass.units(requireNotNull(value)) }.getOrNull()
+        OmbSheet({ editing = false }) {
+            Text(stringResource(R.string.family_correct_yield), style = Omb.text.sheetTitle)
+            Text(stringResource(R.string.family_correct_yield_hint), style = Omb.text.rowSub)
+            NutritionField(stringResource(R.string.family_portion_grams), grams, decimal = true, onChange = { grams = it })
+            PillButton(stringResource(R.string.family_correct_yield), {
+                scope.launch {
+                    error = value == null || !manager.correctYield(batch.id, value)
+                    if (!error) editing = false
+                }
+            }, Modifier.fillMaxWidth(), enabled = units != null && units >= batch.cookedUnits - batch.remainingUnits)
+            if (error) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
+        }
+    }
+}
+
+@Composable
+internal fun FamilyShareProduct(food: club.touchtech.openmemeband.protocol.nutrition.FoodProduct,
+    parsed: club.touchtech.openmemeband.protocol.nutrition.FoodProduct?) {
+    val context = LocalContext.current
+    val manager = remember { FamilyManager.get(context) }
+    val state by manager.state.collectAsStateWithLifecycle()
+    if (state.role == FamilyRole.None) return
+    val scope = rememberCoroutineScope()
+    var shared by remember(food.id, state.role) { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    if (food.catalogSource == FAMILY_PRODUCT_SOURCE) {
+        val id = runCatching { UUID.fromString(food.catalogSourceId) }.getOrNull()
+        val expected = state.snapshot.products.firstOrNull { it.id == id } ?: return
+        Text(stringResource(R.string.family_shared), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (state.role is FamilyRole.Owner) {
+            var confirm by remember { mutableStateOf(false) }
+            PillButton(stringResource(R.string.family_product_update), {
+                if (parsed != null) scope.launch {
+                    error = !manager.editPublishedProduct(expected, FamilyProduct(expected.id, parsed.familyContent()))
+                }
+            }, Modifier.fillMaxWidth(), enabled = parsed != null, style = PillStyle.TONAL)
+            PillButton(stringResource(R.string.family_unshare), { confirm = true }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            if (confirm) OmbSheet({ confirm = false }) {
+                Text(stringResource(R.string.family_product_unshare_hint), style = Omb.text.body)
+                PillButton(stringResource(R.string.family_unshare), {
+                    scope.launch { error = !manager.editPublishedProduct(expected, null); confirm = false }
+                }, Modifier.fillMaxWidth())
+            }
+        }
+    } else if (food.customForFamily()) {
+        LaunchedEffect(food.id, state.role) { shared = food.id in manager.selection().products }
+        if (state.role is FamilyRole.Owner) {
+            PillButton(stringResource(if (shared) R.string.family_unshare else R.string.family_share), {
+                scope.launch { error = !manager.share("product", food.id, !shared); if (!error) shared = !shared }
+            }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+        } else {
+            PillButton(stringResource(R.string.family_product_publish), { error = !manager.publishProduct(food) },
+                Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+            if (state.productConflicts.any { it.food == food.familyContent() }) {
+                Text(stringResource(R.string.family_product_conflict), style = Omb.text.rowSub, color = Omb.colors.error)
+            }
+        }
+    }
+    if (error) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
 }

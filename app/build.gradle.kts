@@ -90,6 +90,8 @@ android {
 dependencies {
     implementation(project(":protocol"))
     testImplementation("junit:junit:4.13.2")
+    // Real JSON for local JVM catalogue boundary tests; Android supplies it in the app.
+    testImplementation("org.json:json:20250517")
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
@@ -100,6 +102,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.datastore.preferences)
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation(libs.core.ktx)
     implementation(libs.health.connect)
     // Reads the password-protected Mi Fitness export (ZipCrypto or AES). Apache-2.0.

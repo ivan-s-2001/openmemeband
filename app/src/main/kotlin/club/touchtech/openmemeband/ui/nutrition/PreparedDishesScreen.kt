@@ -31,6 +31,7 @@ import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.family.FamilyReceipt
 import club.touchtech.openmemeband.family.FamilyRole
 import club.touchtech.openmemeband.family.FamilyShareAction
+import club.touchtech.openmemeband.family.FamilyYieldCorrection
 import club.touchtech.openmemeband.health.BatchUsage
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
@@ -151,7 +152,8 @@ internal fun RecipeCollection(templates: List<RecipeTemplate>?, batches: List<Pr
 
 @Composable
 internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedDish>, dismiss: () -> Unit,
-    onEdit: () -> Unit, onPrepare: () -> Unit, onBatch: (PreparedDish) -> Unit) {
+    onEdit: () -> Unit, onPrepare: () -> Unit, onBatch: (PreparedDish) -> Unit,
+    busy: Boolean, failed: Boolean, onDelete: (() -> Unit) -> Unit) {
     val c = Omb.colors
     val related = batches.filter { it.recipeId == template.id }
     val active = related.filter { it.remainingUnits > 0 }
@@ -176,6 +178,7 @@ internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedD
         }
         RecipeSummary(template.estimatedTotal, template.plannedRawGrams, template.estimatedSlots, template.slots.size)
         FamilyShareAction("recipe", template.id, template)
+        KitchenDeleteAction(recipe = true, id = template.id, busy = busy, failed = failed, onDelete = onDelete)
         FinishedBatchHistory(related, onBatch)
     }
 }
@@ -623,7 +626,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
 internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient>?, plan: List<BatchPlanSlot>?, usage: BatchUsage?,
     recipe: RecipeTemplate?, busy: Boolean, failed: Boolean,
     dismiss: () -> Unit, onRecipe: (() -> Unit)?, onLog: (Meal) -> Unit, consume: (Double, () -> Unit) -> Unit,
-    finish: (() -> Unit) -> Unit) {
+    finish: (() -> Unit) -> Unit, onDelete: (() -> Unit) -> Unit) {
     val c = Omb.colors
     var familyMass by remember { mutableStateOf("") }
     var showFamily by remember { mutableStateOf(false) }
@@ -658,6 +661,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
             Text(stringResource(R.string.nutrition_cooked_total, fmt(batch.cookedGrams, 3)), style = Omb.text.rowSub, color = c.onMintContainer)
         }
         FamilyShareAction("batch", batch.id)
+        FamilyYieldCorrection(batch)
         if (hasStock) RowGroup {
             row {
                 NavRow(stringResource(R.string.nutrition_batch_consume_short), stringResource(R.string.nutrition_other_consumption_short),
@@ -712,6 +716,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
                 }
             }
         }
+        KitchenDeleteAction(recipe = false, id = batch.id, busy = busy, failed = failed, onDelete = onDelete)
         if (!hasStock) ErrorLine(failed)
     }
     if (showFamily) OmbSheet({ if (!busy) showFamily = false }) {

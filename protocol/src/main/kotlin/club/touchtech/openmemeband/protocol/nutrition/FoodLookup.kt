@@ -19,7 +19,8 @@ public fun foodLookupQuery(query: String, language: String, russianMarket: Boole
     val fields = encode(FIELDS)
     // OFF's v2 structured search does not implement full text. Its documented v1
     // search handles names, including Cyrillic; the barcode endpoint is v2.
-    if (term.matches(Regex("[0-9]{8,14}"))) {
+    if (term.all { it in '0'..'9' }) {
+        if (!isFoodLookupBarcode(term)) return null
         return FoodLookupQuery("$HOST/api/v2/product/$term.json?fields=$fields&lc=$lc", true)
     }
     val market = if (russianMarket) "&tagtype_0=countries&tag_contains_0=contains&tag_0=Russia" else ""
@@ -137,9 +138,19 @@ public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
         possibleVolume = false, source = FoodCatalogSource.STEBI, sourceId = id)
 }
 
+/** Supported product-code lengths. Check digits are enforced by the camera decoder, not
+ * manual lookup (some public catalogue entries have packaging/internal code variants). */
+public fun isFoodLookupBarcode(term: String): Boolean =
+    term.length in setOf(8, 12, 13, 14) && term.all { it in '0'..'9' }
+
+/** Market-restricted text queries are useful for Cyrillic names; Latin names on a Russian
+ * phone still use the global catalogue. Do not spend two quota slots for every name. */
+public fun prefersRussianFoodMarket(term: String): Boolean =
+    term.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
+
 /** GTIN variants with leading zeros refer to the same code. No fuzzy barcode matching. */
 public fun lookupBarcodeKey(value: String): String = when {
-    value.length in setOf(8, 12, 13, 14) && value.all(Char::isDigit) -> value.padStart(14, '0')
+    isFoodLookupBarcode(value) -> value.padStart(14, '0')
     else -> value
 }
 
@@ -201,7 +212,7 @@ private fun factsAgree(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolean {
 public fun mergeFoodCatalogs(term: String, language: String, candidates: List<CatalogFoodDraft>): List<CatalogFoodDraft> {
     val query = normalizeFoodText(term)
     val russian = isRussianFoodQuery(term, language)
-    val barcode = term.trim().takeIf { it.matches(Regex("[0-9]{8,14}")) }?.let(::lookupBarcodeKey)
+    val barcode = term.trim().takeIf(::isFoodLookupBarcode)?.let(::lookupBarcodeKey)
     val filtered = if (barcode != null) candidates.filter { it.barcode?.let(::lookupBarcodeKey) == barcode } else candidates
     val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it, query) }
         .thenByDescending { russian && it.marketRussia }
@@ -268,29 +279,62 @@ public class FoodLookupRequestWindow(
     }
 }
 
-/** Cache endpoint results, not an entire catalogue. Empty authoritative results expire faster. */
+/** Transient failures back off without consuming the provider's separate request quota.
+ * A success resets the escalation. The clock is monotonic. */
+public class FoodLookupBackoff(
+    private val firstMs: Long = 5_000L,
+    private val maxMs: Long = 60_000L,
+) {
+    init { require(firstMs > 0 && maxMs >= firstMs) }
+    private var nextDelay = firstMs
+    private var allowedAt: Long? = null
+
+    @Synchronized public fun waitMillis(nowMs: Long): Long =
+        allowedAt?.let { (it - nowMs).coerceAtLeast(0L) } ?: 0L
+
+    @Synchronized public fun failed(nowMs: Long, minimumMs: Long = firstMs): Long {
+        val delay = maxOf(nextDelay, minimumMs.coerceIn(firstMs, maxMs))
+        allowedAt = maxOf(allowedAt ?: nowMs, nowMs + delay)
+        nextDelay = (delay * 2).coerceAtMost(maxMs)
+        return waitMillis(nowMs)
+    }
+
+    @Synchronized public fun succeeded() {
+        nextDelay = firstMs
+        allowedAt = null
+    }
+}
+
+/** Cache endpoint results, not an entire catalogue. Empty authoritative results expire faster.
+ * Expired positive results may be shown as explicitly partial while offline, never as a
+ * successful fresh answer. Negative results are never reused stale. RAM is still LRU-bounded. */
 public class FoodLookupCache<K, V : Any>(
     private val maxEntries: Int = 64,
     private val positiveTtlMs: Long = 10 * 60_000L,
     private val negativeTtlMs: Long = 90_000L,
+    private val stalePositiveTtlMs: Long = 0L,
 ) {
-    init { require(maxEntries > 0 && positiveTtlMs > 0 && negativeTtlMs > 0) }
+    init { require(maxEntries > 0 && positiveTtlMs > 0 && negativeTtlMs > 0 && stalePositiveTtlMs >= 0) }
 
-    private class Entry<V>(val value: V, val expiresAt: Long)
+    private class Entry<V>(val value: V, val expiresAt: Long, val usableUntil: Long, val positive: Boolean)
     private val entries = LinkedHashMap<K, Entry<V>>(maxEntries, 0.75f, true)
 
     @Synchronized public fun get(key: K, nowMs: Long): V? {
         val entry = entries[key] ?: return null
-        if (nowMs >= entry.expiresAt) {
-            entries.remove(key)
-            return null
-        }
-        return entry.value
+        if (nowMs >= entry.usableUntil) entries.remove(key)
+        return entry.value.takeIf { nowMs < entry.expiresAt }
+    }
+
+    /** Positive snapshot for local filtering of previously requested names/codes, even offline. */
+    @Synchronized public fun positiveValues(nowMs: Long): List<V> {
+        entries.entries.removeAll { nowMs >= it.value.usableUntil }
+        return entries.values.filter { it.positive }.map { it.value }
     }
 
     /** Call only when the provider supplied a valid successful or authoritative not-found reply. */
     @Synchronized public fun put(key: K, value: V, empty: Boolean, nowMs: Long) {
-        entries[key] = Entry(value, nowMs + if (empty) negativeTtlMs else positiveTtlMs)
+        val expiresAt = nowMs + if (empty) negativeTtlMs else positiveTtlMs
+        entries[key] = Entry(value, expiresAt, expiresAt + if (empty) 0L else stalePositiveTtlMs, !empty)
         while (entries.size > maxEntries) entries.remove(entries.keys.first())
     }
 }
@@ -305,7 +349,7 @@ public data class FoodLookupCacheKey(
 public fun foodLookupCacheKey(term: String, language: String, russianMarket: Boolean = false): FoodLookupCacheKey? {
     val query = foodLookupQuery(term, language, russianMarket) ?: return null
     val normalized = if (query.barcode) lookupBarcodeKey(term.trim())
-    else term.trim().lowercase(Locale.ROOT).replace(Regex("""\s+"""), " ")
+    else term.trim().lowercase(Locale.ROOT).replace('ё', 'е').replace(Regex("""\s+"""), " ")
     return FoodLookupCacheKey(normalized, if (isRussianFoodQuery(term, language)) "ru" else "en",
         russianMarket && !query.barcode)
 }

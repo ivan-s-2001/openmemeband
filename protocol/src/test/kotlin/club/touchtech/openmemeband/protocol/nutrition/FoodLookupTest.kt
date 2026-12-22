@@ -117,6 +117,44 @@ class FoodLookupTest {
         assertNull(cache.get("x", 0L))
     }
 
+    @Test fun `partial numeric code does not become a name search`() {
+        for (invalid in listOf("12", "461009", "123456789", "12345678901", "123456789012345", "12345678901234567890123456789012")) {
+            assertNull(foodLookupQuery(invalid, "ru"))
+        }
+        for (valid in listOf("12345678", "123456789012", "1234567890123", "01234567890123")) {
+            assertTrue(foodLookupQuery(valid, "ru")!!.barcode)
+        }
+        assertTrue(foodLookupQuery("кефир 2.5%", "ru")?.barcode == false)
+        assertTrue(prefersRussianFoodMarket("кефир"))
+        assertFalse(prefersRussianFoodMarket("Nutella"))
+    }
+
+    @Test fun `stale positive snapshots remain bounded and negative data never survives freshness`() {
+        val cache = FoodLookupCache<String, List<Int>>(maxEntries = 2, positiveTtlMs = 100L, negativeTtlMs = 20L, stalePositiveTtlMs = 500L)
+        cache.put("x", listOf(1), false, 0L)
+        cache.put("empty", emptyList(), true, 0L)
+        assertEquals(emptyList(), cache.get("empty", 19L))
+        assertNull(cache.get("empty", 20L))
+        assertNull(cache.get("x", 100L))
+        assertEquals(listOf(listOf(1)), cache.positiveValues(599L))
+        assertTrue(cache.positiveValues(600L).isEmpty())
+    }
+
+    @Test fun `network failure backoff escalates independently of request quota and resets on success`() {
+        val gate = FoodLookupBackoff()
+        assertEquals(0L, gate.waitMillis(100L))
+        assertEquals(5_000L, gate.failed(100L))
+        assertEquals(1L, gate.waitMillis(5_099L))
+        assertEquals(0L, gate.waitMillis(5_100L))
+        assertEquals(10_000L, gate.failed(5_100L))
+        assertEquals(20_000L, gate.failed(15_100L))
+        assertEquals(40_000L, gate.failed(35_100L))
+        assertEquals(60_000L, gate.failed(75_100L))
+        gate.succeeded()
+        assertEquals(0L, gate.waitMillis(75_101L))
+        assertEquals(5_000L, gate.failed(75_101L))
+    }
+
     @Test fun `retry-after handles seconds and HTTP date`() {
         assertEquals(2_000L, foodRetryAfterMillis("2", 0))
         assertEquals(0L, foodRetryAfterMillis("0", 0))

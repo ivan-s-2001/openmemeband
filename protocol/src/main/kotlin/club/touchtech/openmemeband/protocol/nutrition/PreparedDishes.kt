@@ -51,7 +51,8 @@ public data class BatchIngredient(
     init {
         nutritionName(plannedName)
         nutritionName(productName)
-        require(productId > 0)
+        require(productId > 0 || (productId == 0L && catalogSource == "family_product" &&
+            runCatching { java.util.UUID.fromString(catalogSourceId) }.isSuccess))
         BatchMass.units(grams)
         require(barcode == null || (barcode.length in 1..32 && barcode.all { it in '0'..'9' }))
     }

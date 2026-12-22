@@ -33,6 +33,11 @@ class MainActivity : ComponentActivity() {
         FamilyManager.get(this).start()
     }
 
+    override fun onResume() {
+        super.onResume()
+        FamilyManager.get(this).resumeBackgroundIfEnabled()
+    }
+
     override fun onStop() {
         FamilyManager.get(this).stop()
         super.onStop()

@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.ui.nutrition
 
 import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
+import club.touchtech.openmemeband.protocol.nutrition.FoodLookupBackoff
 import club.touchtech.openmemeband.protocol.nutrition.FoodLookupCache
 import club.touchtech.openmemeband.protocol.nutrition.FoodLookupCacheKey
 import club.touchtech.openmemeband.protocol.nutrition.FoodLookupQuery
@@ -15,6 +16,7 @@ import club.touchtech.openmemeband.protocol.nutrition.foodRetryAfterMillis
 import club.touchtech.openmemeband.protocol.nutrition.isRussianFoodQuery
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.mergeFoodCatalogs
+import club.touchtech.openmemeband.protocol.nutrition.prefersRussianFoodMarket
 import club.touchtech.openmemeband.protocol.nutrition.searchReferenceFoods
 import club.touchtech.openmemeband.protocol.nutrition.stebiFoodDraft
 import java.io.ByteArrayOutputStream
@@ -32,7 +34,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.supervisorScope
@@ -52,9 +53,8 @@ internal sealed interface FoodLookupResult {
     ) : FoodLookupResult
     data class Throttled(val retryAfterMs: Long) : FoodLookupResult
 
-    // Kept for older callers, but local contention is no longer surfaced as Busy.
-    data object Busy : FoodLookupResult
-    data object Unavailable : FoodLookupResult
+    data class Unavailable(val retryAfterMs: Long? = null) : FoodLookupResult
+    data object InvalidBarcode : FoodLookupResult
 }
 
 /** One active transport per identity. Cancelling one caller does not cancel other waiters;
@@ -86,54 +86,52 @@ internal class FoodLookupFlights<K, V>(
     }
 }
 
-/** User-triggered searches share endpoint results in RAM. The two OFF quotas are independently
- * observed; cached results and the generic reference never spend them. No background requests,
- * login, diary/profile transmission or catalogue writes. */
-internal object OpenFoodFactsLookup {
+/** One client is shared by the diary, product library and ingredient picker. All data below
+ * is bounded process RAM, not a persistent copy of an external catalogue. */
+internal class FoodLookupClient(
+    private val fetchJson: suspend (String) -> FoodHttpResponse = ::fetchFoodJson,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000L },
+) {
     private val offSearchRate = FoodLookupRequestWindow(maximum = 10)
     private val offBarcodeRate = FoodLookupRequestWindow(maximum = 15)
+    private val offSearchBackoff = FoodLookupBackoff()
+    private val offBarcodeBackoff = FoodLookupBackoff()
     private val offTransport = Semaphore(2)
-    private val endpointCache = FoodLookupCache<FoodLookupCacheKey, FoodLookupResult.Matches>()
+    private val endpointCache = FoodLookupCache<FoodLookupCacheKey, FoodLookupResult.Matches>(
+        positiveTtlMs = 30 * 60_000L, stalePositiveTtlMs = 24 * 60 * 60_000L,
+    )
     private val flights = FoodLookupFlights<FoodLookupCacheKey, FoodLookupResult>()
-    private const val REFERENCE_TTL = 6 * 60 * 60 * 1_000L
-    private const val MAX_QUOTA_WAIT = 2_500L
-    private const val MAX_BYTES = 1_048_576
-    private data class ReferenceCache(val until: Long, val rows: List<CatalogFoodDraft>)
-    private data class ReferenceRetry(val until: Long, val throttled: Boolean)
     private val referenceFlights = FoodLookupFlights<String, FoodLookupResult>()
+    private data class ReferenceCache(val until: Long, val staleUntil: Long, val rows: List<CatalogFoodDraft>)
+    private data class ReferenceRetry(val until: Long, val throttled: Boolean)
     private val referenceCache = ConcurrentHashMap<String, ReferenceCache>()
     private val referenceRetry = ConcurrentHashMap<String, ReferenceRetry>()
-    private fun now(): Long = System.nanoTime() / 1_000_000
 
-    /** Instant positive results; caller may show these before network loading. */
+    /** Previous exact searches plus matching known products provide local/instant results.
+     * A stale match cannot suppress an explicit fresh search or become an authoritative miss. */
     fun cachedSearch(term: String, language: String = Locale.getDefault().language): FoodLookupResult.Matches? {
-        val global = foodLookupCacheKey(term, language) ?: return null
+        val key = foodLookupCacheKey(term, language) ?: return null
         val barcode = foodLookupQuery(term, language)?.barcode == true
-        val cached = endpointCache.get(global, now())?.foods.orEmpty()
-        if (barcode) return cached.takeIf { it.isNotEmpty() }?.let {
-            FoodLookupResult.Matches(mergeFoodCatalogs(term, global.language, it), incomplete = true)
-        }
-        val regional = if (global.language == "ru") foodLookupCacheKey(term, language, russianMarket = true)
-            ?.let { endpointCache.get(it, now())?.foods }.orEmpty() else emptyList()
-        val reference = referenceCache[global.language]?.takeIf { now() < it.until }
-            ?.let { searchReferenceFoods(it.rows, term) }.orEmpty()
-        val merged = mergeFoodCatalogs(term, global.language, cached + regional + reference)
+        val known = endpointCache.positiveValues(now()).flatMap { it.foods }
+        val candidates = if (barcode) known else searchReferenceFoods(known, term)
+        val reference = if (barcode) emptyList() else referenceCache[key.language]
+            ?.takeIf { now() < it.staleUntil }?.let { searchReferenceFoods(it.rows, term) }.orEmpty()
+        val merged = mergeFoodCatalogs(term, key.language, candidates + reference)
         return merged.takeIf { it.isNotEmpty() }?.let { FoodLookupResult.Matches(it, incomplete = true) }
     }
 
-    /** onPartial runs in the caller's coroutine context (normally UI); a cancelled caller never
-     * receives a later result from an old query. Debounce locally, and submit only deliberately:
-     * OFF's terms prohibit search-as-you-type traffic. */
+    /** onPartial runs in the caller's context; the screen invokes this only on explicit
+     * submission, scanning, or selecting a recipe ingredient. Typing never contacts OFF. */
     suspend fun search(term: String, language: String = Locale.getDefault().language,
         onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult {
-        val global = foodLookupQuery(term, language) ?: return FoodLookupResult.Matches(emptyList())
-        val russian = isRussianFoodQuery(term, language)
-        val locale = if (russian) "ru" else "en"
+        val global = foodLookupQuery(term, language) ?: return if (term.trim().isNotEmpty() && term.trim().all { it in '0'..'9' })
+            FoodLookupResult.InvalidBarcode else FoodLookupResult.Matches(emptyList())
+        val locale = if (isRussianFoodQuery(term, language)) "ru" else "en"
+        val known = cachedSearch(term, locale)
         if (global.barcode) {
+            known?.let(onPartial)
             val result = fetchOff(term, global, locale)
-            return if (result is FoodLookupResult.Matches)
-                result.copy(foods = mergeFoodCatalogs(term, locale, result.foods))
-            else result
+            return retainKnownOnFailure(term, locale, result, known)
         }
         return supervisorScope {
             val partialLock = Mutex()
@@ -152,42 +150,23 @@ internal object OpenFoodFactsLookup {
                     }
                 }
             }
-            cachedSearch(term, locale)?.let { emit(it) }
+            known?.let { emit(it) }
             val reference = async { fetchReference(term, locale).also { emit(it) } }
             val packaged = async {
-                if (!russian) fetchOff(term, global, locale).also { emit(it) }
+                if (!prefersRussianFoodMarket(term)) fetchOff(term, global, locale).also { emit(it) }
                 else {
                     val localQuery = requireNotNull(foodLookupQuery(term, locale, russianMarket = true))
                     val local = fetchOff(term, localQuery, locale, russianMarket = true)
                     emit(local)
-                    val complete = (local as? FoodLookupResult.Matches)?.foods.orEmpty().count {
-                        listOf(it.kcal, it.protein, it.fat, it.carbs).all { v -> v != null }
-                    }
-                    // A quota response applies to the whole search endpoint, not merely the region.
-                    if (local is FoodLookupResult.Throttled || complete >= 8) local
-                    else combineResults(local, fetchOff(term, global, locale).also { emit(it) })
+                    // Local results are useful even when nutrition needs confirmation. Only an
+                    // authoritative empty regional result justifies a second (global) search.
+                    if (local is FoodLookupResult.Matches && local.foods.isEmpty() && !local.incomplete)
+                        fetchOff(term, global, locale).also { emit(it) }
+                    else local
                 }
             }
-            val merged = combineResults(packaged.await(), reference.await())
-            if (merged is FoodLookupResult.Matches)
-                merged.copy(foods = mergeFoodCatalogs(term, locale, merged.foods))
-            else merged
+            retainKnownOnFailure(term, locale, combineFoodLookupResults(packaged.await(), reference.await()), known)
         }
-    }
-
-    private fun combineResults(left: FoodLookupResult, right: FoodLookupResult): FoodLookupResult {
-        val sides = listOf(left, right)
-        val matches = sides.filterIsInstance<FoodLookupResult.Matches>()
-        val foods = matches.flatMap { it.foods }
-        val waits = sides.filterIsInstance<FoodLookupResult.Throttled>().map { it.retryAfterMs } +
-            matches.mapNotNull { it.retryAfterMs }
-        val incomplete = matches.size != sides.size || matches.any { it.incomplete }
-        val wait = waits.maxOrNull()
-        if (foods.isNotEmpty()) return FoodLookupResult.Matches(foods, incomplete, wait)
-        // Do not falsely claim a food wasn't found when a source could not answer.
-        if (wait != null) return FoodLookupResult.Throttled(wait)
-        if (incomplete) return FoodLookupResult.Unavailable
-        return FoodLookupResult.Matches(emptyList())
     }
 
     private suspend fun fetchOff(term: String, query: FoodLookupQuery, language: String, russianMarket: Boolean = false): FoodLookupResult {
@@ -203,63 +182,41 @@ internal object OpenFoodFactsLookup {
 
     private suspend fun requestOff(term: String, query: FoodLookupQuery, language: String): FoodLookupResult = offTransport.withPermit {
         val rate = if (query.barcode) offBarcodeRate else offSearchRate
-        val deadline = now() + MAX_QUOTA_WAIT
-        var retried = false
+        val backoff = if (query.barcode) offBarcodeBackoff else offSearchBackoff
+        currentCoroutineContext().ensureActive()
+        val rateWait = rate.waitMillis(now())
+        if (rateWait > 0L) return@withPermit FoodLookupResult.Throttled(rateWait)
+        val errorWait = backoff.waitMillis(now())
+        if (errorWait > 0L) return@withPermit FoodLookupResult.Unavailable(errorWait)
+        val wait = rate.reserve(now())
+        if (wait > 0L) return@withPermit FoodLookupResult.Throttled(wait)
         try {
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val wait = rate.reserve(now())
-                if (wait > 0) {
-                    if (wait > (deadline - now()).coerceAtLeast(0L)) return@withPermit FoodLookupResult.Throttled(wait)
-                    delay(wait)
-                    continue
+            val response = fetchJson(query.url)
+            if (response.status == 429 || response.status == 503) {
+                val retry = response.cooldown.coerceAtLeast(1_000L)
+                rate.coolDown(now(), retry)
+                // OFF documents global 503 limits.
+                if (response.status == 503) {
+                    offSearchRate.coolDown(now(), retry)
+                    offBarcodeRate.coolDown(now(), retry)
                 }
-                val response = fetchJson(query.url)
-                if (response.status == 429 || response.status == 503) {
-                    val retry = response.cooldown.coerceAtLeast(1_000L)
-                    rate.coolDown(now(), retry)
-                    // OFF documents global 503 limits.
-                    if (response.status == 503) {
-                        offSearchRate.coolDown(now(), retry)
-                        offBarcodeRate.coolDown(now(), retry)
-                    }
-                    val waitAfterResponse = rate.waitMillis(now())
-                    if (retried || waitAfterResponse > (deadline - now()).coerceAtLeast(0L))
-                        return@withPermit FoodLookupResult.Throttled(waitAfterResponse.coerceAtLeast(1L))
-                    retried = true
-                    delay(waitAfterResponse)
-                    continue
-                }
-                if (response.status == 404 && query.barcode) return@withPermit FoodLookupResult.Matches(emptyList())
-                val root = response.json ?: return@withPermit FoodLookupResult.Unavailable
-                return@withPermit decodeOffResult(root, term, query.barcode, language)
+                return@withPermit FoodLookupResult.Throttled(rate.waitMillis(now()).coerceAtLeast(1L))
             }
-            @Suppress("UNREACHABLE_CODE")
-            FoodLookupResult.Unavailable
+            val result = if (response.status in 200..299 || (query.barcode && response.status == 404))
+                response.json?.let { decodeOffResult(it, term, query.barcode, language) } else null
+            if (result is FoodLookupResult.Matches && !result.incomplete) {
+                backoff.succeeded()
+                return@withPermit result
+            }
+            // A malformed document, HTML 404, mismatch or 5xx is not an authoritative miss.
+            val error = backoff.failed(now(), minimumMs = if (response.status in 400..499) 30_000L else 5_000L)
+            if (result is FoodLookupResult.Matches && result.foods.isNotEmpty()) result.copy(retryAfterMs = error)
+            else FoodLookupResult.Unavailable(error)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            FoodLookupResult.Unavailable
+            FoodLookupResult.Unavailable(backoff.failed(now()))
         }
-    }
-
-    /** Only explicit not-found responses can enter the short negative cache. Invalid schema or
-     * a barcode mismatch is a failed response, not an authoritative empty result. */
-    private fun decodeOffResult(root: JSONObject, term: String, barcode: Boolean, language: String): FoodLookupResult {
-        if (barcode) {
-            if (root.optInt("status", -1) == 0) return FoodLookupResult.Matches(emptyList())
-            if (root.optInt("status", -1) != 1 || root.optJSONObject("product") == null)
-                return FoodLookupResult.Unavailable
-        } else {
-            root.optJSONArray("products") ?: return FoodLookupResult.Unavailable
-        }
-        val decoded = decodeFoodLookup(root, barcode, language)
-        if (barcode) {
-            val requested = lookupBarcodeKey(term.trim())
-            val exact = decoded.filter { it.barcode?.let(::lookupBarcodeKey) == requested }
-            return if (exact.isNotEmpty()) FoodLookupResult.Matches(exact) else FoodLookupResult.Unavailable
-        }
-        return FoodLookupResult.Matches(decoded, incomplete = decoded.isEmpty() && root.optJSONArray("products")?.length() != 0)
     }
 
     /** Template text is matched against the transient generic reference entirely on this phone. */
@@ -282,9 +239,14 @@ internal object OpenFoodFactsLookup {
         return referenceFlights.load(language) {
             val cached = referenceCache[language]
             if (cached != null && now() < cached.until) return@load FoodLookupResult.Matches(cached.rows)
+            fun partialOrFailure(wait: Long, throttled: Boolean): FoodLookupResult {
+                val stale = cached?.takeIf { now() < it.staleUntil }
+                return if (stale != null) FoodLookupResult.Matches(stale.rows, incomplete = true, retryAfterMs = wait)
+                else if (throttled) FoodLookupResult.Throttled(wait) else FoodLookupResult.Unavailable(wait)
+            }
             referenceRetry[language]?.let {
                 val wait = it.until - now()
-                if (wait > 0) return@load if (it.throttled) FoodLookupResult.Throttled(wait) else FoodLookupResult.Unavailable
+                if (wait > 0) return@load partialOrFailure(wait, it.throttled)
             }
             try {
                 // Developer-published open JSON distribution, language only. The query stays on the phone.
@@ -292,58 +254,126 @@ internal object OpenFoodFactsLookup {
                 if (response.status == 429 || response.status == 503) {
                     val retry = response.cooldown.coerceAtLeast(1_000L)
                     referenceRetry[language] = ReferenceRetry(now() + retry, true)
-                    return@load FoodLookupResult.Throttled(retry)
+                    return@load partialOrFailure(retry, true)
                 }
                 val root = response.json ?: throw IOException("Reference unavailable")
                 val rows = decodeStebiLookup(root)
                 if (rows.isEmpty()) throw IOException("Reference format changed")
-                referenceCache[language] = ReferenceCache(now() + REFERENCE_TTL, rows)
+                referenceCache[language] = ReferenceCache(now() + 6 * 60 * 60_000L, now() + 24 * 60 * 60_000L, rows)
                 referenceRetry.remove(language)
                 FoodLookupResult.Matches(rows)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 referenceRetry[language] = ReferenceRetry(now() + 15_000L, false)
-                FoodLookupResult.Unavailable
+                partialOrFailure(15_000L, false)
             }
         }
     }
+}
 
-    private data class Response(val status: Int, val json: JSONObject? = null, val cooldown: Long = 30_000L)
+/** Single shared client in both editions. */
+internal object OpenFoodFactsLookup {
+    private val client = FoodLookupClient()
+    fun cachedSearch(term: String, language: String = Locale.getDefault().language) = client.cachedSearch(term, language)
+    suspend fun search(term: String, language: String = Locale.getDefault().language,
+        onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult = client.search(term, language, onPartial)
 
-    private suspend fun fetchJson(url: String): Response = runInterruptible(Dispatchers.IO) {
-        val started = now()
-        val client = URL(url).openConnection() as HttpURLConnection
-        try {
-            client.connectTimeout = 5_000
-            client.readTimeout = 7_000
-            client.instanceFollowRedirects = false
-            client.useCaches = false
-            client.requestMethod = "GET"
-            client.setRequestProperty("Accept", "application/json")
-            client.setRequestProperty("User-Agent",
-                "OpenMemeBand-Nutrition/${BuildConfig.VERSION_NAME} (https://github.com/ivan-s-2001/openmemeband)")
-            val status = client.responseCode
-            if (status !in 200..299) {
-                val cooldown = foodRetryAfterMillis(client.getHeaderField("Retry-After"), System.currentTimeMillis())
-                return@runInterruptible Response(status, cooldown = cooldown)
+    suspend fun recipeEstimates(names: List<String>, language: String = Locale.getDefault().language): Map<String, RecipeEstimate> =
+        client.recipeEstimates(names, language)
+}
+
+internal fun FoodLookupResult.retryWait(): Long? = when (this) {
+    is FoodLookupResult.Throttled -> retryAfterMs
+    is FoodLookupResult.Unavailable -> retryAfterMs
+    is FoodLookupResult.Matches -> retryAfterMs
+    FoodLookupResult.InvalidBarcode -> null
+}
+
+internal fun combineFoodLookupResults(left: FoodLookupResult, right: FoodLookupResult): FoodLookupResult {
+    val sides = listOf(left, right)
+    val matches = sides.filterIsInstance<FoodLookupResult.Matches>()
+    val foods = matches.flatMap { it.foods }
+    val wait = sides.mapNotNull { it.retryWait() }.maxOrNull()
+    val incomplete = matches.size != sides.size || matches.any { it.incomplete }
+    if (foods.isNotEmpty()) return FoodLookupResult.Matches(foods, incomplete, wait)
+    val throttled = sides.filterIsInstance<FoodLookupResult.Throttled>().maxOfOrNull { it.retryAfterMs }
+    if (throttled != null) return FoodLookupResult.Throttled(maxOf(throttled, wait ?: 0L))
+    if (incomplete) return FoodLookupResult.Unavailable(wait)
+    return FoodLookupResult.Matches(emptyList())
+}
+
+private fun retainKnownOnFailure(term: String, language: String, result: FoodLookupResult,
+    known: FoodLookupResult.Matches?): FoodLookupResult {
+    val failed = result !is FoodLookupResult.Matches || result.incomplete
+    val fallback = if (failed) known?.foods.orEmpty() else emptyList()
+    val fresh = (result as? FoodLookupResult.Matches)?.foods.orEmpty()
+    val rows = mergeFoodCatalogs(term, language, fresh + fallback)
+    return when {
+        rows.isNotEmpty() -> FoodLookupResult.Matches(rows, failed, result.retryWait())
+        result is FoodLookupResult.Matches -> result.copy(foods = rows)
+        else -> result
+    }
+}
+
+/** Only an explicit not-found JSON document can enter the short negative cache. */
+internal fun decodeOffResult(root: JSONObject, term: String, barcode: Boolean, language: String): FoodLookupResult {
+    if (barcode) {
+        if (root.optInt("status", -1) == 0) return FoodLookupResult.Matches(emptyList())
+        if (root.optInt("status", -1) != 1 || root.optJSONObject("product") == null)
+            return FoodLookupResult.Unavailable()
+    } else {
+        root.optJSONArray("products") ?: return FoodLookupResult.Unavailable()
+    }
+    val decoded = decodeFoodLookup(root, barcode, language)
+    if (barcode) {
+        val requested = lookupBarcodeKey(term.trim())
+        val exact = decoded.filter { it.barcode?.let(::lookupBarcodeKey) == requested }
+        return if (exact.isNotEmpty()) FoodLookupResult.Matches(exact) else FoodLookupResult.Unavailable()
+    }
+    val reportedCount = root.optInt("count", -1)
+    val arrayLength = root.optJSONArray("products")?.length() ?: 0
+    return FoodLookupResult.Matches(decoded, incomplete = decoded.isEmpty() && (arrayLength != 0 || reportedCount > 0))
+}
+
+internal data class FoodHttpResponse(val status: Int, val json: JSONObject? = null, val cooldown: Long = 30_000L)
+
+/** Bounded, cancellable public transport. A JSON 404 is parsed for explicit barcode absence;
+ * HTML access/redirect responses are errors, never an empty product result. */
+private suspend fun fetchFoodJson(url: String): FoodHttpResponse = runInterruptible(Dispatchers.IO) {
+    val started = System.nanoTime() / 1_000_000L
+    val client = URL(url).openConnection() as HttpURLConnection
+    try {
+        client.connectTimeout = 8_000
+        client.readTimeout = 8_000
+        client.instanceFollowRedirects = false
+        client.useCaches = false
+        client.requestMethod = "GET"
+        client.setRequestProperty("Accept", "application/json")
+        client.setRequestProperty("User-Agent",
+            "OpenMemeBand-Nutrition/${BuildConfig.VERSION_NAME} (https://github.com/ivan-s-2001/openmemeband)")
+        val status = client.responseCode
+        val cooldown = foodRetryAfterMillis(client.getHeaderField("Retry-After"), System.currentTimeMillis())
+        if (status !in 200..299 && status != 404) return@runInterruptible FoodHttpResponse(status, cooldown = cooldown)
+        val maxBytes = 1_048_576
+        if (client.contentLengthLong > maxBytes) throw IOException("lookup response too large")
+        val body = if (status == 404) client.errorStream else client.inputStream
+        val json = body?.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8_192)
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                if (System.nanoTime() / 1_000_000L - started > 16_000) throw IOException("lookup timeout")
+                val n = stream.read(buffer)
+                if (n < 0) break
+                if (out.size() + n > maxBytes) throw IOException("lookup response too large")
+                out.write(buffer, 0, n)
             }
-            if (client.contentLengthLong > MAX_BYTES) throw IOException("lookup response too large")
-            client.inputStream.use { stream ->
-                val out = ByteArrayOutputStream()
-                val buffer = ByteArray(8_192)
-                while (true) {
-                    if (now() - started > 12_000) throw IOException("lookup timeout")
-                    val n = stream.read(buffer)
-                    if (n < 0) break
-                    if (out.size() + n > MAX_BYTES) throw IOException("lookup response too large")
-                    out.write(buffer, 0, n)
-                }
-                Response(status, JSONObject(out.toString(Charsets.UTF_8.name())))
-            }
-        } finally {
-            client.disconnect()
+            runCatching { JSONObject(out.toString(Charsets.UTF_8.name())) }.getOrNull()
         }
+        FoodHttpResponse(status, json, cooldown)
+    } finally {
+        client.disconnect()
     }
 }
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_delete_recipe">Delete recipe</string>
+    <string name="nutrition_delete_batch">Delete prepared dish</string>
+    <string name="nutrition_delete_recipe_confirm">Remove this recipe? Previously cooked dishes and diary entries will remain.</string>
+    <string name="nutrition_delete_batch_confirm">Remove this dish and its remaining stock? Recorded meals will stay. Editing them will not restore stock.</string>
+    <string name="nutrition_deleted_batch_diary_notice">This dish was deleted. Changes affect only your diary, not stock.</string>
+    <string name="nutrition_delete_unshare_first">This item is shared. Turn off family sharing on this page before deleting it.</string>
+    <string name="nutrition_delete_family_pending">Wait until the pending family operation is resolved.</string>
+    <string name="nutrition_delete_failed">Could not delete. Check family sharing or pending operations and try again.</string>
+</resources>

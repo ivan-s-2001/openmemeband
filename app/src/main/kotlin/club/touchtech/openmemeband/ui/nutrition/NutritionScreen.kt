@@ -48,10 +48,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.data.LinkState
+import club.touchtech.openmemeband.family.FAMILY_PRODUCT_SOURCE
 import club.touchtech.openmemeband.family.FamilyBatchRows
 import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.family.FamilyRecipeRows
 import club.touchtech.openmemeband.family.FamilyRole
+import club.touchtech.openmemeband.family.FamilyShareProduct
+import club.touchtech.openmemeband.family.combineFamilyProducts
+import club.touchtech.openmemeband.family.familyContent
 import club.touchtech.openmemeband.features.CodeImages
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
@@ -254,7 +258,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val navigator = nav
     val flow: NutritionFlowViewModel = viewModel()
     val storedProducts by vm.products.collectAsStateWithLifecycle()
-    val products = storedProducts?.filter { it.recipe == null }
+    val localProducts = storedProducts?.filter { it.recipe == null }
     val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
@@ -268,6 +272,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
     val familyGuest = familyState.role is FamilyRole.Guest
+    val products = combineFamilyProducts(localProducts, familyState.snapshot.products)
     val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
@@ -358,7 +363,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, draft = current.draft)) },
         )
         is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back) { food ->
-            vm.saveFood(food) { saved ->
+            vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food) { saved ->
                 if (current.meal == null) backAfterSave()
                 else replace(NutritionPanel.Portion(saved, current.meal, current.date))
             }
@@ -380,7 +385,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 onBatch = { batch ->
                     if (current.meal != null && batch.remainingUnits > 0) push(NutritionPanel.BatchPortion(batch.id, current.meal, current.date))
                     else push(NutritionPanel.Batch(batch.id, current.date))
-                })
+                }, busy = busy, failed = failed, onDelete = { closed -> vm.deleteRecipe(template.id) { closed(); backAfterSave() } })
             else NutritionPage(stringResource(R.string.nutrition_recipe), ::back) { Text(stringResource(R.string.nutrition_loading)) }
         }
         is NutritionPanel.Recipe -> RecipeTemplateEditor(current.existing, products, busy, failed, dismiss = ::back,
@@ -420,7 +425,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     },
                     onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal.takeIf { it in activePlan.weights } ?: activePlan.enabled.first(), current.date)) },
                     consume = { grams, done -> vm.consumeBatch(batch.id, grams, done) },
-                    finish = { done -> vm.finishBatch(batch.id, done) })
+                    finish = { done -> vm.finishBatch(batch.id, done) },
+                    onDelete = { closed -> vm.deleteBatch(batch.id) { closed(); backAfterSave() } })
             } else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_loading)) }
         }
         is NutritionPanel.BatchPortion -> {
@@ -431,13 +437,19 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_batch_finished)) }
         }
         is NutritionPanel.Entry -> {
-            val batch = current.entry.batchId?.let { id -> batches?.firstOrNull { it.id == id } }
-            val limit = if (current.entry.batchId != null) batch?.let {
-                it.remainingUnits + BatchMass.units(current.entry.grams)
-            } ?: 0L else null
-            PortionSheet(current.entry.name, current.entry.facts, current.entry.grams, current.entry.meal,
-                busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { afterMeal(meal, current.entry.day) } },
-                onRemove = { vm.remove(current.entry) { afterMeal(current.entry.meal, current.entry.day) } }, maxUnits = limit, availableMeals = mealChoices(current.entry.meal), returnsToBatch = current.entry.batchId != null, productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local")
+            val batchId = current.entry.batchId
+            if (batchId != null && batches == null) {
+                NutritionPage(stringResource(R.string.nutrition_portion_title), ::back) { Text(stringResource(R.string.nutrition_loading)) }
+            } else {
+                val batch = batchId?.let { id -> batches?.firstOrNull { it.id == id } }
+                val limit = batch?.let { it.remainingUnits + BatchMass.units(current.entry.grams) }
+                PortionSheet(current.entry.name, current.entry.facts, current.entry.grams, current.entry.meal,
+                    busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { afterMeal(meal, current.entry.day) } },
+                    onRemove = { vm.remove(current.entry) { afterMeal(current.entry.meal, current.entry.day) } }, maxUnits = limit,
+                    availableMeals = mealChoices(current.entry.meal), returnsToBatch = batch != null,
+                    productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local",
+                    archivedBatch = batchId != null && batch == null)
+            }
         }
     }
 }
@@ -492,44 +504,53 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
 
     fun submit(value: String = query) {
         val term = value.trim()
-        if (term.length < 2 || onOnlineChoose == null) return
-        if (looking && submittedTerm == term) return
+        if (!canSubmitFoodLookup(term, onOnlineChoose != null, looking, submittedTerm, retrySeconds)) return
         if (recentOnly) {
             recentOnly = false
             stickOnRecent = false
         }
         submittedTerm = term
         scannerOpen = false
-        // Saved products already match this exact barcode, so no remote duplicate is needed.
-        if (products.orEmpty().any { sameBarcode(it.barcode, term) }) return
         lookupJob?.cancel()
         val id = ++requestId
-        looking = true
         retrySeconds = 0
+        // Saved products already match this exact barcode: no duplicate network request.
+        if (products.orEmpty().any { sameBarcode(it.barcode, term) }) {
+            looking = false
+            online = null
+            return
+        }
+        looking = true
         online = OpenFoodFactsLookup.cachedSearch(term)?.let { term to it }
         lookupJob = scope.launch {
             try {
-                suspend fun fetch(): FoodLookupResult = OpenFoodFactsLookup.search(term) { partial ->
+                val answer = OpenFoodFactsLookup.search(term) { partial ->
                     if (requestId == id && query.trim() == term) online = term to partial
                 }
-                var answer = fetch()
-                // A genuine provider wait is different from local contention. Keep the screen
-                // responsive and make one cancellable retry, without exceeding the provider quota.
-                if (answer is FoodLookupResult.Throttled && answer.retryAfterMs <= 65_000L) {
-                    var ms = answer.retryAfterMs
-                    while (ms > 0) {
-                        retrySeconds = ((ms + 999L) / 1000L).toInt()
-                        val slice = minOf(ms, 1_000L)
-                        delay(slice)
-                        ms -= slice
-                    }
-                    retrySeconds = 0
-                    answer = fetch()
+                if (requestId == id && query.trim() == term) {
+                    online = term to answer
+                    retrySeconds = foodRetrySeconds(answer.retryWait())
                 }
-                if (requestId == id && query.trim() == term) online = term to answer
             } finally {
-                if (requestId == id) { looking = false; retrySeconds = 0 }
+                if (requestId == id) looking = false
             }
+        }
+    }
+
+    // Cooldown is an affordance, not an automatic retry. Every repeated network search is
+    // explicitly requested, so two phones on the same connection cannot create a retry loop.
+    LaunchedEffect(online, submittedTerm, looking) {
+        val answer = online?.takeIf { it.first == submittedTerm }?.second
+        if (looking || answer == null) {
+            retrySeconds = 0
+            return@LaunchedEffect
+        }
+        val wait = answer.retryWait()
+        val deadline = android.os.SystemClock.elapsedRealtime() + (wait ?: 0L)
+        while (true) {
+            retrySeconds = foodRetrySeconds(deadline - android.os.SystemClock.elapsedRealtime())
+            if (retrySeconds == 0) break
+            delay(1_000L)
         }
     }
 
@@ -607,7 +628,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
             clearLabel = stringResource(R.string.nutrition_clear_search),
             submitLabel = stringResource(R.string.nutrition_online_search),
-            submitEnabled = !looking && query.trim().length >= 2 && onOnlineChoose != null,
+            submitEnabled = canSubmitFoodLookup(query.trim(), onOnlineChoose != null, looking, submittedTerm, retrySeconds),
             inputTransformation = foodTextInput(if (barcodeMode) 32 else 120, digitsOnly = barcodeMode),
         )
         if (barcodeMode) {
@@ -644,33 +665,29 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                 }
             }, Modifier.fillMaxWidth(), equalWidth = true)
     }
-    // Same debounced lookup for the diary, product library and actual ingredient picker.
-    LaunchedEffect(query, recentOnly, scannerOpen) {
-        val term = query.trim()
-        if (!scannerOpen && shouldAutoFoodLookup(term, recentOnly, submittedTerm, cached = false)) {
-            delay(1_200)
-            if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, OpenFoodFactsLookup.cachedSearch(term) != null)) submit(term)
-        }
-    }
-    if (products == null) {
-        Text(stringResource(R.string.nutrition_loading), style = Omb.text.body)
-        return
-    }
+    // Free typing filters saved products and cached/reference results immediately.
+    // OFF's search API forbids search-as-you-type, including a delayed retry per typed prefix.
     val term = query.trim()
     val words = term.lowercase(Locale.ROOT).replace('ё', 'е').split(Regex("""\s+""")).filter(String::isNotBlank)
-    val visible = if (recentOnly && recentIds != null) recentIds.mapNotNull { id -> products.firstOrNull { it.id == id } } else products
+    val localProducts = products.orEmpty()
+    val visible = if (recentOnly && recentIds != null) recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } } else localProducts
     val matches = visible.filter { product ->
         val searchText = listOfNotNull(product.name, product.brand, product.barcode).joinToString(" ").lowercase(Locale.ROOT).replace('ё', 'е')
         sameBarcode(product.barcode, term) || words.all(searchText::contains)
     }
     if (looking) Text(
-        if (retrySeconds > 0) stringResource(R.string.nutrition_retry_countdown, retrySeconds) else stringResource(R.string.nutrition_online_loading),
+        stringResource(R.string.nutrition_online_loading),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
     val shownSaved = matches.take(50).mapTo(mutableSetOf()) { it.id }
     val result = online?.takeIf { !recentOnly && it.first == term }?.second
+    if (!recentOnly && !looking && submittedTerm != term && term.length >= 2 && onOnlineChoose != null) {
+        PillButton(stringResource(R.string.nutrition_search_catalog), { submit(term) }, Modifier.fillMaxWidth(),
+            icon = R.drawable.ic_search, style = PillStyle.TONAL)
+    }
+    if (products == null && !looking && result == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
     val remoteRows = (result as? FoodLookupResult.Matches)?.foods.orEmpty().mapNotNull { draft ->
-        val saved = products.firstOrNull {
+        val saved = localProducts.firstOrNull {
             sameBarcode(it.barcode, draft.barcode) ||
                 (draft.sourceId != null && it.catalogSource == draft.source.name && it.catalogSourceId == draft.sourceId)
         }
@@ -706,17 +723,26 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         stringResource(R.string.nutrition_search_hint),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
-    if (onOnlineChoose != null && result != null) {
-        when (result) {
-            FoodLookupResult.Busy -> if (!looking) Text(stringResource(R.string.nutrition_online_busy), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            is FoodLookupResult.Throttled -> if (!looking && matches.isEmpty()) Text(
-                stringResource(R.string.nutrition_retry_later, ((result.retryAfterMs + 999L) / 1_000L).coerceAtLeast(1L).toInt()),
-                style = Omb.text.rowSub, color = Omb.colors.textSecondary,
+    if (onOnlineChoose != null && result != null && !looking && submittedTerm == term) {
+        val hasMatches = matches.isNotEmpty() || remoteRows.isNotEmpty()
+        val message = when (result) {
+            FoodLookupResult.InvalidBarcode -> stringResource(R.string.nutrition_invalid_product_barcode)
+            is FoodLookupResult.Throttled -> stringResource(if (hasMatches) R.string.nutrition_lookup_partial else R.string.nutrition_lookup_rate_limit)
+            is FoodLookupResult.Unavailable -> stringResource(if (hasMatches) R.string.nutrition_lookup_partial else R.string.nutrition_online_unavailable)
+            is FoodLookupResult.Matches -> when {
+                result.incomplete -> stringResource(if (hasMatches) R.string.nutrition_lookup_partial else R.string.nutrition_online_unavailable)
+                !hasMatches -> stringResource(R.string.nutrition_online_empty)
+                else -> null
+            }
+        }
+        if (message != null) Text(message, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (result is FoodLookupResult.Throttled || result is FoodLookupResult.Unavailable ||
+            (result is FoodLookupResult.Matches && result.incomplete)) {
+            PillButton(
+                if (retrySeconds > 0) stringResource(R.string.nutrition_lookup_retry_wait, retrySeconds)
+                else stringResource(R.string.nutrition_lookup_retry),
+                { submit(term) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = retrySeconds == 0,
             )
-            FoodLookupResult.Unavailable -> if (!looking && matches.isEmpty()) Text(stringResource(R.string.nutrition_online_unavailable), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            is FoodLookupResult.Matches -> if (result.foods.isEmpty() && matches.isEmpty() && !looking) Text(
-                stringResource(if (result.incomplete) R.string.nutrition_online_unavailable else R.string.nutrition_online_empty),
-                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
     }
 }
@@ -751,7 +777,7 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
     failed: Boolean, onDismiss: () -> Unit, onSave: (Double, Meal) -> Unit, onRemove: (() -> Unit)? = null,
     maxUnits: Long? = null, returnsToBatch: Boolean = false,
     productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false,
-    availableMeals: List<Meal> = MealPlan.DEFAULT.enabled) {
+    availableMeals: List<Meal> = MealPlan.DEFAULT.enabled, archivedBatch: Boolean = false) {
     var grams by remember { mutableStateOf(input(initialGrams)) }
     var meal by remember { mutableStateOf(initialMeal) }
     var remove by remember { mutableStateOf(false) }
@@ -779,6 +805,7 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
             }
         }
         if (familySnapshot) Text(stringResource(R.string.family_diary_notice), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
+        if (archivedBatch) Text(stringResource(R.string.nutrition_deleted_batch_diary_notice), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
         if (maxUnits != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
                 modifier = Modifier.weight(1f), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -861,8 +888,9 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             NutritionField(stringResource(R.string.nutrition_fat), fat, Modifier.weight(1f), decimal = true, onChange = { fat = it })
         }
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        if (current != null) FamilyShareProduct(current, parsed)
         ErrorLine(failed)
-        PillButton(stringResource(R.string.nutrition_save), { parsed?.let(save) },
+        PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let(save) },
             Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
     }
 }

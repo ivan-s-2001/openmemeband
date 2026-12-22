@@ -1,14 +1,17 @@
 package club.touchtech.openmemeband.family
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
@@ -30,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,10 +51,20 @@ internal sealed interface FamilyRole {
 internal enum class FamilyConnection { OFFLINE, WAITING, AVAILABLE, CONNECTED }
 internal data class FamilyUi(
     val role: FamilyRole = FamilyRole.None,
+    val backgroundEnabled: Boolean = false,
+    val backgroundService: Boolean = false,
     val connection: FamilyConnection = FamilyConnection.OFFLINE,
     val snapshot: FamilySnapshot = FamilySnapshot(),
     val pending: Boolean = false,
     val pendingStored: Boolean = false,
+    val pendingCount: Int = 0,
+    val pendingOperations: Set<UUID> = emptySet(),
+    val conflicts: List<FamilyStockConflict> = emptyList(),
+    val deductions: List<FamilyDeduction> = emptyList(),
+    val productConflicts: List<FamilyProduct> = emptyList(),
+    val legacyProducts: Boolean = false,
+    val revision: Long = -1,
+    val lastSync: Long = 0,
     val rejectedDish: String? = null,
     val recoveryBusy: Boolean = false,
     val receipt: FamilyReceipt = FamilyReceipt.NONE,
@@ -63,9 +77,13 @@ internal class FamilyManager private constructor(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val nsd = context.getSystemService(NsdManager::class.java)
-    private val mutable = MutableStateFlow(FamilyUi(role()))
+    private val mutable = MutableStateFlow(FamilyUi(role(), backgroundEnabled = backgroundEnabled()))
     val state = mutable.asStateFlow()
     private var foreground = false
+
+    @Volatile private var serviceActive = false
+    private var workerLeases = 0
+    private val wake = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
     private var server: ServerSocket? = null
 
@@ -79,58 +97,139 @@ internal class FamilyManager private constructor(private val context: Context) {
             ?: FamilyRole.None
     }.getOrDefault(FamilyRole.None)
 
+    fun backgroundEnabled(): Boolean = prefs.getBoolean("background_sync", false) && role() != FamilyRole.None
+
+    /** Called only by the visible activity (or a user action there). No background FGS launches. */
+    @Synchronized fun enableBackground(enabled: Boolean): Boolean {
+        if (enabled && (role() == FamilyRole.None || !permissionGranted() || !FamilySyncService.canNotify(context))) return false
+        if (!prefs.edit().putBoolean("background_sync", enabled).commit()) return false
+        mutable.update { it.copy(backgroundEnabled = enabled) }
+        if (enabled) {
+            FamilyWork.schedule(context)
+            if (foreground) resumeBackgroundIfEnabled()
+        } else {
+            FamilyWork.cancel(context)
+            context.stopService(Intent(context, FamilySyncService::class.java))
+            serviceActive = false
+            mutable.update { it.copy(backgroundService = false) }
+            ensureRuntime()
+        }
+        return true
+    }
+
+    /** Android permits the explicit service start while MainActivity is resumed. */
+    @Synchronized fun resumeBackgroundIfEnabled() {
+        if (!backgroundEnabled()) {
+            FamilyWork.cancel(context)
+            return
+        }
+        if (!foreground || serviceActive || !permissionGranted() || !FamilySyncService.canNotify(context)) return
+        FamilyWork.schedule(context)
+        runCatching { ContextCompat.startForegroundService(context, Intent(context, FamilySyncService::class.java)) }
+            .onFailure { mutable.update { ui -> ui.copy(problem = true) } }
+    }
+
     @Synchronized fun start() {
         foreground = true
-        restart()
+        ensureRuntime()
     }
 
     @Synchronized fun stop() {
         foreground = false
-        generation++
-        server?.closeQuietly()
-        server = null
-        job?.cancel(); job = null
-        mutable.update { it.copy(connection = FamilyConnection.OFFLINE) }
+        ensureRuntime()
+    }
+
+    @Synchronized fun serviceStarted() {
+        serviceActive = true
+        mutable.update { it.copy(backgroundService = true) }
+        ensureRuntime()
+    }
+
+    @Synchronized fun serviceStopped() {
+        serviceActive = false
+        mutable.update { it.copy(backgroundService = false) }
+        ensureRuntime()
+    }
+
+    /** Bounded WorkManager wake: lets an owner advertise briefly and a guest discover/retry.
+     * It never starts a foreground service and never keeps work alive on cellular. */
+    @Synchronized fun beginWorker(): Boolean {
+        if (!backgroundEnabled() || !permissionGranted() || currentWifi() == null || foreground || serviceActive) return false
+        workerLeases++
+        ensureRuntime()
+        return true
+    }
+
+    @Synchronized fun endWorker() {
+        workerLeases = (workerLeases - 1).coerceAtLeast(0)
+        ensureRuntime()
+    }
+
+    @Synchronized private fun ensureRuntime() {
+        val wanted = role() != FamilyRole.None && (foreground || (backgroundEnabled() && (serviceActive || workerLeases > 0)))
+        if (wanted && job?.isActive != true) restart()
+        else if (!wanted && job != null) {
+            generation++
+            server?.closeQuietly(); server = null
+            job?.cancel(); job = null
+            mutable.update { it.copy(connection = FamilyConnection.OFFLINE) }
+        }
     }
 
     @Synchronized private fun restart() {
         generation++
         server?.closeQuietly(); server = null
-        job?.cancel()
+        job?.cancel(); job = null
         val role = role()
         val epoch = generation
         val previous = mutable.value
-        mutable.value = FamilyUi(role, snapshot = if (previous.role == role) previous.snapshot else FamilySnapshot(),
-            pending = role is FamilyRole.Guest)
-        if (!foreground || role == FamilyRole.None) return
+        mutable.value = FamilyUi(role, backgroundEnabled = backgroundEnabled(), backgroundService = serviceActive,
+            snapshot = if (previous.role == role) previous.snapshot else FamilySnapshot(), pending = role is FamilyRole.Guest)
+        if (role == FamilyRole.None || (!foreground && !(backgroundEnabled() && (serviceActive || workerLeases > 0)))) return
         job = scope.launch {
-            val multicast = if (Build.VERSION.SDK_INT <= 32) runCatching {
-                context.getSystemService(WifiManager::class.java).createMulticastLock("omb-family").apply { setReferenceCounted(false); acquire() }
-            }.getOrNull() else null
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { wake.trySend(Unit) }
+                override fun onLost(network: Network) { wake.trySend(Unit) }
+                override fun onLinkPropertiesChanged(network: Network, properties: android.net.LinkProperties) { wake.trySend(Unit) }
+            }
+            val watching = runCatching {
+                cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback)
+            }.isSuccess
             try {
                 if (role is FamilyRole.Guest) {
-                    val pending = familyStore.pending(role.invite) != null
-                    change(epoch) { it.copy(pending = pending || submitting, pendingStored = pending, rejectedDish = rejectedName(role.invite)) }
+                    change(epoch) { readGuest(role.invite, it) }
+                } else if (role is FamilyRole.Owner) {
+                    change(epoch) { it.copy(snapshot = it.snapshot.copy(products = familyStore.remotePublishedProducts(role.group))) }
                 }
                 while (isActive && epoch == generation) {
                     try {
+                        if (serviceActive && (!permissionGranted() || !FamilySyncService.canNotify(context))) {
+                            enableBackground(false)
+                            if (epoch != generation) break
+                        }
                         val wifi = currentWifi()
                         if (wifi == null) {
                             change(epoch) { it.copy(connection = FamilyConnection.OFFLINE) }
-                            delay(3000)
+                            withTimeoutOrNull(30_000) { wake.receive() }
                             continue
                         }
-                        when (role) {
-                            is FamilyRole.Owner -> host(epoch, role, wifi)
-                            is FamilyRole.Guest -> guest(epoch, role.invite, wifi)
-                            else -> return@launch
-                        }
+                        // Old Android versions need multicast lock for discovery. Release it off Wi-Fi.
+                        val multicast = if (Build.VERSION.SDK_INT <= 32) runCatching {
+                            context.getSystemService(WifiManager::class.java).createMulticastLock("omb-family").apply { setReferenceCounted(false); acquire() }
+                        }.getOrNull() else null
+                        try {
+                            when (role) {
+                                is FamilyRole.Owner -> host(epoch, role, wifi)
+                                is FamilyRole.Guest -> guest(epoch, role.invite, wifi)
+                                else -> return@launch
+                            }
+                        } finally { multicast?.let { runCatching { it.release() } } }
                     } catch (e: CancellationException) { throw e } catch (_: Exception) {
                         change(epoch) { it.copy(connection = FamilyConnection.WAITING) }
-                        delay(3000)
+                        withTimeoutOrNull(8_000) { wake.receive() }
                     }
                 }
-            } finally { multicast?.let { runCatching { it.release() } } }
+            } finally { if (watching) runCatching { cm.unregisterNetworkCallback(callback) } }
         }
     }
 
@@ -162,6 +261,7 @@ internal class FamilyManager private constructor(private val context: Context) {
                 if (!abandonPending) return@synchronized false
                 familyStore.abandonPending(guest.invite)
             }
+            enableBackground(false)
             if (!prefs.edit().clear().commit()) return@synchronized false
             restart()
             true
@@ -184,18 +284,61 @@ internal class FamilyManager private constructor(private val context: Context) {
         if (role() is FamilyRole.Owner) prefs.edit().remove("peer_$id").commit()
     }
 
+    /** Current persisted role, not the potentially delayed UI snapshot. */
+    internal fun deletionRole(): FamilyRole = role()
+
     suspend fun selection(): FamilySelection = kotlinx.coroutines.withContext(Dispatchers.IO) {
         (role() as? FamilyRole.Owner)?.let { familyStore.selection(it.group) } ?: FamilySelection()
     }
 
     suspend fun share(kind: String, localId: Long, shared: Boolean): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val owner = role() as? FamilyRole.Owner ?: return@withContext false
-        runCatching { familyStore.setShared(owner.group, kind, localId, shared) }.isSuccess
+        runCatching {
+            familyStore.setShared(owner.group, kind, localId, shared)
+            if (kind == "product") mutable.update { if (it.role == owner) it.copy(snapshot = it.snapshot.copy(products = familyStore.remotePublishedProducts(owner.group))) else it }
+        }.isSuccess
     }
 
     /** Caller shows pending until a signed receipt. New operations cannot be submitted offline. */
     fun consume(batch: FamilyBatch, units: Long, diary: FamilyDiaryDraft? = null) =
-        queue { FamilyRequest.Consume(UUID.randomUUID(), batch.id, units) to diary }
+        queue(offline = true) { FamilyRequest.Consume(UUID.randomUUID(), batch.id, units) to diary }
+
+    fun publishProduct(food: club.touchtech.openmemeband.protocol.nutrition.FoodProduct): Boolean {
+        if (!food.customForFamily()) return false
+        return queue(offline = true) {
+            val guest = role() as FamilyRole.Guest
+            FamilyRequest.PublishProduct(UUID.randomUUID(), FamilyProduct(familyStore.guestRecipeId(guest.invite.group, food.id, "guestproduct"), food.familyContent())) to null
+        }
+    }
+
+    suspend fun editPublishedProduct(expected: FamilyProduct, updated: FamilyProduct?): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val owner = role() as? FamilyRole.Owner ?: return@withContext false
+        val success = runCatching { familyStore.editPublishedProduct(owner.group, expected, updated) }.getOrDefault(false)
+        if (success) mutable.update { if (it.role == owner) it.copy(snapshot = it.snapshot.copy(products = familyStore.remotePublishedProducts(owner.group))) else it }
+        success
+    }
+
+    fun productSharingEnabled(): Boolean = role() != FamilyRole.None && prefs.getBoolean("auto_products", false)
+    fun setProductSharing(enabled: Boolean) { prefs.edit().putBoolean("auto_products", enabled).apply() }
+
+    fun autoShareProduct(food: club.touchtech.openmemeband.protocol.nutrition.FoodProduct) {
+        if (!productSharingEnabled() || !food.customForFamily()) return
+        val owner = role() as? FamilyRole.Owner
+        if (owner != null) {
+            if (runCatching { familyStore.setShared(owner.group, "product", food.id, true) }.isFailure)
+                mutable.update { it.copy(problem = true) }
+        } else {
+            val guest = role() as? FamilyRole.Guest ?: return
+            // Already executing on the mutation IO thread; enqueue durably before returning.
+            runCatching {
+                val id = familyStore.guestRecipeId(guest.invite.group, food.id, "guestproduct")
+                familyStore.queue(guest.invite, FamilyRequest.PublishProduct(UUID.randomUUID(), FamilyProduct(id, food.familyContent())))
+                mutable.update { if (it.role == guest) readGuest(guest.invite, it) else it }
+                wake.trySend(Unit)
+                if (backgroundEnabled()) FamilyWork.nudge(context)
+            }.onFailure { mutable.update { it.copy(problem = true) } }
+        }
+    }
 
     fun publish(recipe: RecipeTemplate) = queue {
         val guest = role() as FamilyRole.Guest
@@ -234,18 +377,20 @@ internal class FamilyManager private constructor(private val context: Context) {
         return true
     }
 
-    @Synchronized private fun queue(build: () -> Pair<FamilyRequest, FamilyDiaryDraft?>): Boolean {
+    @Synchronized private fun queue(offline: Boolean = false, build: () -> Pair<FamilyRequest, FamilyDiaryDraft?>): Boolean {
         val ui = mutable.value
         val guest = ui.role as? FamilyRole.Guest ?: return false
-        if (submitting || ui.recoveryBusy || ui.pending || ui.connection != FamilyConnection.CONNECTED) return false
+        if (submitting || ui.recoveryBusy || (!offline && (ui.pending || ui.connection != FamilyConnection.CONNECTED))) return false
         submitting = true
         mutable.update { it.copy(pending = true, pendingStored = false, receipt = FamilyReceipt.NONE, problem = false) }
         scope.launch {
             try {
-                require(familyStore.pending(guest.invite) == null)
+                if (!offline) require(familyStore.pending(guest.invite) == null)
                 val (request, diary) = build()
                 familyStore.queue(guest.invite, request, diary)
-                mutable.update { if (it.role == guest && it.pending) it.copy(pendingStored = true) else it }
+                wake.trySend(Unit)
+                if (backgroundEnabled()) FamilyWork.nudge(context)
+                mutable.update { if (it.role == guest) readGuest(guest.invite, it).copy(pending = familyStore.pendingCount(guest.invite) > 0) else it }
             } catch (_: Exception) {
                 val stillPending = runCatching { familyStore.pending(guest.invite) != null }.getOrDefault(true)
                 mutable.update { if (it.role == guest) it.copy(pending = stillPending, pendingStored = stillPending, problem = true) else it }
@@ -346,44 +491,113 @@ internal class FamilyManager private constructor(private val context: Context) {
         val peer = UUID.fromString(input.readUTF().also { require(it.length == 36) })
         val secret = prefs.getString("peer_$peer", null) ?: return
         val invite = FamilyInvite(owner.group, peer, secret)
-        val request = FamilyWire.request(FamilyWire.open(invite, challenge, false, FamilyWire.readFrame(input)))
+        val envelope = FamilyWire.syncRequest(FamilyWire.open(invite, challenge, false, FamilyWire.readFrame(input)))
         // Revoke/leave and process command are mutually exclusive.
-        val response = synchronized(this) {
+        val encoded = synchronized(this) {
             if (epoch != generation || role() != owner || !permissionGranted() || prefs.getString("peer_$peer", null) != secret) return
-            val receipt = familyStore.apply(owner.group, peer, request)
-            runCatching { FamilyResponse(receipt, familyStore.snapshot(owner.group)) }
-                .getOrElse { FamilyResponse(receipt, FamilySnapshot(), snapshotValid = false) }
+            val receipt = familyStore.apply(owner.group, peer, envelope.request)
+            val invalid = FamilyResponse(receipt, FamilySnapshot(), snapshotValid = false)
+            runCatching {
+                val known = envelope.knownRevision
+                if (known == null) FamilyWire.encode(FamilyResponse(receipt, familyStore.snapshot(owner.group)))
+                else {
+                    val view = familyStore.revisionView(owner.group, known)
+                    FamilyWire.encodeSync(FamilyResponse(receipt, view.snapshot), view.revision, envelope.products)
+                }
+            }.getOrElse {
+                if (envelope.knownRevision == null) FamilyWire.encode(invalid)
+                else FamilyWire.encodeSync(invalid, FamilyRevision(0, false, emptyList()), envelope.products)
+            }
         }
-        // A shared item may have become too large after a local edit. Never lose a committed receipt
-        // just because the snapshot cannot fit the bounded frame.
-        val encoded = runCatching { FamilyWire.encode(response) }
-            .getOrElse { FamilyWire.encode(FamilyResponse(response.receipt, FamilySnapshot(), snapshotValid = false)) }
         FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, true, encoded))
+        if (envelope.request is FamilyRequest.PublishProduct) change(epoch) {
+            it.copy(snapshot = it.snapshot.copy(products = familyStore.remotePublishedProducts(owner.group)))
+        }
+    }
+
+    private fun readGuest(invite: FamilyInvite, ui: FamilyUi): FamilyUi {
+        val cached = familyStore.cached(invite)
+        val count = familyStore.pendingCount(invite)
+        return ui.copy(snapshot = cached?.snapshot ?: ui.snapshot, revision = cached?.revision ?: ui.revision,
+            lastSync = cached?.lastSync ?: ui.lastSync, pending = count > 0, pendingStored = count > 0,
+            pendingCount = count, pendingOperations = familyStore.pendingOperations(invite),
+            conflicts = familyStore.conflicts(invite), deductions = familyStore.deductions(invite), productConflicts = familyStore.productConflicts(invite),
+            rejectedDish = rejectedName(invite))
+    }
+
+    fun resolveConflict(operation: UUID, units: Long?) {
+        val guest = role() as? FamilyRole.Guest ?: return
+        scope.launch {
+            val success = runCatching { familyStore.resolveConflict(guest.invite, operation, units) }.getOrDefault(false)
+            mutable.update { if (it.role == guest) readGuest(guest.invite, it).copy(problem = !success) else it }
+            wake.trySend(Unit)
+            if (backgroundEnabled()) FamilyWork.nudge(context)
+        }
+    }
+
+    fun returnStock(deduction: FamilyDeduction, units: Long): Boolean {
+        if (state.value.revision < 0 || units <= 0 || units > deduction.units - deduction.returned) return false
+        return queue(offline = true) { FamilyRequest.Return(UUID.randomUUID(), deduction.operation, units) to null }
+    }
+
+    suspend fun correctYield(localId: Long, grams: Double): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val owner = role() as? FamilyRole.Owner ?: return@withContext false
+        runCatching { familyStore.correctYield(owner.group, localId, grams) }.getOrDefault(false)
     }
 
     private suspend fun guest(epoch: Int, invite: FamilyInvite, wifi: Wifi) {
-        change(epoch) { it.copy(connection = FamilyConnection.WAITING, pending = familyStore.pending(invite) != null || it.pending) }
-        val endpoint = discover(invite.group, wifi) ?: return
+        change(epoch) { readGuest(invite, it).copy(connection = FamilyConnection.WAITING) }
+        val endpoint = discover(invite.group, wifi) ?: run {
+            withTimeoutOrNull(8_000) { wake.receive() }
+            return
+        }
+        var legacy = false
+        var legacyUntil = 0L
         while (epoch == generation && currentWifi() == wifi) {
-            val pending = familyStore.pending(invite)
-            val request = pending?.request ?: FamilyRequest.Snapshot
-            val response = exchange(wifi, endpoint, invite, request)
+            if (legacy && System.currentTimeMillis() > legacyUntil) legacy = false
+            var pending = familyStore.pending(invite, includeProducts = !legacy)
+            var request = pending?.request ?: FamilyRequest.Snapshot
+            val known = familyStore.cached(invite)?.revision ?: -1
+            val v3Known = if (familyStore.productCacheSupported(invite)) known else -1
+            var products = !legacy
+            val result = try {
+                if (legacy) exchange(wifi, endpoint, invite, request, known.takeIf { it >= 0 }, false)
+                else exchange(wifi, endpoint, invite, request, v3Known, true)
+            } catch (e: Exception) {
+                if (e is CancellationException || familyStore.productCacheSupported(invite)) throw e
+                products = false
+                legacy = true
+                legacyUntil = System.currentTimeMillis() + 60_000
+                // An old peer cannot decode product commands. Keep them pending and continue its stock queue.
+                // A failed v3 request may have committed; never mutate it with another operation ID.
+                if (request is FamilyRequest.PublishProduct) {
+                    pending = null
+                    request = FamilyRequest.Snapshot
+                }
+                try { exchange(wifi, endpoint, invite, request, known, false) } catch (legacyError: Exception) {
+                    if (legacyError is CancellationException || known >= 0 || request is FamilyRequest.Return) throw legacyError
+                    exchange(wifi, endpoint, invite, request, null, false)
+                }
+            }
+            val response = result.response
+            val cache = familyStore.acceptSync(invite, response, result.revision, products)
             if (pending != null) {
                 require(response.receipt != FamilyReceipt.NONE)
-                familyStore.finish(invite, response.receipt)
+                val available = (request as? FamilyRequest.Consume)?.let { r ->
+                    cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+                }
+                familyStore.finish(invite, request.operationId(), response.receipt, available)
             } else require(response.receipt == FamilyReceipt.NONE)
             change(epoch) {
-                it.copy(connection = if (response.snapshotValid) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
-                    snapshot = if (response.snapshotValid) response.snapshot else it.snapshot,
-                    pending = if (pending != null) false else it.pending, pendingStored = if (pending != null) false else it.pendingStored,
-                    rejectedDish = rejectedName(invite), receipt = if (pending != null) response.receipt else it.receipt,
-                    problem = !response.snapshotValid || it.problem)
+                readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
+                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products)
             }
-            delay(if (state.value.pending) 500 else 4000)
+            FamilyConflictNotifications.post(context, familyStore, invite)
+            withTimeoutOrNull(if (state.value.pending) 500 else 4000) { wake.receive() }
         }
     }
 
-    private fun exchange(wifi: Wifi, endpoint: InetSocketAddress, invite: FamilyInvite, request: FamilyRequest): FamilyResponse {
+    private fun exchange(wifi: Wifi, endpoint: InetSocketAddress, invite: FamilyInvite, request: FamilyRequest, known: Long?, products: Boolean): FamilyWire.SyncResponse {
         require(wifi.permits(endpoint.address))
         wifi.network.socketFactory.createSocket().use { socket ->
             socket.soTimeout = 4000; socket.connect(endpoint, 3000)
@@ -391,8 +605,9 @@ internal class FamilyManager private constructor(private val context: Context) {
             require(input.readInt() == FamilyWire.VERSION && input.readUTF() == invite.group.toString())
             val challenge = ByteArray(32).also(input::readFully)
             out.writeUTF(invite.peer.toString())
-            FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, false, FamilyWire.encode(request)))
-            return FamilyWire.response(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)))
+            val encoded = if (known == null) FamilyWire.encode(request) else FamilyWire.encodeSync(request, known, products)
+            FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, false, encoded))
+            return FamilyWire.syncResponse(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)), known != null, products)
         }
     }
 

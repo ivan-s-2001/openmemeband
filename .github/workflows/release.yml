@@ -394,7 +394,7 @@ jobs:
           lite_badging=$(aapt2 dump badging "signed/$lite")
           grep -F "package: name='app.falseheat.openmemeband.nutrition' versionCode='$CODE' versionName='$VERSION'" <<< "$lite_badging"
           # Fail closed if the lite manifest unexpectedly gains sensitive band permissions.
-          if grep -E "uses-permission[^:]*: name='android.permission.(READ_PHONE_STATE|READ_CALL_LOG|READ_CONTACTS|READ_CALENDAR|ANSWER_PHONE_CALLS|SEND_SMS|ACCESS_BACKGROUND_LOCATION|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE_CONNECTED_DEVICE|FOREGROUND_SERVICE_LOCATION|REQUEST_COMPANION_RUN_IN_BACKGROUND|health\.WRITE_[A-Z_]+)'" <<< "$lite_badging"; then
+          if grep -E "uses-permission[^:]*: name='android.permission.(READ_PHONE_STATE|READ_CALL_LOG|READ_CONTACTS|READ_CALENDAR|ANSWER_PHONE_CALLS|SEND_SMS|ACCESS_BACKGROUND_LOCATION|FOREGROUND_SERVICE_LOCATION|REQUEST_COMPANION_RUN_IN_BACKGROUND|health\.WRITE_[A-Z_]+)'" <<< "$lite_badging"; then
             echo "::error::Nutrition edition contains unrelated sensitive permissions"
             exit 1
           fi

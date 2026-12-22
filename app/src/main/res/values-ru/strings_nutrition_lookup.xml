@@ -1,0 +1,8 @@
+<resources>
+    <string name="nutrition_search_catalog">Найти в каталоге</string>
+    <string name="nutrition_lookup_partial">Показаны доступные продукты. Часть результатов не удалось загрузить.</string>
+    <string name="nutrition_lookup_rate_limit">Слишком много запросов. Попробуйте чуть позже.</string>
+    <string name="nutrition_lookup_retry">Повторить поиск</string>
+    <string name="nutrition_lookup_retry_wait">Повторить через %1$d с</string>
+    <string name="nutrition_invalid_product_barcode">Введите полный штрихкод товара (8, 12, 13 или 14 цифр).</string>
+</resources>

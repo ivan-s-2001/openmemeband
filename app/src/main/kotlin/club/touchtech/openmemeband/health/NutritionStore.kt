@@ -272,7 +272,8 @@ internal fun HealthStore.updateNutritionEntry(entry: FoodEntry, grams: Double, m
     try {
         // Fetch the persisted link, not the possibly stale UI snapshot.
         val link = db.batchDiaryLink(entry.id)
-        if (link != null) {
+        // An archived batch is an immutable historical reference, never a stock account.
+        if (link != null && db.hasActiveBatch(link.batchId)) {
             val units = BatchMass.units(grams)
             db.changeBatchStock(link.batchId, link.units, units)
             check(db.update("nutrition_batch_entries", ContentValues().apply { put("units", units) },
@@ -292,7 +293,7 @@ internal fun HealthStore.removeNutritionEntry(id: Long) {
     try {
         val link = db.batchDiaryLink(id)
         if (link != null) {
-            db.changeBatchStock(link.batchId, link.units, 0)
+            if (db.hasActiveBatch(link.batchId)) db.changeBatchStock(link.batchId, link.units, 0)
             check(db.delete("nutrition_batch_entries", "entry_id = ?", arrayOf(id.toString())) == 1)
         }
         val deleted = db.delete("nutrition_entries", "id = ?", arrayOf(id.toString()))
