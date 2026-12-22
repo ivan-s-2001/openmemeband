@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.data.LinkState
+import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.TabHeader
@@ -57,6 +59,7 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
+import club.touchtech.openmemeband.ui.nutrition.NutritionViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbType
 import club.touchtech.openmemeband.ui.update.UpdateCard
@@ -64,6 +67,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
@@ -81,6 +85,9 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
     val sync by health.sync.collectAsStateWithLifecycle()
     val strip by vm.strip.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    // Reuse the nutrition module's shared-profile calculation; do not estimate a second goal.
+    val nutrition: NutritionViewModel = viewModel()
+    val currentNutritionTargets by nutrition.effectiveTargets.collectAsStateWithLifecycle()
     val showStarNudge by vm.showStarNudge.collectAsStateWithLifecycle()
     LaunchedEffect(day) { vm.setDay(day) }
     WarmNeighbourDays(health, vm, day)
@@ -124,8 +131,16 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                     val progress = inputs.progress(settings.dailyGoals)
                     val lifestyle = rememberLifestyleData(date)
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GoalCard(progress, goalHeadline(progress, isToday, inputs.hasData || dayLive != null), onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) })
-                        NutritionActivityTile(date, lifestyle, inputs.activeKcal)
+                        val nutritionTargets = targetForDay(isToday, currentNutritionTargets, lifestyle.historicalTargets)
+                        val energy = energyOverview(inputs.activeKcal, settings.dailyGoals, lifestyle.nutrition?.kcal, nutritionTargets?.kcal)
+                        val hasActivity = inputs.hasData || dayLive != null
+                        val headline = if (!hasActivity && lifestyle.nutrition != null) stringResource(R.string.overview_food_only)
+                        else goalHeadline(progress, isToday, hasActivity)
+                        GoalCard(
+                            progress, headline, energy, lifestyle.water, nutritionTargets?.waterMl, lifestyle.failed,
+                            onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) },
+                            onNutrition = { navigator.openNutrition(date) },
+                        )
                         when {
                             d == null -> Unit
                             else -> HealthTiles(d, dayExtras, dayLive, isToday, connected, vm)
@@ -277,9 +292,12 @@ private fun WeekStrip(
     }
 }
 
-/** The primary goal card: headline sentence, edit button, up to three rings. */
+/** One daily summary: active and food energy share a card, other goals keep their rings. */
 @Composable
-private fun GoalCard(progress: List<GoalProgress>, headline: String, onEdit: () -> Unit) {
+private fun GoalCard(
+    progress: List<GoalProgress>, headline: String, energy: EnergyOverview,
+    water: Int?, waterTarget: Int?, nutritionFailed: Boolean, onEdit: () -> Unit, onNutrition: () -> Unit,
+) {
     val c = Omb.colors
     Column(
         Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primary).padding(20.dp),
@@ -300,12 +318,97 @@ private fun GoalCard(progress: List<GoalProgress>, headline: String, onEdit: () 
                 Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp), tint = c.onPrimary)
             }
         }
-        if (progress.isNotEmpty()) {
+        EnergyRings(energy, water, waterTarget, nutritionFailed, onNutrition)
+        // The active calorie goal is represented by the outer energy ring, not repeated below.
+        val otherGoals = progress.filter { it.goal.kind != GoalKind.CALORIES }
+        if (otherGoals.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                progress.forEach { p -> GoalRingTile(p, Modifier.weight(1f)) }
+                otherGoals.forEach { p -> GoalRingTile(p, Modifier.weight(1f)) }
             }
         }
     }
+}
+
+/** Outer = active calorie goal, inner = food calorie target. Both have a visible
+ * legend; they are independent progress arcs, not an energy balance.
+ */
+@Composable
+private fun EnergyRings(energy: EnergyOverview, water: Int?, waterTarget: Int?, nutritionFailed: Boolean, onNutrition: () -> Unit) {
+    val c = Omb.colors
+    val activeColor = c.sunContainer
+    val foodColor = c.mintContainer
+    val track = c.onPrimary.copy(alpha = 0.22f)
+    val hasRings = energy.active.fraction != null || energy.food.fraction != null
+    val rings: @Composable () -> Unit = {
+        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+            energy.active.fraction?.let { GoalRing(it, track, activeColor, diameter = 76.dp) }
+            energy.food.fraction?.let { GoalRing(it, track, foodColor, diameter = 54.dp) }
+        }
+    }
+    val labels: @Composable () -> Unit = {
+        EnergyLabel(
+            R.drawable.ic_local_fire, stringResource(R.string.overview_active_energy),
+            energy.active, activeColor,
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.onPrimary.copy(alpha = 0.12f)))
+        Row(
+            Modifier.fillMaxWidth().clip(OmbShapes.small).clickable(role = Role.Button, onClick = onNutrition)
+                .padding(vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                EnergyLabel(R.drawable.ic_restaurant, stringResource(R.string.overview_food_energy), energy.food, foodColor)
+                if (energy.food.amount == null) {
+                    Text(stringResource(if (nutritionFailed) R.string.lifestyle_error else R.string.overview_log_food),
+                        style = Omb.text.meta, color = c.onPrimary)
+                }
+                water?.let {
+                    val waterText = if (waterTarget != null && waterTarget > 0) stringResource(R.string.overview_water_target, formatInt(it), formatInt(waterTarget))
+                    else stringResource(R.string.overview_water_amount, formatInt(it))
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_water_drop), null, Modifier.size(13.dp), tint = c.onPrimary)
+                        Text(waterText, style = Omb.text.meta, color = c.onPrimary)
+                    }
+                }
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = c.onPrimary)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.inner)
+        .background(c.onPrimary.copy(alpha = 0.10f)).padding(12.dp)) {
+        // Keep values legible on a narrow handset; no fixed-width text columns.
+        if (hasRings && maxWidth >= 200.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                rings()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { labels() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hasRings) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { rings() }
+                labels()
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnergyLabel(icon: Int, title: String, measure: EnergyMeasure, color: androidx.compose.ui.graphics.Color) {
+    val fg = Omb.colors.onPrimary
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(16.dp), tint = color)
+        Text(title, style = Omb.text.meta, color = fg)
+    }
+    val amount = measure.amount?.roundToInt()?.let(::formatInt)
+    val goal = measure.target?.roundToInt()?.let(::formatInt)
+    Text(
+        when {
+            amount != null && goal != null -> stringResource(R.string.overview_energy_with_target, amount, goal)
+            amount != null -> stringResource(R.string.nutrition_kcal_value, amount)
+            goal != null -> stringResource(R.string.overview_energy_unknown_with_target, goal)
+            else -> "—"
+        },
+        style = Omb.text.rowTitle, color = fg,
+    )
 }
 
 @Composable

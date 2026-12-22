@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the exported log folder is shareable. -->
+<!-- App-private exported files and disposable camera output; no whole-cache sharing. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <cache-path name="nutrition_barcode" path="nutrition_barcode/" />
 </paths>

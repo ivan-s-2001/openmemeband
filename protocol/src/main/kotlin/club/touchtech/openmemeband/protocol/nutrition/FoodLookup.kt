@@ -81,24 +81,6 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
         marketRussia = countries.any { it == "en:russia" })
 }
 
-/** One request at a time; a shared 7 s minimum spacing stays below OFF's 10/min search cap. */
-public class FoodLookupGate {
-    private var running = false
-    private var allowedAt: Long? = null
-
-    @Synchronized public fun enter(nowMs: Long): Boolean {
-        if (running || allowedAt?.let { nowMs < it } == true) return false
-        running = true
-        allowedAt = nowMs + 7_000L
-        return true
-    }
-
-    @Synchronized public fun leave(nowMs: Long, cooldownMs: Long = 0L) {
-        running = false
-        if (cooldownMs > 0) allowedAt = maxOf(allowedAt ?: nowMs, nowMs + cooldownMs)
-    }
-}
-
 public fun isRussianFoodQuery(term: String, language: String): Boolean =
     language.lowercase(Locale.ROOT).startsWith("ru") || term.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
 
@@ -218,19 +200,89 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
     return result.take(30)
 }
 
-/** Separate rolling limit for the two possible OFF requests in one deliberate search. */
-public class FoodLookupRequestWindow {
+/** A provider quota: atomically reserve a request or report the earliest permissible wait.
+ * The clock is monotonic. A rate-limit response can extend the wait without losing history. */
+public class FoodLookupRequestWindow(
+    private val maximum: Int = 10,
+    private val windowMs: Long = 60_000L,
+) {
+    init { require(maximum > 0 && windowMs > 0) }
+
     private val timestamps = ArrayDeque<Long>()
     private var allowedAt: Long? = null
 
-    @Synchronized public fun enter(nowMs: Long): Boolean {
-        while (timestamps.firstOrNull()?.let { nowMs - it >= 60_000L } == true) timestamps.removeFirst()
-        if (allowedAt?.let { nowMs < it } == true || timestamps.size >= 9) return false
-        timestamps.addLast(nowMs)
-        return true
+    /** Earliest permitted time, without reserving or consuming a request. */
+    @Synchronized public fun waitMillis(nowMs: Long): Long {
+        while (timestamps.firstOrNull()?.let { nowMs - it >= windowMs } == true) timestamps.removeFirst()
+        val cooldown = allowedAt?.let { (it - nowMs).coerceAtLeast(0L) } ?: 0L
+        val windowWait = if (timestamps.size < maximum) 0L else (timestamps.first() + windowMs - nowMs).coerceAtLeast(1L)
+        return maxOf(cooldown, windowWait)
     }
 
+    /** Zero means the request was reserved. Otherwise no request was consumed. */
+    @Synchronized public fun reserve(nowMs: Long): Long {
+        val wait = waitMillis(nowMs)
+        if (wait == 0L) timestamps.addLast(nowMs)
+        return wait
+    }
+
+    public fun enter(nowMs: Long): Boolean = reserve(nowMs) == 0L
+
     @Synchronized public fun coolDown(nowMs: Long, cooldownMs: Long) {
+        require(cooldownMs >= 0)
         allowedAt = maxOf(allowedAt ?: nowMs, nowMs + cooldownMs)
     }
+}
+
+/** Cache endpoint results, not an entire catalogue. Empty authoritative results expire faster. */
+public class FoodLookupCache<K, V : Any>(
+    private val maxEntries: Int = 64,
+    private val positiveTtlMs: Long = 10 * 60_000L,
+    private val negativeTtlMs: Long = 90_000L,
+) {
+    init { require(maxEntries > 0 && positiveTtlMs > 0 && negativeTtlMs > 0) }
+
+    private class Entry<V>(val value: V, val expiresAt: Long)
+    private val entries = LinkedHashMap<K, Entry<V>>(maxEntries, 0.75f, true)
+
+    @Synchronized public fun get(key: K, nowMs: Long): V? {
+        val entry = entries[key] ?: return null
+        if (nowMs >= entry.expiresAt) {
+            entries.remove(key)
+            return null
+        }
+        return entry.value
+    }
+
+    /** Call only when the provider supplied a valid successful or authoritative not-found reply. */
+    @Synchronized public fun put(key: K, value: V, empty: Boolean, nowMs: Long) {
+        entries[key] = Entry(value, nowMs + if (empty) negativeTtlMs else positiveTtlMs)
+        while (entries.size > maxEntries) entries.remove(entries.keys.first())
+    }
+}
+
+/** Language/market remain part of the key; whitespace/case and padded GTIN variants are equivalent. */
+public data class FoodLookupCacheKey(
+    public val term: String,
+    public val language: String,
+    public val russianMarket: Boolean,
+)
+
+public fun foodLookupCacheKey(term: String, language: String, russianMarket: Boolean = false): FoodLookupCacheKey? {
+    val query = foodLookupQuery(term, language, russianMarket) ?: return null
+    val normalized = if (query.barcode) lookupBarcodeKey(term.trim())
+    else term.trim().lowercase(Locale.ROOT).replace(Regex("""\s+"""), " ")
+    return FoodLookupCacheKey(normalized, if (isRussianFoodQuery(term, language)) "ru" else "en",
+        russianMarket && !query.barcode)
+}
+
+/** Retry-After accepts either a delay in seconds or an RFC 1123 HTTP date. */
+public fun foodRetryAfterMillis(value: String?, wallClockMs: Long, defaultMs: Long = 30_000L): Long {
+    val text = value?.trim().orEmpty()
+    val seconds = text.toLongOrNull()?.takeIf { it >= 0L }
+    if (seconds != null) return seconds.coerceAtMost(365L * 24 * 60 * 60) * 1_000L
+    val date = runCatching {
+        java.time.ZonedDateTime.parse(text, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+    }.getOrNull()
+    return date?.let { (it - wallClockMs).coerceAtLeast(0L).coerceAtMost(365L * 24 * 60 * 60 * 1_000) } ?: defaultMs
 }

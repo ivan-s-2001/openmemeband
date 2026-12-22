@@ -74,18 +74,37 @@ class FoodLookupTest {
         assertNull(foodLookupDraft(label + ("obsolete" to 1), complete, emptyList(), "ru"))
     }
 
-    @Test fun `gate prevents rapid or concurrent requests and honors cooldown`() {
-        val gate = FoodLookupGate()
-        assertTrue(gate.enter(0))
-        assertFalse(gate.enter(10_000)) // previous request still running
-        gate.leave(10_000)
-        assertTrue(gate.enter(10_000))
-        gate.leave(10_100)
-        assertFalse(gate.enter(16_999))
-        assertTrue(gate.enter(17_000))
-        gate.leave(20_000, 30_000)
-        assertFalse(gate.enter(49_999))
-        assertTrue(gate.enter(50_000))
+    @Test fun `cache keys coalesce search case and whitespace without mixing markets or languages`() {
+        val key = foodLookupCacheKey("  КЕФИР  2.5% ", "ru")
+        assertEquals(key, foodLookupCacheKey("кефир 2.5%", "ru"))
+        assertTrue(key != foodLookupCacheKey("кефир 2.5%", "ru", true))
+        assertTrue(foodLookupCacheKey("yogurt", "en") != foodLookupCacheKey("yogurt", "ru"))
+        assertEquals(foodLookupCacheKey("4610093675007", "ru"), foodLookupCacheKey("04610093675007", "ru", true))
+        assertNull(foodLookupCacheKey("x", "ru"))
+    }
+
+    @Test fun `bounded LRU keeps positive and authoritative misses for different times`() {
+        val cache = FoodLookupCache<String, List<Int>>(maxEntries = 2, positiveTtlMs = 100L, negativeTtlMs = 10L)
+        cache.put("x", listOf(1), false, -100L)
+        cache.put("missing", emptyList(), true, -100L)
+        assertEquals(emptyList(), cache.get("missing", -91L))
+        assertNull(cache.get("missing", -90L))
+        cache.put("y", listOf(2), false, -89L)
+        assertEquals(listOf(1), cache.get("x", -88L)) // x most recently used
+        cache.put("z", listOf(3), false, -87L)
+        assertNull(cache.get("y", -86L))
+        assertEquals(listOf(1), cache.get("x", -1L))
+        assertNull(cache.get("x", 0L))
+    }
+
+    @Test fun `retry-after handles seconds and HTTP date`() {
+        assertEquals(2_000L, foodRetryAfterMillis("2", 0))
+        assertEquals(0L, foodRetryAfterMillis("0", 0))
+        assertEquals(30_000L, foodRetryAfterMillis(null, 0))
+        assertEquals(30_000L, foodRetryAfterMillis("bogus", 0))
+        val wall = java.time.Instant.parse("2026-12-22T12:00:00Z").toEpochMilli()
+        assertEquals(5_000L, foodRetryAfterMillis("Tue, 22 Dec 2026 12:00:05 GMT", wall))
+        assertEquals(0L, foodRetryAfterMillis("Tue, 22 Dec 2026 11:59:55 GMT", wall))
     }
 }
 
@@ -149,13 +168,25 @@ class FoodCatalogMergeTest {
         assertNull(stebiFoodDraft(mapOf("name" to "Unknown")))
     }
 
-    @Test fun `per provider limit covers regional plus global requests`() {
-        val window = FoodLookupRequestWindow()
-        repeat(9) { assertTrue(window.enter(it * 100L)) }
-        assertFalse(window.enter(59_999))
-        assertTrue(window.enter(60_000))
-        window.coolDown(60_000, 30_000)
-        assertFalse(window.enter(89_999))
-        assertTrue(window.enter(90_000))
+    @Test fun `search quota allows rapid clicks until actual official limit and reports precise wait`() {
+        val search = FoodLookupRequestWindow(maximum = 10)
+        repeat(10) { assertEquals(0L, search.reserve(it * 100L - 1_000L)) }
+        assertEquals(59_000L, search.reserve(0L))
+        assertEquals(1L, search.reserve(58_999L))
+        assertEquals(0L, search.reserve(59_000L))
+        search.coolDown(59_000L, 30_000L)
+        assertEquals(1L, search.reserve(88_999L))
+        assertEquals(0L, search.reserve(89_000L))
+    }
+
+    @Test fun `barcode quota independent of text search and rolling denied waits consume no requests`() {
+        val text = FoodLookupRequestWindow(maximum = 10)
+        val barcode = FoodLookupRequestWindow(maximum = 15)
+        repeat(10) { assertEquals(0L, text.reserve(100L)) }
+        repeat(5) { assertEquals(60_000L, text.reserve(100L)) }
+        repeat(15) { assertEquals(0L, barcode.reserve(100L)) }
+        assertEquals(1L, barcode.reserve(60_099L))
+        repeat(10) { assertEquals(0L, text.reserve(60_100L)) }
+        repeat(15) { assertEquals(0L, barcode.reserve(60_100L)) }
     }
 }

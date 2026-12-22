@@ -120,4 +120,24 @@
     <string name="nutrition_estimate_partial">Оценки для %1$d из %2$d ингредиентов. Итог пока неполный.</string>
     <string name="nutrition_estimated_reference">Ориентир, не факт: %1$s на 100 г</string>
     <string name="nutrition_reference_confirm">Справочные значения приблизительны. Уточните КБЖУ на 100 г для фактически использованного продукта.</string>
+    <string name="nutrition_diary_tab">Дневник</string>
+    <string name="nutrition_stock_tab">Готовое</string>
+    <string name="nutrition_add_to_meal">Добавить · %1$s</string>
+    <string name="nutrition_quick_search">Поиск продуктов</string>
+    <string name="nutrition_ready_count">В наличии: %1$d</string>
+    <string name="nutrition_recent">Недавние продукты</string>
+    <string name="nutrition_prepare_from_recipe">Приготовить по рецепту</string>
+    <string name="nutrition_find_recipe">Найти рецепт</string>
+    <string name="nutrition_stock_empty_title">Пока ничего не приготовлено</string>
+    <string name="nutrition_yield_title">Вес готового блюда</string>
+    <string name="nutrition_prepare_count">Продукты выбраны: %1$d из %2$d</string>
+    <string name="nutrition_prepare_next">Далее · вес блюда</string>
+    <string name="nutrition_retry_countdown">Повтор запроса через %1$d с</string>
+    <string name="nutrition_retry_later">Поиск временно недоступен. Повторите через %1$d с.</string>
+    <string name="nutrition_change_meal">Изменить</string>
+    <string name="nutrition_barcode_help">Введите штрихкод с упаковки или выберите его фото.</string>
+    <string name="nutrition_scan_camera">Снять штрихкод камерой</string>
+    <string name="nutrition_intake_kcal">Съедено · ккал</string>
+    <string name="nutrition_recipe_no_matches">Рецепты не найдены</string>
+    <string name="nutrition_batch_consume_short">Списать</string>
 </resources>

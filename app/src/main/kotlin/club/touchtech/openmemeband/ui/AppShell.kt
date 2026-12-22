@@ -375,6 +375,7 @@ private fun RouteScreen(route: Route) {
         Route.BodyMeasurements -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true)
         Route.BloodPressure -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = false)
         is Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = route.date)
+        Route.NutritionFlow -> club.touchtech.openmemeband.ui.nutrition.NutritionFlowScreen()
         Route.BandDevice -> BandTab()
         Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
         is Route.MetricDetail -> MetricDetailScreen(route.metric)

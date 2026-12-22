@@ -62,6 +62,36 @@ data class GoalInputs(
     }
 }
 
+/** Each ring measures its own goal; no net energy or inferred expenditure.
+ * A missing value is not a recorded zero, and without the matching target no fraction exists.
+ */
+internal data class EnergyMeasure(val amount: Double?, val target: Double?) {
+    val fraction: Float?
+        get() {
+            val value = amount?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+            val limit = target?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+            return (value / limit).coerceIn(0.0, 1.0).toFloat()
+        }
+}
+
+internal data class EnergyOverview(val active: EnergyMeasure, val food: EnergyMeasure)
+
+internal fun energyOverview(
+    activeKcal: Int?,
+    goals: List<DailyGoal>,
+    foodKcal: Double?,
+    foodTarget: Double?,
+): EnergyOverview = EnergyOverview(
+    active = EnergyMeasure(activeKcal?.takeIf { it >= 0 }?.toDouble(),
+        goals.firstOrNull { it.kind == GoalKind.CALORIES }?.target?.toDouble()?.takeIf { it > 0 }),
+    food = EnergyMeasure(foodKcal?.takeIf { it.isFinite() && it >= 0.0 },
+        foodTarget?.takeIf { it.isFinite() && it > 0.0 }),
+)
+
+/** Today's goal is live, a past day may only use its saved historical goal. */
+internal fun <T> targetForDay(isToday: Boolean, current: T, historical: T?): T? =
+    if (isToday) current else historical
+
 /** One goal on one day. */
 data class GoalProgress(val goal: DailyGoal, val value: Double) {
     val met: Boolean get() = value >= goal.target

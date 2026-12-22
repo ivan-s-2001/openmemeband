@@ -364,7 +364,7 @@ jobs:
             --arg changelog "$(cat unsigned/changelog.txt)" \
             '{versionCode:$code,versionName:$name,url:$url,sha256:$sha,size:$size,
               packageName:"app.falseheat.openmemeband",certificateSha256:$cert,channel:"stable",changelog:$changelog}' > signed/update.json
-          (cd signed && sha256sum *.apk *.rpk update.json > SHA256SUMS)
+          (cd signed && sha256sum -- ./*.apk ./*.rpk update.json > SHA256SUMS)
           # Plaintext key material is removed by the trap before publication.
 
       - name: Publish only verified artifacts
@@ -383,7 +383,10 @@ jobs:
             {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
             | sort_by(.tag)' <<< "$releases" | sha256sum | cut -d' ' -f1)
           [[ "$now" == "$SNAPSHOT" ]] || { echo "::error::Release history changed during build; rerun to reallocate versionCode."; exit 1; }
-          ! jq -e --arg tag "$TAG" '(add // []) | any(.tag_name == $tag)' <<< "$releases" >/dev/null
+          if jq -e --arg tag "$TAG" '(add // []) | any(.tag_name == $tag)' <<< "$releases" >/dev/null; then
+            echo "::error::Release tag already exists; refusing to overwrite it."
+            exit 1
+          fi
           (
             cd signed
             sha256sum -c SHA256SUMS
@@ -399,21 +402,40 @@ jobs:
           # Only drafts exist until all files and their server-side digests are confirmed.
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$SOURCE" --title "OpenMemeBand $VERSION" \
             --notes-file notes.md signed/*.apk signed/*.rpk signed/update.json signed/SHA256SUMS
-          uploaded_releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
-          uploaded=$(jq -c --arg tag "$TAG" '(add // [])[] | select(.tag_name == $tag and .draft)' <<< "$uploaded_releases")
-          [[ -n "$uploaded" ]]
-          # Another externally created release during the draft upload must also invalidate the run.
-          now=$(jq -cS '(add // []) | map(select(.draft | not) |
-            {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
-            | sort_by(.tag)' <<< "$uploaded_releases" | sha256sum | cut -d' ' -f1)
-          [[ "$now" == "$SNAPSHOT" ]]
-          for file in signed/*; do
-            name="${file##*/}"
-            expected="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
-            length=$(stat -c %s "$file")
-            jq -e --arg name "$name" --arg digest "$expected" --argjson size "$length" \
-              'any(.assets[]; .name == $name and .size == $size and .digest == $digest)' <<< "$uploaded" >/dev/null
+          # GitHub can acknowledge the draft before all assets and their digests become visible
+          # in list-releases. Wait for authoritative server verification, never publish blind.
+          verified=false
+          for attempt in {1..20}; do
+            uploaded_releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+            uploaded=$(jq -c --arg tag "$TAG" '(add // [])[] | select(.tag_name == $tag and .draft)' <<< "$uploaded_releases")
+            now=$(jq -cS '(add // []) | map(select(.draft | not) |
+              {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
+              | sort_by(.tag)' <<< "$uploaded_releases" | sha256sum | cut -d' ' -f1)
+            [[ "$now" == "$SNAPSHOT" ]] || { echo "::error::Release history changed during asset verification."; exit 1; }
+            if [[ -n "$uploaded" ]]; then
+              verified=true
+              for file in signed/*; do
+                name="${file##*/}"
+                expected="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+                length=$(stat -c %s "$file")
+                # A nonempty server digest must match; an absent digest may still be propagating.
+                actual=$(jq -r --arg name "$name" '.assets[]? | select(.name == $name) | .digest // ""' <<< "$uploaded")
+                if [[ -n "$actual" && "$actual" != "$expected" ]]; then
+                  echo "::error::Uploaded artifact digest mismatch ($name)."
+                  exit 1
+                fi
+                if ! jq -e --arg name "$name" --arg digest "$expected" --argjson size "$length" \
+                  'any(.assets[]; .name == $name and .size == $size and .digest == $digest)' <<< "$uploaded" >/dev/null; then
+                  verified=false
+                  break
+                fi
+              done
+              if [[ "$verified" == true ]]; then break; fi
+            fi
+            echo "Waiting for draft and asset digests ($attempt/20)."
+            sleep 3
           done
+          [[ "$verified" == true ]] || { echo "::error::Could not verify all uploaded asset digests; release remains a draft."; exit 1; }
           # Recheck source immediately before making the draft visible.
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           [[ "$current" == "$SOURCE" ]]

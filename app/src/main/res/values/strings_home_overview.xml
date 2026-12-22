@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_active_energy">Active burn</string>
+    <string name="overview_food_energy">Food intake</string>
+    <string name="overview_energy_with_target">%1$s / %2$s kcal</string>
+    <string name="overview_energy_unknown_with_target">— / %1$s kcal</string>
+    <string name="overview_log_food">Open food diary</string>
+    <string name="overview_water_amount">Water · %1$s ml</string>
+    <string name="overview_water_target">Water · %1$s / %2$s ml</string>
+    <string name="overview_food_only">Food is logged. No activity readings yet.</string>
+</resources>

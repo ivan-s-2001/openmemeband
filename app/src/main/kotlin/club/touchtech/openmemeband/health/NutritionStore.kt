@@ -107,39 +107,51 @@ internal fun HealthStore.nutritionFoods(): List<FoodProduct> {
 }
 
 /** Transactional save: ingredient snapshots and the recipe's nutrition density stay in sync. */
-internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
-    val db = writableDatabase
-    val id: Long
-    db.beginTransaction()
-    try {
-        food.barcode?.let { supplied ->
-            // Keep the actual label string, while preventing zero-prefixed GTIN duplicates.
-            db.rawQuery("SELECT id, barcode FROM nutrition_foods WHERE barcode IS NOT NULL AND id != ?", arrayOf(food.id.toString())).use { c ->
-                while (c.moveToNext()) {
-                    require(lookupBarcodeKey(c.getString(1)) != lookupBarcodeKey(supplied)) { "Barcode already exists" }
-                }
+private fun writeNutritionFood(db: SQLiteDatabase, food: FoodProduct): FoodProduct {
+    food.barcode?.let { supplied ->
+        // Keep the actual label string, while preventing zero-prefixed GTIN duplicates.
+        db.rawQuery("SELECT id, barcode FROM nutrition_foods WHERE barcode IS NOT NULL AND id != ?", arrayOf(food.id.toString())).use { c ->
+            while (c.moveToNext()) {
+                require(lookupBarcodeKey(c.getString(1)) != lookupBarcodeKey(supplied)) { "Barcode already exists" }
             }
         }
-        val values = ContentValues().apply {
-            put("name", nutritionName(food.name)); put("barcode", food.barcode); putFacts(food.facts)
-            put("cooked_grams", food.recipe?.cookedGrams)
-            putCatalog(food.brand, food.catalogSource, food.catalogSourceId)
-        }
-        id = if (food.id == 0L) db.insertOrThrow("nutrition_foods", null, values) else food.id.also {
-            check(db.update("nutrition_foods", values, "id = ?", arrayOf(it.toString())) == 1)
-        }
-        db.delete("nutrition_ingredients", "recipe_id = ?", arrayOf(id.toString()))
-        food.recipe?.ingredients?.forEachIndexed { index, ingredient ->
-            db.insertOrThrow("nutrition_ingredients", null, ContentValues().apply {
-                put("recipe_id", id); put("ordinal", index); put("name", ingredient.name); put("grams", ingredient.grams)
-                putFacts(ingredient.facts)
-            })
-        }
+    }
+    val values = ContentValues().apply {
+        put("name", nutritionName(food.name)); put("barcode", food.barcode); putFacts(food.facts)
+        put("cooked_grams", food.recipe?.cookedGrams)
+        putCatalog(food.brand, food.catalogSource, food.catalogSourceId)
+    }
+    val id = if (food.id == 0L) db.insertOrThrow("nutrition_foods", null, values) else food.id.also {
+        check(db.update("nutrition_foods", values, "id = ?", arrayOf(it.toString())) == 1)
+    }
+    db.delete("nutrition_ingredients", "recipe_id = ?", arrayOf(id.toString()))
+    food.recipe?.ingredients?.forEachIndexed { index, ingredient ->
+        db.insertOrThrow("nutrition_ingredients", null, ContentValues().apply {
+            put("recipe_id", id); put("ordinal", index); put("name", ingredient.name); put("grams", ingredient.grams)
+            putFacts(ingredient.facts)
+        })
+    }
+    return food.copy(id = id)
+}
+
+internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
+    val db = writableDatabase
+    db.beginTransaction()
+    val result: FoodProduct
+    try {
+        result = writeNutritionFood(db, food)
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
-    return food.copy(id = id)
+    return result
 }
+
+/** Recently logged actual products: no synthetic or prepared-batch entries. */
+internal fun HealthStore.recentNutritionProductIds(limit: Int = 12): List<Long> =
+    readableDatabase.rawQuery(
+        "SELECT food_id FROM nutrition_entries WHERE food_id IS NOT NULL GROUP BY food_id ORDER BY MAX(id) DESC LIMIT ?",
+        arrayOf(limit.coerceIn(1, 50).toString()),
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
 
 internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
     val entries = readableDatabase.rawQuery("SELECT e.*, b.batch_id FROM nutrition_entries e LEFT JOIN nutrition_batch_entries b ON b.entry_id = e.id WHERE e.day = ? ORDER BY e.id", arrayOf(date.toString())).use { c ->
@@ -170,6 +182,20 @@ internal fun HealthStore.logNutritionFood(entry: FoodEntry, targets: NutritionTa
     try {
         db.snapshotNutritionTargets(entry.day, targets)
         db.insertNutritionEntry(entry)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** Confirm a previously unseen complete catalogue product and log its portion together. */
+internal fun HealthStore.saveAndLogNutritionFood(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, targets: NutritionTargets) {
+    require(food.id == 0L && food.recipe == null)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val saved = writeNutritionFood(db, food)
+        db.snapshotNutritionTargets(day, targets)
+        db.insertNutritionEntry(saved.entry(day, meal, grams))
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()

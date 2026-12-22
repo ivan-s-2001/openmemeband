@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_active_energy">Активные калории</string>
+    <string name="overview_food_energy">Съедено</string>
+    <string name="overview_energy_with_target">%1$s / %2$s ккал</string>
+    <string name="overview_energy_unknown_with_target">— / %1$s ккал</string>
+    <string name="overview_log_food">Открыть дневник питания</string>
+    <string name="overview_water_amount">Вода · %1$s мл</string>
+    <string name="overview_water_target">Вода · %1$s / %2$s мл</string>
+    <string name="overview_food_only">Питание записано. Данных об активности пока нет.</string>
+</resources>

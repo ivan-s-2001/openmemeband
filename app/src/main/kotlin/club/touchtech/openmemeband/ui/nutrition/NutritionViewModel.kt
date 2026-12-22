@@ -19,7 +19,9 @@ import club.touchtech.openmemeband.health.nutritionFoods
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.nutritionSettings
 import club.touchtech.openmemeband.health.nutritionWater
+import club.touchtech.openmemeband.health.recentNutritionProductIds
 import club.touchtech.openmemeband.health.removeNutritionEntry
+import club.touchtech.openmemeband.health.saveAndLogNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.health.saveRecipeTemplate
@@ -71,6 +73,8 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val products: StateFlow<List<FoodProduct>?> = store.changes.map { store.nutritionFoods() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val recentProductIds: StateFlow<List<Long>> = store.changes.map { store.recentNutritionProductIds() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val templates: StateFlow<List<RecipeTemplate>?> = store.changes.map { store.nutritionRecipeTemplates() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val batches: StateFlow<List<PreparedDish>?> = store.changes.map { store.nutritionBatches() }
@@ -132,6 +136,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             require(food.recipe == null) { "Prepare a recipe before logging it" }
             store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value)
         }) { done() }
+
+    fun saveAndLog(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
+        mutate({ store.saveAndLogNutritionFood(food, day, meal, grams, effectiveTargets.value) }) { done() }
 
     fun saveRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
         mutate({ store.saveRecipeTemplate(template) }, done)

@@ -32,9 +32,10 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.bloodPressureMeasurements
 import club.touchtech.openmemeband.health.bodyMeasurements
 import club.touchtech.openmemeband.health.nutritionDay
+import club.touchtech.openmemeband.health.nutritionDayTargets
 import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
-import club.touchtech.openmemeband.ui.components.InfoChip
+import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.chartCard
 import club.touchtech.openmemeband.ui.components.corners
@@ -49,7 +50,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,6 +59,7 @@ internal data class LifestyleTileData(
     val pressure: List<BloodPressureMeasurement> = emptyList(),
     val nutrition: Nutrients? = null,
     val water: Int? = null,
+    val historicalTargets: NutritionTargets? = null,
     val failed: Boolean = false,
 )
 
@@ -78,6 +79,7 @@ internal fun rememberLifestyleData(date: LocalDate): LifestyleTileData {
                     pressure = store.bloodPressureMeasurements(limit = 12, beforeExclusive = end).map { it.value }.asReversed(),
                     nutrition = diary.total.takeIf { diary.entries.isNotEmpty() },
                     water = store.nutritionWater(date).takeIf { it > 0 },
+                    historicalTargets = store.nutritionDayTargets(date),
                 )
             }
         } catch (e: CancellationException) {
@@ -86,43 +88,6 @@ internal fun rememberLifestyleData(date: LocalDate): LifestyleTileData {
             LifestyleTileData(failed = true)
         }
     }.value
-}
-
-/** Full-width overview in the same visual language as StepsTile, not a second diary. */
-@Composable
-internal fun NutritionActivityTile(date: LocalDate, data: LifestyleTileData, activeKcal: Int?) {
-    val navigator = nav
-    val c = Omb.colors
-    val total = data.nutrition
-    Column(
-        Modifier.fillMaxWidth().chartCard(OmbShapes.tile).clip(OmbShapes.tile).background(c.sunContainer)
-            .clickable(role = Role.Button) { navigator.openNutrition(date) }.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TileTitle(R.drawable.ic_restaurant, stringResource(R.string.tile_food_activity), c.onSunContainer)
-            TileChevron(c.onSunContainer)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(total?.kcal?.let { formatInt(it.roundToInt()) } ?: "—", style = OmbType.figureXL, color = c.onSunContainer)
-                Text(stringResource(R.string.tile_food_kcal), style = Omb.text.meta, color = c.onSunContainer)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(activeKcal?.let(::formatInt) ?: "—", style = OmbType.figureL, color = c.onSunContainer)
-                Text(stringResource(R.string.tile_active_kcal), style = Omb.text.meta, color = c.onSunContainer, textAlign = TextAlign.End)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            data.water?.let { InfoChip(stringResource(R.string.nutrition_water_ml, it), R.drawable.ic_water_drop, content = c.onSunContainer) }
-            Text(
-                total?.let {
-                    stringResource(R.string.nutrition_estimate_macros, formatInt(it.protein.roundToInt()), formatInt(it.fat.roundToInt()), formatInt(it.carbs.roundToInt()))
-                } ?: stringResource(if (data.failed) R.string.lifestyle_error else R.string.tile_food_no_entries),
-                style = Omb.text.meta, color = c.onSunContainer,
-            )
-        }
-    }
 }
 
 /** Real measurement dates, native mirrored shapes, figures, arrows, chart and footer. */

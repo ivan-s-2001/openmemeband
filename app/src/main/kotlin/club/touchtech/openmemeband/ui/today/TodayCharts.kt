@@ -132,10 +132,10 @@ internal fun MetricSparkline(series: List<MetricSparkSeries>, description: Strin
 
 /** The Today goal ring: a 5 dp track and an arc from 12 o'clock. */
 @Composable
-fun GoalRing(fraction: Float, track: Color, arc: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(56.dp)) {
+fun GoalRing(fraction: Float, track: Color, arc: Color, modifier: Modifier = Modifier, diameter: Dp = 56.dp) {
+    Canvas(modifier.size(diameter)) {
         val stroke = 5.dp.toPx()
-        val r = 24.dp.toPx()
+        val r = (size.minDimension / 2f - stroke / 2f - 1.5.dp.toPx()).coerceAtLeast(0f)
         val topLeft = Offset(center.x - r, center.y - r)
         drawCircle(track, r, style = Stroke(stroke))
         if (fraction > 0f) {
