@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -43,6 +42,7 @@ import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.dimmedUnless
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

@@ -21,7 +21,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +65,7 @@ import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.nutrition.NutritionTargetsSection
 import club.touchtech.openmemeband.ui.nutrition.NutritionViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DailyGoalsSheet
 import club.touchtech.openmemeband.ui.today.TodayViewModel
 import club.touchtech.openmemeband.ui.today.dayDataOf

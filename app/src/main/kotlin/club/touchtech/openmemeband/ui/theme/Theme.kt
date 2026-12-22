@@ -197,9 +197,9 @@ object OmbType {
 
 private val AppTypography = Typography().let { t ->
     Typography(
-        displayLarge = t.displayLarge.copy(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold),
-        displayMedium = t.displayMedium.copy(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold),
-        displaySmall = t.displaySmall.copy(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold),
+        displayLarge = t.displayLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        displayMedium = t.displayMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        displaySmall = t.displaySmall.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
         headlineLarge = t.headlineLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
         headlineMedium = t.headlineMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
         headlineSmall = t.headlineSmall.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
