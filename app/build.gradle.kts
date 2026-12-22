@@ -14,13 +14,12 @@ android {
         applicationId = "app.falseheat.openmemeband"
         minSdk = 29
         targetSdk = 37
-        // CI numbers nightly and stable builds alike by commit count, so either channel updates the other.
+        // Signed CI allocates a versionCode above every published version. Debug builds have their own package.
         versionCode = System.getenv("OMB_VERSION_CODE")?.toIntOrNull() ?: 63
-        // Stable version in source. Nightly CI auto-bumps past the latest v* tag and appends "-alpha<n>".
+        // Stable release CI bumps this patch automatically when the previous tag reaches it.
         val baseVersionName = "0.0.23"
         versionName = System.getenv("OMB_VERSION_NAME")?.ifBlank { null } ?: baseVersionName
-        // The channel a CI build is published on, "stable" or "nightly" (see .github/workflows). It is
-        // the updater's starting channel; empty (local and pull-request builds) turns the updater off.
+        // The stable-release workflow enables the updater only in its release variant; debug and local builds stay off.
         val channel = System.getenv("OMB_UPDATE_CHANNEL").orEmpty().filter { it in 'a'..'z' }
         buildConfigField("String", "UPDATE_CHANNEL", "\"$channel\"")
     }
@@ -37,16 +36,8 @@ android {
                 keyPassword = "android"
             }
         }
-        // The release key exists only as CI secrets (nightly builds in ci.yml, releases in release.yml).
-        // Without it, release builds are unsigned.
-        System.getenv("OMB_RELEASE_KEYSTORE")?.let { path ->
-            create("release") {
-                storeFile = file(path)
-                storePassword = System.getenv("OMB_RELEASE_STORE_PASSWORD")
-                keyAlias = System.getenv("OMB_RELEASE_KEY_ALIAS")
-                keyPassword = System.getenv("OMB_RELEASE_KEY_PASSWORD")
-            }
-        }
+        // Release APKs stay unsigned in Gradle. A separate CI job signs the verified artifact.
+        // The Android private key is never passed to project build scripts.
     }
 
     buildTypes {
@@ -56,7 +47,6 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release")
         }
     }
 

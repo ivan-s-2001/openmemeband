@@ -1,14 +1,15 @@
 name: Build band apps
 description: >
-  Builds every band app under bandapp/ into rpk-out/, and puts Navigate and QR codes where the APK
-  build bundles them. Signed with the project key when one is given, the toolkit's debug key otherwise.
+  Builds every band app under bandapp/ into rpk-out/ and bundles Navigate and QR codes in the APK.
+  Release CI supplies its independent RPK identity from the encrypted signing vault.
+  Debug CI intentionally uses the toolkit development key.
 
 inputs:
-  key:
-    description: RPK signing private key (PEM). Empty for a debug-signed build.
+  key-path:
+    description: Path to the RPK signing private key PEM (optional in debug builds).
     default: ""
-  cert:
-    description: RPK signing certificate (PEM).
+  cert-path:
+    description: Path to the RPK signing certificate PEM (optional in debug builds).
     default: ""
   require-key:
     description: Fail instead of falling back to the debug key.
@@ -22,14 +23,17 @@ runs:
   steps:
     - shell: bash
       env:
-        RPK_KEY: ${{ inputs.key }}
-        RPK_CERT: ${{ inputs.cert }}
+        RPK_KEY_PATH: ${{ inputs.key-path }}
+        RPK_CERT_PATH: ${{ inputs.cert-path }}
         REQUIRE_KEY: ${{ inputs.require-key }}
         SHA: ${{ inputs.sha || github.sha }}
       run: |
-        if [ "$REQUIRE_KEY" = "true" ] && { [ -z "$RPK_KEY" ] || [ -z "$RPK_CERT" ]; }; then
-          echo "::error::The RPK signing key or certificate is missing"
-          exit 1
+        set -euo pipefail
+        if [ -n "$RPK_KEY_PATH" ] || [ -n "$RPK_CERT_PATH" ] || [ "$REQUIRE_KEY" = "true" ]; then
+          if ! [ -s "$RPK_KEY_PATH" ] || ! [ -s "$RPK_CERT_PATH" ]; then
+            echo "::error::The RPK signing key or certificate is missing"
+            exit 1
+          fi
         fi
         mkdir -p rpk-out
         for dir in bandapp/*/; do
@@ -37,20 +41,25 @@ runs:
           (
             cd "$dir"
             npm ci --ignore-scripts
-            if [ -n "$RPK_KEY" ]; then
+            if [ -n "$RPK_KEY_PATH" ]; then
+              umask 077
               mkdir -p sign/release
-              printf '%s\n' "$RPK_KEY" > sign/release/private.pem
-              printf '%s\n' "$RPK_CERT" > sign/release/certificate.pem
-              npx aiot release
-              rm -rf sign
+              trap 'rm -f sign/release/private.pem sign/release/certificate.pem' EXIT
+              cp "$RPK_KEY_PATH" sign/release/private.pem
+              cp "$RPK_CERT_PATH" sign/release/certificate.pem
+              npx --no-install aiot release
+              rm -f sign/release/private.pem sign/release/certificate.pem
+              trap - EXIT
             else
-              npx aiot build
+              npx --no-install aiot build
             fi
             app=$(node -p "require('./package.json').name")
             version=$(node -p "require('./src/manifest.json').versionName")
-            rpk="$(ls dist/*.rpk | head -n 1)"
+            shopt -s nullglob
+            rpks=(dist/*.rpk)
+            [[ ${#rpks[@]} == 1 && -s "${rpks[0]}" ]]
+            rpk="${rpks[0]}"
             cp "$rpk" "$GITHUB_WORKSPACE/rpk-out/${app}-${version}-${SHA::7}.rpk"
-            # Navigate and QR codes ship inside the APK too (the app offers to install them); generated, never committed.
             if [ "$app" = "omb-nav" ] || [ "$app" = "omb-qr" ]; then
               mkdir -p "$GITHUB_WORKSPACE/app/build/generated/bandapps/bandapps"
               cp "$rpk" "$GITHUB_WORKSPACE/app/build/generated/bandapps/bandapps/$app.rpk"

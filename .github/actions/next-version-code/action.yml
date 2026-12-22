@@ -1,8 +1,7 @@
 name: Next version code
 description: >
-  Finds the highest Android versionCode published across all GitHub releases (stable, nightly, and
-  dev pre-releases) and outputs max + 1 so every new release always installs cleanly over any
-  previous build on any channel.
+  Finds the highest published Android versionCode and selects a higher one.
+  Also captures release metadata identity for a concurrent publication guard.
 
 inputs:
   token:
@@ -13,55 +12,73 @@ outputs:
   code:
     description: Next versionCode (highest published versionCode + 1).
     value: ${{ steps.next.outputs.code }}
+  previous-tag:
+    description: Tag of the highest versionCode, or empty for a first release.
+    value: ${{ steps.next.outputs.previous-tag }}
+  previous-code:
+    description: Highest published versionCode, or zero for a first release.
+    value: ${{ steps.next.outputs.previous-code }}
+  release-snapshot:
+    description: Digest of published tags and update assets for concurrency checks.
+    value: ${{ steps.next.outputs.release-snapshot }}
+  last-stable-tag:
+    description: Highest semver stable or draft tag, for the display version.
+    value: ${{ steps.next.outputs.last-stable-tag }}
 
 runs:
   using: composite
   steps:
-    # Every published release carries an update.json written by CI, and only its versionCode field is
-    # read. Release titles and notes are never parsed: they include commit subjects and PR titles,
-    # which contributors write.
     - id: next
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
       run: |
+        set -euo pipefail
         releases=$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")
-
-        missing=$(printf '%s' "$releases" | jq -r '
-          (add // [])[] | select(.draft | not)
-          | select([.assets[]?.name] | index("update.json") | not) | .tag_name
-        ')
+        missing=$(jq -r '(add // [])[] | select(.draft | not)
+          | select([.assets[]?.name] | index("update.json") | not) | .tag_name' <<< "$releases")
         if [ -n "$missing" ]; then
-          echo "::error::These releases have no update.json, so their versionCode is unknown: $(printf "%s " $missing)"
+          echo "::error::Published release has no update.json; refusing to guess its versionCode"
           exit 1
         fi
 
-        asset_ids=$(printf '%s' "$releases" | jq -r '
-          (add // [])[] | select(.draft | not) | .assets[]? | select(.name == "update.json") | .id
-        ')
-
+        assets=$(jq -r '(add // [])[] | select(.draft | not) as $r
+          | $r.assets[]? | select(.name == "update.json") | [$r.tag_name, .id] | @tsv' <<< "$releases")
         max_code=0
-        for id in $asset_ids; do
+        previous=""
+        while IFS=$'\t' read -r tag id; do
+          [ -n "$id" ] || continue
+          [[ "$tag" =~ ^[0-9A-Za-z._-]+$ && "$id" =~ ^[0-9]+$ ]]
           code=$(gh api -H "Accept: application/octet-stream" "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
             | jq -r 'if (.versionCode | type) == "number" and .versionCode == (.versionCode | floor) then .versionCode else "bad" end')
-          # Android's ceiling is 2100000000; refuse anything outside it rather than burn the range.
           if ! [[ "$code" =~ ^[0-9]{1,10}$ ]] || [ "$code" -lt 1 ] || [ "$code" -ge 2100000000 ]; then
-            echo "::error::update.json asset $id has an invalid versionCode ($code)"
+            echo "::error::update.json has an invalid versionCode"
             exit 1
           fi
           if [ "$code" -gt "$max_code" ]; then
             max_code="$code"
+            previous="$tag"
+          elif [ "$code" -eq "$max_code" ]; then
+            echo "::error::Two published releases share a versionCode; fix the conflicting metadata first"
+            exit 1
           fi
-        done
+        done <<< "$assets"
 
         if [ "$max_code" -gt 0 ]; then
           next=$((max_code + 1))
         else
           next=$(git rev-list --count HEAD)
-          if [ "${next:-0}" -lt 1 ]; then
-            next=1
-          fi
         fi
-
-        echo "Highest published versionCode: ${max_code}; next: ${next}"
-        echo "code=${next}" >> "$GITHUB_OUTPUT"
+        [[ "$next" =~ ^[0-9]+$ && "$next" -ge 1 && "$next" -lt 2100000000 ]]
+        snapshot=$(jq -cS '(add // []) | map(select(.draft | not) |
+          {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
+          | sort_by(.tag)' <<< "$releases" | sha256sum | cut -d' ' -f1)
+        latest=$(jq -r '(add // [])[] | select(.prerelease | not) | .tag_name |
+          select(test("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' <<< "$releases" | sort -V | tail -n 1)
+        {
+          echo "code=$next"
+          echo "previous-tag=$previous"
+          echo "previous-code=$max_code"
+          echo "release-snapshot=$snapshot"
+          echo "last-stable-tag=$latest"
+        } >> "$GITHUB_OUTPUT"

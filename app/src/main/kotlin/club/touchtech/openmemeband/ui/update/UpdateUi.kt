@@ -55,7 +55,7 @@ fun UpdateHost() {
     val context = LocalContext.current
     val updater = context.updater
     if (!updater.enabled) return
-    // The band service keeps the process alive for days, so check on each return to the app.
+    // The band service keeps the process alive for days; returning to the app checks when due.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updater.checkIfDue() }
     val confirm by updater.confirm.collectAsStateWithLifecycle()
     LaunchedEffect(confirm) {

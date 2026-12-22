@@ -10,7 +10,7 @@
     <string name="upd_checking">Checking for updates…</string>
     <string name="upd_up_to_date">Up to date</string>
     <string name="upd_not_checked">Not checked yet</string>
-    <string name="upd_no_release">No release on this channel yet</string>
+    <string name="upd_no_release">No stable release yet</string>
     <string name="upd_available">%1$s is available</string>
     <string name="upd_downloading">Downloading %1$s… %2$d%%</string>
     <string name="upd_downloading_unknown">Downloading %1$s…</string>
@@ -25,8 +25,8 @@
     <string name="upd_install">Install</string>
     <string name="upd_retry">Try again</string>
     <string name="upd_auto_title">Check automatically</string>
-    <string name="upd_auto_sub">Once a day while the app is open, it asks GitHub for the latest version. Nothing about you or your band is sent.</string>
-    <string name="upd_note_stable">Stable gets each release.</string>
+    <string name="upd_auto_sub">On opening or returning to the app, check GitHub at most once every 15 minutes. Nothing about you or your band is sent.</string>
+    <string name="upd_note_stable">Verified stable versions are published automatically from this fork. Your data and settings stay when you update.</string>
     <string name="upd_note_nightly">Nightly gets a daily build when new changes land. It may have bugs.</string>
     <string name="upd_note_switch">Your data and settings stay when you switch. Moving back from Nightly to Stable waits for the next release, because Android can’t go back to an older version without erasing the app’s data.</string>
 

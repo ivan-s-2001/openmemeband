@@ -4,32 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    # 12:23 AM IST (UTC+5:30), off the busy :00/:30 slots so GitHub doesn't drop it.
-    - cron: "53 18 * * *"
   workflow_dispatch:
-    inputs:
-      force:
-        description: Publish a new nightly even if no app files changed since the last one
-        type: boolean
-        default: false
 
 concurrency:
-  group: ci-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'nightly' || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# Fork builds use GitHub-hosted runners. Pushes and PRs build a separate debug APK
-# (throwaway signature; use backup/restore for repeat installs until a fork release key is set).
-# A nightly is published only after the owner configures the fork's release certificate
-# and signing environment. No upstream APK or certificate is trusted.
-
+# Debug builds never use release signing material or publish updates.
+# The separate stable release workflow publishes verified main-branch APKs.
 jobs:
   lint:
     name: Lint
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,193 +50,34 @@ jobs:
     name: Test and build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: ${{ ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') && 'signing' || '' }}
-    outputs:
-      build: ${{ steps.apk.outputs.build }}
-      version: ${{ steps.apk.outputs.version }}
-      apk: ${{ steps.apk.outputs.name }}
-      message: ${{ steps.apk.outputs.message }}
-      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # needed for alpha numbering, changelogs, and debug build numbers
-          fetch-tags: true
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Decide whether to publish nightly
-        id: plan
-        env:
-          SHOULD_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true }}
-          RELEASE_CERT: ${{ vars.APK_RELEASE_CERT_SHA256 }}
-        run: |
-          publish=false
-          if [ "$SHOULD_NIGHTLY" = "true" ] && [ -n "$RELEASE_CERT" ]; then
-            prev=$(git rev-parse --verify refs/tags/nightly 2>/dev/null || true)
-            if [ "$FORCE" = "true" ] || [ -z "$prev" ]; then
-              publish=true
-            elif [ "$prev" != "$GITHUB_SHA" ]; then
-              # Only cut a nightly when app, protocol, band-app or build files actually changed.
-              if git diff --quiet "$prev" HEAD -- app protocol bandapp gradle build.gradle.kts settings.gradle.kts gradle.properties .github/actions/band-apps; then
-                echo "No app or build changes since nightly ($prev); skipping nightly publish."
-              else
-                publish=true
-              fi
-            else
-              echo "HEAD already matches nightly ($prev); skipping nightly publish."
-            fi
-          fi
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
-
       - uses: ./.github/actions/setup
-        if: github.event_name != 'schedule' || steps.plan.outputs.publish == 'true'
         with:
           node: "true"
 
-      # Project keys only when publishing a nightly; other runs use the toolkit's and runner's debug keys.
       - uses: ./.github/actions/band-apps
-        if: github.event_name != 'schedule' || steps.plan.outputs.publish == 'true'
-        with:
-          key: ${{ steps.plan.outputs.publish == 'true' && secrets.RPK_SIGN_PRIVATE_PEM || '' }}
-          cert: ${{ steps.plan.outputs.publish == 'true' && secrets.RPK_SIGN_CERT_PEM || '' }}
-          require-key: ${{ steps.plan.outputs.publish }}
 
-      - name: Next version code
-        id: next_code
-        if: steps.plan.outputs.publish == 'true'
-        uses: ./.github/actions/next-version-code
-        with:
-          token: ${{ github.token }}
-
-      # Nightly (scheduled or manual run on main with app changes): release build, release key, updater on. Otherwise: debug build.
-      - name: Build number, version, variant and key
-        if: github.event_name != 'schedule' || steps.plan.outputs.publish == 'true'
-        env:
-          NIGHTLY: ${{ steps.plan.outputs.publish }}
-          NEXT_VERSION_CODE: ${{ steps.next_code.outputs.code }}
-          KEYSTORE_B64: ${{ steps.plan.outputs.publish == 'true' && secrets.APK_RELEASE_KEYSTORE_B64 || '' }}
+      - name: Debug version
         run: |
-          if [ "$NIGHTLY" = "true" ]; then
-            build="$NEXT_VERSION_CODE"
-          else
-            build=$(git rev-list --count HEAD)
-          fi
-          code_ver=$(sed -n 's/.*baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          if [ -z "$code_ver" ]; then
-            code_ver=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          fi
-          code_ver="${code_ver%%-*}"
-          latest_tag=$(git tag --list 'v*' --sort=-v:refname | sed -n '1p')
-          latest_ver="${latest_tag#v}"
-          latest_ver="${latest_ver%%-*}"
-          target_ver="$code_ver"
-          if [ -n "$latest_ver" ] && [ "$(printf '%s\n%s\n' "$latest_ver" "$code_ver" | sort -V | tail -n 1)" = "$latest_ver" ]; then
-            IFS='.' read -r maj min pat <<< "$latest_ver"
-            target_ver="${maj}.${min}.$((pat + 1))"
-          fi
-          if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$latest_tag" HEAD 2>/dev/null; then
-            alpha_n=$(git rev-list --count "${latest_tag}..HEAD" -- app protocol bandapp gradle build.gradle.kts settings.gradle.kts gradle.properties .github/actions/band-apps)
-          else
-            alpha_n="$build"
-          fi
-          if [ "${alpha_n:-0}" -lt 1 ]; then
-            alpha_n=1
-          fi
-          # Only a published nightly is an alpha; a check build is plain "-dev".
-          if [ "$NIGHTLY" = "true" ]; then
-            version="${target_ver}-alpha${alpha_n}"
-          else
-            version="${target_ver}-dev"
-          fi
-          {
-            echo "OMB_VERSION_CODE=$build"
-            echo "OMB_VERSION_NAME=$version"
-          } >> "$GITHUB_ENV"
-          if [ "$NIGHTLY" = "true" ]; then
-            if [ -z "$KEYSTORE_B64" ]; then
-              echo "::error::The release signing key is missing"
-              exit 1
-            fi
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            {
-              echo "OMB_RELEASE_KEYSTORE=$RUNNER_TEMP/release.keystore"
-              echo "OMB_UPDATE_CHANNEL=nightly"
-              echo "VARIANT=release"
-            } >> "$GITHUB_ENV"
-          else
-            echo "VARIANT=debug" >> "$GITHUB_ENV"
-          fi
+          set -euo pipefail
+          echo "OMB_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          version=$(sed -n 's/.*baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "OMB_VERSION_NAME=${version}-dev" >> "$GITHUB_ENV"
 
       - name: Test and build
-        if: github.event_name != 'schedule' || steps.plan.outputs.publish == 'true'
-        env:
-          OMB_RELEASE_STORE_PASSWORD: ${{ steps.plan.outputs.publish == 'true' && secrets.APK_RELEASE_STORE_PASSWORD || '' }}
-          OMB_RELEASE_KEY_ALIAS: openmemeband # the key's alias isn't secret (as a secret it would mask every "openmemeband" in logs and outputs)
-          OMB_RELEASE_KEY_PASSWORD: ${{ steps.plan.outputs.publish == 'true' && secrets.APK_RELEASE_KEY_PASSWORD || '' }}
-        run: |
-          ./gradlew --no-configuration-cache :protocol:test :app:testDebugUnitTest ":app:assemble${VARIANT^}"
-          rm -f "$RUNNER_TEMP/release.keystore"
+        run: ./gradlew --no-configuration-cache :protocol:test :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload installable debug APK
-        if: steps.plan.outputs.publish != 'true' && github.event_name != 'schedule'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openmemeband-fork-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-      - uses: ./.github/actions/check-apk
-        if: steps.plan.outputs.publish == 'true'
-        with:
-          apk: app/build/outputs/apk/release/app-release.apk
-          expected-certificate: ${{ vars.APK_RELEASE_CERT_SHA256 }}
-
-      - name: Name the APK and write update.json
-        id: apk
-        if: steps.plan.outputs.publish == 'true'
-        run: |
-          apk="app/build/outputs/apk/${VARIANT}/app-${VARIANT}.apk"
-          full="${OMB_VERSION_NAME}"
-          name="openmemeband-${full}.apk"
-          cp "$apk" "$name"
-          # Changelog: recent app-affecting commits since the latest stable tag (or last 10 commits).
-          base=$(git tag --list 'v*' --sort=-v:refname | sed -n '1p')
-          changelog=""
-          if [ -n "$base" ] && git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
-            changelog=$(git log -n 15 --no-merges --pretty=format:'• %s' "${base}..HEAD" -- app protocol bandapp gradle build.gradle.kts settings.gradle.kts gradle.properties)
-          fi
-          if [ -z "$changelog" ]; then
-            changelog=$(git log -n 10 --no-merges --pretty=format:'• %s')
-          fi
-          jq -n --arg name "$full" --argjson code "$OMB_VERSION_CODE" \
-            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/nightly/${name}" \
-            --arg sha "$(sha256sum "$name" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$name")" \
-            --arg changelog "$changelog" \
-            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha, size: $size, changelog: $changelog}' > update.json
-          cat update.json
-          subject=$(git log -1 --pretty=format:'%s')
-          {
-            echo "build=$OMB_VERSION_CODE"
-            echo "version=$full"
-            echo "name=$name"
-            printf 'message=%s\n' "$subject"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.plan.outputs.publish == 'true'
-        with:
-          name: band-apps
-          path: rpk-out/*.rpk
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.plan.outputs.publish == 'true'
-        with:
-          name: ${{ steps.apk.outputs.name }}
-          path: |
-            ${{ steps.apk.outputs.name }}
-            update.json
           if-no-files-found: error
 
       - name: Upload test reports
@@ -259,49 +88,3 @@ jobs:
           path: |
             protocol/build/reports/
             app/build/reports/
-
-  # The rolling "nightly" pre-release: its tag moves to the newest build, the new files go up first
-  # and update.json last (so the updater never points at a missing APK), then older files go.
-  publish:
-    name: Publish nightly
-    needs: build
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: out
-          merge-multiple: true
-
-      - name: Publish nightly pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BUILD: ${{ needs.build.outputs.build }}
-          VERSION: ${{ needs.build.outputs.version }}
-          APK: ${{ needs.build.outputs.apk }}
-          MESSAGE: ${{ needs.build.outputs.message }}
-        run: |
-          tag=nightly
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/${tag}" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-          else
-            gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Nightly" --notes "Nightly build."
-          fi
-          gh release upload "$tag" "out/$APK" out/*.rpk --clobber
-          gh release upload "$tag" out/update.json --clobber
-          gh release view "$tag" --json assets --jq '.assets[].name' | while read -r old; do
-            [ -e "out/$old" ] || gh release delete-asset "$tag" "$old" --yes
-          done
-          changelog=$(jq -r '.changelog // ""' out/update.json)
-          {
-            printf '%s (build %s from %s): %s\n\n' "$VERSION" "$BUILD" "${GITHUB_SHA::7}" "${MESSAGE%%$'\n'*}"
-            if [ -n "$changelog" ]; then
-              printf '### Changes\n%s\n\n' "$changelog"
-            fi
-            printf 'A build of the latest change, which may have bugs. It is the same app as the stable release: to follow nightly builds, pick Nightly in Settings → Updates.\n'
-          } > notes.md
-          gh release edit "$tag" --prerelease --title "Nightly ${VERSION}" --notes-file notes.md

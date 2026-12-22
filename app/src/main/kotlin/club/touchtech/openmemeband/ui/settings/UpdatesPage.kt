@@ -47,13 +47,11 @@ internal fun updatesHubSummary(state: UpdateState, channel: UpdateChannel): Stri
     }
 }
 
-/** Updates: the installed version and its status, the release channel and automatic checks. */
+/** Updates: installed version, the fork’s stable channel, and automatic checks. */
 @Composable
 internal fun UpdatesPage() {
     val navigator = nav
     val updater = LocalContext.current.updater
-    val channel by updater.channel.collectAsStateWithLifecycle()
-    val state by updater.state.collectAsStateWithLifecycle()
     val auto by updater.autoCheck.collectAsStateWithLifecycle()
 
     PushedScreen(stringResource(R.string.upd_section), onBack = { navigator.back() }) {
@@ -65,15 +63,8 @@ internal fun UpdatesPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle(stringResource(R.string.settings_upd_section_channel))
                 SettingsCard(null) {
-                    ChoicePills(
-                        listOf(UpdateChannel.STABLE to stringResource(R.string.upd_channel_stable), UpdateChannel.NIGHTLY to stringResource(R.string.upd_channel_nightly)),
-                        selected = channel,
-                        // No switching mid-download or mid-install.
-                        enabled = state !is UpdateState.Downloading && state !is UpdateState.Installing,
-                    ) { updater.setChannel(it) }
-                    Footnote(stringResource(if (channel == UpdateChannel.NIGHTLY) R.string.upd_note_nightly else R.string.upd_note_stable))
+                    Footnote(stringResource(R.string.upd_note_stable))
                 }
-                Footnote(stringResource(R.string.upd_note_switch))
             }
         }
 

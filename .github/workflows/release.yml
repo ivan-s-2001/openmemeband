@@ -1,166 +1,421 @@
-name: Release
+name: Stable APK release
 
-# Run by hand from the Actions tab on main. Builds the release APK for the current versionName,
-# signed with the release key, and publishes it as the latest release v<versionName>, with the
-# update.json the updater reads. Bump versionName first; a version is released only once. Like
-# nightly and dev builds, the versionCode is +1 above the highest published release.
-#
-# The build job holds the signing keys (the "signing" environment, main only) but can only read the
-# repository; the publish job can write but runs none of the repository's code.
+# A trusted main commit is the only release source. The build receives the independent RPK
+# identity, never the Android APK private key. The signing/publishing job executes no project code.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
-jobs:
-  build:
-    name: Release build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: signing
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      version: ${{ steps.version.outputs.version }}
-      apk: ${{ steps.apk.outputs.name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # needed for changelogs and tags
-          fetch-tags: true
-          persist-credentials: false
+concurrency:
+  group: omb-stable-release
+  cancel-in-progress: false
 
-      - name: Version
-        id: version
+jobs:
+  plan:
+    name: Decide whether to publish
+    if: github.repository == 'ivan-s-2001/openmemeband' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGN_PASS: ${{ secrets.OMB_SIGNING_PASSWORD }}
         run: |
-          version=$(sed -n 's/.*baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          if [ -z "$version" ]; then
-            version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          set -euo pipefail
+          if [[ -z "$SIGN_PASS" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Stable publication is disabled until OMB_SIGNING_PASSWORD is configured; CI debug builds remain available." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          if [ -z "$version" ] || [[ "$version" == *-* ]]; then
-            echo "::error::baseVersionName must be a stable version without a suffix (got '$version')"
+          if (( ${#SIGN_PASS} < 32 )) || [[ "$SIGN_PASS" == *$'\n'* ]]; then
+            echo "::error::OMB_SIGNING_PASSWORD must be a unique, random, single-line secret of at least 32 characters"
             exit 1
           fi
-          tag="v${version}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::$tag is already released; bump baseVersionName first"
-            exit 1
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "A newer main commit is queued; skipping this obsolete build." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - uses: ./.github/actions/setup
-        with:
-          node: "true"
-
-      - uses: ./.github/actions/band-apps
-        with:
-          key: ${{ secrets.RPK_SIGN_PRIVATE_PEM }}
-          cert: ${{ secrets.RPK_SIGN_CERT_PEM }}
-          require-key: "true"
-
-      - name: Next version code
-        id: next_code
-        uses: ./.github/actions/next-version-code
-        with:
-          token: ${{ github.token }}
-
-      - name: Release signing key
-        env:
-          NEXT_VERSION_CODE: ${{ steps.next_code.outputs.code }}
-          KEYSTORE_B64: ${{ secrets.APK_RELEASE_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::The release signing key is missing"
-            exit 1
+          # Never publish the same source twice when a run is retried.
+          releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          last=$(jq -r '(add // []) | map(select(.draft == false and .prerelease == false))
+            | sort_by(.published_at) | last | .tag_name // ""' <<< "$releases")
+          if [[ -n "$last" ]]; then
+            [[ "$last" =~ ^[0-9A-Za-z._-]+$ ]]
+            last_source=$(gh api "repos/$GITHUB_REPOSITORY/commits/$last" --jq .sha)
+            if [[ "$last_source" == "$GITHUB_SHA" ]]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "This source is already published as $last." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
           fi
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          echo "OMB_RELEASE_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          echo "OMB_VERSION_CODE=$NEXT_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
-      - name: Test and build
-        env:
-          OMB_UPDATE_CHANNEL: stable
-          OMB_RELEASE_STORE_PASSWORD: ${{ secrets.APK_RELEASE_STORE_PASSWORD }}
-          OMB_RELEASE_KEY_ALIAS: openmemeband # the key's alias isn't secret (as a secret it would mask every "openmemeband" in logs and outputs)
-          OMB_RELEASE_KEY_PASSWORD: ${{ secrets.APK_RELEASE_KEY_PASSWORD }}
-        run: |
-          ./gradlew --no-configuration-cache :protocol:test :app:assembleRelease
-          rm -f "$RUNNER_TEMP/release.keystore"
-
-      - uses: ./.github/actions/check-apk
-        with:
-          apk: app/build/outputs/apk/release/app-release.apk
-          expected-certificate: ${{ vars.APK_RELEASE_CERT_SHA256 }}
-
-      - name: Write update.json
-        id: apk
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          apk=app/build/outputs/apk/release/app-release.apk
-          code=$("$tools/aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          last=$(curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/update.json" | jq -r .versionCode || echo 0)
-          if [ "$code" -le "${last:-0}" ]; then
-            echo "::error::versionCode $code isn't higher than the last release's ($last)"
-            exit 1
-          fi
-          name="openmemeband-${VERSION}.apk"
-          cp "$apk" "$name"
-          prev=$(git tag --list 'v*' --sort=-v:refname | awk -v cur="$TAG" '$0 != cur && !found { print; found = 1 }')
-          changelog=""
-          if [ -n "$prev" ] && git merge-base --is-ancestor "$prev" HEAD 2>/dev/null; then
-            changelog=$(git log -n 30 --no-merges --pretty=format:'• %s' "${prev}..HEAD")
-          fi
-          if [ -z "$changelog" ]; then
-            changelog=$(git log -n 20 --no-merges --pretty=format:'• %s')
-          fi
-          jq -n --arg name "$VERSION" --argjson code "$code" \
-            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${name}" \
-            --arg sha "$(sha256sum "$name" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$name")" \
-            --arg changelog "$changelog" \
-            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha, size: $size, changelog: $changelog}' > update.json
-          cat update.json
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          mkdir -p out
-          cp "$name" update.json rpk-out/*.rpk out/
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: out/
-          if-no-files-found: error
-
-  publish:
-    name: Publish release
-    needs: build
+  identity:
+    name: Preserve the fork signing identity
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      sha: ${{ steps.vault.outputs.sha }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: out
-
-      - name: Publish release
+      - name: Restore or initialize encrypted signing vault
+        id: vault
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.build.outputs.tag }}
-          VERSION: ${{ needs.build.outputs.version }}
-          APK: ${{ needs.build.outputs.apk }}
+          SIGN_PASS: ${{ secrets.OMB_SIGNING_PASSWORD }}
         run: |
-          gh release create "$TAG" --latest --target "$GITHUB_SHA" \
-            --title "OpenMemeBand ${VERSION}" --generate-notes \
-            "out/$APK" out/*.rpk out/update.json
+          set -euo pipefail
+          umask 077
+          (( ${#SIGN_PASS} >= 32 ))
+          work=$(mktemp -d "$RUNNER_TEMP/omb-vault.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          key_ref=$(git ls-remote --heads "$remote" refs/heads/omb-signing)
+          enc() {
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+              --s2k-count 65011712 --output "$2" "$1" <<< "$SIGN_PASS"
+          }
+          dec() {
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --output "$2" --decrypt "$1" <<< "$SIGN_PASS"
+          }
+          android_cert() {
+            keytool -exportcert -storetype PKCS12 -alias omb-release -keystore "$1" -storepass:env SIGN_PASS |
+              sha256sum | cut -d' ' -f1
+          }
+          rpk_cert() {
+            openssl x509 -in "$1" -outform DER | sha256sum | cut -d' ' -f1
+          }
+          if [[ -n "$key_ref" ]]; then
+            git clone -q --depth=1 --branch omb-signing "$remote" vault
+            for file in android.p12.gpg rpk.tar.gpg android-cert.sha256 rpk-cert.sha256; do
+              [[ -f "vault/$file" && ! -L "vault/$file" && -s "vault/$file" ]]
+            done
+            # A missing file, wrong password or damaged vault fails closed. Never generate a
+            # replacement identity when the encrypted branch already exists.
+            dec vault/android.p12.gpg android.p12
+            dec vault/rpk.tar.gpg rpk.tar
+            tar -xOf rpk.tar certificate.pem > rpk-cert.pem
+            tar -xOf rpk.tar private.pem > rpk-key.pem
+            [[ "$(android_cert android.p12)" == "$(cat vault/android-cert.sha256)" ]]
+            [[ "$(rpk_cert rpk-cert.pem)" == "$(cat vault/rpk-cert.sha256)" ]]
+            openssl pkey -in rpk-key.pem -pubout > rpk-key.pub
+            openssl x509 -in rpk-cert.pem -pubkey -noout > rpk-cert.pub
+            cmp -s rpk-key.pub rpk-cert.pub
+          else
+            previous=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq '(add // []) | length')
+            [[ "$previous" == 0 ]] || { echo "::error::Restore the original omb-signing branch; a release already exists."; exit 1; }
+            keytool -genkeypair -storetype PKCS12 -keystore android.p12 -alias omb-release \
+              -storepass:env SIGN_PASS -keyalg RSA -keysize 3072 -validity 12000 -dname "CN=OpenMemeBand Fork"
+            mkdir rpk
+            # Separate RPK signing key, never the APK key or the Plasma certificate.
+            openssl req -x509 -newkey rsa:2048 -nodes -days 12000 -subj "/CN=OpenMemeBand RPK" \
+              -keyout rpk/private.pem -out rpk/certificate.pem
+            tar -C rpk -cf rpk.tar private.pem certificate.pem
+            git init -q -b omb-signing vault
+            enc android.p12 vault/android.p12.gpg
+            enc rpk.tar vault/rpk.tar.gpg
+            android_cert android.p12 > vault/android-cert.sha256
+            rpk_cert rpk/certificate.pem > vault/rpk-cert.sha256
+            git -C vault add android.p12.gpg rpk.tar.gpg android-cert.sha256 rpk-cert.sha256
+            git -C vault -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -qm "Encrypted OpenMemeBand signing backup"
+            # No force update: if another run creates the branch, stop and restore it next time.
+            git -C vault push "$remote" HEAD:refs/heads/omb-signing
+          fi
+          echo "sha=$(git -C vault rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Fork signing identity is available. APK certificate: $(cat vault/android-cert.sha256)" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Test and build release
+    needs: [plan, identity]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.next.outputs.code }}
+      previous-tag: ${{ steps.next.outputs.previous-tag }}
+      previous-code: ${{ steps.next.outputs.previous-code }}
+      release-snapshot: ${{ steps.next.outputs.release-snapshot }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          node: "true"
+          save-cache: "false"
+
+      - id: next
+        uses: ./.github/actions/next-version-code
+        with:
+          token: ${{ github.token }}
+
+      - name: Allocate stable display version
+        id: version
+        env:
+          LAST_STABLE_TAG: ${{ steps.next.outputs.last-stable-tag }}
+          VERSION_CODE: ${{ steps.next.outputs.code }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          base=$(sed -n 's/.*baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ "$base" =~ $semver ]]
+          version="$base"
+          # Bump beyond every existing release/draft and semver tag even if baseVersionName
+          # was not changed. A failed draft upload can never block the next version.
+          git_latest=$(git tag --list 'v*' --sort=-v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found=1 }')
+          latest=$(printf '%s\n%s\n' "$LAST_STABLE_TAG" "$git_latest" | sort -V | tail -n 1)
+          if [[ -n "$latest" ]]; then
+            latest="${latest#v}"
+            [[ "$latest" =~ $semver ]]
+            if [[ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n 1)" == "$latest" ]]; then
+              IFS=. read -r major minor patch <<< "$latest"
+              version="$major.$minor.$((patch + 1))"
+            fi
+          fi
+          {
+            echo "OMB_VERSION_CODE=$VERSION_CODE"
+            echo "OMB_VERSION_NAME=$version"
+            echo "OMB_UPDATE_CHANNEL=stable"
+          } >> "$GITHUB_ENV"
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "sha=$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore independent RPK key (not the Android key)
+        env:
+          SIGN_PASS: ${{ secrets.OMB_SIGNING_PASSWORD }}
+          VAULT_SHA: ${{ needs.identity.outputs.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/omb-rpk"
+          mkdir "$work"
+          git clone -q --depth=1 --branch omb-signing "https://github.com/$GITHUB_REPOSITORY.git" "$work/vault"
+          [[ "$(git -C "$work/vault" rev-parse HEAD)" == "$VAULT_SHA" ]]
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --output "$work/rpk.tar" \
+            --decrypt "$work/vault/rpk.tar.gpg" <<< "$SIGN_PASS"
+          tar -xOf "$work/rpk.tar" private.pem > "$work/private.pem"
+          tar -xOf "$work/rpk.tar" certificate.pem > "$work/certificate.pem"
+          actual=$(openssl x509 -in "$work/certificate.pem" -outform DER | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$(cat "$work/vault/rpk-cert.sha256")" ]]
+          openssl pkey -in "$work/private.pem" -pubout > "$work/key.pub"
+          openssl x509 -in "$work/certificate.pem" -pubkey -noout > "$work/cert.pub"
+          cmp -s "$work/key.pub" "$work/cert.pub"
+          rm -rf "$work/vault" "$work/rpk.tar"
+
+      - uses: ./.github/actions/band-apps
+        with:
+          key-path: ${{ runner.temp }}/omb-rpk/private.pem
+          cert-path: ${{ runner.temp }}/omb-rpk/certificate.pem
+          require-key: "true"
+          sha: ${{ github.sha }}
+
+      - name: Remove plaintext RPK material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/omb-rpk"
+
+      - name: Test and assemble unsigned APK
+        run: |
+          set -euo pipefail
+          ./gradlew --no-configuration-cache ktlintCheck :protocol:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          [[ ${#apks[@]} == 1 && -s "${apks[0]}" ]]
+          mkdir -p release-input
+          cp "${apks[0]}" release-input/OpenMemeBand-unsigned.apk
+          cp rpk-out/*.rpk release-input/
+          git log -n 12 --no-merges --pretty=format:'• %s' > release-input/changelog.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-stable-release
+          path: release-input/
+          if-no-files-found: error
+          retention-days: 3
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-test-reports
+          path: |
+            protocol/build/reports/
+            app/build/reports/
+
+  publish:
+    name: Sign, verify and publish
+    needs: [identity, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      # No source checkout and no execution of code built by the project in this job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-stable-release
+          path: unsigned
+
+      - name: Install release tools
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
+          echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
+
+      - name: Sign and validate APK and upgrade identity
+        env:
+          SIGN_PASS: ${{ secrets.OMB_SIGNING_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          VAULT_SHA: ${{ needs.identity.outputs.sha }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+          CODE: ${{ needs.build.outputs.code }}
+          PREVIOUS: ${{ needs.build.outputs.previous-tag }}
+          PREVIOUS_CODE: ${{ needs.build.outputs.previous-code }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/omb-apk.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          [[ "$TAG" == "v$VERSION" && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$CODE" =~ ^[0-9]+$ && "$PREVIOUS_CODE" =~ ^[0-9]+$ && "$CODE" -gt "$PREVIOUS_CODE" ]]
+          [[ "$CODE" -lt 2100000000 ]]
+          git clone -q --depth=1 --branch omb-signing "https://github.com/$GITHUB_REPOSITORY.git" "$work/vault"
+          [[ "$(git -C "$work/vault" rev-parse HEAD)" == "$VAULT_SHA" ]]
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --output "$work/android.p12" \
+            --decrypt "$work/vault/android.p12.gpg" <<< "$SIGN_PASS"
+          expected=$(cat "$work/vault/android-cert.sha256")
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          actual=$(keytool -exportcert -keystore "$work/android.p12" -storetype PKCS12 -alias omb-release \
+            -storepass:env SIGN_PASS | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$expected" ]]
+
+          mkdir signed
+          apk="OpenMemeBand-$VERSION.apk"
+          zipalign -P 16 -f 4 unsigned/OpenMemeBand-unsigned.apk "$work/aligned.apk"
+          apksigner sign --ks "$work/android.p12" --ks-key-alias omb-release --ks-pass env:SIGN_PASS \
+            --key-pass env:SIGN_PASS --out "signed/$apk" "$work/aligned.apk"
+          cert_digest() {
+            apksigner verify --print-certs "$1" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u
+          }
+          new_cert=$(cert_digest "signed/$apk")
+          [[ "$new_cert" == "$expected" ]]
+          zipalign -c -P 16 4 "signed/$apk"
+          badging=$(aapt2 dump badging "signed/$apk")
+          grep -F "package: name='app.falseheat.openmemeband' versionCode='$CODE' versionName='$VERSION'" <<< "$badging"
+
+          if [[ -n "$PREVIOUS" ]]; then
+            [[ "$PREVIOUS" =~ ^[0-9A-Za-z._-]+$ ]]
+            mkdir "$work/previous"
+            gh release download "$PREVIOUS" -R "$GITHUB_REPOSITORY" -p update.json -D "$work/previous"
+            metadata="$work/previous/update.json"
+            old_url=$(jq -er .url "$metadata")
+            prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/$PREVIOUS/"
+            [[ "$old_url" == "$prefix"* ]]
+            old_file="${old_url#"$prefix"}"
+            [[ "$old_file" =~ ^[0-9A-Za-z._-]+\.apk$ ]]
+            gh release download "$PREVIOUS" -R "$GITHUB_REPOSITORY" -p "$old_file" -D "$work/previous"
+            old_apk="$work/previous/$old_file"
+            old_hash=$(jq -er .sha256 "$metadata")
+            [[ "$old_hash" =~ ^[0-9a-fA-F]{64}$ ]]
+            [[ "$(sha256sum "$old_apk" | cut -d' ' -f1)" == "${old_hash,,}" ]]
+            [[ "$(stat -c %s "$old_apk")" == "$(jq -er .size "$metadata")" ]]
+            old_cert=$(cert_digest "$old_apk")
+            [[ "$old_cert" == "$new_cert" ]] || { echo "::error::APK signing identity changed; refusing publication"; exit 1; }
+            old_badging=$(aapt2 dump badging "$old_apk")
+            old_code=$(sed -n "s/^package: name='app.falseheat.openmemeband' versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$old_badging")
+            [[ "$old_code" == "$PREVIOUS_CODE" && "$old_code" == "$(jq -er .versionCode "$metadata")" ]]
+            [[ "$CODE" -gt "$old_code" ]] || { echo "::error::APK version did not increase"; exit 1; }
+            echo "Verified upgrade from $PREVIOUS (versionCode $old_code)."
+          else
+            [[ "$PREVIOUS_CODE" == 0 ]]
+          fi
+
+          cp unsigned/*.rpk signed/
+          hash=$(sha256sum "signed/$apk" | cut -d' ' -f1)
+          size=$(stat -c %s "signed/$apk")
+          jq -n --arg name "$VERSION" --argjson code "$CODE" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$apk" \
+            --arg sha "$hash" --argjson size "$size" --arg cert "$new_cert" \
+            --arg changelog "$(cat unsigned/changelog.txt)" \
+            '{versionCode:$code,versionName:$name,url:$url,sha256:$sha,size:$size,
+              packageName:"app.falseheat.openmemeband",certificateSha256:$cert,channel:"stable",changelog:$changelog}' > signed/update.json
+          (cd signed && sha256sum *.apk *.rpk update.json > SHA256SUMS)
+          # Plaintext key material is removed by the trap before publication.
+
+      - name: Publish only verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.build.outputs.sha }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+          SNAPSHOT: ${{ needs.build.outputs.release-snapshot }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$current" == "$SOURCE" ]] || { echo "::error::main changed during build; the newer run will publish."; exit 1; }
+          releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          now=$(jq -cS '(add // []) | map(select(.draft | not) |
+            {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
+            | sort_by(.tag)' <<< "$releases" | sha256sum | cut -d' ' -f1)
+          [[ "$now" == "$SNAPSHOT" ]] || { echo "::error::Release history changed during build; rerun to reallocate versionCode."; exit 1; }
+          ! jq -e --arg tag "$TAG" '(add // []) | any(.tag_name == $tag)' <<< "$releases" >/dev/null
+          (
+            cd signed
+            sha256sum -c SHA256SUMS
+          )
+          {
+            printf 'OpenMemeBand %s — подписанный APK для Android 10+.\n\n' "$VERSION"
+            printf 'Для установки выберите OpenMemeBand-%s.apk. Следующие обновления доступны в приложении в настройках обновлений.\n\n' "$VERSION"
+            printf 'Если установлена debug-версия, сначала сделайте резервную копию и восстановите её в новом приложении: это другой пакет Android.\n\n'
+            printf '### Изменения\n'
+            cat unsigned/changelog.txt
+            printf '\n\nИсходники: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$SOURCE"
+          } > notes.md
+          # Only drafts exist until all files and their server-side digests are confirmed.
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$SOURCE" --title "OpenMemeBand $VERSION" \
+            --notes-file notes.md signed/*.apk signed/*.rpk signed/update.json signed/SHA256SUMS
+          uploaded_releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          uploaded=$(jq -c --arg tag "$TAG" '(add // [])[] | select(.tag_name == $tag and .draft)' <<< "$uploaded_releases")
+          [[ -n "$uploaded" ]]
+          # Another externally created release during the draft upload must also invalidate the run.
+          now=$(jq -cS '(add // []) | map(select(.draft | not) |
+            {tag: .tag_name, assets: [.assets[]? | {id: .id, name: .name, digest: .digest}] | sort_by(.id)})
+            | sort_by(.tag)' <<< "$uploaded_releases" | sha256sum | cut -d' ' -f1)
+          [[ "$now" == "$SNAPSHOT" ]]
+          for file in signed/*; do
+            name="${file##*/}"
+            expected="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            length=$(stat -c %s "$file")
+            jq -e --arg name "$name" --arg digest "$expected" --argjson size "$length" \
+              'any(.assets[]; .name == $name and .size == $size and .digest == $digest)' <<< "$uploaded" >/dev/null
+          done
+          # Recheck source immediately before making the draft visible.
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$current" == "$SOURCE" ]]
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          echo "Verified stable release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
