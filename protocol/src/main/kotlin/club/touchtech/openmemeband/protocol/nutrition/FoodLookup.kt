@@ -3,7 +3,6 @@ package club.touchtech.openmemeband.protocol.nutrition
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
-import kotlin.math.abs
 
 /** Public OFF API only. The URL contains a product query/identifier and display language, never diary/profile data. */
 public data class FoodLookupQuery(public val url: String, public val barcode: Boolean)
@@ -44,6 +43,10 @@ public data class CatalogFoodDraft(
     public val sourceId: String? = barcode,
     /** Market is explicitly reported by a provider, not inferred from a Cyrillic label. */
     public val marketRussia: Boolean = false,
+    /** Explicit label/taxonomy evidence only; never inferred from kcal or a food category such as rice. */
+    public val preparation: FoodPreparation? = null,
+    public val energyContext: CatalogEnergyContext = CatalogEnergyContext(),
+    public val conflictingNutrition: Boolean = false,
 )
 
 /** Provider labels are plain text, not HTML. Decode only character entities (not markup).
@@ -113,7 +116,14 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
         ?: (nutrient("energy-kj_100g", 4_184.0) ?: nutrient("energy_100g", 4_184.0))?.div(4.184)
     return CatalogFoodDraft(rawName.take(120), barcode, brand, kcal, nutrient("proteins_100g", 100.0),
         nutrient("fat_100g", 100.0), nutrient("carbohydrates_100g", 100.0), volume,
-        marketRussia = countries.any { it == "en:russia" })
+        marketRussia = countries.any { it == "en:russia" },
+        preparation = foodPreparation(rawName, categories),
+        energyContext = CatalogEnergyContext(
+            energyKjKcal = nutrient("energy-kj_100g", 4_184.0)?.div(4.184),
+            fiberGrams = nutrient("fiber_100g", 100.0),
+            polyolsGrams = nutrient("polyols_100g", 100.0),
+            possibleAlcohol = nutrient("alcohol_100g", 100.0)?.let { it > 0 } == true || alcoholLabel(rawName, categories),
+        ))
 }
 
 public fun isRussianFoodQuery(term: String, language: String): Boolean =
@@ -135,7 +145,8 @@ public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
     return CatalogFoodDraft(name = name, barcode = null, brand = null,
         kcal = catalogNumber(row["kcal"], 1_000.0), protein = catalogNumber(row["protein_g"], 100.0),
         fat = catalogNumber(row["fat_g"], 100.0), carbs = catalogNumber(row["carbs_g"], 100.0),
-        possibleVolume = false, source = FoodCatalogSource.STEBI, sourceId = id)
+        possibleVolume = false, source = FoodCatalogSource.STEBI, sourceId = id,
+        preparation = foodPreparation(name), energyContext = CatalogEnergyContext(possibleAlcohol = alcoholLabel(name)))
 }
 
 /** Supported product-code lengths. Check digits are enforced by the camera decoder, not
@@ -154,29 +165,13 @@ public fun lookupBarcodeKey(value: String): String = when {
     else -> value
 }
 
-private fun normalizeFoodText(value: String): String = decodeCatalogLabel(value).lowercase(Locale.ROOT).replace('ё', 'е')
-    .replace(',', '.').replace(Regex("[^\\p{L}\\p{N}.%]+"), " ").trim()
-
 private fun CatalogFoodDraft.completeness(): Int = listOf(kcal, protein, fat, carbs).count { it != null }
-
-private fun gradeFoodMatch(food: CatalogFoodDraft, query: String): Int {
-    val name = normalizeFoodText(food.name)
-    val brand = normalizeFoodText(food.brand.orEmpty())
-    val joined = "$name $brand"
-    return when {
-        name == query || brand == query -> 5
-        name.startsWith(query) -> 4
-        joined.contains(query) -> 3
-        query.split(' ').filter(String::isNotBlank).all(joined::contains) -> 2
-        else -> 0
-    }
-}
 
 /** Generic reference rows are included only when they really match the typed name. */
 public fun searchReferenceFoods(foods: List<CatalogFoodDraft>, term: String): List<CatalogFoodDraft> {
     val query = normalizeFoodText(term)
     if (query.isBlank()) return emptyList()
-    return foods.filter { gradeFoodMatch(it, query) > 0 }
+    return foods.filter { gradeFoodMatch(it.name, it.brand, query) > 0 }
 }
 
 /**
@@ -188,34 +183,28 @@ public fun exactRecipeReference(foods: List<CatalogFoodDraft>, term: String): Re
     fun key(text: String): String = normalizeFoodText(text).replace(Regex("""\s*%"""), "%")
     val normalized = key(term)
     if (normalized.isBlank()) return null
-    val matches = foods.filter { it.barcode == null && it.brand == null && key(it.name) == normalized }
-        .mapNotNull { it.asRecipeEstimate() }.distinctBy { it.facts }
-    return matches.singleOrNull()
+    val exact = foods.filter { it.barcode == null && it.brand == null && key(it.name) == normalized }
+    if (exact.any { catalogQualityIssue(it) != null } || exact.map(::effectivePreparation).distinct().size > 1) return null
+    return exact.mapNotNull { it.asRecipeEstimate() }.distinctBy { it.facts }.singleOrNull()
 }
 
 public fun CatalogFoodDraft.asRecipeEstimate(): RecipeEstimate? {
-    if (possibleVolume || kcal == null || protein == null || fat == null || carbs == null) return null
+    if (possibleVolume || catalogQualityIssue(this) != null || kcal == null || protein == null || fat == null || carbs == null) return null
     return runCatching { RecipeEstimate(name, FoodFacts(Nutrients(requireNotNull(kcal), requireNotNull(protein), requireNotNull(fat), requireNotNull(carbs))), source.name, sourceId) }.getOrNull()
 }
 
-private fun factsAgree(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolean {
-    val pairs = listOf(a.kcal to b.kcal, a.protein to b.protein, a.fat to b.fat, a.carbs to b.carbs)
-    // Keep distinct named products when their reported nutrition genuinely differs.
-    return a.possibleVolume == b.possibleVolume && pairs.withIndex().all { (i, pair) ->
-        val (left, right) = pair
-        left != null && right != null && abs(left - right) <= if (i == 0) 2.0 else 0.2
-    }
-}
-
-/** Merge once by exact barcode, or conservatively by normalized name+brand and agreeing facts.
- * Never synthesize nutrition by mixing fields from separate records. */
+/** Merge by verified identity first, or conservatively by matching label, preparation and facts.
+ * Every returned result is a whole source record; never fill one record from another. */
 public fun mergeFoodCatalogs(term: String, language: String, candidates: List<CatalogFoodDraft>): List<CatalogFoodDraft> {
     val query = normalizeFoodText(term)
     val russian = isRussianFoodQuery(term, language)
+    val requestedPreparation = foodPreparation(term)
     val barcode = term.trim().takeIf(::isFoodLookupBarcode)?.let(::lookupBarcodeKey)
     val filtered = if (barcode != null) candidates.filter { it.barcode?.let(::lookupBarcodeKey) == barcode } else candidates
-    val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it, query) }
+    val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it.name, it.brand, query) }
+        .thenByDescending { requestedPreparation != null && effectivePreparation(it) == requestedPreparation }
         .thenByDescending { russian && it.marketRussia }
+        .thenByDescending { catalogQualityIssue(it) == null }
         .thenByDescending { it.completeness() }
         .thenByDescending { it.barcode != null }
         .thenByDescending { it.source == FoodCatalogSource.OPEN_FOOD_FACTS })
@@ -228,18 +217,27 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
                 val sameRecord = candidate.source == item.source && candidate.sourceId != null && candidate.sourceId == item.sourceId
                 val sameNameAndFacts = normalizeFoodText(candidate.name) == normalizeFoodText(item.name) &&
                     normalizeFoodText(candidate.brand.orEmpty()) == normalizeFoodText(item.brand.orEmpty()) &&
-                    factsAgree(candidate, item)
-                sameRecord || sameNameAndFacts
+                    catalogFactsAgree(candidate, item)
+                val differentPreparation = effectivePreparation(candidate) != effectivePreparation(item)
+                !differentPreparation && (sameRecord || sameNameAndFacts)
             }
         }
         if (existing < 0) result.add(candidate)
         else {
-            // Prefer a complete identity/record; never copy values across records.
             val old = result[existing]
-            if ((candidate.barcode != null && old.barcode == null && candidate.completeness() >= old.completeness()) ||
-                (candidate.completeness() > old.completeness() && (old.barcode == null || candidate.barcode != null))) {
-                result[existing] = candidate
+            val conflict = old.conflictingNutrition || candidate.conflictingNutrition || catalogFactsConflict(old, candidate)
+            // Prefer a complete, plausible record for the same identity. Preserve disputes to
+            // require label confirmation instead of silently choosing a calorie value.
+            val preferred = when {
+                candidate.completeness() < old.completeness() -> old
+                candidate.completeness() > old.completeness() && (old.barcode == null || candidate.barcode != null) -> candidate
+                catalogQualityIssue(old.copy(conflictingNutrition = false)) != null &&
+                    catalogQualityIssue(candidate.copy(conflictingNutrition = false)) == null &&
+                    (old.barcode == null || candidate.barcode != null) -> candidate
+                candidate.barcode != null && old.barcode == null -> candidate
+                else -> old
             }
+            result[existing] = preferred.copy(conflictingNutrition = conflict)
         }
     }
     return result.take(30)

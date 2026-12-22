@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +35,15 @@ import club.touchtech.openmemeband.family.FamilyRole
 import club.touchtech.openmemeband.family.FamilyShareAction
 import club.touchtech.openmemeband.family.FamilyYieldCorrection
 import club.touchtech.openmemeband.health.BatchUsage
+import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.latestRecipeBatch
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
+import club.touchtech.openmemeband.protocol.nutrition.MAX_RECIPE_NOTES
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
@@ -59,6 +64,7 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.Track
@@ -67,7 +73,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Current dishes and finished batches share a compact row, distinguished by actual inventory. */
 @Composable
@@ -177,6 +185,7 @@ internal fun RecipeDetailsPage(template: RecipeTemplate, batches: List<PreparedD
             }
         }
         RecipeSummary(template.estimatedTotal, template.plannedRawGrams, template.estimatedSlots, template.slots.size)
+        RecipeNotes(template.notes)
         FamilyShareAction("recipe", template.id, template)
         KitchenDeleteAction(recipe = true, id = template.id, busy = busy, failed = failed, onDelete = onDelete)
         FinishedBatchHistory(related, onBatch)
@@ -227,19 +236,14 @@ private fun RecipeSummary(total: Nutrients?, raw: Double?, known: Int, count: In
     }
 }
 
-private data class SlotDraft(
-    val name: String = "",
-    val grams: String = "",
-    val estimate: RecipeEstimate? = null,
-    val autoEstimate: Boolean = true,
-    val key: UUID = UUID.randomUUID(),
-)
-
 @Composable
 internal fun RecipeTemplateEditor(existing: RecipeTemplate?, products: List<FoodProduct>?, busy: Boolean, failed: Boolean,
     dismiss: () -> Unit, save: (RecipeTemplate) -> Unit) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var slots by remember(existing?.id) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
+    var slots by rememberSaveable(existing?.id, stateSaver = listSaver<List<SlotDraft>, String>(
+        save = { encodeSlotDrafts(it) }, restore = { decodeSlotDrafts(it) },
+    )) {
         mutableStateOf(existing?.slots?.map { SlotDraft(it.name, input(it.plannedGrams), it.estimate, autoEstimate = false) } ?: listOf(SlotDraft()))
     }
     var discard by remember { mutableStateOf(false) }
@@ -296,13 +300,13 @@ internal fun RecipeTemplateEditor(existing: RecipeTemplate?, products: List<Food
             val grams = requireNotNull(number(draft.grams))
             BatchMass.units(grams)
             RecipeSlot(nutritionName(draft.name), grams, draft.estimate)
-        })
+        }, notes.trim())
     }.getOrNull()
     val raw = slots.map { number(it.grams)?.takeIf { value -> runCatching { BatchMass.units(value) }.isSuccess } }
     val estimated = if (slots.all { it.estimate != null } && raw.all { it != null })
         slots.zip(raw).fold(Nutrients.ZERO) { acc, (slot, grams) -> acc + requireNotNull(slot.estimate).facts.portion(requireNotNull(grams)) }
     else null
-    val changed = if (existing == null) name.isNotBlank() || slots.any { it.name.isNotBlank() || it.grams.isNotBlank() }
+    val changed = if (existing == null) name.isNotBlank() || notes.isNotBlank() || slots.any { it.name.isNotBlank() || it.grams.isNotBlank() }
     else parsed != existing
     NutritionPage(stringResource(if (existing == null) R.string.nutrition_new_recipe else R.string.nutrition_recipe_edit),
         { if (!busy) { if (changed) discard = true else dismiss() } }, footer = {
@@ -368,8 +372,32 @@ internal fun RecipeTemplateEditor(existing: RecipeTemplate?, products: List<Food
         }
         RecipeSummary(estimated, if (raw.all { it != null }) raw.filterNotNull().sum() else null,
             slots.count { it.estimate != null }, slots.size)
+        FilledField(stringResource(R.string.nutrition_recipe_notes), notes, onValue = { notes = it.take(MAX_RECIPE_NOTES) },
+            focusUnderlineOnly = true, multiline = true, inputTransformation = {
+                for (i in length - 1 downTo 0) {
+                    val ch = asCharSequence()[i]
+                    if (ch.isISOControl() && ch !in "\n\r\t") delete(i, i + 1)
+                }
+                if (length > MAX_RECIPE_NOTES) delete(MAX_RECIPE_NOTES, length)
+            })
     }
     if (discard) DiscardDraftDialog({ discard = false }, dismiss)
+}
+
+@Composable
+private fun RecipeNotes(notes: String, collapsible: Boolean = false) {
+    if (notes.isNotBlank()) {
+        var expanded by rememberSaveable(notes) { mutableStateOf(!collapsible) }
+        if (collapsible) RowGroup {
+            row {
+                NavRow(stringResource(R.string.nutrition_recipe_notes),
+                    icon = R.drawable.ic_event_note, onClick = { expanded = !expanded })
+            }
+        } else SectionTitle(stringResource(R.string.nutrition_recipe_notes))
+        if (expanded) Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp)) {
+            Text(notes, style = Omb.text.body, color = Omb.colors.text)
+        }
+    }
 }
 
 @Composable
@@ -411,8 +439,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
-    var familySubmitted by remember(template.id) { mutableStateOf(false) }
-    var familyError by remember(template.id) { mutableStateOf(false) }
+    var familySubmitted by rememberSaveable(template.id) { mutableStateOf(false) }
+    var familyError by rememberSaveable(template.id) { mutableStateOf(false) }
     LaunchedEffect(familySubmitted, familyState.pending, familyState.receipt, familyState.rejectedDish, familyState.problem) {
         if (familySubmitted && !familyState.pending) {
             when {
@@ -423,13 +451,36 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             }
         }
     }
-    var slots by remember(template.id) { mutableStateOf(template.slots.map { ActualSlot(it.name, grams = input(it.plannedGrams), plannedGrams = it.plannedGrams) }) }
-    var cooked by remember(template.id) { mutableStateOf("") }
-    var weighing by remember(template.id) { mutableStateOf(false) }
+    var slots by rememberSaveable(template.id, stateSaver = listSaver<List<ActualSlot>, String>(
+        save = { encodePreparation(it) }, restore = { decodePreparation(it) },
+    )) { mutableStateOf(initialPreparationSlots(template)) }
+    var cooked by rememberSaveable(template.id) { mutableStateOf("") }
+    var weighing by rememberSaveable(template.id) { mutableStateOf(false) }
+    var previous by remember(template.id) { mutableStateOf<PreviousPreparation?>(null) }
+    LaunchedEffect(template.id) {
+        previous = withContext(Dispatchers.IO) {
+            runCatching { HealthStore.get(context).latestRecipeBatch(template.id) }
+                .getOrNull()?.let { PreviousPreparation(it.ingredients, it.plan) }
+        }
+    }
+    val repeat = previous?.let { prior -> products?.let { repeatPreparation(template, prior, it) } }
+    var repeatUsed by rememberSaveable(template.id) { mutableStateOf(false) }
+    var replaceWithLast by remember { mutableStateOf(false) }
+    var scaling by remember { mutableStateOf(false) }
+    var factor by rememberSaveable(template.id) { mutableStateOf("1") }
+    val modified = slots.any { it.product != null || it.omitted || it.extra } ||
+        slots.map { it.plannedGrams } != template.slots.map { it.plannedGrams } || cooked.isNotBlank()
+    fun useLast(candidate: List<ActualSlot>) {
+        slots = candidate
+        cooked = ""
+        repeatUsed = true
+        replaceWithLast = false
+        clearError()
+    }
     var discard by remember(template.id) { mutableStateOf(false) }
-    var picking by remember { mutableStateOf<Int?>(null) }
-    var editing by remember { mutableStateOf<Int?>(null) }
-    var editGrams by remember { mutableStateOf("") }
+    var picking by rememberSaveable(template.id) { mutableStateOf<Int?>(null) }
+    var editing by rememberSaveable(template.id) { mutableStateOf<Int?>(null) }
+    var editGrams by rememberSaveable(template.id) { mutableStateOf("") }
     var newProduct by remember { mutableStateOf(false) }
     var onlineDraft by remember { mutableStateOf<CatalogFoodDraft?>(null) }
     fun change(index: Int, update: (ActualSlot) -> ActualSlot) {
@@ -467,7 +518,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     complete != null -> saveProduct(complete) { choose(index, it) }
                     else -> { onlineDraft = draft; newProduct = true; clearError() }
                 }
-            }, initialQuery = if (slots[index].extra) "" else slots[index].plannedName)
+            }, initialQuery = slots[index].previousProductName ?: if (slots[index].extra) "" else slots[index].plannedName)
             PillButton(stringResource(R.string.nutrition_new_food), { newProduct = true; onlineDraft = null; clearError() },
                 Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy)
         }
@@ -555,7 +606,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     }
     NutritionPage(template.name, {
         if (!busy) {
-            if (slots.any { it.product != null || it.omitted || it.extra } || cooked.isNotBlank()) discard = true else dismiss()
+            if (modified) discard = true else dismiss()
         }
     }, subtitle = stringResource(R.string.nutrition_prepare_stage), footer = {
         ErrorLine(failed)
@@ -569,6 +620,18 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             if (complete) Text(stringResource(R.string.nutrition_raw_mass, fmt(ingredients.sumOf { it.grams }, 3)),
                 style = Omb.text.rowSub, color = c.textSecondary)
         }
+        RowGroup {
+            if (repeat != null && !repeatUsed) row {
+                NavRow(stringResource(R.string.nutrition_prepare_repeat),
+                    stringResource(R.string.nutrition_prepare_repeat_hint), icon = R.drawable.ic_history,
+                    onClick = { if (modified) replaceWithLast = true else useLast(repeat) })
+            }
+            row {
+                NavRow(stringResource(R.string.nutrition_prepare_scale),
+                    icon = R.drawable.ic_scale, onClick = { factor = "1"; scaling = true })
+            }
+        }
+        RecipeNotes(template.notes, collapsible = true)
         SectionTitle(stringResource(R.string.nutrition_ingredients))
         RowGroup {
             slots.forEachIndexed { i, slot ->
@@ -576,10 +639,11 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     key(slot.key) {
                         val product = slot.product
                         val actual = slot.ingredient()
-                        val title = if (slot.extra && product != null) product.name else slot.plannedName
+                        val title = if (slot.extra) product?.name ?: slot.previousProductName ?: slot.plannedName else slot.plannedName
                         val status = when {
                             slot.omitted -> stringResource(R.string.nutrition_ingredient_omitted)
-                            product == null -> stringResource(R.string.nutrition_choose_product_short)
+                            product == null -> slot.previousProductName?.let { stringResource(R.string.nutrition_previous_product_missing, it) }
+                                ?: stringResource(R.string.nutrition_choose_product_short)
                             actual == null -> stringResource(R.string.nutrition_confirm_actual_weight)
                             else -> listOfNotNull(product.name.takeUnless { slot.extra || it.equals(slot.plannedName, true) }, product.brand)
                                 .distinct().joinToString(" · ").ifBlank { stringResource(R.string.nutrition_actual_product_selected) }
@@ -598,7 +662,9 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                         }, trailing = {
                             if (!slot.omitted) {
                                 if (actual != null) MassValue(actual.grams, stringResource(R.string.nutrition_mass_actual))
-                                else slot.plannedGrams?.let { MassValue(it, stringResource(R.string.nutrition_mass_plan)) }
+                                else if (slot.previousProductName != null) parseBatchMass(slot.grams)?.let {
+                                    MassValue(it, stringResource(R.string.nutrition_prepare_previous_mass))
+                                } else slot.plannedGrams?.let { MassValue(it, stringResource(R.string.nutrition_mass_plan)) }
                             }
                             if (product == null && !slot.omitted && !slot.extra) IconButton(onClick = {
                                 change(i) { it.copy(omitted = true, confirmed = false) }
@@ -620,6 +686,38 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
         }
     }
     if (discard) DiscardDraftDialog({ discard = false }, dismiss)
+    if (replaceWithLast && repeat != null) OmbDialog(
+        onDismiss = { replaceWithLast = false },
+        title = { Text(stringResource(R.string.nutrition_prepare_repeat)) },
+        confirmButton = { PillButton(stringResource(R.string.nutrition_prepare_repeat), { useLast(repeat) }) },
+        dismissButton = { PillButton(stringResource(R.string.nutrition_continue_editing), { replaceWithLast = false }, style = PillStyle.TEXT) },
+    ) {
+        Text(stringResource(R.string.nutrition_prepare_repeat_replace))
+    }
+    if (scaling) {
+        val scaled = scalePreparation(slots, factor)
+        OmbDialog(onDismiss = { scaling = false },
+            title = { Text(stringResource(R.string.nutrition_prepare_scale)) },
+            confirmButton = {
+                PillButton(stringResource(R.string.nutrition_prepare_apply_scale), {
+                    scaled?.let { slots = it; cooked = ""; scaling = false; clearError() }
+                }, enabled = scaled != null)
+            },
+            dismissButton = {
+                PillButton(stringResource(R.string.nutrition_continue_editing), { scaling = false }, style = PillStyle.TEXT)
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.nutrition_prepare_scale_hint), style = Omb.text.rowSub, color = c.textSecondary)
+                NutritionField(stringResource(R.string.nutrition_prepare_factor), factor, decimal = true, onChange = { factor = it })
+                if (scaled == null) {
+                    Text(stringResource(R.string.nutrition_prepare_scale_invalid), style = Omb.text.rowSub, color = c.error)
+                } else scaled.mapNotNull { it.plannedGrams }.sum().takeIf { it > 0 }?.let {
+                    Text(stringResource(R.string.nutrition_prepare_scaled_plan, fmt(it, 3)), style = Omb.text.body, color = c.text)
+                }
+            }
+        }
+    }
 }
 
 @Composable

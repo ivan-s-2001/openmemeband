@@ -8,16 +8,20 @@ import club.touchtech.openmemeband.family.FamilyRole
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
+import club.touchtech.openmemeband.health.copyNutritionEntries
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.currentMealPlan
 import club.touchtech.openmemeband.health.deletePreparedDish
 import club.touchtech.openmemeband.health.deleteRecipeTemplate
 import club.touchtech.openmemeband.health.importSharedRecipe
+import club.touchtech.openmemeband.health.lastNutritionPortions
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
+import club.touchtech.openmemeband.health.moveNutritionEntry
 import club.touchtech.openmemeband.health.nutritionBatchIngredients
 import club.touchtech.openmemeband.health.nutritionBatchPlan
 import club.touchtech.openmemeband.health.nutritionBatchUsage
@@ -26,6 +30,7 @@ import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayMarks
 import club.touchtech.openmemeband.health.nutritionDayTargets
 import club.touchtech.openmemeband.health.nutritionFoods
+import club.touchtech.openmemeband.health.nutritionProductPreferences
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.nutritionSettings
 import club.touchtech.openmemeband.health.nutritionWater
@@ -35,6 +40,7 @@ import club.touchtech.openmemeband.health.removeNutritionEntry
 import club.touchtech.openmemeband.health.saveAndLogNutritionFood
 import club.touchtech.openmemeband.health.saveMealPlan
 import club.touchtech.openmemeband.health.saveNutritionFood
+import club.touchtech.openmemeband.health.saveNutritionProductPreferences
 import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.health.saveRecipeTemplate
 import club.touchtech.openmemeband.health.updateNutritionEntry
@@ -96,6 +102,19 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val recentProductIds: StateFlow<List<Long>> = store.changes.map { store.recentNutritionProductIds() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    internal val productPreferences = store.changes.map { store.nutritionProductPreferences() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    internal val lastPortions = store.changes.map { store.lastNutritionPortions() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    internal fun saveProductPreferences(id: Long, preferences: ProductPreferences, done: () -> Unit = {}) =
+        mutate({ store.saveNutritionProductPreferences(id, preferences) }) { done() }
+
+    internal fun repeatEntries(entries: List<FoodEntry>, day: LocalDate, meal: Meal, done: () -> Unit) =
+        mutate({ store.copyNutritionEntries(entries, day, meal, effectiveTargets.value) }) { done() }
+
+    internal fun moveEntry(entry: FoodEntry, day: LocalDate, meal: Meal, done: () -> Unit) =
+        mutate({ store.moveNutritionEntry(entry, day, meal, effectiveTargets.value) }) { done() }
+
     val templates: StateFlow<List<RecipeTemplate>?> = store.changes.map { store.nutritionRecipeTemplates() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val batches: StateFlow<List<PreparedDish>?> = store.changes.map { store.nutritionBatches() }

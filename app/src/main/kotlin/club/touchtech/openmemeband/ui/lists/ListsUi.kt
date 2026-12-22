@@ -74,6 +74,7 @@ internal fun FilledField(
     focusUnderlineOnly: Boolean = false,
     container: androidx.compose.ui.graphics.Color? = null,
     inputTransformation: InputTransformation? = null,
+    multiline: Boolean = false,
 ) {
     val c = Omb.colors
     var focused by remember { mutableStateOf(false) }
@@ -94,11 +95,11 @@ internal fun FilledField(
         Text(label, style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = if (focused) c.primary else c.textSecondary)
         BasicTextField(
             state = rememberHoistedTextFieldState(value, onValue),
-            lineLimits = TextFieldLineLimits.SingleLine,
+            lineLimits = if (multiline) TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8) else TextFieldLineLimits.SingleLine,
             inputTransformation = inputTransformation,
             textStyle = Omb.text.body.copy(fontSize = 17.sp, fontWeight = Omb.text.rowTitle.fontWeight, color = c.text),
             cursorBrush = SolidColor(c.primary),
-            keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = if (multiline) ImeAction.Default else ImeAction.Done),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 2.dp)

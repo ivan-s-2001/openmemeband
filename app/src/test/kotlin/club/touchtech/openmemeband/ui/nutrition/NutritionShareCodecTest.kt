@@ -69,4 +69,18 @@ class NutritionShareCodecTest {
         assertEquals(Meal.SNACK_3, received.meal)
         assertEquals(Meal.SNACK_3, received.portions.single().meal)
     }
+
+    @Test fun notesRecipeRoundTripAndLegacyRecipeRemainIndependent() {
+        val original = RecipeTemplate(9, "Запеканка", listOf(RecipeSlot("Творог", 500.0)), "Смешать.\nЗапекать.")
+        val result = roundtrip(NutritionSharePayload.Recipe(original)) as NutritionSharePayload.Recipe
+        assertEquals(original.copy(id = 0), result.template)
+        // This fixture uses the exact v1 layout (type 2, no notes field), independently encoded.
+        val oldLink = "openmemeband://nutrition/v1/H4sIAAAAAAACA2NiYHPJzMtLLWJgYGBkYAnKTE51qHdgAAMAmPe2hRwAAAA"
+        val fixture = NutritionShareCodec.decode(oldLink) as NutritionSharePayload.Recipe
+        assertEquals(RecipeTemplate(0, "Dinner", listOf(RecipeSlot("Rice", 500.0))), fixture.template)
+        // Blank-note payloads are still encoded/decoded without an extra notes field.
+        val old = original.copy(notes = "")
+        assertEquals(old.copy(id = 0), (roundtrip(NutritionSharePayload.Recipe(old)) as NutritionSharePayload.Recipe).template)
+        assertThrows(IllegalArgumentException::class.java) { original.copy(notes = "x".repeat(1201)) }
+    }
 }

@@ -1,0 +1,10 @@
+<resources>
+    <string name="nutrition_catalog_raw">Raw</string>
+    <string name="nutrition_catalog_cooked">Cooked</string>
+    <string name="nutrition_catalog_label_review">Check the label</string>
+    <string name="nutrition_catalog_average">Reference average</string>
+    <string name="nutrition_catalog_missing">Some values missing</string>
+    <string name="nutrition_catalog_mass_warning">Total protein, fat and carbs exceed 100 g. Check the label per 100 g.</string>
+    <string name="nutrition_catalog_energy_warning">Calories and nutrients may not agree. Verify the values on the label.</string>
+    <string name="nutrition_catalog_conflict_warning">Different values were found for this product. Use the values on your label.</string>
+</resources>

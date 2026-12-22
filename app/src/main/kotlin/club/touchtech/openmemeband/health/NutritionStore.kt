@@ -161,6 +161,46 @@ internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
     return result
 }
 
+/** Local preferences, included in normal SQLite backups. Do not copy guessed conversions from a catalogue. */
+internal fun createNutritionPreferenceTables(db: SQLiteDatabase) {
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_product_preferences (
+        food_id INTEGER PRIMARY KEY, favorite INTEGER NOT NULL DEFAULT 0,
+        serving_grams REAL, piece_grams REAL, package_grams REAL, grams_per_ml REAL)""")
+    db.execSQL("CREATE INDEX IF NOT EXISTS nutrition_entries_food ON nutrition_entries(food_id, id)")
+}
+
+internal fun HealthStore.nutritionProductPreferences(): Map<Long, ProductPreferences> =
+    readableDatabase.rawQuery("SELECT * FROM nutrition_product_preferences", null).use { c ->
+        buildMap {
+            while (c.moveToNext()) put(c.getLong(c.getColumnIndexOrThrow("food_id")), ProductPreferences(
+                c.getInt(c.getColumnIndexOrThrow("favorite")) != 0, c.nullableNumber("serving_grams"),
+                c.nullableNumber("piece_grams"), c.nullableNumber("package_grams"), c.nullableNumber("grams_per_ml"),
+            ))
+        }
+    }
+
+internal fun HealthStore.saveNutritionProductPreferences(id: Long, preferences: ProductPreferences) {
+    require(id > 0)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        check(db.rawQuery("SELECT 1 FROM nutrition_foods WHERE id = ? AND cooked_grams IS NULL", arrayOf(id.toString())).use { it.moveToFirst() })
+        check(db.insertWithOnConflict("nutrition_product_preferences", null, ContentValues().apply {
+            put("food_id", id); put("favorite", if (preferences.favorite) 1 else 0)
+            put("serving_grams", preferences.servingGrams); put("piece_grams", preferences.pieceGrams)
+            put("package_grams", preferences.packageGrams); put("grams_per_ml", preferences.gramsPerMl)
+        }, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** The most recently recorded actual portion per saved product, including backdated diary entry. */
+internal fun HealthStore.lastNutritionPortions(): Map<Long, Double> =
+    readableDatabase.rawQuery("""SELECT e.food_id, e.grams FROM nutrition_entries e
+        JOIN (SELECT food_id, MAX(id) AS latest FROM nutrition_entries WHERE food_id IS NOT NULL GROUP BY food_id) p ON e.id = p.latest""", null)
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getDouble(1)) } }
+
 /** Recently logged actual products: no synthetic or prepared-batch entries. */
 internal fun HealthStore.recentNutritionProductIds(limit: Int = 12): List<Long> =
     readableDatabase.rawQuery(
@@ -201,7 +241,7 @@ internal fun HealthStore.nutritionDay(date: LocalDate): NutritionDay {
     return NutritionDay(date, entries)
 }
 
-private fun SQLiteDatabase.insertNutritionEntry(entry: FoodEntry): Long =
+internal fun SQLiteDatabase.insertNutritionEntry(entry: FoodEntry): Long =
     insertOrThrow("nutrition_entries", null, ContentValues().apply {
         put("day", entry.day.toString()); put("meal", entry.meal.name); put("food_id", entry.productId)
         put("name", catalogDisplayLabel(entry.name)); put("grams", entry.grams); putFacts(entry.facts)
@@ -228,6 +268,35 @@ internal fun HealthStore.importSharedMeal(entries: List<FoodEntry>, day: LocalDa
     try {
         db.snapshotNutritionTargets(day, targets)
         for (entry in entries) db.insertNutritionEntry(entry.copy(id = 0, day = day, meal = meal, productId = null, batchId = null))
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** Copy selected, explicitly confirmed diary snapshots in one write.
+ * No kitchen stock or receipt is copied; the user logs an actual shared batch via the stock picker. */
+internal fun HealthStore.copyNutritionEntries(entries: List<FoodEntry>, day: LocalDate, meal: Meal, targets: NutritionTargets) {
+    require(entries.isNotEmpty() && entries.all { it.id > 0 } && entries.map { it.id }.distinct().size == entries.size)
+    require(!day.isAfter(LocalDate.now()))
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        if (day == LocalDate.now()) db.snapshotNutritionTargets(day, targets)
+        entries.forEach { db.insertNutritionEntry(detachedDiaryCopy(it, day, meal)) }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** Date/meal correction for an already recorded serving. Retain the same entry, facts and stock link. */
+internal fun HealthStore.moveNutritionEntry(entry: FoodEntry, day: LocalDate, meal: Meal, targets: NutritionTargets) {
+    require(canTransferDiaryEntry(entry, day, meal, LocalDate.now()))
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        if (day == LocalDate.now()) db.snapshotNutritionTargets(day, targets)
+        check(db.update("nutrition_entries", ContentValues().apply { put("day", day.toString()); put("meal", meal.name) },
+            "id = ? AND day = ? AND meal = ?", arrayOf(entry.id.toString(), entry.day.toString(), entry.meal.name)) == 1)
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
@@ -339,7 +408,7 @@ internal fun HealthStore.saveNutritionSettings(settings: NutritionSettings, effe
     notifyChanged()
 }
 
-private fun SQLiteDatabase.snapshotNutritionTargets(date: LocalDate, targets: NutritionTargets) {
+internal fun SQLiteDatabase.snapshotNutritionTargets(date: LocalDate, targets: NutritionTargets) {
     snapshotMealPlan(date)
     insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
         put("day", date.toString()); putTargets(targets)

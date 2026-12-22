@@ -1,0 +1,28 @@
+<resources>
+    <string name="nutrition_insight_title">Динамика питания</string>
+    <string name="nutrition_insight_week">7 дней</string>
+    <string name="nutrition_insight_month">30 дней</string>
+    <string name="nutrition_insight_complete_day">Дневник заполнен</string>
+    <string name="nutrition_insight_complete_explanation">Вся еда за день записана? Отметь, чтобы учесть этот день в среднем.</string>
+    <string name="nutrition_insight_empty_day">Еда пока не записана.</string>
+    <string name="nutrition_insight_load_failed">Не удалось загрузить данные дневника.</string>
+    <string name="nutrition_insight_status_complete">Заполнен</string>
+    <string name="nutrition_insight_status_partial">Не подтверждён</string>
+    <string name="nutrition_insight_status_missing">Нет записей о еде</string>
+    <string name="nutrition_insight_chart">Калории по дням</string>
+    <string name="nutrition_insight_by_day">По дням</string>
+    <string name="nutrition_insight_day_logged">%1$s · записано %2$s</string>
+    <string name="nutrition_insight_day_with_goal">%1$s · записано %2$s · цель %3$s</string>
+    <string name="nutrition_insight_average">В среднем за день</string>
+    <string name="nutrition_insight_coverage">Заполнено: %1$d из %2$d дней · не завершено: %3$d · пусто: %4$d</string>
+    <string name="nutrition_insight_average_explanation">Среднее только по заполненным дням. Пропуски не снижают его.</string>
+    <string name="nutrition_insight_goal_comparison">За %1$d подтверждённых дн. с сохранённой целью: %2$s / %3$s ккал в день.</string>
+    <string name="nutrition_insight_no_goal_history">Для подтверждённых дней цель не сохранена.</string>
+    <string name="nutrition_insight_weight">Вес за 30 дней</string>
+    <string name="nutrition_insight_weight_insufficient">Достаточно четырёх взвешиваний в разные дни, по два в каждой половине периода.</string>
+    <string name="nutrition_insight_weight_delta">%1$s кг</string>
+    <string name="nutrition_insight_weight_windows">Типичный вес: %1$s → %2$s кг · дни взвешивания: %3$d и %4$d</string>
+    <string name="nutrition_insight_weight_explanation">Сравниваем типичный вес за первую и вторую половину месяца, чтобы не реагировать на ежедневные колебания.</string>
+    <string name="nutrition_insight_top_foods">Больше всего калорий</string>
+    <string name="nutrition_insight_top_foods_sub">Всего за заполненные дни выбранного периода.</string>
+</resources>

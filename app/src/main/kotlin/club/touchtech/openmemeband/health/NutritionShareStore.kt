@@ -36,7 +36,7 @@ internal fun HealthStore.importSharedRecipe(template: RecipeTemplate): RecipeTem
     db.beginTransaction()
     try {
         val existing = nutritionRecipeTemplates().firstOrNull {
-            it.name == template.name && it.slots.size == template.slots.size && it.slots.zip(template.slots).all { (left, right) ->
+            it.name == template.name && it.notes == template.notes && it.slots.size == template.slots.size && it.slots.zip(template.slots).all { (left, right) ->
                 left.name == right.name && left.plannedGrams == right.plannedGrams &&
                     left.estimate?.label == right.estimate?.label && left.estimate?.facts == right.estimate?.facts
             }

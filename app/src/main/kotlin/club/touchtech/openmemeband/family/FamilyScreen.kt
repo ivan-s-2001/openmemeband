@@ -177,6 +177,9 @@ internal fun FamilyPage() {
                 item { Text(stringResource(R.string.family_guest_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
             }
             if (state.legacyProducts) item { Text(stringResource(R.string.family_products_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            if (!state.legacyProducts && state.legacyRecipeNotes && state.pending) item {
+                Text(stringResource(R.string.family_recipe_notes_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
             item {
                 RowGroup {
                     row {
@@ -361,6 +364,10 @@ internal fun FamilyRecipeRows(onCopy: (RecipeTemplate) -> Unit) {
         OmbSheet({ selected = null }) {
             Text(r.recipe.name, style = Omb.text.sheetTitle, color = Omb.colors.text)
             RowGroup { for (slot in r.recipe.slots) row { ListRow(slot.name, stringResource(R.string.nutrition_grams_value, fmt(slot.plannedGrams, 3))) } }
+            if (r.recipe.notes.isNotBlank()) {
+                SectionTitle(stringResource(R.string.nutrition_recipe_notes))
+                Text(r.recipe.notes, style = Omb.text.body, color = Omb.colors.text)
+            }
             PillButton(stringResource(R.string.family_copy_recipe), { onCopy(r.recipe.copy(id = 0)); selected = null }, Modifier.fillMaxWidth())
         }
     }

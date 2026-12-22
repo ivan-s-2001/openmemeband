@@ -116,7 +116,7 @@
     <string name="nutrition_estimate_optional">Optional — enter a name to get a reference value</string>
     <string name="nutrition_estimate_remove">Remove estimate</string>
     <string name="nutrition_estimate_manual">Enter estimated nutrition manually</string>
-    <string name="nutrition_estimate_missing_values">This result has missing values or uses volume. Choose another or enter an estimate.</string>
+    <string name="nutrition_estimate_missing_values">Could not verify the nutrition values. Choose another product or enter an estimate.</string>
     <string name="nutrition_estimate_partial">Estimates for %1$d of %2$d ingredients; total not yet available.</string>
     <string name="nutrition_estimated_reference">Reference, not actual: %1$s per 100 g</string>
     <string name="nutrition_reference_confirm">Reference values are approximate. Verify per 100 g or adjust for the product you actually used.</string>

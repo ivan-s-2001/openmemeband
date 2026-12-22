@@ -72,6 +72,10 @@ internal sealed interface FamilyRequest {
         }
     }
 }
+internal fun FamilyRequest.forNotesCapability(supported: Boolean): Pair<FamilyRequest, Boolean> =
+    if (!supported && this is FamilyRequest.PublishRecipe && recipe.notes.isNotEmpty())
+        FamilyRequest.Snapshot to true else this to false
+
 internal fun FamilyRequest.operationId(): UUID = when (this) {
     FamilyRequest.Snapshot -> error("Snapshot has no operation ID")
     is FamilyRequest.Consume -> operation
@@ -92,6 +96,10 @@ internal object FamilyWire {
     const val MAX_INGREDIENTS = 50
     const val VERSION = 1
     private val random = SecureRandom()
+    private val NOTES_MARKER = "OMB-NOTE".toByteArray(Charsets.US_ASCII)
+    fun notesChallenge(): ByteArray = randomBytes(32).also { NOTES_MARKER.copyInto(it) }
+    fun supportsNotes(challenge: ByteArray): Boolean =
+        challenge.size == 32 && challenge.copyOfRange(0, NOTES_MARKER.size).contentEquals(NOTES_MARKER)
     fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
     fun key() = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(32))
     fun decodeKey(value: String): ByteArray = Base64.getUrlDecoder().decode(value).also { require(it.size == 32) }
@@ -144,7 +152,10 @@ internal object FamilyWire {
         when (request) {
             FamilyRequest.Snapshot -> writeByte(0)
             is FamilyRequest.Consume -> { writeByte(1); uuid(request.operation); uuid(request.batch); writeLong(request.units) }
-            is FamilyRequest.PublishRecipe -> { writeByte(2); uuid(request.operation); uuid(request.recipeId); recipe(request.recipe) }
+            is FamilyRequest.PublishRecipe -> {
+                val notes = request.recipe.notes.isNotEmpty()
+                writeByte(if (notes) 6 else 2); uuid(request.operation); uuid(request.recipeId); recipe(request.recipe, notes)
+            }
             is FamilyRequest.PublishDish -> { writeByte(3); uuid(request.operation); writeUTF(request.encoded) }
             is FamilyRequest.Return -> { writeByte(4); uuid(request.operation); uuid(request.original); writeLong(request.units) }
             is FamilyRequest.PublishProduct -> { writeByte(5); uuid(request.operation); product(request.product) }
@@ -156,6 +167,7 @@ internal object FamilyWire {
             0 -> FamilyRequest.Snapshot
             1 -> FamilyRequest.Consume(uuid(), uuid(), readLong())
             2 -> FamilyRequest.PublishRecipe(uuid(), uuid(), recipe())
+            6 -> FamilyRequest.PublishRecipe(uuid(), uuid(), recipe(notes = true))
             3 -> FamilyRequest.PublishDish(uuid(), readUTF())
             4 -> FamilyRequest.Return(uuid(), uuid(), readLong())
             5 -> FamilyRequest.PublishProduct(uuid(), product())
@@ -165,12 +177,14 @@ internal object FamilyWire {
 
     /** New clients ask for revision/logs inside an optional envelope. Version-one clients keep working;
      * old owners reject the extension before mutation, and the same original operation can be retried. */
-    data class SyncRequest(val request: FamilyRequest, val knownRevision: Long?, val products: Boolean = false)
-    data class SyncResponse(val response: FamilyResponse, val revision: FamilyRevision?)
+    data class SyncRequest(val request: FamilyRequest, val knownRevision: Long?, val products: Boolean = false, val notes: Boolean = false)
+    data class SyncResponse(val response: FamilyResponse, val revision: FamilyRevision?,
+        val notesSupported: Boolean? = null, val deferredRecipe: Boolean = false)
 
-    fun encodeSync(request: FamilyRequest, knownRevision: Long, products: Boolean = false): ByteArray = output {
+    fun encodeSync(request: FamilyRequest, knownRevision: Long, products: Boolean = false, notes: Boolean = false): ByteArray = output {
         require(knownRevision >= -1)
-        writeByte(if (products) 126 else 127)
+        require(!notes || products)
+        writeByte(if (notes) 125 else if (products) 126 else 127)
         writeLong(knownRevision)
         val raw = encode(request)
         writeInt(raw.size)
@@ -178,18 +192,19 @@ internal object FamilyWire {
     }
 
     fun syncRequest(bytes: ByteArray): SyncRequest {
-        if (bytes.firstOrNull()?.toInt() !in listOf(126, 127)) return SyncRequest(request(bytes), null)
+        if (bytes.firstOrNull()?.toInt() !in listOf(125, 126, 127)) return SyncRequest(request(bytes), null)
         return input(bytes) {
             val format = readUnsignedByte()
-            require(format == 126 || format == 127)
+            require(format in 125..127)
             val known = readLong().also { require(it >= -1) }
             val raw = ByteArray(readInt().also { require(it in 1..MAX_FRAME) }).also(::readFully)
-            SyncRequest(request(raw), known, format == 126)
+            SyncRequest(request(raw), known, format != 127, format == 125)
         }
     }
 
-    fun encodeSync(response: FamilyResponse, revision: FamilyRevision, products: Boolean = false): ByteArray = output {
-        val raw = encode(response)
+    fun encodeSync(response: FamilyResponse, revision: FamilyRevision, products: Boolean = false, notes: Boolean = false): ByteArray = output {
+        require(!notes || products)
+        val raw = encode(response, notes)
         writeInt(raw.size)
         write(raw)
         writeLong(revision.revision)
@@ -224,11 +239,12 @@ internal object FamilyWire {
         }
     }
 
-    fun encode(response: FamilyResponse): ByteArray = output {
+    fun encode(response: FamilyResponse, notes: Boolean = false): ByteArray = output {
+        if (notes) writeByte(7)
         writeByte(response.receipt.ordinal)
         writeBoolean(response.snapshotValid)
         count(response.snapshot.recipes.size, MAX_OBJECTS)
-        response.snapshot.recipes.forEach { uuid(it.id); recipe(it.recipe) }
+        response.snapshot.recipes.forEach { uuid(it.id); recipe(it.recipe, notes) }
         count(response.snapshot.batches.size, MAX_OBJECTS)
         response.snapshot.batches.forEach { b ->
             uuid(b.id); name(b.name); writeLong(b.cooked); writeLong(b.remaining); facts(b.facts)
@@ -238,9 +254,11 @@ internal object FamilyWire {
     }.also { require(it.size <= MAX_FRAME - 28) }
 
     fun response(bytes: ByteArray): FamilyResponse = input(bytes) {
-        val receipt = FamilyReceipt.entries[readUnsignedByte()]
+        val first = readUnsignedByte()
+        val notes = first == 7
+        val receipt = FamilyReceipt.entries[if (notes) readUnsignedByte() else first]
         val valid = readBoolean()
-        val recipes = List(count(MAX_OBJECTS)) { FamilyRecipe(uuid(), recipe()) }
+        val recipes = List(count(MAX_OBJECTS)) { FamilyRecipe(uuid(), recipe(notes)) }
         val batches = List(count(MAX_OBJECTS)) {
             FamilyBatch(uuid(), name(), readLong(), readLong(), facts(), List(count(MAX_INGREDIENTS)) {
                 FamilyIngredient(name(), name(), readDouble())
@@ -279,15 +297,20 @@ internal object FamilyWire {
         writeDouble(kcal); writeDouble(protein); writeDouble(fat); writeDouble(carbs)
     }
     private fun DataInputStream.facts() = FoodFacts(Nutrients(readDouble(), readDouble(), readDouble(), readDouble()))
-    private fun DataOutputStream.recipe(value: RecipeTemplate) {
+    private fun DataOutputStream.recipe(value: RecipeTemplate, notes: Boolean = false) {
         name(value.name); count(value.slots.size, MAX_INGREDIENTS)
         value.slots.forEach {
             name(it.name); writeDouble(it.plannedGrams); writeBoolean(it.estimate != null)
             it.estimate?.let { estimate -> name(estimate.label); facts(estimate.facts) }
         }
+        if (notes) writeUTF(value.notes)
     }
 
-    private fun DataInputStream.recipe() = RecipeTemplate(0, name(), List(count(MAX_INGREDIENTS)) {
-        RecipeSlot(name(), readDouble(), if (readBoolean()) RecipeEstimate(name(), facts()) else null)
-    })
+    private fun DataInputStream.recipe(notes: Boolean = false): RecipeTemplate {
+        val label = name()
+        val slots = List(count(MAX_INGREDIENTS)) {
+            RecipeSlot(name(), readDouble(), if (readBoolean()) RecipeEstimate(name(), facts()) else null)
+        }
+        return RecipeTemplate(0, label, slots, if (notes) readUTF() else "")
+    }
 }

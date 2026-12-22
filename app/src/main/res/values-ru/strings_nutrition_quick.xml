@@ -1,0 +1,23 @@
+<resources>
+    <string name="nutrition_repeat_meal">Повторить приём пищи</string>
+    <string name="nutrition_repeat_selected">Добавить выбранное</string>
+    <string name="nutrition_repeat_stock_note">Копия добавится только в дневник. Чтобы списать новую порцию из запасов, выберите готовое блюдо.</string>
+    <string name="nutrition_transfer_title">Перенести или скопировать</string>
+    <string name="nutrition_move_entry">Перенести</string>
+    <string name="nutrition_duplicate_entry">Скопировать</string>
+    <string name="nutrition_quick_date">Дата</string>
+    <string name="nutrition_favorites">Избранное</string>
+    <string name="nutrition_favorite">В избранное</string>
+    <string name="nutrition_unfavorite">Убрать из избранного</string>
+    <string name="nutrition_favorites_empty">Нажмите звёздочку в карточке сохранённого продукта.</string>
+    <string name="nutrition_add_another">Добавить и продолжить</string>
+    <string name="nutrition_measure_g">г</string>
+    <string name="nutrition_measure_serving">Порция</string>
+    <string name="nutrition_measure_piece">Штука</string>
+    <string name="nutrition_measure_package">Упаковка</string>
+    <string name="nutrition_measure_ml">мл</string>
+    <string name="nutrition_measure_edit">Меры продукта</string>
+    <string name="nutrition_measure_help">Укажите вес с весов или этикетки. Пустое поле удаляет меру.</string>
+    <string name="nutrition_measure_mass">Граммов в одной единице</string>
+    <string name="nutrition_measure_density">Вес 100 мл, г</string>
+</resources>

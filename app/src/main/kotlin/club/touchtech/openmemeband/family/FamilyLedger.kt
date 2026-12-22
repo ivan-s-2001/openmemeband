@@ -76,3 +76,27 @@ internal fun reconcileFamily(previous: FamilyCached?, response: FamilyResponse, 
     // A long offline gap may exceed retained events; only the authoritative full snapshot is used.
     return FamilyCached(response.snapshot, revision.revision)
 }
+
+/** A v4 snapshot may add recipe instructions at the same revision, but cannot change any old fields.
+ * Older peers omit instructions: keep a cached note only if the underlying recipe is identical. */
+internal fun reconcileRecipeNotes(
+    previous: FamilyCached?,
+    response: FamilyResponse,
+    revision: FamilyRevision?,
+    notes: Boolean,
+): FamilyCached? {
+    fun FamilyRecipe.withoutNotes() = copy(recipe = recipe.copy(notes = ""))
+    fun FamilySnapshot.withoutNotes() = copy(recipes = recipes.map { it.withoutNotes() })
+    val normalized = if (!notes && previous != null && revision?.unchanged != true) {
+        response.copy(snapshot = response.snapshot.copy(recipes = response.snapshot.recipes.map { incoming ->
+            previous.snapshot.recipes.firstOrNull { it.withoutNotes() == incoming.withoutNotes() } ?: incoming
+        }))
+    } else response
+    val accepted = reconcileFamily(previous, normalized, revision)
+    if (accepted != null) return accepted
+    if (notes && previous != null && response.snapshotValid && revision != null && !revision.unchanged &&
+        previous.revision == revision.revision && previous.snapshot.withoutNotes() == response.snapshot.withoutNotes()) {
+        return previous.copy(snapshot = response.snapshot)
+    }
+    return null
+}

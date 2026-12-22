@@ -1,0 +1,10 @@
+<resources>
+    <string name="nutrition_catalog_raw">Сырой</string>
+    <string name="nutrition_catalog_cooked">Приготовленный</string>
+    <string name="nutrition_catalog_label_review">Проверьте этикетку</string>
+    <string name="nutrition_catalog_average">Средние значения</string>
+    <string name="nutrition_catalog_missing">Не все значения указаны</string>
+    <string name="nutrition_catalog_mass_warning">Сумма белков, жиров и углеводов превышает 100 г. Сверьте данные с этикеткой на 100 г.</string>
+    <string name="nutrition_catalog_energy_warning">Калории и БЖУ могут не совпадать. Сверьте значения с этикеткой.</string>
+    <string name="nutrition_catalog_conflict_warning">Для продукта найдены разные значения. Укажите данные с вашей упаковки.</string>
+</resources>

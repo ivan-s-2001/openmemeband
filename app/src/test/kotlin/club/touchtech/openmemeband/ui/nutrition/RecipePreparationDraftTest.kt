@@ -50,4 +50,72 @@ class RecipePreparationDraftTest {
         for (invalid in listOf("", "0", "-1", "NaN", "Infinity", "0.0001", "100001")) assertNull(parseBatchMass(invalid))
         assertEquals(123.456, requireNotNull(parseBatchMass("123,456")), 0.000001)
     }
+
+    @Test fun repeatReusesActualProductsExtrasAndSkippedSlotButRequiresNewCookedWeight() {
+        val chicken = slot("chicken", 500.0).select(breast).confirm(420.0)
+        val skipped = slot("rice", 100.0).copy(omitted = true)
+        val extra = ActualSlot("extra", grams = "", extra = true).select(rice).confirm(60.0)
+        val original = requireNotNull(buildPreparedDraft(template, listOf(chicken, skipped, extra), "520"))
+        val previous = PreviousPreparation(original.ingredients, original.plan)
+        val repeated = requireNotNull(repeatPreparation(template, previous, listOf(breast, rice)))
+        assertEquals(listOf(420.0, 60.0), repeated.mapNotNull { it.ingredient()?.grams })
+        assertEquals(true, repeated[1].omitted)
+        assertEquals(true, repeated[2].extra)
+        assertNull(buildPreparedDraft(template, repeated, ""))
+        val next = requireNotNull(buildPreparedDraft(template, repeated, "500"))
+        assertEquals(500.0, next.cookedGrams, 0.000001)
+        assertEquals(520.0, original.cookedGrams, 0.000001)
+        assertEquals(original.ingredients, previous.ingredients)
+        assertEquals(original.plan, previous.plan)
+    }
+
+    @Test fun changedAndMissingActualProductCannotBeSilentlyConfirmed() {
+        val chicken = slot("chicken", 500.0).select(breast).confirm(420.0)
+        val cooked = requireNotNull(buildPreparedDraft(template,
+            listOf(chicken, slot("rice", 100.0).select(rice).confirm(70.0)), "500"))
+        val previous = PreviousPreparation(cooked.ingredients, cooked.plan)
+        val changed = breast.copy(facts = FoodFacts(Nutrients(120.0, 23.0, 2.0, 0.0)))
+        val slots = requireNotNull(repeatPreparation(template, previous, listOf(changed)))
+        assertEquals(changed, slots[0].product)
+        assertEquals("420", slots[0].grams)
+        assertNull(slots[0].ingredient())
+        assertNull(slots[1].product)
+        assertEquals("Rice", slots[1].previousProductName)
+        assertEquals("70", slots[1].grams)
+        assertNull(buildPreparedDraft(template, slots, "500"))
+        assertNull(repeatPreparation(template.copy(slots = template.slots.reversed()), previous, listOf(breast, rice)))
+    }
+
+    @Test fun proportionalScalingPreservesOmissionsAndExtrasAndRejectsImpossibleMasses() {
+        val included = slot("chicken", 500.0).select(breast).confirm(420.0)
+        val skipped = slot("rice", 100.0).copy(omitted = true)
+        val extra = ActualSlot("extra", grams = "0.003", extra = true).select(rice).confirm(0.003)
+        val slots = listOf(included, skipped, extra)
+        val scaled = requireNotNull(scalePreparation(slots, "0,5"))
+        assertEquals(listOf("210", "50", "0.002"), scaled.map { it.grams })
+        assertEquals(listOf(250.0, 50.0, null), scaled.map { it.plannedGrams })
+        assertEquals(true, scaled[1].omitted)
+        assertEquals(true, scaled[2].extra)
+        assertEquals(210.0, requireNotNull(scaled[0].ingredient()).grams, 0.000001)
+        assertEquals("420", slots[0].grams)
+        assertNull(scalePreparation(slots, "0.01"))
+        assertNull(scalePreparation(slots, "NaN"))
+        assertNull(scalePreparation(slots, "0"))
+        assertNull(scalePreparation(slots, "1000"))
+    }
+
+    @Test fun activityRecreationKeepsActualDraftWithoutRecreatingInventory() {
+        val slots = listOf(slot("chicken", 500.0).select(breast).confirm(420.0),
+            slot("rice", 100.0).copy(omitted = true),
+            ActualSlot("extra", grams = "", extra = true, previousProductName = "Rice"))
+        assertEquals(slots, decodePreparation(encodePreparation(slots)))
+        assertNull(decodePreparation(listOf("invalid")))
+    }
+
+    @Test fun activityRecreationKeepsRecipeTemplateIngredientsAndEstimates() {
+        val estimate = club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate("Chicken", breast.facts, "source", "id")
+        val drafts = listOf(SlotDraft("chicken", "500", estimate, false), SlotDraft("unfinished", ""))
+        assertEquals(drafts, decodeSlotDrafts(encodeSlotDrafts(drafts)))
+        assertNull(decodeSlotDrafts(listOf("invalid")))
+    }
 }

@@ -7,4 +7,6 @@
     <string name="nutrition_diary_water_plus">+250</string>
     <string name="nutrition_diary_water_minus_accessibility">Remove 250 ml of water</string>
     <string name="nutrition_diary_water_plus_accessibility">Add 250 ml of water</string>
+    <string name="nutrition_compact_macro">%1$s/%2$s g</string>
+    <string name="nutrition_compact_water">%1$d/%2$d ml</string>
 </resources>

@@ -149,6 +149,12 @@ private fun SharePreview(payload: NutritionSharePayload, details: Boolean = true
             is NutritionSharePayload.Recipe -> {
                 row { ListRow(payload.template.name, stringResource(R.string.nutrition_share_recipe)) }
                 if (details) for (slot in payload.template.slots) row { ListRow(slot.name, stringResource(R.string.nutrition_grams_value, fmt(slot.plannedGrams, 3))) }
+                if (payload.template.notes.isNotBlank()) row {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.nutrition_recipe_notes), style = Omb.text.rowTitle, color = Omb.colors.text)
+                        if (details) Text(payload.template.notes, style = Omb.text.body, color = Omb.colors.textSecondary)
+                    }
+                }
             }
             is NutritionSharePayload.Dish -> {
                 row { ListRow(payload.draft.name, stringResource(R.string.nutrition_share_dish_yield, fmt(payload.draft.cookedGrams, 3))) }
@@ -350,7 +356,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
 }
 
 @Composable
-private fun SharedMealChoices(preview: NutritionSharePayload.MealContents, lines: List<SharedMealLine>, busy: Boolean,
+internal fun SharedMealChoices(preview: NutritionSharePayload.MealContents, lines: List<SharedMealLine>, busy: Boolean,
     onChange: (SharedMealLine) -> Unit) {
     val c = Omb.colors
     val count = lines.count { it.selected }

@@ -1,0 +1,343 @@
+package club.touchtech.openmemeband.ui.nutrition
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.confirmFutureBatch
+import club.touchtech.openmemeband.health.confirmFutureProduct
+import club.touchtech.openmemeband.health.futureMealPlan
+import club.touchtech.openmemeband.health.removeFutureMeal
+import club.touchtech.openmemeband.health.saveFutureMeal
+import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
+import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
+import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
+import club.touchtech.openmemeband.protocol.nutrition.PlannedFoodKind
+import club.touchtech.openmemeband.protocol.nutrition.PlannedMealFood
+import club.touchtech.openmemeband.protocol.nutrition.PlannedNutritionSummary
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
+import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.PillButton
+import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.Segmented
+import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.dayName
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private sealed interface FuturePlannerPage {
+    data object Overview : FuturePlannerPage
+    data class Pick(val meal: Meal) : FuturePlannerPage
+    data class Edit(val item: PlannedMealFood, val new: Boolean) : FuturePlannerPage
+    data class PickActual(val item: PlannedMealFood) : FuturePlannerPage
+    data class Confirm(val item: PlannedMealFood, val batch: PreparedDish? = null) : FuturePlannerPage
+}
+
+/** Root food screen opens this single optional flow, never including future items in real totals. */
+@Composable
+internal fun FutureMealPlanScreen(
+    initialDate: LocalDate, products: List<FoodProduct>?, recentIds: List<Long>,
+    recipes: List<RecipeTemplate>?, batches: List<PreparedDish>?, mealPlan: MealPlan,
+    targets: NutritionTargets, onBack: () -> Unit, onPrepareRecipe: (RecipeTemplate) -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { HealthStore.get(context) }
+    val today = LocalDate.now()
+    val tomorrow = today.plusDays(1)
+    val dates = remember(initialDate, today) { listOf(initialDate.takeIf { it < today }, today, tomorrow).filterNotNull().distinct() }
+    // When today's diary is selected the action starts as a tomorrow planner; prior dates
+    // are available for real confirmations without changing the existing diary date selector.
+    var selected by remember(initialDate) { mutableStateOf(if (initialDate < today) initialDate else tomorrow) }
+    var initialized by remember(initialDate, today) { mutableStateOf(initialDate < today) }
+    LaunchedEffect(initialDate, today) {
+        if (!initialized) {
+            val existing = withContext(Dispatchers.IO) { store.futureMealPlan(today) }
+            if (existing.isNotEmpty()) selected = today
+            initialized = true
+        }
+    }
+    var page by remember { mutableStateOf<FuturePlannerPage>(FuturePlannerPage.Overview) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val planDate = selected
+    val itemsFlow = remember(store, planDate) { store.changes.map { store.futureMealPlan(planDate) }.flowOn(Dispatchers.IO) }
+    val items by itemsFlow.collectAsStateWithLifecycle(initialValue = null)
+
+    fun move(next: FuturePlannerPage) {
+        if (!busy) {
+            failed = false
+            page = next
+        }
+    }
+
+    fun back() {
+        if (busy) return
+        when (val current = page) {
+            FuturePlannerPage.Overview -> onBack()
+            is FuturePlannerPage.Edit -> move(if (current.new) FuturePlannerPage.Pick(current.item.meal) else FuturePlannerPage.Overview)
+            is FuturePlannerPage.Confirm -> move(if (current.batch != null) FuturePlannerPage.PickActual(current.item) else FuturePlannerPage.Edit(current.item, false))
+            is FuturePlannerPage.PickActual -> move(FuturePlannerPage.Edit(current.item, false))
+            is FuturePlannerPage.Pick -> move(FuturePlannerPage.Overview)
+        }
+    }
+
+    fun mutate(action: () -> Unit) {
+        if (busy) return
+        busy = true
+        failed = false
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { action() }
+                page = FuturePlannerPage.Overview
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            } finally { busy = false }
+        }
+    }
+
+    when (val current = page) {
+        FuturePlannerPage.Overview -> NutritionPage(stringResource(R.string.future_meal_plan_title), ::back) {
+            if (!initialized) {
+                Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                return@NutritionPage
+            }
+            Segmented(dates.map { day ->
+                day to when (day) {
+                    today -> stringResource(R.string.future_meal_today)
+                    tomorrow -> stringResource(R.string.future_meal_tomorrow)
+                    else -> dayName(day)
+                }
+            }, selected, { selected = it }, Modifier.fillMaxWidth(), equalWidth = true)
+            Text(stringResource(R.string.future_meal_private_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            val loaded = items?.takeIf { list -> list.all { it.day == selected } }
+            if (loaded == null) {
+                Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            } else {
+                val summary = PlannedNutritionSummary.of(loaded)
+                if (loaded.isNotEmpty()) NutritionPortionCard(
+                    summary.known, stringResource(R.string.future_meal_planned_total),
+                    summary.unknownCount.takeIf { it > 0 }?.let { stringResource(R.string.future_meal_partial, it) },
+                )
+                else Text(stringResource(R.string.future_meal_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
+                for (meal in mealPlan.visible(loaded.map { it.meal })) {
+                    val mealItems = loaded.filter { it.meal == meal }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.weight(1f)) { SectionTitle(mealLabel(meal)) }
+                        val subtotal = PlannedNutritionSummary.of(mealItems)
+                        subtotal.known?.let {
+                            Text(stringResource(R.string.nutrition_kcal_value, fmt(it.kcal, 0)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                        }
+                        if (selected >= today) IconButton(onClick = { move(FuturePlannerPage.Pick(meal)) }) {
+                            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)), tint = Omb.colors.primary)
+                        }
+                    }
+                    if (mealItems.isNotEmpty()) RowGroup {
+                        for (item in mealItems) row {
+                            ListRow(item.name, listOfNotNull(item.brand, plannedLine(item)).joinToString(" · "),
+                                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) },
+                                onClick = { move(FuturePlannerPage.Edit(item, false)) })
+                        }
+                    }
+                }
+            }
+        }
+        is FuturePlannerPage.Pick -> PlanPicker(current.meal, selected, products, recentIds, recipes, batches, ::back) { item ->
+            move(FuturePlannerPage.Edit(item, true))
+        }
+        is FuturePlannerPage.Edit -> PlannedItemPage(current.item, current.new, busy, failed, ::back,
+            save = { item -> mutate { store.saveFutureMeal(item) } },
+            remove = { mutate { store.removeFutureMeal(current.item.id) } },
+            confirm = if (current.new || current.item.day > today) null else { item ->
+                move(if (item.kind == PlannedFoodKind.PRODUCT) FuturePlannerPage.Confirm(item) else FuturePlannerPage.PickActual(item))
+            },
+        )
+        is FuturePlannerPage.PickActual -> NutritionPage(stringResource(R.string.future_meal_choose_actual), ::back, current.item.name) {
+            val candidates = batches.orEmpty().filter { it.recipeId == current.item.recipeId && it.remainingUnits > 0L }
+            Text(stringResource(R.string.future_meal_choose_actual_hint), style = Omb.text.body, color = Omb.colors.textSecondary)
+            if (batches == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
+            else if (candidates.isEmpty()) {
+                Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                recipes?.firstOrNull { it.id == current.item.recipeId }?.let { recipe ->
+                    PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { onPrepareRecipe(recipe) },
+                        Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+                }
+            } else RowGroup {
+                for (batch in candidates) row {
+                    ListRow(batch.name, stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
+                        onClick = { move(FuturePlannerPage.Confirm(current.item, batch)) })
+                }
+            }
+        }
+        is FuturePlannerPage.Confirm -> {
+            val batch = current.batch?.let { chosen -> batches?.firstOrNull { it.id == chosen.id } }
+            ConfirmPlannedItemPage(current.item, batch, current.batch != null, busy, failed, ::back) { grams ->
+                mutate {
+                    if (current.item.kind == PlannedFoodKind.PRODUCT) store.confirmFutureProduct(current.item.id, grams, targets)
+                    else store.confirmFutureBatch(current.item.id, requireNotNull(batch).id, grams, targets)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun plannedLine(item: PlannedMealFood): String = listOf(
+    if (item.kind == PlannedFoodKind.RECIPE) stringResource(R.string.future_meal_recipe_percent_value, fmt(item.quantity, 2))
+    else stringResource(R.string.nutrition_grams_value, fmt(item.quantity, 3)),
+    item.estimatedNutrients?.let { stringResource(R.string.nutrition_kcal_value, fmt(it.kcal, 0)) }
+        ?: stringResource(R.string.future_meal_estimate_unknown),
+).joinToString(" · ")
+
+@Composable
+private fun PlanPicker(
+    meal: Meal, day: LocalDate, products: List<FoodProduct>?, recentIds: List<Long>,
+    recipes: List<RecipeTemplate>?, batches: List<PreparedDish>?, onBack: () -> Unit, choose: (PlannedMealFood) -> Unit,
+) {
+    var kind by remember { mutableStateOf(PlannedFoodKind.PRODUCT) }
+    var incomplete by remember { mutableStateOf(false) }
+    NutritionPage(stringResource(R.string.future_meal_add), onBack, mealLabel(meal)) {
+        Segmented(listOf(
+            PlannedFoodKind.PRODUCT to stringResource(R.string.future_meal_products),
+            PlannedFoodKind.RECIPE to stringResource(R.string.nutrition_recipes),
+            PlannedFoodKind.BATCH to stringResource(R.string.future_meal_dishes),
+        ), kind, { kind = it }, Modifier.fillMaxWidth(), equalWidth = true)
+        when (kind) {
+            PlannedFoodKind.PRODUCT -> {
+                if (incomplete) Text(stringResource(R.string.future_meal_product_incomplete), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                ProductList(products, onChoose = { choose(PlannedMealFood.product(day, meal, it, 100.0)) },
+                    onOnlineChoose = { draft ->
+                        val product = draft.completeFood()
+                        if (product != null) choose(PlannedMealFood.product(day, meal, product, 100.0))
+                        else incomplete = true
+                    }, recentIds = recentIds)
+            }
+            PlannedFoodKind.RECIPE -> {
+                if (recipes == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
+                else if (recipes.isEmpty()) Text(stringResource(R.string.nutrition_recipe_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                else RowGroup {
+                    for (recipe in recipes) row {
+                        ListRow(recipe.name, recipe.estimatedTotal?.let { amountLine(it) } ?: stringResource(R.string.future_meal_estimate_unknown),
+                            onClick = { choose(PlannedMealFood.recipe(day, meal, recipe, 100.0)) })
+                    }
+                }
+            }
+            PlannedFoodKind.BATCH -> {
+                val active = batches.orEmpty().filter { it.remainingUnits > 0L }
+                Text(stringResource(R.string.future_meal_no_reservation), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                if (batches == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
+                else if (active.isEmpty()) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                else RowGroup {
+                    for (batch in active) row {
+                        ListRow(batch.name, stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
+                            onClick = { choose(PlannedMealFood.batch(day, meal, batch, minOf(100.0, batch.remainingGrams))) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlannedItemPage(
+    item: PlannedMealFood, new: Boolean, busy: Boolean, failed: Boolean, onBack: () -> Unit,
+    save: (PlannedMealFood) -> Unit, remove: () -> Unit, confirm: ((PlannedMealFood) -> Unit)?,
+) {
+    var quantity by remember(item) { mutableStateOf(input(item.quantity)) }
+    val updated = number(quantity)?.let { runCatching { item.copy(quantity = it) }.getOrNull() }
+    NutritionPage(stringResource(R.string.future_meal_item), onBack, item.name, footer = {
+        ErrorLine(failed)
+        if (confirm != null) PillButton(stringResource(R.string.future_meal_confirm_open), { updated?.let(confirm) },
+            Modifier.fillMaxWidth(), icon = R.drawable.ic_check, large = true, enabled = updated != null && !busy)
+        PillButton(stringResource(if (new) R.string.future_meal_add else R.string.nutrition_save),
+            { updated?.let(save) }, Modifier.fillMaxWidth(), large = true,
+            style = if (confirm == null) PillStyle.FILLED else PillStyle.TONAL, enabled = updated != null && !busy)
+        if (!new) PillButton(stringResource(R.string.future_meal_remove), remove, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
+    }) {
+        Text(mealLabel(item.meal), style = Omb.text.cardTitle, color = Omb.colors.text)
+        if (item.kind == PlannedFoodKind.RECIPE) {
+            Text(stringResource(R.string.future_meal_recipe_share_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(25.0 to "¼", 50.0 to "½", 100.0 to stringResource(R.string.future_meal_whole_recipe)).forEach { (value, label) ->
+                    PillButton(label, { quantity = input(value) }, Modifier.weight(1f),
+                        style = if (number(quantity) == value) PillStyle.FILLED else PillStyle.TONAL)
+                }
+            }
+        }
+        NutritionField(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_recipe_percent else R.string.nutrition_grams),
+            quantity, decimal = true, onChange = { quantity = it })
+        if (updated == null) Text(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_invalid_share else R.string.nutrition_portion_invalid_mass),
+            style = Omb.text.rowSub, color = Omb.colors.error)
+        NutritionPortionCard(updated?.estimatedNutrients, stringResource(R.string.future_meal_planned_total),
+            if (updated != null && updated.estimatedNutrients == null) stringResource(R.string.future_meal_estimate_unknown) else null)
+        Text(stringResource(R.string.future_meal_private_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    }
+}
+
+@Composable
+private fun ConfirmPlannedItemPage(
+    item: PlannedMealFood, batch: PreparedDish?, requiresBatch: Boolean, busy: Boolean, failed: Boolean,
+    onBack: () -> Unit, confirm: (Double) -> Unit,
+) {
+    val initial = when {
+        item.kind == PlannedFoodKind.RECIPE && batch != null ->
+            java.math.BigDecimal.valueOf(batch.cookedGrams * item.quantity / 100.0)
+                .setScale(3, java.math.RoundingMode.HALF_UP).toDouble().coerceAtLeast(0.001)
+        else -> item.quantity
+    }
+    var grams by remember(item) { mutableStateOf(input(initial)) }
+    val parsed = number(grams)
+    val actual = parsed?.let { value ->
+        runCatching {
+            if (requiresBatch) item.actualBatch(requireNotNull(batch), value, LocalDate.now())
+            else item.actualProduct(value, LocalDate.now())
+        }.getOrNull()
+    }
+    NutritionPage(stringResource(R.string.future_meal_confirm_title), onBack, batch?.name ?: item.name, footer = {
+        ErrorLine(failed)
+        PillButton(stringResource(if (requiresBatch) R.string.future_meal_confirm_stock else R.string.future_meal_confirm),
+            { parsed?.let(confirm) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_check, large = true, enabled = actual != null && !busy)
+    }) {
+        Text(stringResource(R.string.future_meal_actual_hint, dayName(item.day), mealLabel(item.meal)),
+            style = Omb.text.body, color = Omb.colors.textSecondary)
+        item.brand?.takeIf { !requiresBatch }?.let { Text(it, style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+        if (requiresBatch && batch == null) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.error)
+        if (batch != null) Text(stringResource(R.string.nutrition_batch_available, fmt(batch.remainingGrams, 3)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        NutritionField(stringResource(R.string.nutrition_grams), grams, decimal = true, onChange = { grams = it })
+        if (actual == null) Text(stringResource(if (requiresBatch) R.string.future_meal_actual_batch_invalid else R.string.nutrition_portion_invalid_mass),
+            style = Omb.text.rowSub, color = Omb.colors.error)
+        NutritionPortionCard(actual?.nutrients)
+        Text(stringResource(if (requiresBatch) R.string.future_meal_actual_stock_hint else R.string.future_meal_actual_food_hint),
+            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    }
+}

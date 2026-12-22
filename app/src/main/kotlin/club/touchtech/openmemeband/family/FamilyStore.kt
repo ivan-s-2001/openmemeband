@@ -186,14 +186,15 @@ internal class FamilyStore(private val store: HealthStore) {
         }
 
     /** Persist the revision and sanitized event log with the reconciled snapshot in one transaction. */
-    fun acceptSync(invite: FamilyInvite, response: FamilyResponse, revision: FamilyRevision?, products: Boolean = false): FamilyCached? {
+    fun acceptSync(invite: FamilyInvite, response: FamilyResponse, revision: FamilyRevision?, products: Boolean = false,
+        notes: Boolean = false): FamilyCached? {
         val db = db()
         db.beginTransaction()
         try {
             val previous = cached(invite)
             if (!products && productCacheSupported(invite)) return null // no downgrade may erase products
             val previousForVersion = if (products && !productCacheSupported(invite)) previous?.copy(revision = -1) else previous
-            val accepted = reconcileFamily(previousForVersion, response, revision) ?: return null
+            val accepted = reconcileRecipeNotes(previousForVersion, response, revision, notes) ?: return null
             val result = accepted.copy(lastSync = System.currentTimeMillis())
             if (previous != null && previous.revision == result.revision && previous.snapshot == result.snapshot) {
                 db.update("family_guest_cache", ContentValues().apply { put("last_sync", result.lastSync) },
@@ -201,7 +202,7 @@ internal class FamilyStore(private val store: HealthStore) {
             } else {
                 db.insertWithOnConflict("family_guest_cache", null, ContentValues().apply {
                     put("group_id", invite.group.toString()); put("peer", invite.peer.toString()); put("revision", result.revision)
-                    put("snapshot", FamilyWire.encode(FamilyResponse(FamilyReceipt.NONE, result.snapshot))); put("last_sync", result.lastSync)
+                    put("snapshot", FamilyWire.encode(FamilyResponse(FamilyReceipt.NONE, result.snapshot), notes = true)); put("last_sync", result.lastSync)
                 }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
             }
             if (products && revision?.unchanged != true) db.replaceCachedProducts(invite, result.snapshot.products)
@@ -364,9 +365,10 @@ internal class FamilyStore(private val store: HealthStore) {
             catalogSource = "family_local", catalogSourceId = request.operation.toString()), diary.targets)
     }
 
-    fun pending(invite: FamilyInvite, includeProducts: Boolean = true): FamilyQueued? =
+    fun pending(invite: FamilyInvite, includeProducts: Boolean = true, includeNotes: Boolean = true): FamilyQueued? =
         db().rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'" +
-            (if (includeProducts) "" else " AND substr(request,1,1)!=X'05'") + " ORDER BY seq LIMIT 1",
+            (if (includeProducts) "" else " AND substr(request,1,1)!=X'05'") +
+            (if (includeNotes) "" else " AND substr(request,1,1)!=X'06'") + " ORDER BY seq LIMIT 1",
             arrayOf(invite.group.toString(), invite.peer.toString())).use { c -> if (c.moveToFirst()) c.queuedFamilyOp() else null }
 
     fun pendingCount(invite: FamilyInvite): Int =

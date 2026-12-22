@@ -116,7 +116,7 @@
     <string name="nutrition_estimate_optional">Необязательно — укажите название для подбора справочного значения</string>
     <string name="nutrition_estimate_remove">Убрать ориентир</string>
     <string name="nutrition_estimate_manual">Указать примерное КБЖУ вручную</string>
-    <string name="nutrition_estimate_missing_values">В результате не хватает значений или они указаны по объёму. Выберите другой или внесите оценку.</string>
+    <string name="nutrition_estimate_missing_values">Не удалось проверить КБЖУ. Выберите другой продукт или укажите оценку вручную.</string>
     <string name="nutrition_estimate_partial">Оценки для %1$d из %2$d ингредиентов. Итог пока неполный.</string>
     <string name="nutrition_estimated_reference">Ориентир, не факт: %1$s на 100 г</string>
     <string name="nutrition_reference_confirm">Справочные значения приблизительны. Уточните КБЖУ на 100 г для фактически использованного продукта.</string>

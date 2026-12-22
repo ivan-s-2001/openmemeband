@@ -47,7 +47,7 @@ internal fun mealCounter(kcal: Double, goal: Int?): String =
 @Composable
 internal fun MealDetailPage(
     meal: Meal, date: LocalDate, data: MealDayData?, onBack: () -> Unit,
-    onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit,
+    onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit, onRepeat: () -> Unit,
 ) {
     val c = Omb.colors
     val entries = data?.diary?.meal(meal).orEmpty()
@@ -80,6 +80,8 @@ internal fun MealDetailPage(
                         trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = c.textSecondary) })
                 }
             }
+            if (enabled) PillButton(stringResource(R.string.nutrition_repeat_meal), onRepeat, Modifier.fillMaxWidth(),
+                style = PillStyle.TONAL, icon = R.drawable.ic_content_copy)
         }
     }
 }

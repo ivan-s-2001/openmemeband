@@ -19,15 +19,19 @@ public data class RecipeSlot(public val name: String, public val plannedGrams: D
     public val estimatedNutrients: Nutrients? get() = estimate?.facts?.portion(plannedGrams)
 }
 
+public const val MAX_RECIPE_NOTES: Int = 1200
+
 public data class RecipeTemplate(
     public val id: Long,
     public val name: String,
     public val slots: List<RecipeSlot>,
+    public val notes: String = "",
 ) {
     init {
         require(id >= 0)
         nutritionName(name)
         require(slots.isNotEmpty())
+        require(notes.length <= MAX_RECIPE_NOTES && notes.all { !it.isISOControl() || it in "\n\r\t" })
     }
 
     public val plannedRawGrams: Double get() = slots.sumOf { it.plannedGrams }

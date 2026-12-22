@@ -57,6 +57,9 @@ import club.touchtech.openmemeband.family.FamilyShareProduct
 import club.touchtech.openmemeband.family.combineFamilyProducts
 import club.touchtech.openmemeband.family.familyContent
 import club.touchtech.openmemeband.features.CodeImages
+import club.touchtech.openmemeband.health.PortionMeasure
+import club.touchtech.openmemeband.health.ProductPreferences
+import club.touchtech.openmemeband.health.measureGrams
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
@@ -72,8 +75,11 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
+import club.touchtech.openmemeband.protocol.nutrition.catalogMatchPriority
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
+import club.touchtech.openmemeband.protocol.nutrition.matchingSavedCatalogProduct
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
+import club.touchtech.openmemeband.protocol.nutrition.rankSavedCatalogMatches
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -110,6 +116,8 @@ import kotlinx.coroutines.withContext
 
 internal sealed interface NutritionPanel {
     data class MealDetail(val meal: Meal, val date: LocalDate) : NutritionPanel
+    data class RepeatMeal(val meal: Meal, val date: LocalDate) : NutritionPanel
+    data class TransferEntry(val entry: FoodEntry) : NutritionPanel
     data object MealSettings : NutritionPanel
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
     data class Stock(val date: LocalDate) : NutritionPanel
@@ -125,6 +133,8 @@ internal sealed interface NutritionPanel {
     data class Prepare(val template: RecipeTemplate, val meal: Meal?, val date: LocalDate) : NutritionPanel
     data class Batch(val id: Long, val date: LocalDate) : NutritionPanel
     data class BatchPortion(val id: Long, val meal: Meal, val date: LocalDate) : NutritionPanel
+    data class Insights(val date: LocalDate) : NutritionPanel
+    data class FuturePlan(val date: LocalDate) : NutritionPanel
 }
 
 @Composable
@@ -205,6 +215,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 onTargets = {
                     navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION))
                 },
+                onInsights = { begin(NutritionPanel.Insights(date)) },
             )
         }
         if (incompleteProfile) item(key = "profile_questionnaire") {
@@ -216,6 +227,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 recipes = templates?.let { it.size + sharedRecipes }, batches = batches?.let { activeBatches.size + sharedBatches },
                 onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
                 onBatches = { begin(NutritionPanel.Stock(date)) },
+                onPlan = { begin(NutritionPanel.FuturePlan(date)) },
             )
         }
         item(key = "water") {
@@ -243,6 +255,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     flow.push(NutritionPanel.Pick(it, date))
                 })
         }
+        item(key = "diary_complete") { NutritionDayCompletionControl(date) }
     }
     if (asTab) TabScreen(modifier = swipe, content = content)
     else Box(swipe) { PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content) }
@@ -256,6 +269,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val storedProducts by vm.products.collectAsStateWithLifecycle()
     val localProducts = storedProducts?.filter { it.recipe == null }
     val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
+    val preferences by vm.productPreferences.collectAsStateWithLifecycle()
+    val lastPortions by vm.lastPortions.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val familyTargets by vm.effectiveTargets.collectAsStateWithLifecycle()
@@ -293,6 +308,12 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
 
     when (val current = flow.current) {
         null -> Unit
+        is NutritionPanel.Insights -> NutritionInsightsScreen(current.date, ::back) { day ->
+            vm.selectDate(day)
+            back()
+        }
+        is NutritionPanel.FuturePlan -> FutureMealPlanScreen(current.date, products, recentIds, templates, batches, currentPlan, familyTargets, ::back,
+            onPrepareRecipe = { push(NutritionPanel.Prepare(it, null, LocalDate.now())) })
         NutritionPanel.MealSettings -> MealPlanEditor(currentPlan, familyTargets.kcal, busy, failed, ::back) { plan ->
             vm.saveMealPlan(plan) { backAfterSave() }
         }
@@ -301,7 +322,15 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             val data by state.collectAsStateWithLifecycle(initialValue = null)
             MealDetailPage(current.meal, current.date, data, ::back,
                 onAdd = { push(NutritionPanel.Pick(current.meal, current.date)) },
-                onEntry = { push(NutritionPanel.Entry(it)) })
+                onEntry = { push(NutritionPanel.Entry(it)) },
+                onRepeat = { push(NutritionPanel.RepeatMeal(current.meal, current.date)) })
+        }
+        is NutritionPanel.RepeatMeal -> RepeatMealPage(current.date, current.meal, vm, busy, failed, ::back) {
+            afterMeal(current.meal, current.date)
+        }
+        is NutritionPanel.TransferEntry -> TransferDiaryPage(current.entry, vm, busy, failed, ::back) { day, meal ->
+            vm.selectDate(day)
+            afterMeal(meal, day)
         }
         is NutritionPanel.Pick -> NutritionPage(
             current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
@@ -326,6 +355,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 }
             }, barcodeMode = current.barcode, savedQuery = current.query,
                 recentIds = if (meal != null) recentIds else null,
+                favoriteIds = preferences.filterValues { it.favorite }.keys,
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
                 onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } })
         }
@@ -350,15 +380,32 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { push(NutritionPanel.Recipes(current.meal, current.date)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
         }
-        is NutritionPanel.Portion -> PortionSheet(current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
-            onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal))
+        is NutritionPanel.Portion -> {
+            val pref = preferences[current.food.id] ?: ProductPreferences()
+            val id = current.food.id.takeIf { it > 0 }
+            PortionSheet(current.food.name, current.food.facts, lastPortions[current.food.id] ?: 100.0, current.meal, busy, failed, ::back,
+                onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } },
+                onSaveAnother = { grams, meal ->
+                    vm.log(current.food, current.date, meal, grams) {
+                        afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
+                    }
+                }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
+                preferences = pref, onPreferences = id?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } },
+                onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, existing = current.food)) })
+        }
         is NutritionPanel.CatalogPortion -> PortionSheet(
             current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
             onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } },
-            productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
+            onSaveAnother = { grams, meal ->
+                vm.saveAndLog(current.food, current.date, meal, grams) {
+                    afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
+                }
+            }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
             onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, draft = current.draft)) },
         )
-        is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back) { food ->
+        is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back,
+            preferences = preferences[current.existing?.id] ?: ProductPreferences(),
+            onPreferences = current.existing?.id?.takeIf { it > 0 }?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } }) { food ->
             vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food) { saved ->
                 if (current.meal == null) backAfterSave()
                 else replace(NutritionPanel.Portion(saved, current.meal, current.date))
@@ -444,7 +491,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     onRemove = { vm.remove(current.entry) { afterMeal(current.entry.meal, current.entry.day) } }, maxUnits = limit,
                     availableMeals = mealChoices(current.entry.meal), returnsToBatch = batch != null,
                     productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local",
-                    archivedBatch = batchId != null && batch == null)
+                    archivedBatch = batchId != null && batch == null,
+                    onTransfer = { push(NutritionPanel.TransferEntry(current.entry)) })
             }
         }
     }
@@ -465,7 +513,8 @@ internal fun sameBarcode(left: String?, right: String?): Boolean =
 internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -> Unit,
     onOnlineChoose: ((CatalogFoodDraft) -> Unit)? = null, initialQuery: String = "", barcodeMode: Boolean = false,
     savedQuery: MutableState<String>? = null,
-    recentIds: List<Long>? = null, onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null) {
+    recentIds: List<Long>? = null, favoriteIds: Set<Long>? = null,
+    onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null) {
     val localQuery = remember(initialQuery) { mutableStateOf(initialQuery) }
     var query by (savedQuery ?: localQuery)
     var looking by remember { mutableStateOf(false) }
@@ -481,6 +530,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     var readingImage by remember { mutableStateOf(false) }
     var scannerOpen by rememberSaveable(barcodeMode) { mutableStateOf(barcodeMode && query.isBlank()) }
     var recentOnly by rememberSaveable { mutableStateOf(recentIds != null && query.isBlank()) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var stickOnRecent by rememberSaveable { mutableStateOf(false) }
     var submittedTerm by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = scannerOpen) { scannerOpen = false }
@@ -490,6 +540,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         if (query == value) return
         query = value
         recentOnly = recentScopeAfterQuery(recentIds != null, recentOnly, stickOnRecent, value)
+        if (!stickOnRecent) favoritesOnly = false
         submittedTerm = null
         requestId++
         lookupJob?.cancel()
@@ -501,8 +552,9 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     fun submit(value: String = query) {
         val term = value.trim()
         if (!canSubmitFoodLookup(term, onOnlineChoose != null, looking, submittedTerm, retrySeconds)) return
-        if (recentOnly) {
+        if (recentOnly || favoritesOnly) {
             recentOnly = false
+            favoritesOnly = false
             stickOnRecent = false
         }
         submittedTerm = term
@@ -647,66 +699,70 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
     if (imageError) Text(stringResource(R.string.nutrition_barcode_image_error), color = Omb.colors.error, style = Omb.text.rowSub)
     if (scannerOpen) return
-    if (recentIds != null) {
-        Segmented(listOf(true to stringResource(R.string.nutrition_recent_short), false to stringResource(R.string.nutrition_all_products)),
-            recentOnly, {
-                recentOnly = it
-                stickOnRecent = it
-                if (it) {
-                    requestId++
-                    lookupJob?.cancel()
-                    looking = false
-                    retrySeconds = 0
-                    submittedTerm = null
-                }
-            }, Modifier.fillMaxWidth(), equalWidth = true)
+    if (recentIds != null || favoriteIds != null) {
+        val scopes = buildList {
+            if (recentIds != null) add(0 to stringResource(R.string.nutrition_recent_short))
+            if (favoriteIds != null) add(1 to stringResource(R.string.nutrition_favorites))
+            add(2 to stringResource(R.string.nutrition_all_products))
+        }
+        Segmented(scopes, if (recentOnly) 0 else if (favoritesOnly) 1 else 2, {
+            recentOnly = it == 0
+            favoritesOnly = it == 1
+            stickOnRecent = it != 2
+            if (it != 2) {
+                requestId++
+                lookupJob?.cancel()
+                looking = false
+                retrySeconds = 0
+                submittedTerm = null
+            }
+        }, Modifier.fillMaxWidth(), equalWidth = true)
     }
     // Free typing filters saved products and cached/reference results immediately.
     // OFF's search API forbids search-as-you-type, including a delayed retry per typed prefix.
     val term = query.trim()
-    val words = term.lowercase(Locale.ROOT).replace('ё', 'е').split(Regex("""\s+""")).filter(String::isNotBlank)
     val localProducts = products.orEmpty()
-    val visible = if (recentOnly && recentIds != null) recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } } else localProducts
-    val matches = visible.filter { product ->
-        val searchText = listOfNotNull(product.name, product.brand, product.barcode).joinToString(" ").lowercase(Locale.ROOT).replace('ё', 'е')
-        sameBarcode(product.barcode, term) || words.all(searchText::contains)
+    val visible = when {
+        recentOnly && recentIds != null -> recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } }
+        favoritesOnly && favoriteIds != null -> localProducts.filter { it.id in favoriteIds }
+        else -> localProducts
     }
+    val matches = rankSavedCatalogMatches(visible, term)
     if (looking) Text(
         stringResource(R.string.nutrition_online_loading),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
-    val shownSaved = matches.take(50).mapTo(mutableSetOf()) { it.id }
-    val result = online?.takeIf { !recentOnly && it.first == term }?.second
-    if (!recentOnly && !looking && submittedTerm != term && term.length >= 2 && onOnlineChoose != null) {
+    fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
+    val shownSaved = matches.take(50).mapTo(mutableSetOf(), ::savedKey)
+    val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
+    if (!recentOnly && !favoritesOnly && !looking && submittedTerm != term && term.length >= 2 && onOnlineChoose != null) {
         PillButton(stringResource(R.string.nutrition_search_catalog), { submit(term) }, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_search, style = PillStyle.TONAL)
     }
     if (products == null && !looking && result == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
     val remoteRows = (result as? FoodLookupResult.Matches)?.foods.orEmpty().mapNotNull { draft ->
-        val saved = localProducts.firstOrNull {
-            sameBarcode(it.barcode, draft.barcode) ||
-                (draft.sourceId != null && it.catalogSource == draft.source.name && it.catalogSourceId == draft.sourceId)
-        }
-        if (saved != null && !shownSaved.add(saved.id)) null else draft to saved
+        val saved = matchingSavedCatalogProduct(localProducts, draft)
+        if (saved != null && !shownSaved.add(savedKey(saved))) null else draft to saved
     }
-    // A single native list, irrespective of how a product was found.
-    if (matches.isNotEmpty() || remoteRows.isNotEmpty()) RowGroup {
-        for (product in matches.take(50)) row {
-            SavedFoodResult(product, onChoose, addingToMeal = recentIds != null)
-        }
-        if (onOnlineChoose != null) {
-            for ((draft, saved) in remoteRows) row {
-                if (saved != null) {
-                    SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
-                } else {
-                    val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
-                    else stringResource(R.string.nutrition_per100) + ": " + stringResource(
-                        R.string.nutrition_amount_line,
-                        draft.kcal?.let { fmt(it, 0) } ?: "—", draft.protein?.let { fmt(it) } ?: "—",
-                        draft.fat?.let { fmt(it) } ?: "—", draft.carbs?.let { fmt(it) } ?: "—",
-                    )
-                    FoodResultRow(draft.name, draft.brand, draft.barcode, subtitle, recentIds != null) { onOnlineChoose(draft) }
-                }
+    // A single ranked native list, irrespective of how a product was found.
+    val rows: List<Pair<CatalogFoodDraft?, FoodProduct?>> = matches.take(50).map { null to it } + remoteRows
+    val ranked = if (term.isBlank() || recentOnly || favoritesOnly) rows else rows.sortedByDescending { (draft, saved) ->
+        catalogMatchPriority(term, saved?.name ?: requireNotNull(draft).name,
+            saved?.brand ?: draft?.brand, saved?.barcode ?: draft?.barcode)
+    }
+    if (ranked.isNotEmpty()) RowGroup {
+        for ((draft, saved) in ranked) row {
+            if (saved != null) {
+                SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
+            } else if (draft != null && onOnlineChoose != null) {
+                val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
+                else stringResource(R.string.nutrition_per100) + ": " + stringResource(
+                    R.string.nutrition_amount_line,
+                    draft.kcal?.let { fmt(it, 0) } ?: "—", draft.protein?.let { fmt(it) } ?: "—",
+                    draft.fat?.let { fmt(it) } ?: "—", draft.carbs?.let { fmt(it) } ?: "—",
+                )
+                val details = listOfNotNull(subtitle, catalogFoodQualityDetail(draft)).joinToString("\n")
+                FoodResultRow(draft.name, draft.brand, draft.barcode, details, recentIds != null) { onOnlineChoose(draft) }
             }
         }
     }
@@ -715,7 +771,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (!recentOnly && matches.isEmpty() && result == null && !looking) Text(
+    if (favoritesOnly && matches.isEmpty()) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking) Text(
         stringResource(R.string.nutrition_search_hint),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
@@ -773,20 +830,36 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
     failed: Boolean, onDismiss: () -> Unit, onSave: (Double, Meal) -> Unit, onRemove: (() -> Unit)? = null,
     maxUnits: Long? = null, returnsToBatch: Boolean = false,
     productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false,
-    availableMeals: List<Meal> = MealPlan.DEFAULT.enabled, archivedBatch: Boolean = false) {
+    availableMeals: List<Meal> = MealPlan.DEFAULT.enabled, archivedBatch: Boolean = false,
+    preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null,
+    onSaveAnother: ((Double, Meal) -> Unit)? = null, onTransfer: (() -> Unit)? = null) {
     var grams by remember { mutableStateOf(input(initialGrams)) }
+    var measure by remember { mutableStateOf(PortionMeasure.GRAMS) }
+    var preservedMass by remember { mutableStateOf<Double?>(null) }
+    var amountEdited by remember { mutableStateOf(false) }
+    // A delayed recent-portion lookup must not overwrite an amount the user has started entering.
+    LaunchedEffect(initialGrams) {
+        if (!amountEdited) grams = input(initialGrams)
+    }
     var meal by remember { mutableStateOf(initialMeal) }
     var remove by remember { mutableStateOf(false) }
-    val parsed = number(grams)?.takeIf { value ->
+    val parsed = (preservedMass ?: measureGrams(number(grams), measure, preferences))?.takeIf { value ->
         runCatching {
             validGrams(value)
             maxUnits == null || BatchMass.units(value) <= maxUnits
         }.getOrDefault(false)
     }
-    NutritionPage(stringResource(R.string.nutrition_portion_title), onDismiss, mealLabel(meal), footer = {
+    NutritionPage(stringResource(R.string.nutrition_portion_title), onDismiss, mealLabel(meal), actions = {
+        if (onPreferences != null) FavoriteProductAction(preferences.favorite, busy) {
+            onPreferences(preferences.copy(favorite = !preferences.favorite))
+        }
+    }, footer = {
         ErrorLine(failed)
         PillButton(stringResource(if (onRemove == null) R.string.nutrition_add else R.string.nutrition_save), { parsed?.let { onSave(it, meal) } },
             Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
+        if (onSaveAnother != null) PillButton(stringResource(R.string.nutrition_add_another), {
+            parsed?.let { onSaveAnother(it, meal) }
+        }, Modifier.fillMaxWidth(), enabled = parsed != null && !busy, style = PillStyle.TEXT)
     }) {
         RowGroup {
             row {
@@ -805,14 +878,43 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
         if (maxUnits != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
                 modifier = Modifier.weight(1f), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            if (maxUnits > 0) PillButton(stringResource(R.string.nutrition_use_remaining), { grams = input(BatchMass.grams(maxUnits)) },
+            if (maxUnits > 0) PillButton(stringResource(R.string.nutrition_use_remaining), {
+                amountEdited = true
+                measure = PortionMeasure.GRAMS; grams = input(BatchMass.grams(maxUnits)); preservedMass = null
+            },
                 style = PillStyle.TEXT)
         }
-        NutritionField(stringResource(R.string.nutrition_grams), grams, decimal = true, onChange = { grams = it })
+        PortionMeasureChoices(preferences, measure) { selected ->
+            amountEdited = true
+            val converted = parsed
+            val factor = preferences.gramsPerUnit(selected)
+            // Changing display units must not change the stored mass due to rounding.
+            preservedMass = converted
+            grams = if (converted != null && factor != null) {
+                val quantity = converted / factor
+                if (quantity.isFinite()) java.math.BigDecimal.valueOf(quantity).setScale(6, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString() else ""
+            } else ""
+            measure = selected
+        }
+        NutritionField(if (measure == PortionMeasure.GRAMS) stringResource(R.string.nutrition_grams) else measureLabel(measure),
+            grams, decimal = true, onChange = { amountEdited = true; grams = it; preservedMass = null })
+        if (measure != PortionMeasure.GRAMS) parsed?.let {
+            Text(stringResource(R.string.nutrition_grams_value, fmt(it, 3)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        }
         if (parsed == null && grams.isNotBlank())
             Text(stringResource(if (maxUnits != null) R.string.nutrition_batch_invalid_mass else R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = Omb.colors.error)
         NutritionPortionCard(parsed?.let(facts::portion))
+        if (onPreferences != null) ProductMeasuresEditor(preferences, busy) { updated ->
+            // Preserve mass when the currently selected unit's conversion changes or is removed.
+            if (updated.gramsPerUnit(measure) != preferences.gramsPerUnit(measure)) {
+                grams = parsed?.let(::input).orEmpty()
+                measure = PortionMeasure.GRAMS
+                preservedMass = null
+            }
+            onPreferences(updated)
+        }
         var changeMeal by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f))
@@ -826,6 +928,8 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
                 }
             }
         }
+        if (onTransfer != null) PillButton(stringResource(R.string.nutrition_transfer_title), onTransfer,
+            Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
         if (onRemove != null) {
             if (remove) {
                 Text(stringResource(if (returnsToBatch) R.string.nutrition_batch_delete_confirm else R.string.nutrition_delete_confirm), color = Omb.colors.textSecondary)
@@ -838,7 +942,8 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
 }
 
 @Composable
-internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy: Boolean, failed: Boolean, dismiss: () -> Unit, save: (FoodProduct) -> Unit) {
+internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy: Boolean, failed: Boolean, dismiss: () -> Unit,
+    preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null, save: (FoodProduct) -> Unit) {
     var name by remember { mutableStateOf((current?.name ?: draft?.name).orEmpty()) }
     var barcode by remember { mutableStateOf((current?.barcode ?: draft?.barcode).orEmpty()) }
     var brand by remember { mutableStateOf((current?.brand ?: draft?.brand).orEmpty()) }
@@ -864,6 +969,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     }.getOrNull()
     NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss, actions = {
         if (current != null) NutritionShareAction(NutritionSharePayload.Product(current), enabled = !busy)
+        if (onPreferences != null) FavoriteProductAction(preferences.favorite, busy) { onPreferences(preferences.copy(favorite = !preferences.favorite)) }
     }) {
         if (draft != null) {
             Text(stringResource(when {
@@ -884,6 +990,8 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             NutritionField(stringResource(R.string.nutrition_fat), fat, Modifier.weight(1f), decimal = true, onChange = { fat = it })
         }
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        CatalogQualityNotice(draft, parsed?.facts?.per100)
+        if (onPreferences != null) ProductMeasuresEditor(preferences, busy, onPreferences)
         if (current != null) FamilyShareProduct(current, parsed)
         ErrorLine(failed)
         PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let(save) },

@@ -48,7 +48,7 @@ internal object NutritionShareCodec {
                     out.food(payload.food)
                 }
                 is NutritionSharePayload.Recipe -> {
-                    out.writeByte(2)
+                    out.writeByte(if (payload.template.notes.isEmpty()) 2 else 5)
                     out.writeUTF(payload.template.name)
                     out.count(payload.template.slots.size)
                     for (slot in payload.template.slots) {
@@ -57,6 +57,7 @@ internal object NutritionShareCodec {
                         out.writeBoolean(slot.estimate != null)
                         slot.estimate?.let { out.writeUTF(it.label); out.facts(it.facts) }
                     }
+                    if (payload.template.notes.isNotEmpty()) out.writeUTF(payload.template.notes)
                 }
                 is NutritionSharePayload.Dish -> {
                     val draft = payload.draft
@@ -107,9 +108,9 @@ internal object NutritionShareCodec {
             }
         }
         return DataInputStream(ByteArrayInputStream(raw.toByteArray())).use { input ->
-            val result = when (input.readUnsignedByte()) {
+            val result = when (val type = input.readUnsignedByte()) {
                 1 -> NutritionSharePayload.Product(input.food())
-                2 -> {
+                2, 5 -> {
                     val name = input.readUTF()
                     val slots = List(input.count()) {
                         val label = input.readUTF()
@@ -117,7 +118,7 @@ internal object NutritionShareCodec {
                         val estimate = if (input.readBoolean()) RecipeEstimate(input.readUTF(), input.facts()) else null
                         RecipeSlot(label, grams, estimate)
                     }
-                    NutritionSharePayload.Recipe(RecipeTemplate(0, name, slots))
+                    NutritionSharePayload.Recipe(RecipeTemplate(0, name, slots, if (type == 5) input.readUTF() else ""))
                 }
                 3 -> {
                     val name = input.readUTF()

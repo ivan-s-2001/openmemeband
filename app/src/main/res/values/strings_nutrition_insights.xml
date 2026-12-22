@@ -1,0 +1,28 @@
+<resources>
+    <string name="nutrition_insight_title">Nutrition trends</string>
+    <string name="nutrition_insight_week">7 days</string>
+    <string name="nutrition_insight_month">30 days</string>
+    <string name="nutrition_insight_complete_day">Diary complete</string>
+    <string name="nutrition_insight_complete_explanation">Mark when everything eaten is logged. Editing the diary reopens it.</string>
+    <string name="nutrition_insight_empty_day">No food logged yet.</string>
+    <string name="nutrition_insight_load_failed">Could not load diary data.</string>
+    <string name="nutrition_insight_status_complete">Complete</string>
+    <string name="nutrition_insight_status_partial">Not confirmed</string>
+    <string name="nutrition_insight_status_missing">No food logged</string>
+    <string name="nutrition_insight_chart">Calories logged by day</string>
+    <string name="nutrition_insight_by_day">By day</string>
+    <string name="nutrition_insight_day_logged">%1$s · %2$s logged</string>
+    <string name="nutrition_insight_day_with_goal">%1$s · %2$s logged · goal %3$s</string>
+    <string name="nutrition_insight_average">Daily average</string>
+    <string name="nutrition_insight_coverage">%1$d of %2$d days confirmed · %3$d not confirmed · %4$d without entries</string>
+    <string name="nutrition_insight_average_explanation">Only confirmed days count toward the average. Missing meals are not treated as zero intake.</string>
+    <string name="nutrition_insight_goal_comparison">On %1$d confirmed days with a saved goal: %2$s / %3$s kcal per day.</string>
+    <string name="nutrition_insight_no_goal_history">No past goal saved for confirmed days.</string>
+    <string name="nutrition_insight_weight">Weight over 30 days</string>
+    <string name="nutrition_insight_weight_insufficient">Not enough measurements for a trend. Four spread-out weighing days (two in each half) are enough.</string>
+    <string name="nutrition_insight_weight_delta">%1$s kg</string>
+    <string name="nutrition_insight_weight_windows">Typical weight: %1$s → %2$s kg · %3$d and %4$d measurement days</string>
+    <string name="nutrition_insight_weight_explanation">Compares median weights in the first and last 15 days. Weight fluctuates for many reasons; this does not change your nutrition goals automatically.</string>
+    <string name="nutrition_insight_top_foods">Top calorie sources</string>
+    <string name="nutrition_insight_top_foods_sub">Totals from completed diary days in this period.</string>
+</resources>

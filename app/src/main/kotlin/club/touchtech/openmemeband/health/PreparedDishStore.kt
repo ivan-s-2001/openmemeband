@@ -84,6 +84,14 @@ internal fun addRecipeEstimateColumns(db: SQLiteDatabase) {
     }
 }
 
+/** Additive v14: existing recipes and batches are not rewritten. */
+internal fun addRecipeNotesColumn(db: SQLiteDatabase) {
+    val existing = db.rawQuery("PRAGMA table_info(nutrition_recipe_templates)", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+    }
+    if ("notes" !in existing) db.execSQL("ALTER TABLE nutrition_recipe_templates ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+}
+
 private fun Cursor.slotEstimate(): RecipeEstimate? {
     val label = catalogLabel("estimate_label") ?: return null
     fun number(name: String): Double? = getColumnIndexOrThrow("estimate_$name").let { if (isNull(it)) null else getDouble(it) }
@@ -107,11 +115,11 @@ internal fun HealthStore.nutritionRecipeTemplates(): List<RecipeTemplate> {
                     c.getDouble(c.getColumnIndexOrThrow("planned_grams")), c.slotEstimate()))
             }
         }
-        val result = db.rawQuery("SELECT id, name FROM nutrition_recipe_templates WHERE archived=0 ORDER BY name COLLATE NOCASE, id", null).use { c ->
+        val result = db.rawQuery("SELECT id, name, notes FROM nutrition_recipe_templates WHERE archived=0 ORDER BY name COLLATE NOCASE, id", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
-                    slots[id]?.takeIf { it.isNotEmpty() }?.let { add(RecipeTemplate(id, c.getString(1), it)) }
+                    slots[id]?.takeIf { it.isNotEmpty() }?.let { add(RecipeTemplate(id, c.getString(1), it, c.getString(2))) }
                 }
             }
         }
@@ -125,7 +133,7 @@ internal fun HealthStore.saveRecipeTemplate(template: RecipeTemplate): RecipeTem
     val id: Long
     db.beginTransaction()
     try {
-        val values = ContentValues().apply { put("name", nutritionName(template.name)) }
+        val values = ContentValues().apply { put("name", nutritionName(template.name)); put("notes", template.notes) }
         id = if (template.id == 0L) db.insertOrThrow("nutrition_recipe_templates", null, values) else template.id.also {
             check(db.update("nutrition_recipe_templates", values, "id = ? AND archived=0", arrayOf(it.toString())) == 1)
         }
@@ -188,6 +196,23 @@ internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIng
             while (c.moveToNext()) add(BatchIngredient(c.getString(0), c.getLong(1), catalogDisplayLabel(c.getString(2)), c.batchFacts(5), c.getDouble(4), c.getString(3), c.catalogLabel("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
         }
     }
+
+/** Latest non-deleted batch, with its immutable plan and actual ingredients read together. */
+internal data class PreviousRecipeBatch(val ingredients: List<BatchIngredient>, val plan: List<BatchPlanSlot>)
+
+internal fun HealthStore.latestRecipeBatch(recipeId: Long): PreviousRecipeBatch? {
+    val db = readableDatabase
+    db.beginTransactionNonExclusive()
+    try {
+        val id = db.rawQuery(
+            "SELECT id FROM nutrition_batches WHERE recipe_id=? AND archived=0 ORDER BY created_at DESC, id DESC LIMIT 1",
+            arrayOf(recipeId.toString()),
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        val result = id?.let { PreviousRecipeBatch(nutritionBatchIngredients(it), nutritionBatchPlan(it)) }
+        db.setTransactionSuccessful()
+        return result
+    } finally { db.endTransaction() }
+}
 
 internal fun SQLiteDatabase.preparedDish(id: Long): PreparedDish =
     rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE id = ? AND archived=0", arrayOf(id.toString())).use { c ->

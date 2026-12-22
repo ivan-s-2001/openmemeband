@@ -29,3 +29,14 @@ internal fun selectedSharedMeal(portions: List<FoodEntry>, lines: List<SharedMea
 
 internal fun sharedMealTotal(entries: List<FoodEntry>): Nutrients =
     entries.fold(Nutrients.ZERO) { acc, item -> acc + item.nutrients }
+
+internal fun selectedRepeatedEntries(entries: List<FoodEntry>, lines: List<SharedMealLine>): List<FoodEntry>? {
+    if (entries.size != lines.size || lines.map { it.index } != entries.indices.toList()) return null
+    if (entries.any { it.id <= 0 } || entries.map { it.id }.distinct().size != entries.size) return null
+    val selected = lines.filter { it.selected }
+    if (selected.isEmpty()) return null
+    return selected.map {
+        val grams = parseSharedGrams(it.grams) ?: return null
+        entries[it.index].copy(grams = grams)
+    }
+}

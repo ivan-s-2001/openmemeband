@@ -63,6 +63,7 @@ internal data class FamilyUi(
     val deductions: List<FamilyDeduction> = emptyList(),
     val productConflicts: List<FamilyProduct> = emptyList(),
     val legacyProducts: Boolean = false,
+    val legacyRecipeNotes: Boolean = false,
     val bluetoothEnabled: Boolean = false,
     val viaBluetooth: Boolean = false,
     val bluetoothListening: Boolean = false,
@@ -96,6 +97,23 @@ internal class FamilyManager private constructor(private val context: Context) {
     @Volatile private var generation = 0
 
     @Volatile private var submitting = false
+
+    @Volatile private var notesSyncedGroup: UUID? = null
+
+    @Volatile private var notesUnavailable: Pair<UUID, Long>? = null
+    private fun canQueueRecipeNotes(invite: FamilyInvite): Boolean =
+        notesUnavailable?.let { it.first != invite.group || System.currentTimeMillis() > it.second } ?: true
+
+    private fun observeNoteSupport(invite: FamilyInvite, result: FamilyWire.SyncResponse, cache: FamilyCached?) {
+        if (cache == null) return
+        if (result.notesSupported == true) {
+            notesSyncedGroup = invite.group
+            notesUnavailable = null
+        } else {
+            notesSyncedGroup = null
+            notesUnavailable = invite.group to (System.currentTimeMillis() + 60_000)
+        }
+    }
 
     private fun role(): FamilyRole = runCatching {
         prefs.getString("owner", null)?.let { FamilyRole.Owner(UUID.fromString(it)) }
@@ -534,7 +552,7 @@ internal class FamilyManager private constructor(private val context: Context) {
     }
 
     private fun serveStreams(input: DataInputStream, out: DataOutputStream, owner: FamilyRole.Owner, epoch: Int, permitted: () -> Boolean) {
-        val challenge = FamilyWire.randomBytes(32)
+        val challenge = FamilyWire.notesChallenge()
         out.writeInt(FamilyWire.VERSION); out.writeUTF(owner.group.toString()); out.write(challenge); out.flush()
         val peer = UUID.fromString(input.readUTF().also { require(it.length == 36) })
         val secret = prefs.getString("peer_$peer", null) ?: return
@@ -550,11 +568,11 @@ internal class FamilyManager private constructor(private val context: Context) {
                 if (known == null) FamilyWire.encode(FamilyResponse(receipt, familyStore.snapshot(owner.group)))
                 else {
                     val view = familyStore.revisionView(owner.group, known)
-                    FamilyWire.encodeSync(FamilyResponse(receipt, view.snapshot), view.revision, envelope.products)
+                    FamilyWire.encodeSync(FamilyResponse(receipt, view.snapshot), view.revision, envelope.products, envelope.notes)
                 }
             }.getOrElse {
                 if (envelope.knownRevision == null) FamilyWire.encode(invalid)
-                else FamilyWire.encodeSync(invalid, FamilyRevision(0, false, emptyList()), envelope.products)
+                else FamilyWire.encodeSync(invalid, FamilyRevision(0, false, emptyList()), envelope.products, envelope.notes)
             }
         }
         FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, true, encoded))
@@ -604,7 +622,7 @@ internal class FamilyManager private constructor(private val context: Context) {
         var legacyUntil = 0L
         while (epoch == generation && currentWifi() == wifi) {
             if (legacy && System.currentTimeMillis() > legacyUntil) legacy = false
-            var pending = familyStore.pending(invite, includeProducts = !legacy)
+            var pending = familyStore.pending(invite, includeProducts = !legacy, includeNotes = canQueueRecipeNotes(invite))
             var request = pending?.request ?: FamilyRequest.Snapshot
             val known = familyStore.cached(invite)?.revision ?: -1
             val v3Known = if (familyStore.productCacheSupported(invite)) known else -1
@@ -629,7 +647,9 @@ internal class FamilyManager private constructor(private val context: Context) {
                 }
             }
             val response = result.response
-            val cache = familyStore.acceptSync(invite, response, result.revision, products)
+            val cache = familyStore.acceptSync(invite, response, result.revision, products, result.notesSupported == true)
+            observeNoteSupport(invite, result, cache)
+            if (result.deferredRecipe) pending = null
             if (pending != null) {
                 require(response.receipt != FamilyReceipt.NONE)
                 val available = (request as? FamilyRequest.Consume)?.let { r ->
@@ -639,10 +659,10 @@ internal class FamilyManager private constructor(private val context: Context) {
             } else require(response.receipt == FamilyReceipt.NONE)
             change(epoch) {
                 readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
-                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products, viaBluetooth = false)
+                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products, legacyRecipeNotes = result.notesSupported != true, viaBluetooth = false)
             }
             FamilyConflictNotifications.post(context, familyStore, invite)
-            withTimeoutOrNull(if (state.value.pending) 500 else 4000) { wake.receive() }
+            withTimeoutOrNull(if (state.value.pending && pending != null) 500 else 4000) { wake.receive() }
         }
     }
 
@@ -659,9 +679,15 @@ internal class FamilyManager private constructor(private val context: Context) {
         require(input.readInt() == FamilyWire.VERSION && input.readUTF() == invite.group.toString())
         val challenge = ByteArray(32).also(input::readFully)
         out.writeUTF(invite.peer.toString())
-        val encoded = if (known == null) FamilyWire.encode(request) else FamilyWire.encodeSync(request, known, products)
+        // Old owners receive the unchanged wire format. A notes-bearing publish is kept pending
+        // rather than being silently truncated, and other stock operations can still proceed.
+        val notes = products && known != null && FamilyWire.supportsNotes(challenge)
+        val (sent, deferred) = request.forNotesCapability(notes)
+        val revision = if (notes && notesSyncedGroup != invite.group) -1L else known
+        val encoded = if (revision == null) FamilyWire.encode(sent) else FamilyWire.encodeSync(sent, revision, products, notes)
         FamilyWire.writeFrame(out, FamilyWire.seal(invite, challenge, false, encoded))
-        return FamilyWire.syncResponse(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)), known != null, products)
+        return FamilyWire.syncResponse(FamilyWire.open(invite, challenge, true, FamilyWire.readFrame(input)), revision != null, products)
+            .copy(notesSupported = notes, deferredRecipe = deferred)
     }
 
     /** Owner accepts paired, explicitly selected phones; LAN and RFCOMM share the same receipt transaction. */
@@ -716,13 +742,15 @@ internal class FamilyManager private constructor(private val context: Context) {
                 }
                 FamilyBluetooth.bounded(socket, 15_000) {
                     socket.connect()
-                    val pending = familyStore.pending(invite)
+                    var pending = familyStore.pending(invite, includeNotes = canQueueRecipeNotes(invite))
                     val request = pending?.request ?: FamilyRequest.Snapshot
                     val known = if (familyStore.productCacheSupported(invite)) familyStore.cached(invite)?.revision ?: -1 else -1
                     val result = exchangeStreams(DataInputStream(socket.inputStream), DataOutputStream(socket.outputStream), invite, request, known, true)
                     if (epoch != generation || address !in bluetoothPeers() || !bluetoothPermissionGranted()) return@bounded false
                     val response = result.response
-                    val cache = familyStore.acceptSync(invite, response, result.revision, true)
+                    val cache = familyStore.acceptSync(invite, response, result.revision, true, result.notesSupported == true)
+                    observeNoteSupport(invite, result, cache)
+                    if (result.deferredRecipe) pending = null
                     if (pending != null) {
                         require(response.receipt != FamilyReceipt.NONE)
                         val available = (request as? FamilyRequest.Consume)?.let { r ->
@@ -733,7 +761,7 @@ internal class FamilyManager private constructor(private val context: Context) {
                     change(epoch) {
                         readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
                             receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null,
-                            legacyProducts = false, viaBluetooth = cache != null)
+                            legacyProducts = false, legacyRecipeNotes = result.notesSupported != true, viaBluetooth = cache != null)
                     }
                     FamilyConflictNotifications.post(context, familyStore, invite)
                     cache != null
