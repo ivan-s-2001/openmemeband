@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.health
 
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
@@ -28,8 +29,26 @@ internal fun HealthStore.importSharedProduct(product: FoodProduct): FoodProduct 
     } finally { db.endTransaction(); notifyChanged() }
 }
 
+/** Re-importing the same plan must not clutter the library or replace a local edited recipe. */
+internal fun HealthStore.importSharedRecipe(template: RecipeTemplate): RecipeTemplate {
+    require(template.id == 0L)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val existing = nutritionRecipeTemplates().firstOrNull {
+            it.name == template.name && it.slots.size == template.slots.size && it.slots.zip(template.slots).all { (left, right) ->
+                left.name == right.name && left.plannedGrams == right.plannedGrams &&
+                    left.estimate?.label == right.estimate?.label && left.estimate?.facts == right.estimate?.facts
+            }
+        }
+        val result = existing ?: saveRecipeTemplate(template)
+        db.setTransactionSuccessful()
+        return result
+    } finally { db.endTransaction(); notifyChanged() }
+}
+
 /** Copy full cooked yield as an independent local batch. No IDs or remaining stock travel between phones. */
-internal fun HealthStore.importSharedDish(draft: PreparedDishDraft, availableGrams: Double) {
+internal fun HealthStore.importSharedDish(draft: PreparedDishDraft, availableGrams: Double, existingRecipeId: Long? = null, reuseMatchingRecipe: Boolean = true): PreparedDish {
     val available = BatchMass.units(availableGrams)
     val cooked = BatchMass.units(draft.cookedGrams)
     require(available <= cooked)
@@ -38,7 +57,15 @@ internal fun HealthStore.importSharedDish(draft: PreparedDishDraft, availableGra
     try {
         val slots = if (draft.plan.isNotEmpty()) draft.plan.map { RecipeSlot(it.name, it.plannedGrams) }
         else draft.ingredients.map { RecipeSlot(it.plannedName, it.grams) }
-        val template = saveRecipeTemplate(RecipeTemplate(0, draft.name, slots))
+        // An existing actual recipe can carry better estimates; match the immutable quantities,
+        // never overwrite a local recipe that has since been edited.
+        val templates = nutritionRecipeTemplates()
+        val recipeMatches: (RecipeTemplate) -> Boolean = {
+            it.name == draft.name && it.slots.map { slot -> slot.name to slot.plannedGrams } == slots.map { slot -> slot.name to slot.plannedGrams }
+        }
+        val template = existingRecipeId?.let { id -> templates.first { it.id == id && recipeMatches(it) } }
+            ?: (if (reuseMatchingRecipe) templates.firstOrNull(recipeMatches) else null)
+            ?: saveRecipeTemplate(RecipeTemplate(0, draft.name, slots))
         val known = nutritionFoods().filter { it.recipe == null }.toMutableList()
         val actual = draft.ingredients.map { ingredient ->
             val exact = known.firstOrNull {
@@ -55,6 +82,8 @@ internal fun HealthStore.importSharedDish(draft: PreparedDishDraft, availableGra
         // The user explicitly entered their own available amount. Anything not in their local
         // portion is accounted outside the diary, without inventing personal meals.
         if (available < cooked) consumePreparedDish(batch.id, BatchMass.grams(cooked - available))
+        val saved = db.preparedDish(batch.id)
         db.setTransactionSuccessful()
+        return saved
     } finally { db.endTransaction(); notifyChanged() }
 }

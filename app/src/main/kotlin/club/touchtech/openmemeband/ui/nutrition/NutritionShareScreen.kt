@@ -40,7 +40,7 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.importSharedDish
 import club.touchtech.openmemeband.health.importSharedMeal
 import club.touchtech.openmemeband.health.importSharedProduct
-import club.touchtech.openmemeband.health.saveRecipeTemplate
+import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
@@ -260,7 +260,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                             val store = HealthStore.get(context)
                             when (preview) {
                                 is NutritionSharePayload.Product -> store.importSharedProduct(preview.food)
-                                is NutritionSharePayload.Recipe -> store.saveRecipeTemplate(preview.template)
+                                is NutritionSharePayload.Recipe -> store.importSharedRecipe(preview.template)
                                 is NutritionSharePayload.Dish -> store.importSharedDish(preview.draft, requireNotNull(available))
                                 is NutritionSharePayload.MealContents -> store.importSharedMeal(preview.portions, today, meal, targets)
                             }

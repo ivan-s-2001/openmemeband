@@ -1,12 +1,14 @@
 package club.touchtech.openmemeband.ui.settings
 
 import androidx.compose.runtime.Composable
+import club.touchtech.openmemeband.family.FamilyPage
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 
 /** One Settings sub-page, pushed over Settings. */
 @Composable
 fun SettingsSubScreen(page: SettingsPage) {
     when (page) {
+        SettingsPage.FAMILY -> FamilyPage()
         SettingsPage.HEALTH_TRACKING -> HealthTrackingPage()
         SettingsPage.CONNECTION -> ConnectionPage()
         SettingsPage.DATA_BACKUPS -> DataBackupsPage()

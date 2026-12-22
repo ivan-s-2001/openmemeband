@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.family.FamilyInvite
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -41,7 +42,7 @@ internal class LiveBarcodeDecoder(private val qrMode: Boolean = false) {
     private fun read(source: PlanarYUVLuminanceSource): String? {
         return try {
             val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
-            if (qrMode) return result.text.takeIf(NutritionShareCodec::recognizes)
+            if (qrMode) return result.text.takeIf { NutritionShareCodec.recognizes(it) || runCatching { FamilyInvite.parse(it) }.isSuccess }
             val code = if (result.barcodeFormat == BarcodeFormat.UPC_E) expandUpce(result.text) else result.text
             // ITF can encode arbitrary numbers: only a valid GTIN-14 is a product code.
             code?.takeIf(::isProductGtin)

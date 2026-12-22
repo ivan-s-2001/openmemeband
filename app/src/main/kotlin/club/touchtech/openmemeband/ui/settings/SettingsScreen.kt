@@ -90,6 +90,11 @@ fun SettingsScreen(
 
         settingsSection(R.string.devices_data_section) {
             row {
+                SettingsNavRow(stringResource(R.string.family_title), null, icon = R.drawable.ic_ios_share) {
+                    navigator.push(Route.SettingsSub(SettingsPage.FAMILY))
+                }
+            }
+            row {
                 val counts by produceState<Map<String, Int>?>(null) { value = health.counts() }
                 val sub = counts?.let { stringResource(R.string.settings_data_summary, it["raw_files"] ?: 0, it["sleep"] ?: 0, it["workouts"] ?: 0) }
                     ?: stringResource(R.string.settings_data_hub_sub_fallback)

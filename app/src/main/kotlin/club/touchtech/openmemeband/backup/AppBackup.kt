@@ -143,6 +143,8 @@ object AppBackup {
             if (staging.exists()) staging.deleteRecursively()
             return
         }
+        // Old snapshots cannot be accepted as the current family's authoritative stock or receipts.
+        check(context.getSharedPreferences("local_family", Context.MODE_PRIVATE).edit().clear().commit())
         val base = context.dataDir
         // Everything a backup covers is replaced, so data the backup didn't have doesn't linger.
         for (path in PATHS) File(base, path.trimEnd('/')).deleteRecursively()

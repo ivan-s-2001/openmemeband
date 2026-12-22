@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.ui.AppShell
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.theme.OpenMemeBandTheme
@@ -25,6 +26,16 @@ class MainActivity : ComponentActivity() {
                 AppShell(startOnSetup = false)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        FamilyManager.get(this).start()
+    }
+
+    override fun onStop() {
+        FamilyManager.get(this).stop()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

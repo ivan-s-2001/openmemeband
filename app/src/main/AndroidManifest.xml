@@ -21,6 +21,10 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Weather from Open-Meteo. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Family storage sync is opt-in and limited to the local Wi-Fi network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" android:maxSdkVersion="32" />
     <!-- In-app updates from the project's GitHub releases (CI builds only); the system still asks. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Calls on the band: ringing state, caller number and name, reject from the band. -->

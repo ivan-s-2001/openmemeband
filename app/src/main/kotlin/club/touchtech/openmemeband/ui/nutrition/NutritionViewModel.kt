@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.ui.nutrition
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.health.HealthStore
@@ -10,6 +11,7 @@ import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
+import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
 import club.touchtech.openmemeband.health.nutritionBatchIngredients
@@ -73,6 +75,7 @@ data class NutritionProfileContext(
 
 class NutritionViewModel(application: Application) : AndroidViewModel(application) {
     private val store = HealthStore.get(application)
+    private val family = FamilyManager.get(application)
     private val _date = MutableStateFlow(LocalDate.now())
     val date = _date.asStateFlow()
     val diary: StateFlow<NutritionDay?> = combine(date, store.changes) { day, _ -> store.nutritionDay(day) }
@@ -146,10 +149,13 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         mutate({ store.saveAndLogNutritionFood(food, day, meal, grams, effectiveTargets.value) }) { done() }
 
     fun saveRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
-        mutate({ store.saveRecipeTemplate(template) }, done)
+        mutate({ store.saveRecipeTemplate(template).also { if (template.id == 0L) family.autoShareNew("recipe", it.id) } }, done)
+
+    fun copyFamilyRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
+        mutate({ store.importSharedRecipe(template.copy(id = 0)) }, done)
 
     fun prepare(draft: PreparedDishDraft, done: (PreparedDish) -> Unit) =
-        mutate({ store.createPreparedDish(draft) }, done)
+        mutate({ store.createPreparedDish(draft).also { family.autoShareNew("batch", it.id) } }, done)
 
     fun logBatch(id: Long, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
         mutate({ store.logPreparedDish(id, day, meal, grams, effectiveTargets.value) }) { done() }
