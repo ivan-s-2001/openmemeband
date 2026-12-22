@@ -14,7 +14,7 @@
     <string name="membership_terms">Memberships and history</string>
     <string name="membership_term">%1$s – %2$s · %3$s ₽</string>
     <string name="membership_today_recorded">Today’s visit recorded</string>
-    <string name="membership_visit_today">Today’s visit</string>
+    <string name="membership_visit_today">Record today’s visit</string>
     <string name="membership_visit">Record</string>
     <string name="membership_backdate">Record a visit on another day</string>
     <string name="membership_renew">Record renewal</string>

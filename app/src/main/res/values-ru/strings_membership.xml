@@ -14,7 +14,7 @@
     <string name="membership_terms">Абонементы и история</string>
     <string name="membership_term">%1$s – %2$s · %3$s ₽</string>
     <string name="membership_today_recorded">Сегодняшнее посещение учтено</string>
-    <string name="membership_visit_today">Посещение сегодня</string>
+    <string name="membership_visit_today">Отметить посещение сегодня</string>
     <string name="membership_visit">Отметить</string>
     <string name="membership_backdate">Отметить посещение в другой день</string>
     <string name="membership_renew">Продлить абонемент</string>

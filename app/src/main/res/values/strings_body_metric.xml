@@ -50,4 +50,6 @@
     <string name="body_analysis_water">Estimated water: %1$.1f%%</string>
     <string name="body_analysis_water_note">Derived from the stored legacy scale fat estimate; not a hydration measurement.</string>
     <string name="body_analysis_unsupported">Muscle, bone, visceral fat and metabolic age are not measured.</string>
+    <string name="body_chart_first">First</string>
+    <string name="body_chart_last">Latest</string>
 </resources>

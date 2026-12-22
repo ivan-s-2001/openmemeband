@@ -261,7 +261,7 @@ fun ChartScrub(
             // Sits just above the chart, centred on the slot and kept inside the chart's width.
             Box(
                 Modifier.matchParentSize().layout { measurable, constraints ->
-                    // No wider than the chart: a longer text is cut short rather than cut off by the card.
+                    // No wider than the chart: allow the date, value and unit to wrap inside the bubble.
                     val bubble = measurable.measure(Constraints(maxWidth = constraints.maxWidth))
                     val x = (constraints.maxWidth * at - bubble.width / 2f).roundToInt()
                         .coerceIn(0, (constraints.maxWidth - bubble.width).coerceAtLeast(0))
@@ -272,8 +272,8 @@ fun ChartScrub(
                     text,
                     style = Omb.text.meta.copy(fontWeight = FontWeight.ExtraBold),
                     color = Omb.colors.surface,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 3,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         // Before the padding, so it is the whole pill that is measured.

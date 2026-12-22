@@ -559,12 +559,12 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             else if (familySubmitted && familyState.pendingStored) onFamilySubmitted()
         }, template.name, footer = {
             ErrorLine(failed)
-            PillButton(stringResource(R.string.nutrition_batch_save), { draft?.let(save) }, Modifier.fillMaxWidth(),
+            if (!familySubmitted) PillButton(stringResource(R.string.nutrition_batch_save), { draft?.let(save) }, Modifier.fillMaxWidth(),
                 enabled = draft != null && !busy && !familySubmitted, large = true)
             if (familyState.role is FamilyRole.Guest) {
                 if (familySubmitted && familyState.pendingStored) {
                     PillButton(stringResource(R.string.family_pending_back), onFamilySubmitted, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
-                } else PillButton(stringResource(R.string.family_prepare), {
+                } else if (!familySubmitted) PillButton(stringResource(R.string.family_prepare), {
                     if (draft != null) {
                         familyError = !family.publishDish(draft)
                         familySubmitted = !familyError
@@ -732,13 +732,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
     }
     NutritionPage(batch.name, dismiss, subtitle = batchDate(batch), actions = {
         share?.let { NutritionShareAction(NutritionSharePayload.Dish(it), enabled = !busy) }
-    }, footer = if (hasStock) {
-        {
-            ErrorLine(failed)
-            PillButton(stringResource(R.string.nutrition_batch_log_short), { onLog(defaultMeal()) },
-                Modifier.fillMaxWidth(), enabled = !busy, icon = R.drawable.ic_add, large = true)
-        }
-    } else null) {
+    }) {
         Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (hasStock) R.string.nutrition_stock_left else R.string.nutrition_batch_finished),
@@ -748,6 +742,11 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
             Track((batch.remainingUnits.toDouble() / batch.cookedUnits).toFloat(),
                 c.textSecondary.copy(alpha = .18f), c.primary, height = 5.dp)
             Text(stringResource(R.string.nutrition_cooked_total, fmt(batch.cookedGrams, 3)), style = Omb.text.rowSub, color = c.textSecondary)
+            if (hasStock) {
+                ErrorLine(failed)
+                PillButton(stringResource(R.string.nutrition_batch_log_short), { onLog(defaultMeal()) },
+                    Modifier.fillMaxWidth(), enabled = !busy, icon = R.drawable.ic_add, large = true)
+            }
         }
         FamilyShareAction("batch", batch.id)
         FamilyYieldCorrection(batch)

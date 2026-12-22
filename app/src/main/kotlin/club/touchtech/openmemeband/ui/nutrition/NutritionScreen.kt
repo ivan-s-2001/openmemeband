@@ -86,6 +86,7 @@ import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
@@ -369,10 +370,14 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
                 onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } })
         }
-        is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back, footer = {
-            PillButton(stringResource(R.string.nutrition_prepare_from_recipe), { push(NutritionPanel.Recipes(null, current.date)) },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
-        }) {
+        is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back) {
+            RowGroup {
+                row {
+                    NavRow(stringResource(R.string.nutrition_prepare_from_recipe), icon = R.drawable.ic_add) {
+                        push(NutritionPanel.Recipes(null, current.date))
+                    }
+                }
+            }
             if (activeBatches.isNotEmpty() || !familyGuest || batches == null) {
                 SectionTitle(stringResource(R.string.nutrition_batch_current_stock))
                 BatchCollection(activeBatches, loaded = batches != null) { push(NutritionPanel.Batch(it.id, current.date)) }
@@ -421,10 +426,14 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 else replace(NutritionPanel.Portion(saved, current.meal, current.date))
             }
         }
-        is NutritionPanel.Recipes -> NutritionPage(stringResource(R.string.nutrition_recipes), ::back, footer = {
-            PillButton(stringResource(R.string.nutrition_new_recipe), { push(NutritionPanel.Recipe(null, current.meal, current.date)) },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
-        }) {
+        is NutritionPanel.Recipes -> NutritionPage(stringResource(R.string.nutrition_recipes), ::back) {
+            RowGroup {
+                row {
+                    NavRow(stringResource(R.string.nutrition_new_recipe), icon = R.drawable.ic_add) {
+                        push(NutritionPanel.Recipe(null, current.meal, current.date))
+                    }
+                }
+            }
             if (!familyGuest || templates == null || templates.orEmpty().isNotEmpty()) {
                 RecipeCollection(templates, activeBatches, onOpen = { push(NutritionPanel.RecipeDetails(it.id, current.meal, current.date)) })
             }
@@ -743,10 +752,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
     val shownSaved = matches.take(50).mapTo(mutableSetOf(), ::savedKey)
     val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
-    if (!recentOnly && !favoritesOnly && !looking && submittedTerm != term && term.length >= 2 && onOnlineChoose != null) {
-        PillButton(stringResource(R.string.nutrition_search_catalog), { submit(term) }, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_search, style = PillStyle.TONAL)
-    }
+    // SearchField owns the explicit submit icon and keyboard action. Do not duplicate it
+    // with an unrelated full-width button among the results.
     if (products == null && !looking && result == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
     val remoteRows = (result as? FoodLookupResult.Matches)?.foods.orEmpty().mapNotNull { draft ->
         val saved = matchingSavedCatalogProduct(localProducts, draft)
@@ -897,7 +904,7 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
         if (maxUnits != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
                 modifier = Modifier.weight(1f), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            if (maxUnits > 0) PillButton(stringResource(R.string.nutrition_use_remaining), {
+            if (maxUnits > 0 && parsed?.let { BatchMass.units(it) } != maxUnits) PillButton(stringResource(R.string.nutrition_use_remaining), {
                 amountEdited = true
                 measure = PortionMeasure.GRAMS; grams = input(BatchMass.grams(maxUnits)); preservedMass = null
             },
@@ -937,9 +944,12 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
         var changeMeal by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f))
-            PillButton(stringResource(R.string.nutrition_change_meal), { changeMeal = !changeMeal }, style = PillStyle.TEXT)
+            if (availableMeals.any { it != meal }) PillButton(
+                stringResource(if (changeMeal) R.string.cancel else R.string.nutrition_change_meal),
+                { changeMeal = !changeMeal }, style = PillStyle.TEXT, enabled = !busy,
+            )
         }
-        if (changeMeal) NutritionMealChoices(meal, availableMeals, !busy) {
+        if (changeMeal && availableMeals.any { it != meal }) NutritionMealChoices(meal, availableMeals, !busy) {
             meal = it
             changeMeal = false
         }

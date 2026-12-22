@@ -198,9 +198,9 @@ private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: S
         if (!wearableEmpty) {
             item(key = "sleep") { SleepTrendCard(t, page.sleepScores, sleepGoal) { navigator.push(Route.Sleep) } }
             item(key = "row1") {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StepsTile(t, stepGoal, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STEPS)) }
-                    RestingTile(t, page.previousRestingHr, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.HEART_RATE)) }
+                club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(true, false), minWidth = 140.dp, gap = 12.dp) { steps, modifier ->
+                    if (steps) StepsTile(t, stepGoal, modifier) { navigator.push(Route.MetricDetail(Metric.STEPS)) }
+                    else RestingTile(t, page.previousRestingHr, modifier) { navigator.push(Route.MetricDetail(Metric.HEART_RATE)) }
                 }
             }
             t.total { it.activeKcal }?.let { total ->
@@ -213,9 +213,9 @@ private fun TrendsPage(range: TrendRange, end: LocalDate, back: Int, syncLine: S
                 }
             }
             item(key = "row2") {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StressTile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.STRESS)) }
-                    Spo2Tile(t, Modifier.weight(1f)) { navigator.push(Route.MetricDetail(Metric.SPO2)) }
+                club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(true, false), minWidth = 140.dp, gap = 12.dp) { stress, modifier ->
+                    if (stress) StressTile(t, modifier) { navigator.push(Route.MetricDetail(Metric.STRESS)) }
+                    else Spo2Tile(t, modifier) { navigator.push(Route.MetricDetail(Metric.SPO2)) }
                 }
             }
         }

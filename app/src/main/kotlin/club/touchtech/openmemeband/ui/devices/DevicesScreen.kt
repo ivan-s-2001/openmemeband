@@ -168,18 +168,14 @@ fun ScaleDeviceScreen() {
                         checked = automatic, icon = R.drawable.ic_scale, onChange = registration::setAutomatic,
                     )
                 }
+                row {
+                    club.touchtech.openmemeband.ui.components.DeleteButton(stringResource(R.string.devices_forget_scale),
+                        onClick = { confirming = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+                }
             }
         }
         if (scale != null) item {
             Text(stringResource(R.string.household_bia_warning), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        }
-        if (scale != null) item {
-            PillButton(
-                stringResource(R.string.devices_forget_scale),
-                onClick = { confirming = true },
-                modifier = Modifier.fillMaxWidth(),
-                style = PillStyle.TEXT,
-            )
         }
     }
     if (confirming) OmbDialog(

@@ -140,13 +140,8 @@ internal fun StatCell(label: String, value: String, labelColor: Color, valueColo
 /** Lays [cells] out in rows of [columns] equal columns. */
 @Composable
 internal fun StatGrid(cells: List<Pair<String, String>>, columns: Int, labelColor: Color, valueColor: Color, rowGap: Dp, colGap: Dp = 8.dp) {
-    Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {
-        cells.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(colGap)) {
-                row.forEach { (label, value) -> StatCell(label, value, labelColor, valueColor, Modifier.weight(1f)) }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+    club.touchtech.openmemeband.ui.components.EqualHeightCards(cells, maxColumns = columns, minWidth = 104.dp, gap = colGap, rowGap = rowGap) { (label, value), modifier ->
+        StatCell(label, value, labelColor, valueColor, modifier)
     }
 }
 
@@ -154,7 +149,7 @@ internal fun StatGrid(cells: List<Pair<String, String>>, columns: Int, labelColo
 @Composable
 internal fun Figure(value: String, unit: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(value, style = style, color = color, maxLines = 1)
+        Text(value, style = style, color = color)
         Text(unit, style = Omb.text.meta, color = color)
     }
 }

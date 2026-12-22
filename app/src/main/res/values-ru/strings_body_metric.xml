@@ -50,4 +50,6 @@
     <string name="body_analysis_water">Оценка воды: %1$.1f%%</string>
     <string name="body_analysis_water_note">Расчёт из сохранённой оценки жира весов. Не измеряет обезвоживание.</string>
     <string name="body_analysis_unsupported">Мышцы, кости, висцеральный жир и метаболический возраст не измеряются.</string>
+    <string name="body_chart_first">Первое</string>
+    <string name="body_chart_last">Последнее</string>
 </resources>

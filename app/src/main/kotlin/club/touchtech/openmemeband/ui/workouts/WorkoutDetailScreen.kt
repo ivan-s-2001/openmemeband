@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -133,16 +134,11 @@ private fun Hero(w: HealthStore.Workout, sport: Sports.Sport) {
             w.avgHr?.takeIf { it > 0 }?.let { stringResource(R.string.workouts_avg_hr) to stringResource(R.string.workouts_value_bpm, it) },
         ).take(3)
         if (cells.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                cells.forEach { (label, value) ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(wash).padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        Text(label, style = Omb.text.meta, color = fg)
-                        Text(value, style = heroStatFigure, color = fg, maxLines = 1)
-                    }
+            club.touchtech.openmemeband.ui.components.EqualHeightCards(cells, maxColumns = 3, minWidth = 100.dp) { (label, value), modifier ->
+                Column(modifier.clip(RoundedCornerShape(18.dp)).background(wash).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(label, style = Omb.text.meta, color = fg)
+                    Text(value, style = heroStatFigure, color = fg)
                 }
-                repeat(3 - cells.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -275,7 +271,7 @@ private fun SplitsCard(splits: List<Split>) {
         CardHead(stringResource(R.string.workouts_splits), note)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             splits.forEachIndexed { i, split ->
-                Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         if (split.full) "${i + 1}" else oneDecimal(split.km),
                         style = Omb.text.rowSub.copy(fontWeight = Omb.text.meta.fontWeight),

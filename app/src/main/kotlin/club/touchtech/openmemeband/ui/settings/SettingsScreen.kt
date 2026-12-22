@@ -202,10 +202,13 @@ internal fun ThemeRow(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.settings_theme), style = Omb.text.rowTitle, color = Omb.colors.text)
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeOption(R.drawable.ic_light_mode, stringResource(R.string.settings_theme_light), selected == ThemeMode.LIGHT, Modifier.weight(1f)) { onSelect(ThemeMode.LIGHT) }
-            ThemeOption(R.drawable.ic_dark_mode, stringResource(R.string.settings_theme_dark), selected == ThemeMode.DARK, Modifier.weight(1f)) { onSelect(ThemeMode.DARK) }
-            ThemeOption(R.drawable.ic_brightness_auto, stringResource(R.string.settings_structure_theme_auto), selected == ThemeMode.SYSTEM, Modifier.weight(1f)) { onSelect(ThemeMode.SYSTEM) }
+        club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM), maxColumns = 3, minWidth = 96.dp) { mode, modifier ->
+            val (icon, label) = when (mode) {
+                ThemeMode.LIGHT -> R.drawable.ic_light_mode to R.string.settings_theme_light
+                ThemeMode.DARK -> R.drawable.ic_dark_mode to R.string.settings_theme_dark
+                ThemeMode.SYSTEM -> R.drawable.ic_brightness_auto to R.string.settings_structure_theme_auto
+            }
+            ThemeOption(icon, stringResource(label), selected == mode, modifier) { onSelect(mode) }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -164,7 +165,7 @@ internal fun GymMembershipScreen() {
             PillButton(stringResource(R.string.gym_reload), { retry++ }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
         } else if (state == null) item { Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         if (state != null) {
-            item {
+            if (state.tariffs.isNotEmpty()) item {
                 PillButton(stringResource(R.string.membership_record_purchase), {
                     renew = null; chooseTariff = true
                 }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -178,9 +179,10 @@ internal fun GymMembershipScreen() {
                         row { ListRow("${term.tariff.gym} · ${term.tariff.name}", status(term, today)) }
                         row { ListRow(remaining(term), stringResource(R.string.membership_term, date(term.start), date(term.end), price(term.tariff))) }
                         if (term.status(today) == GymTermStatus.ACTIVE) row {
-                            ListRow(stringResource(if (todayLogged) R.string.membership_today_recorded else R.string.membership_visit_today), trailing = {
-                                if (!todayLogged) PillButton(stringResource(R.string.membership_visit), { write({ store.recordGymVisit(term.id, today) }) }, enabled = !busy, style = PillStyle.TONAL)
-                            })
+                            if (todayLogged) ListRow(stringResource(R.string.membership_today_recorded))
+                            else PillButton(stringResource(R.string.membership_visit_today), { write({ store.recordGymVisit(term.id, today) }) },
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = !busy, icon = R.drawable.ic_check_circle, style = PillStyle.TONAL)
                         }
                         if (term.start <= today && (term.remaining == null || requireNotNull(term.remaining) > 0)) row {
                             ListRow(stringResource(R.string.membership_backdate), onClick = { visit = term })

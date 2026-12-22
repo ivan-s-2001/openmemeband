@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -180,10 +182,10 @@ internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolea
                 }
             }
         }
-        PillButton(stringResource(R.string.gym_add), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
+        if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
             icon = R.drawable.ic_add, enabled = !busy && draft.pausedAt == null && draft.cardioStartedAt == null)
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (gymShowDefaultRest(draft, rest)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.gym_default_rest, draft.restSeconds), style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.weight(1f))
             PillButton("−15", { act(GymAction.SetRest(draft.restSeconds - 15)) }, style = PillStyle.TONAL, enabled = !busy)
             PillButton("+15", { act(GymAction.SetRest(draft.restSeconds + 15)) }, style = PillStyle.TONAL, enabled = !busy)
@@ -201,7 +203,7 @@ internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolea
                 }
             }
         }
-        PillButton(stringResource(R.string.gym_finish), { act(GymAction.Finish) }, Modifier.fillMaxWidth(), large = true,
+        if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), { act(GymAction.Finish) }, Modifier.fillMaxWidth(), large = true,
             enabled = !busy && draft.entries.isNotEmpty() && draft.cardioStartedAt == null)
         PillButton(stringResource(R.string.gym_discard), { discard = true }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
     }
@@ -257,24 +259,34 @@ private fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, 
     }
     if (exercise.measure == GymMeasure.DURATION) {
         NumberField(stringResource(R.string.gym_seconds), duration, { seconds = it }, Modifier.fillMaxWidth(), enabled)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PillButton("−60", { seconds = ((duration.toIntOrNull() ?: 60) - 60).coerceAtLeast(1).toString() }, style = PillStyle.TONAL, enabled = enabled)
             PillButton("+60", { seconds = ((duration.toIntOrNull() ?: 0) + 60).coerceAtMost(86400).toString() }, style = PillStyle.TONAL, enabled = enabled)
             if (measured != null && seconds != null) PillButton(stringResource(R.string.gym_use_timer), { seconds = null }, style = PillStyle.TEXT, enabled = enabled)
         }
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f), enabled)
-            if (exercise.measure != GymMeasure.REPS) NumberField(
-                stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                mass, { mass = it }, Modifier.weight(1f), enabled, decimal = true)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton("−1", { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() }, style = PillStyle.TONAL, enabled = enabled)
-            PillButton("+1", { reps = ((reps.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() }, style = PillStyle.TONAL, enabled = enabled)
-            if (exercise.measure != GymMeasure.REPS) {
-                PillButton("−2.5", { mass = kg(((grams ?: 0) - 2500).coerceAtLeast(0)) }, style = PillStyle.TONAL, enabled = enabled)
-                PillButton("+2.5", { mass = kg(((grams ?: 0) + 2500).coerceAtMost(1_000_000)) }, style = PillStyle.TONAL, enabled = enabled)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fields = if (exercise.measure == GymMeasure.REPS) listOf(false) else listOf(false, true)
+            val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else fields.size
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
+                fields.forEach { weightField ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (weightField) {
+                            NumberField(stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
+                                mass, { mass = it }, Modifier.fillMaxWidth(), enabled, decimal = true)
+                            if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                PillButton("−2,5", { mass = kg(((grams ?: 0) - 2500).coerceAtLeast(0)) }, style = PillStyle.TONAL)
+                                PillButton("+2,5", { mass = kg(((grams ?: 0) + 2500).coerceAtMost(1_000_000)) }, style = PillStyle.TONAL)
+                            }
+                        } else {
+                            NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.fillMaxWidth(), enabled)
+                            if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                PillButton("−1", { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() }, style = PillStyle.TONAL)
+                                PillButton("+1", { reps = ((reps.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() }, style = PillStyle.TONAL)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

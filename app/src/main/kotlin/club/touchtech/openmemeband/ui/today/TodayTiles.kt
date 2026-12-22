@@ -273,7 +273,6 @@ private fun SleepTile(night: club.touchtech.openmemeband.ui.health.SleepNight?, 
             night?.let { formatMinutes(TodayViewModel.asleep(it.session)) } ?: "—",
             style = OmbType.figureL,
             color = c.onPrimaryContainer,
-            maxLines = 1,
         )
         if (night != null) MiniHypnogram(night.stages, night.session.start, night.session.end, stringResource(R.string.h_stages))
         Spacer(Modifier.weight(1f))

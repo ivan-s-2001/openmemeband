@@ -107,9 +107,11 @@ internal fun LazyListScope.trainingSection(t: Trends, training: TrainingPage, on
     val vo2 = training.vo2
     if (recovery != null || vo2 != null) {
         item(key = "training_row") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (recovery != null) RecoveryTile(recovery, Modifier.weight(1f)) { onInfo(MetricInfo.RECOVERY) }
-                if (vo2 != null) Vo2Tile(vo2, Modifier.weight(1f)) { onInfo(MetricInfo.VO2) }
+            club.touchtech.openmemeband.ui.components.EqualHeightCards(
+                listOfNotNull(recovery?.let { true }, vo2?.let { false }), minWidth = 140.dp, gap = 12.dp,
+            ) { recoveryCard, modifier ->
+                if (recoveryCard) RecoveryTile(requireNotNull(recovery), modifier) { onInfo(MetricInfo.RECOVERY) }
+                else Vo2Tile(requireNotNull(vo2), modifier) { onInfo(MetricInfo.VO2) }
             }
         }
     }

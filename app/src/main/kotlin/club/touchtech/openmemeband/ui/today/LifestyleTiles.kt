@@ -123,7 +123,7 @@ private fun WeightTile(readings: List<BodyMeasurement>, failed: Boolean, modifie
             TileChevron(color)
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(last?.let { decimalWeight(it.weightKg) } ?: "—", style = OmbType.figureL, color = color, maxLines = 1)
+            Text(last?.let { decimalWeight(it.weightKg) } ?: "—", style = OmbType.figureL, color = color)
             if (last != null) Text(stringResource(R.string.tile_kg), style = Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight), color = color, modifier = Modifier.padding(bottom = 3.dp))
         }
         MetricSparkline(listOf(MetricSparkSeries(readings.map { it.timestamp to it.weightKg.toFloat() }, color)),
@@ -148,7 +148,7 @@ private fun PressureTile(readings: List<BloodPressureMeasurement>, failed: Boole
             TileChevron(color)
             TileTitle(R.drawable.ic_monitor_heart, stringResource(R.string.tile_pressure), color)
         }
-        Text(last?.let { "${it.systolicMmHg}/${it.diastolicMmHg}" } ?: "—", style = OmbType.figureL, color = color, maxLines = 1)
+        Text(last?.let { "${it.systolicMmHg}/${it.diastolicMmHg}" } ?: "—", style = OmbType.figureL, color = color)
         MetricSparkline(
             listOf(
                 MetricSparkSeries(readings.map { it.timestamp to it.systolicMmHg.toFloat() }, color),

@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,7 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
@@ -123,7 +126,7 @@ fun TabHeader(title: String, subtitle: String? = null, subtitleIcon: Int? = R.dr
             if (subtitle != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (subtitleIcon != null) Icon(painterResource(subtitleIcon), null, Modifier.size(14.dp), tint = Omb.colors.textSecondary)
-                    Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -150,7 +153,7 @@ fun OmbTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, ac
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(title, style = Omb.text.barTitle, color = Omb.colors.text, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            Text(title, style = Omb.text.barTitle, color = Omb.colors.text, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
         actions()
@@ -237,24 +240,98 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
+    val alpha = if (enabled) 1f else 0.5f
+    AdaptiveContentRow(
+        modifier.fillMaxWidth().heightIn(min = 68.dp)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        leading?.invoke()
-        Column(Modifier.weight(1f)) {
-            val alpha = if (enabled) 1f else 0.5f
-            Text(title, style = Omb.text.rowTitle, color = Omb.colors.text.copy(alpha = alpha))
-            if (!subtitle.isNullOrEmpty()) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary.copy(alpha = alpha))
+        leading = leading,
+        trailing = trailing,
+        center = {
+            Column {
+                Text(title, style = Omb.text.rowTitle, color = Omb.colors.text.copy(alpha = alpha))
+                if (!subtitle.isNullOrEmpty()) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary.copy(alpha = alpha))
+            }
+        },
+    )
+}
+
+/**
+ * Exactly one measurement per real child, no duplicated compositions. A large trailing action
+ * moves below the label when it would leave an impractically narrow text column. Small arrows and
+ * switches retain their conventional side placement. Height follows actual wrapped content.
+ */
+@Composable
+private fun AdaptiveContentRow(
+    modifier: Modifier,
+    leading: (@Composable () -> Unit)?,
+    trailing: (@Composable RowScope.() -> Unit)?,
+    center: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Box { leading?.invoke() }
+            Box { center() }
+            Row(verticalAlignment = Alignment.CenterVertically) { trailing?.invoke(this) }
+        },
+    ) { children, constraints ->
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else 320.dp.roundToPx()
+        val gap = 12.dp.roundToPx()
+        val loose = Constraints(maxWidth = width, maxHeight = constraints.maxHeight)
+        val lead = children[0].measure(loose.copy(maxWidth = minOf(width, 64.dp.roundToPx())))
+        val tail = children[2].measure(loose.copy(maxWidth = minOf(width, 132.dp.roundToPx())))
+        val leadExtent = if (lead.width > 0) lead.width + gap else 0
+        val tailExtent = if (tail.width > 0) tail.width + gap else 0
+        val stacked = shouldStackListAction(
+            width.toFloat(), leadExtent.toFloat(), tailExtent.toFloat(),
+            (120.dp * fontScale.coerceAtLeast(1f)).toPx(), 60.dp.toPx(),
+        )
+        val labelWidth = (width - leadExtent - if (stacked) 0 else tailExtent).coerceAtLeast(0)
+        val label = children[1].measure(loose.copy(minWidth = labelWidth, maxWidth = labelWidth))
+        val topHeight = maxOf(lead.height, label.height, if (stacked) 0 else tail.height)
+        val realHeight = topHeight + if (stacked) gap + tail.height else 0
+        val height = realHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            val top = ((height - realHeight) / 2).coerceAtLeast(0)
+            lead.placeRelative(0, top + (topHeight - lead.height) / 2)
+            label.placeRelative(leadExtent, top + (topHeight - label.height) / 2)
+            tail.placeRelative(width - tail.width, if (stacked) top + topHeight + gap else top + (topHeight - tail.height) / 2)
         }
-        // Long trailing actions or numbers cannot consume all of the title column.
-        if (trailing != null) Row(Modifier.widthIn(max = 132.dp), verticalAlignment = Alignment.CenterVertically) {
-            trailing()
+    }
+}
+
+/**
+ * For independent sibling cards only. Intrinsic height is the tallest content at the allocated
+ * equal width, then all boxes propagate that measured height to their card backgrounds. The
+ * responsive wrapper lives outside the intrinsic row (no SubcomposeLayout measured intrinsically).
+ */
+@Composable
+fun <T> EqualHeightCards(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    maxColumns: Int = 2,
+    minWidth: Dp = 132.dp,
+    gap: Dp = 8.dp,
+    rowGap: Dp = gap,
+    content: @Composable (T, Modifier) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = adaptiveCardColumns(maxWidth.value, minWidth.value, LocalDensity.current.fontScale, gap.value, maxColumns)
+        Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {
+            items.chunked(columns).forEach { group ->
+                if (group.size == 1) {
+                    content(group.single(), Modifier.fillMaxWidth())
+                } else {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        group.forEach { item ->
+                            Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) {
+                                content(item, Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -389,7 +466,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Om
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = content)
-        Text(text, style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = content)
+        Text(text, style = Omb.text.rowSub.copy(fontWeight = Omb.text.chip.fontWeight), color = content, modifier = Modifier.weight(1f, fill = false))
     }
 }
 

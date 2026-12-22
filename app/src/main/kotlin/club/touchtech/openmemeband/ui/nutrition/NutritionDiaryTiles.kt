@@ -61,7 +61,7 @@ internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: 
     onPlan: () -> Unit) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
-        if (maxWidth < 260.dp || LocalDensity.current.fontScale > 1.3f) {
+        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 94f, LocalDensity.current.fontScale, 4f, 3) < 3) {
             Column {
                 ListRow(stringResource(R.string.nutrition_recipes), recipes?.toString(), onClick = onRecipes,
                     leading = { IconTile(R.drawable.ic_event_note, c.roseContainer, c.onRoseContainer) })
@@ -291,7 +291,7 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
 internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
-        if (maxWidth < 260.dp || LocalDensity.current.fontScale > 1.3f) {
+        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 94f, LocalDensity.current.fontScale, 4f, 3) < 3) {
             Column {
                 MethodRow(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), c.primaryContainer, c.onPrimaryContainer, onBarcode)
                 MethodRow(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab), c.sunContainer, c.onSunContainer, onBatch)

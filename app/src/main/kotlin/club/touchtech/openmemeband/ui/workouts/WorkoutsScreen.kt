@@ -375,10 +375,13 @@ private fun LiveCard(gps: PhoneGps.State) {
             }
         }
         val none = stringResource(R.string.workouts_none)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure(gps.heartRate?.toString() ?: none, stringResource(R.string.workouts_live_bpm), Omb.text.figureL, c.onPrimary, Modifier.weight(1f))
-            Figure(gps.distanceM?.let { km(it, 2) } ?: none, stringResource(R.string.workouts_unit_km), Omb.text.figureL, c.onPrimary, Modifier.weight(1f))
-            Figure(count(gps.fixes), stringResource(R.string.workouts_live_locations), Omb.text.figureL, c.onPrimary, Modifier.weight(1f))
+        val figures = listOf(
+            (gps.heartRate?.toString() ?: none) to stringResource(R.string.workouts_live_bpm),
+            (gps.distanceM?.let { km(it, 2) } ?: none) to stringResource(R.string.workouts_unit_km),
+            count(gps.fixes) to stringResource(R.string.workouts_live_locations),
+        )
+        club.touchtech.openmemeband.ui.components.EqualHeightCards(figures, maxColumns = 3, minWidth = 104.dp) { (value, unit), modifier ->
+            Figure(value, unit, Omb.text.figureL, c.onPrimary, modifier)
         }
         if (gps.fixes == 0) Text(stringResource(R.string.workouts_live_waiting), style = Omb.text.rowSub, color = c.onPrimary)
     }
@@ -512,9 +515,8 @@ private fun ExpandedCard(
             w.kcal?.takeIf { it > 0 }?.let { count(it) to stringResource(R.string.workouts_unit_kcal) },
             w.avgHr?.takeIf { it > 0 }?.let { it.toString() to stringResource(R.string.workouts_unit_avg_bpm) },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            figures.forEach { (value, unit) -> Figure(value, unit, headlineFigure, fg, Modifier.weight(1f)) }
-            repeat(4 - figures.size) { Spacer(Modifier.weight(1f)) }
+        club.touchtech.openmemeband.ui.components.EqualHeightCards(figures, maxColumns = 4, minWidth = 76.dp) { (value, unit), modifier ->
+            Figure(value, unit, headlineFigure, fg, modifier)
         }
 
         val hr = extras?.heartRate.orEmpty()

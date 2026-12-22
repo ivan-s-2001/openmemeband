@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -265,8 +267,6 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val error = stringResource(R.string.lifestyle_error)
-    val context by nutrition.profile.collectAsStateWithLifecycle()
-    val config by nutrition.settings.collectAsStateWithLifecycle()
     PushedScreen(stringResource(R.string.profile_weight_nutrition), onBack = { navigator.back() }) {
         item {
             Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(16.dp),
@@ -294,13 +294,17 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
                 row { ValueRow(stringResource(R.string.lifestyle_activity_level), activityLabel(g.activityLevel)) }
             }
         }
-        item { PillButton(stringResource(R.string.profile_wizard_edit), { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit) }
-        item { NutritionTargetsSection(nutrition) }
-        if (config.mode == NutritionGoalMode.ESTIMATED && context.estimate(config) == null && s.profile == null) item {
+        item {
             RowGroup {
-                row { SettingsNavRow(stringResource(R.string.profile_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.ProfileQuestionnaire) } }
+                row {
+                    SettingsNavRow(
+                        stringResource(if (s.profile == null) R.string.profile_wizard_start else R.string.profile_wizard_edit),
+                        null, R.drawable.ic_edit,
+                    ) { navigator.push(Route.ProfileQuestionnaire) }
+                }
             }
         }
+        item { NutritionTargetsSection(nutrition) }
     }
     if (editingWeight) WeightGoalEditor(g, health.currentWeightKg, ageYears(s.profile?.birthday, LocalDate.now()), s.profile?.heightCm,
         savingWeight, onSave = { direction, target, pace, motivation ->
@@ -481,16 +485,18 @@ private fun <T> ChoicePillsOnSheet(options: List<Pair<T, String>>, selected: T, 
 
 @Composable
 private fun NumberField(label: String, value: String, modifier: Modifier = Modifier, decimal: Boolean = false, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(7)) },
-        singleLine = true,
-        label = { Text(label, maxLines = 1) },
-        textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text),
-        shape = OmbShapes.small,
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        modifier = modifier,
-    )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        OutlinedTextField(
+            value = value,
+            onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(7)) },
+            singleLine = true,
+            textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text),
+            shape = OmbShapes.small,
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        )
+    }
 }
 
 @Composable

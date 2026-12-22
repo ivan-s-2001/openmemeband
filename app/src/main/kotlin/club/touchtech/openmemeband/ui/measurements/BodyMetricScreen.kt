@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.ui.measurements
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -17,11 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.HealthLifestyleGoals
@@ -43,9 +45,9 @@ import club.touchtech.openmemeband.ui.today.FigureOf
 import club.touchtech.openmemeband.ui.today.HeroStat
 import club.touchtech.openmemeband.ui.today.Track
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.ZoneId
-import kotlin.math.max
-import kotlin.math.min
+import java.time.format.DateTimeFormatter
 
 /** The same tile hero, period selector, chart card/scrub and grouped rows as other health metrics. */
 internal fun LazyListScope.bodyMetricContent(
@@ -65,6 +67,19 @@ internal fun LazyListScope.bodyMetricContent(
     onDetails: (Long) -> Unit,
 ) {
     val latest = records.firstOrNull()?.value
+    if (latest != null) {
+        item(key = "weight_range") {
+            Segmented(
+                options = listOf(
+                    BodyRange.MONTH to stringResource(R.string.body_metric_30d),
+                    BodyRange.QUARTER to stringResource(R.string.body_metric_90d),
+                    BodyRange.YEAR to stringResource(R.string.body_metric_year),
+                    BodyRange.ALL to stringResource(R.string.body_metric_all),
+                ),
+                selected = range, onSelect = onRange, modifier = Modifier.fillMaxWidth(), equalWidth = true,
+            )
+        }
+    }
     item(key = "weight_hero") {
         if (latest != null) {
             WeightHero(latest, onAdd)
@@ -82,26 +97,18 @@ internal fun LazyListScope.bodyMetricContent(
         if (failed && latest != null) Text(stringResource(R.string.lifestyle_error),
             modifier = Modifier.padding(vertical = 8.dp), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
-    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
     if (latest != null) {
-        item(key = "weight_range") {
-            Segmented(
-                options = listOf(
-                    BodyRange.MONTH to stringResource(R.string.body_metric_30d),
-                    BodyRange.QUARTER to stringResource(R.string.body_metric_90d),
-                    BodyRange.YEAR to stringResource(R.string.body_metric_year),
-                    BodyRange.ALL to stringResource(R.string.body_metric_all),
-                ),
-                selected = range, onSelect = onRange, modifier = Modifier.fillMaxWidth(), equalWidth = true,
-            )
-        }
         item(key = "weight_trend") {
             val readings = remember(records, range) { bodyReadingsInRange(records.map { it.value }, range, ZoneId.systemDefault()) }
             BodyTrend(readings, metric, onMetric)
         }
+    }
+    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
+    if (latest != null) {
+        item(key = "weight_bmi") { BodyReferenceCard(latest, age, height, sex) }
         item(key = "weight_composition") {
             val composition = records.firstOrNull { it.value.bodyFatPercent != null }?.value
-            BodyAnalysisCard(latest, composition, age, height, sex)
+            BodyCompositionCard(latest, composition)
         }
     }
     if (records.isNotEmpty()) item(key = "weight_history_title") { SectionTitle(stringResource(R.string.lifestyle_history)) }
@@ -142,7 +149,7 @@ private fun WeightHero(reading: BodyMeasurement, onAdd: () -> Unit) {
 }
 
 @Composable
-internal fun BodyAnalysisCard(latest: BodyMeasurement, composition: BodyMeasurement?, age: Int?, height: Int?, sex: Int?) {
+private fun BodyReferenceCard(latest: BodyMeasurement, age: Int?, height: Int?, sex: Int?) {
     val c = Omb.colors
     val bmi = screeningBmi(latest.weightKg, age, height)
     DetailCard {
@@ -166,6 +173,13 @@ internal fun BodyAnalysisCard(latest: BodyMeasurement, composition: BodyMeasurem
             Text(stringResource(R.string.body_analysis_resting_energy, resting), style = Omb.text.rowTitle, color = c.text)
             Text(stringResource(R.string.body_analysis_resting_note), style = Omb.text.meta, color = c.textSecondary)
         }
+    }
+}
+
+@Composable
+private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasurement?) {
+    val c = Omb.colors
+    DetailCard {
         CardHeader(stringResource(R.string.body_metric_composition))
         if (composition != null) {
             val fat = compositionMasses(composition)
@@ -173,10 +187,10 @@ internal fun BodyAnalysisCard(latest: BodyMeasurement, composition: BodyMeasurem
                 val label = stringResource(if (composition.fatEstimate != null) R.string.body_metric_estimated else R.string.body_metric_supplied)
                 Text(measurementDay(composition.timestamp) + " · " + label, style = Omb.text.rowSub, color = c.textSecondary)
                 Track(fat.fraction.toFloat(), c.primaryContainer, c.primary, 9.dp, Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HeroStat(stringResource(R.string.body_metric_fat_kg), stringResource(R.string.lifestyle_weight_value, fat.fatKg), Modifier.weight(1f), color = c.text)
-                    HeroStat(stringResource(R.string.body_metric_fat_pct), stringResource(R.string.body_metric_percentage, composition.bodyFatPercent!!), Modifier.weight(1f), color = c.text)
-                }
+                BodyStatPair(
+                    stringResource(R.string.body_metric_fat_kg), stringResource(R.string.lifestyle_weight_value, fat.fatKg),
+                    stringResource(R.string.body_metric_fat_pct), stringResource(R.string.body_metric_percentage, composition.bodyFatPercent!!),
+                )
                 Text(stringResource(R.string.body_analysis_lean, fat.fatFreeKg), style = Omb.text.rowTitle, color = c.text)
                 Text(stringResource(R.string.body_analysis_lean_note), style = Omb.text.meta, color = c.textSecondary)
                 legacyWaterPercent(composition)?.let { water ->
@@ -200,14 +214,7 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
     val points = remember(readings, metric) { bodyMetricPoints(readings, metric) }
     val c = Omb.colors
     DetailCard {
-        CardHeader(
-            stringResource(R.string.body_metric_trend),
-            readings.firstOrNull()?.let { first ->
-                val last = readings.last()
-                if (measurementDay(first.timestamp) == measurementDay(last.timestamp)) measurementDay(last.timestamp)
-                else stringResource(R.string.lifestyle_date_range, measurementDay(first.timestamp), measurementDay(last.timestamp))
-            },
-        )
+        CardHeader(stringResource(R.string.body_metric_trend))
         Segmented(listOf(
             BodyMetric.WEIGHT to stringResource(R.string.body_metric_weight),
             BodyMetric.FAT_MASS to stringResource(R.string.body_metric_fat_kg),
@@ -216,16 +223,16 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
         if (points.isEmpty()) {
             Text(stringResource(R.string.body_metric_no_values), style = Omb.text.body, color = c.textSecondary)
         } else {
-            BodyPointChart(points, metric)
             val first = points.first()
             val last = points.last()
+            if (points.size > 1) BodyStatPair(stringResource(R.string.body_chart_first), metricValue(metric, first.value),
+                stringResource(R.string.body_chart_last), metricValue(metric, last.value))
+            else BodyStatRow(stringResource(R.string.body_chart_last), metricValue(metric, last.value))
+            BodyPointChart(points, metric)
             if (first.reading.timestamp < last.reading.timestamp) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HeroStat(stringResource(R.string.body_metric_change),
-                        stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
-                        Modifier.weight(1f), color = c.text)
-                    HeroStat(stringResource(R.string.body_metric_readings), points.size.toString(), Modifier.weight(1f), color = c.text)
-                }
+                BodyStatPair(stringResource(R.string.body_metric_change),
+                    stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
+                    stringResource(R.string.body_metric_readings), points.size.toString())
             }
             if (points.size == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
             if (metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
@@ -236,70 +243,92 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
 }
 
 @Composable
+private fun BodyStatPair(label1: String, value1: String, label2: String, value2: String) {
+    val c = Omb.colors
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BodyStatRow(label1, value1)
+                BodyStatRow(label2, value2)
+            }
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeroStat(label1, value1, Modifier.weight(1f), color = c.text)
+            HeroStat(label2, value2, Modifier.weight(1f), color = c.text)
+        }
+    }
+}
+
+@Composable
+private fun BodyStatRow(label: String, value: String) {
+    val c = Omb.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = Omb.text.rowSub, color = c.textSecondary, modifier = Modifier.weight(1f))
+        Text(value, style = Omb.text.cardTitle, color = c.text, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
 private fun BodyPointChart(points: List<BodyMetricPoint>, metric: BodyMetric) {
     val c = Omb.colors
-    val lo = points.minOf { it.value }
-    val hi = points.maxOf { it.value }
-    val pad = max(0.5, (hi - lo) * 0.1)
-    val bottom = max(0.0, lo - pad)
-    val top = if (metric == BodyMetric.FAT_PERCENT) min(100.0, hi + pad) else hi + pad
-    val extent = (top - bottom).coerceAtLeast(0.1)
+    val axis = remember(points, metric) { bodyChartAxis(points.map { it.value }, metric) } ?: return
     val accent = if (metric == BodyMetric.WEIGHT) c.primary else c.onMintContainer
     val grid = c.textSecondary.copy(alpha = 0.18f)
     val background = c.surfaceContainer
-    fun fraction(i: Int) = 0.035f + 0.93f * points[i].x
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ChartScrub(
-            slots = points.size, modifier = Modifier.weight(1f), center = ::fraction,
-            slotAt = { x -> nearestBodyPoint(points, ((x - 0.035f) / 0.93f).coerceIn(0f, 1f)) },
-            tip = { i ->
-                points.getOrNull(i)?.let { p ->
-                    listOfNotNull(measurementDate(p.reading.timestamp), metricValue(metric, p.value),
-                        sourceName(p.reading.source),
-                        stringResource(R.string.body_metric_estimated).takeIf { metric != BodyMetric.WEIGHT && p.reading.fatEstimate != null }).joinToString(" · ")
-                }
-            },
-        ) { picked ->
-            Canvas(Modifier.fillMaxWidth().height(152.dp)) {
-                fun position(i: Int): Offset = Offset(
-                    size.width * fraction(i),
-                    size.height * (1f - ((points[i].value - bottom) / extent).toFloat()) * 0.88f + size.height * 0.06f,
-                )
-                for (i in 0..2) {
-                    val y = size.height * (0.06f + i * 0.44f)
-                    drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                }
-                picked?.takeIf { it in points.indices }?.let {
-                    val x = position(it).x
-                    drawLine(c.textSecondary.copy(alpha = 0.4f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                }
-                val path = Path()
-                points.indices.forEach { index ->
-                    val p = position(index)
-                    if (index == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-                }
-                if (points.size > 1) drawPath(path, accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                points.indices.forEach { i ->
-                    val p = position(i)
-                    val estimate = metric != BodyMetric.WEIGHT && points[i].reading.fatEstimate != null
-                    val radius = if (picked == i) 5.dp.toPx() else 3.dp.toPx()
-                    if (estimate) {
-                        drawCircle(background, radius = radius, center = p)
-                        drawCircle(accent, radius = radius, center = p, style = Stroke(1.5.dp.toPx()))
-                    } else drawCircle(accent, radius = radius, center = p)
+    fun fraction(i: Int) = 0.045f + 0.91f * points[i].x
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yy", locale)
+    fun axisDate(timestamp: Long) = Instant.ofEpochSecond(timestamp).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
+    val start = points.first().reading.timestamp
+    val end = points.last().reading.timestamp
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ChartScrub(
+                slots = points.size, modifier = Modifier.fillMaxWidth(), center = ::fraction,
+                slotAt = { x -> nearestBodyPoint(points, ((x - 0.045f) / 0.91f).coerceIn(0f, 1f)) },
+                tip = { i ->
+                    points.getOrNull(i)?.let { p ->
+                        listOfNotNull(measurementDate(p.reading.timestamp), metricValue(metric, p.value),
+                            sourceName(p.reading.source),
+                            stringResource(R.string.body_metric_estimated).takeIf { metric != BodyMetric.WEIGHT && p.reading.fatEstimate != null }).joinToString(" · ")
+                    }
+                },
+            ) { picked ->
+                Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+                    fun position(i: Int) = Offset(size.width * fraction(i), size.height * (.07f + axis.y(points[i].value) * .86f))
+                    for (i in 0..2) {
+                        val y = size.height * (.07f + i * .43f)
+                        drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    }
+                    picked?.takeIf { it in points.indices }?.let {
+                        val x = position(it).x
+                        drawLine(c.textSecondary.copy(alpha = .4f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    }
+                    for (i in 1 until points.size) {
+                        if (bodyChartConnected(points[i - 1], points[i])) drawLine(accent, position(i - 1), position(i),
+                            strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                    points.indices.forEach { i ->
+                        val p = position(i)
+                        val estimate = metric != BodyMetric.WEIGHT && points[i].reading.fatEstimate != null
+                        val radius = if (picked == i) 5.dp.toPx() else 3.3.dp.toPx()
+                        if (estimate) {
+                            drawCircle(background, radius = radius, center = p)
+                            drawCircle(accent, radius = radius, center = p, style = Stroke(1.5.dp.toPx()))
+                        } else drawCircle(accent, radius = radius, center = p)
+                    }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(axisDate(start), style = Omb.text.meta, color = c.textSecondary, modifier = Modifier.weight(1f))
+                if (axisDate(end) != axisDate(start)) Text(axisDate(end), style = Omb.text.meta, color = c.textSecondary,
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
         }
-        Column(Modifier.height(152.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
-            Text(metricValue(metric, top), style = Omb.text.meta, color = c.textSecondary)
-            Text(metricValue(metric, bottom), style = Omb.text.meta, color = c.textSecondary)
+        Column(Modifier.height(170.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+            axis.ticks.forEach { tick ->
+                Text(metricValue(metric, tick), style = Omb.text.meta, color = c.textSecondary)
+            }
         }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        val first = measurementDay(points.first().reading.timestamp)
-        val last = measurementDay(points.last().reading.timestamp)
-        Text(first, style = Omb.text.meta, color = c.textSecondary)
-        if (last != first) Text(last, style = Omb.text.meta, color = c.textSecondary)
     }
 }
 
