@@ -161,4 +161,26 @@
     <string name="nutrition_recent_empty">No recently logged products yet. Search for food or scan a barcode.</string>
     <string name="nutrition_recent_no_match">No recent products match. Switch to all products to search.</string>
     <string name="nutrition_scan_short">Barcode</string>
+    <string name="nutrition_clear_search">Clear search</string>
+    <string name="nutrition_recent_short">Recent</string>
+    <string name="nutrition_edit_product">Edit product</string>
+    <string name="nutrition_portion_summary">Nutrition of portion</string>
+    <string name="nutrition_search_short">Find food</string>
+    <string name="nutrition_portion_title">Portion</string>
+    <string name="nutrition_portion_invalid_mass">Enter a weight greater than zero, up to 100,000 g.</string>
+    <string name="nutrition_recipe_estimate_title">Estimated nutrition</string>
+    <string name="nutrition_ingredient_number">Ingredient %1$d</string>
+    <string name="nutrition_actual_product_selected">Product selected</string>
+    <string name="nutrition_planned_grams">Recipe: %1$s g</string>
+    <string name="nutrition_actual_product_line">Used: %1$s · %2$s g</string>
+    <string name="nutrition_recipe_relation">Recipe</string>
+    <string name="nutrition_original_recipe">Open original recipe</string>
+    <string name="nutrition_weights_title">Weight of dish</string>
+    <string name="nutrition_weight_plan">Planned ingredients</string>
+    <string name="nutrition_weight_raw">Actual raw ingredients</string>
+    <string name="nutrition_weight_cooked">Cooked dish</string>
+    <string name="nutrition_weight_used">Taken from stock</string>
+    <string name="nutrition_cooked_total">Of %1$s g cooked</string>
+    <string name="nutrition_legacy_plan_missing">The recipe plan at cooking time was not saved for this dish. Only actual ingredients are shown.</string>
+    <string name="nutrition_recipe_snapshot_name">Recipe name at cooking time</string>
 </resources>

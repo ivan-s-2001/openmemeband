@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -382,19 +385,20 @@ fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Om
 
 /** A two-or-three-way segmented choice in a pill track (Week / Month, Light / Dark / System). */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.clip(CircleShape).background(Omb.colors.surfaceContainer).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false) {
+    Row(modifier.clip(CircleShape).background(Omb.colors.surfaceContainer).padding(4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
                 Modifier
+                    .then(if (equalWidth) Modifier.weight(1f).heightIn(min = 44.dp) else Modifier)
                     .clip(CircleShape)
                     .background(if (on) Omb.colors.primary else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(value) }
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(value) })
+                    .padding(horizontal = if (equalWidth) 8.dp else 18.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = Omb.text.chip, color = if (on) Omb.colors.onPrimary else Omb.colors.textSecondary)
+                Text(label, style = Omb.text.chip, color = if (on) Omb.colors.onPrimary else Omb.colors.textSecondary, textAlign = TextAlign.Center)
             }
         }
     }

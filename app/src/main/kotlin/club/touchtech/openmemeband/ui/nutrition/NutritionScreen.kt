@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,7 +41,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +65,7 @@ import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
+import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
@@ -79,6 +77,7 @@ import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.health.HealthViewModel
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.Tab
@@ -275,7 +274,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
         }
         is NutritionPanel.Portion -> PortionSheet(current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
-            onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { close() } })
+            onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { close() } }, productBrand = current.food.brand)
         is NutritionPanel.CatalogPortion -> PortionSheet(
             current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
             onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams) { close() } },
@@ -325,9 +324,12 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
         is NutritionPanel.Batch -> {
             val batch = batches?.firstOrNull { it.id == current.id }
             if (batch != null) {
-                val ingredientsFlow = remember(batch.id) { vm.batchIngredients(batch.id) }
-                val ingredients by ingredientsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-                BatchDetails(batch, ingredients, busy, failed, ::back,
+                val compositionFlow = remember(batch.id) { vm.batchComposition(batch.id) }
+                val composition by compositionFlow.collectAsStateWithLifecycle(initialValue = null)
+                BatchDetails(batch, composition?.first, composition?.second, busy, failed, ::back,
+                    onRecipe = templates?.firstOrNull { it.id == batch.recipeId }?.let { template ->
+                        { push(NutritionPanel.RecipeDetails(template.id, null, current.date)) }
+                    },
                     onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal, current.date)) },
                     consume = { grams -> vm.consumeBatch(batch.id, grams) { } },
                     finish = { vm.finishBatch(batch.id) { } })
@@ -347,7 +349,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             } ?: 0L else null
             PortionSheet(current.entry.name, current.entry.facts, current.entry.grams, current.entry.meal,
                 busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { close() } },
-                onRemove = { vm.remove(current.entry) { close() } }, maxUnits = limit, returnsToBatch = current.entry.batchId != null)
+                onRemove = { vm.remove(current.entry) { close() } }, maxUnits = limit, returnsToBatch = current.entry.batchId != null, productBrand = current.entry.brand)
         }
     }
 }
@@ -509,22 +511,24 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     // Free typing never sends requests on each keystroke.
     LaunchedEffect(initialQuery) { if (initialQuery.isNotBlank()) submit(initialQuery) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        NutritionField(
-            stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.nutrition_search), query,
-            Modifier.weight(1f), keyboard = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
-            onSubmit = { submit() },
+        SearchField(
+            value = query,
             onChange = { value -> changeQuery(if (barcodeMode) value.filter(Char::isDigit).take(32) else value.take(120)) },
+            placeholder = stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.nutrition_search_short),
+            onSearch = { submit() }, modifier = Modifier.weight(1f),
+            keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
+            clearLabel = stringResource(R.string.nutrition_clear_search),
+            submitLabel = stringResource(R.string.nutrition_online_search),
+            submitEnabled = !looking && query.trim().length >= 2 && onOnlineChoose != null,
+            inputTransformation = foodTextInput(if (barcodeMode) 32 else 120, digitsOnly = barcodeMode),
         )
-        IconButton(onClick = { submit() }, enabled = !looking && query.trim().length >= 2 && onOnlineChoose != null) {
-            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.nutrition_online_search), tint = Omb.colors.primary)
-        }
         if (barcodeMode) {
             IconButton(onClick = ::choosePhoto, enabled = !readingImage && !scannerOpen) {
                 Icon(painterResource(R.drawable.ic_image), stringResource(R.string.nutrition_barcode_image), tint = Omb.colors.primary)
             }
         } else if (onBatches == null || onRecipes == null) {
             IconButton(onClick = ::openScanner, enabled = !readingImage && !scannerOpen) {
-                Icon(painterResource(R.drawable.ic_qr_code), stringResource(R.string.nutrition_scan_camera), tint = Omb.colors.primary)
+                Icon(painterResource(R.drawable.ic_barcode), stringResource(R.string.nutrition_scan_camera), tint = Omb.colors.primary)
             }
         }
     }
@@ -533,13 +537,13 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
     if (barcodeMode && !scannerOpen) {
         PillButton(stringResource(R.string.nutrition_scan_camera), ::openScanner, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_qr_code, style = PillStyle.TONAL, enabled = !readingImage)
+            icon = R.drawable.ic_barcode, style = PillStyle.TONAL, enabled = !readingImage)
         Text(stringResource(R.string.nutrition_barcode_help), style = Omb.text.meta, color = Omb.colors.textSecondary)
     }
     if (imageError) Text(stringResource(R.string.nutrition_barcode_image_error), color = Omb.colors.error, style = Omb.text.rowSub)
     if (scannerOpen) return
     if (recentIds != null) {
-        Segmented(listOf(true to stringResource(R.string.nutrition_recent), false to stringResource(R.string.nutrition_all_products)),
+        Segmented(listOf(true to stringResource(R.string.nutrition_recent_short), false to stringResource(R.string.nutrition_all_products)),
             recentOnly, {
                 recentOnly = it
                 stickOnRecent = it
@@ -550,15 +554,14 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                     retrySeconds = 0
                     submittedTerm = null
                 }
-            }, Modifier.fillMaxWidth())
-        // One search per settled text query, never on every keystroke. A scanner/manual
-        // submit records the term, so this effect will not duplicate it.
-        LaunchedEffect(query, recentOnly, scannerOpen) {
-            val term = query.trim()
-            if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, cached = false)) {
-                delay(1_200)
-                if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, OpenFoodFactsLookup.cachedSearch(term) != null)) submit(term)
-            }
+            }, Modifier.fillMaxWidth(), equalWidth = true)
+    }
+    // Same debounced lookup for the diary, product library and actual ingredient picker.
+    LaunchedEffect(query, recentOnly, scannerOpen) {
+        val term = query.trim()
+        if (!scannerOpen && shouldAutoFoodLookup(term, recentOnly, submittedTerm, cached = false)) {
+            delay(1_200)
+            if (shouldAutoFoodLookup(term, recentOnly, submittedTerm, OpenFoodFactsLookup.cachedSearch(term) != null)) submit(term)
         }
     }
     if (products == null) {
@@ -577,15 +580,40 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
     val shownSaved = matches.take(50).mapTo(mutableSetOf()) { it.id }
-    for (product in matches.take(50)) {
-        SavedFoodResult(product, onChoose, addingToMeal = recentIds != null)
+    val result = online?.takeIf { !recentOnly && it.first == term }?.second
+    val remoteRows = (result as? FoodLookupResult.Matches)?.foods.orEmpty().mapNotNull { draft ->
+        val saved = products.firstOrNull {
+            sameBarcode(it.barcode, draft.barcode) ||
+                (draft.sourceId != null && it.catalogSource == draft.source.name && it.catalogSourceId == draft.sourceId)
+        }
+        if (saved != null && !shownSaved.add(saved.id)) null else draft to saved
+    }
+    // A single native list, irrespective of how a product was found.
+    if (matches.isNotEmpty() || remoteRows.isNotEmpty()) RowGroup {
+        for (product in matches.take(50)) row {
+            SavedFoodResult(product, onChoose, addingToMeal = recentIds != null)
+        }
+        if (onOnlineChoose != null) {
+            for ((draft, saved) in remoteRows) row {
+                if (saved != null) {
+                    SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
+                } else {
+                    val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
+                    else stringResource(R.string.nutrition_per100) + ": " + stringResource(
+                        R.string.nutrition_amount_line,
+                        draft.kcal?.let { fmt(it, 0) } ?: "—", draft.protein?.let { fmt(it) } ?: "—",
+                        draft.fat?.let { fmt(it) } ?: "—", draft.carbs?.let { fmt(it) } ?: "—",
+                    )
+                    FoodResultRow(draft.name, draft.brand, draft.barcode, subtitle, recentIds != null) { onOnlineChoose(draft) }
+                }
+            }
+        }
     }
     if (recentOnly && matches.isEmpty()) {
         Text(stringResource(if (term.isBlank()) R.string.nutrition_recent_empty else R.string.nutrition_recent_no_match),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    val result = online?.takeIf { !recentOnly && it.first == term }?.second
     if (!recentOnly && matches.isEmpty() && result == null && !looking) Text(
         stringResource(R.string.nutrition_search_hint),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
@@ -598,45 +626,34 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                 style = Omb.text.rowSub, color = Omb.colors.textSecondary,
             )
             FoodLookupResult.Unavailable -> if (!looking && matches.isEmpty()) Text(stringResource(R.string.nutrition_online_unavailable), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            is FoodLookupResult.Matches -> {
-                if (result.foods.isEmpty() && matches.isEmpty() && !looking) Text(stringResource(if (result.incomplete) R.string.nutrition_online_unavailable else R.string.nutrition_online_empty),
-                    style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                for (draft in result.foods) {
-                    val saved = products.firstOrNull {
-                        sameBarcode(it.barcode, draft.barcode) ||
-                            (draft.sourceId != null && it.catalogSource == draft.source.name && it.catalogSourceId == draft.sourceId)
-                    }
-                    if (saved != null) {
-                        if (shownSaved.add(saved.id)) SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
-                        continue
-                    }
-                    val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
-                    else stringResource(R.string.nutrition_per100) + ": " + stringResource(
-                        R.string.nutrition_amount_line,
-                        draft.kcal?.let { fmt(it, 0) } ?: "—", draft.protein?.let { fmt(it) } ?: "—",
-                        draft.fat?.let { fmt(it) } ?: "—", draft.carbs?.let { fmt(it) } ?: "—",
-                    )
-                    ListRow(draft.name, listOfNotNull(listOfNotNull(draft.brand, draft.barcode).distinct().joinToString(" · ").ifBlank { null }, subtitle).joinToString("\n"), modifier = Modifier.clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
-                        onClick = { onOnlineChoose(draft) }, trailing = {
-                            Icon(painterResource(if (recentIds != null) R.drawable.ic_add else R.drawable.ic_chevron_right), null,
-                                tint = if (recentIds != null) Omb.colors.primary else Omb.colors.textSecondary)
-                        })
-                }
-            }
+            is FoodLookupResult.Matches -> if (result.foods.isEmpty() && matches.isEmpty() && !looking) Text(
+                stringResource(if (result.incomplete) R.string.nutrition_online_unavailable else R.string.nutrition_online_empty),
+                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
     }
 }
 
 @Composable
 private fun SavedFoodResult(product: FoodProduct, onChoose: (FoodProduct) -> Unit, addingToMeal: Boolean = false) {
+    FoodResultRow(product.name, product.brand, product.barcode,
+        stringResource(R.string.nutrition_per100) + ": " + amountLine(product.facts.per100),
+        addingToMeal) { onChoose(product) }
+}
+
+@Composable
+private fun FoodResultRow(name: String, brand: String?, barcode: String?, facts: String, addingToMeal: Boolean, onChoose: () -> Unit) {
+    val c = Omb.colors
     ListRow(
-        product.name,
-        listOfNotNull(listOfNotNull(product.brand, product.barcode).distinct().joinToString(" · ").ifBlank { null }, stringResource(R.string.nutrition_per100) + ": " + amountLine(product.facts.per100)).joinToString("\n"),
-        modifier = Modifier.clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
-        onClick = { onChoose(product) },
+        name,
+        listOfNotNull(listOfNotNull(brand, barcode).distinct().joinToString(" · ").ifBlank { null }, facts).joinToString("\n"),
+        onClick = onChoose,
         trailing = {
-            Icon(painterResource(if (addingToMeal) R.drawable.ic_add else R.drawable.ic_chevron_right), null,
-                tint = if (addingToMeal) Omb.colors.primary else Omb.colors.textSecondary)
+            if (addingToMeal) {
+                Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primaryContainer),
+                    contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), tint = c.onPrimaryContainer)
+                }
+            } else Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.textSecondary)
         },
     )
 }
@@ -655,21 +672,26 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
             maxUnits == null || BatchMass.units(value) <= maxUnits
         }.getOrDefault(false)
     }
-    NutritionPage(name, onDismiss, mealLabel(meal)) {
-        if (productBrand != null) Text(productBrand, style = Omb.text.rowTitle, color = Omb.colors.textSecondary)
-        if (onEditDetails != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.nutrition_per100) + ": " + amountLine(facts.per100),
-                    style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.weight(1f))
-                PillButton(stringResource(R.string.nutrition_change_meal), onEditDetails, style = PillStyle.TEXT)
+    NutritionPage(stringResource(R.string.nutrition_portion_title), onDismiss, mealLabel(meal)) {
+        RowGroup {
+            row {
+                ListRow(name, listOfNotNull(productBrand, stringResource(R.string.nutrition_per100) + ": " + amountLine(facts.per100)).joinToString("\n"),
+                    onClick = onEditDetails,
+                    trailing = onEditDetails?.let {
+                        {
+                            Icon(painterResource(R.drawable.ic_edit),
+                                stringResource(R.string.nutrition_edit_product), tint = Omb.colors.primary)
+                        }
+                    })
             }
         }
         if (maxUnits != null) Text(stringResource(R.string.nutrition_batch_available, fmt(BatchMass.grams(maxUnits), 3)),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         NutritionField(stringResource(R.string.nutrition_grams), grams, decimal = true, onChange = { grams = it })
-        if (maxUnits != null && parsed == null && grams.isNotBlank())
-            Text(stringResource(R.string.nutrition_batch_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
-        if (parsed != null) Text(amountLine(facts.portion(parsed)), style = Omb.text.body, color = Omb.colors.text)
+        if (parsed == null && grams.isNotBlank())
+            Text(stringResource(if (maxUnits != null) R.string.nutrition_batch_invalid_mass else R.string.nutrition_portion_invalid_mass),
+                style = Omb.text.rowSub, color = Omb.colors.error)
+        NutritionPortionCard(parsed?.let(facts::portion))
         var changeMeal by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f))
@@ -896,13 +918,24 @@ private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileC
 @Composable
 internal fun NutritionField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(),
     decimal: Boolean = false, keyboard: KeyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text,
-    onSubmit: (() -> Unit)? = null, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onValueChange = { text ->
-        onChange(if (decimal) text.filter { it in '0'..'9' || it == '.' || it == ',' }.take(12) else text.take(120))
-    }, modifier = modifier, singleLine = true, label = { Text(label, maxLines = 1) },
-        textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text), shape = OmbShapes.small,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onSubmit != null) ImeAction.Search else ImeAction.Default),
-        keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }))
+    container: androidx.compose.ui.graphics.Color? = null, onChange: (String) -> Unit) {
+    FilledField(
+        label, value, onValue = { text ->
+            onChange(if (decimal) text.filter { it in '0'..'9' || it == '.' || it == ',' }.take(12) else text.take(120))
+        },
+        keyboardType = keyboard, modifier = modifier, focusUnderlineOnly = true, container = container,
+        inputTransformation = foodTextInput(if (decimal) 12 else if (keyboard == KeyboardType.Number) 32 else 120,
+            decimal = decimal, digitsOnly = keyboard == KeyboardType.Number),
+    )
+}
+
+/** Validate before the native state-based field emits edits, so a rejected character never stays visible. */
+private fun foodTextInput(maxLength: Int, decimal: Boolean = false, digitsOnly: Boolean = false) = InputTransformation {
+    for (i in length - 1 downTo 0) {
+        val ch = asCharSequence()[i]
+        if ((decimal || digitsOnly) && ch !in '0'..'9' && !(decimal && (ch == '.' || ch == ','))) delete(i, i + 1)
+    }
+    if (length > maxLength) delete(maxLength, length)
 }
 
 @Composable

@@ -27,10 +27,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +47,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -133,24 +138,36 @@ internal fun SearchField(
     onChange: (String) -> Unit,
     placeholder: String = stringResource(R.string.alerts_picker_search),
     onSearch: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    clearLabel: String? = null,
+    submitLabel: String? = null,
+    submitEnabled: Boolean = true,
+    inputTransformation: InputTransformation? = null,
 ) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).background(c.surfaceContainer).padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(CircleShape).background(c.surfaceContainer)
+            .padding(start = if (submitLabel == null) 16.dp else 4.dp, end = if (clearLabel == null) 16.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp), tint = c.textSecondary)
+        if (submitLabel != null && onSearch != null) {
+            IconButton(onClick = onSearch, enabled = submitEnabled) {
+                Icon(painterResource(R.drawable.ic_search), submitLabel, tint = if (submitEnabled) c.primary else c.textSecondary)
+            }
+        } else Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp), tint = c.textSecondary)
         val style = Omb.text.body.copy(fontSize = 16.sp, lineHeight = 22.sp, color = c.text)
         val state = rememberHoistedTextFieldState(value, onChange)
         BasicTextField(
             state = state,
             lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = inputTransformation,
             textStyle = style,
             cursorBrush = SolidColor(c.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, keyboardType = keyboardType),
             onKeyboardAction = onSearch?.let { search -> KeyboardActionHandler { search() } },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp).semantics { contentDescription = placeholder },
             decorator = { inner ->
                 Box {
                     if (state.text.isEmpty()) Text(placeholder, style = style, color = c.textSecondary)
@@ -158,6 +175,11 @@ internal fun SearchField(
                 }
             },
         )
+        if (clearLabel != null && value.isNotEmpty()) {
+            IconButton(onClick = { onChange("") }) {
+                Icon(painterResource(R.drawable.ic_close), clearLabel, tint = c.textSecondary)
+            }
+        }
     }
 }
 

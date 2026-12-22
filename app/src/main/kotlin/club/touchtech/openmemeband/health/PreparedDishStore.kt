@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
+import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
@@ -47,6 +48,20 @@ internal fun createRecipeBatchTables(db: SQLiteDatabase) {
         SELECT t.id, i.ordinal, i.name, i.grams FROM nutrition_recipe_templates t
         JOIN nutrition_ingredients i ON i.recipe_id = t.legacy_food_id""")
 }
+
+/** V11 snapshots the original recipe independently of future template changes. Old batches remain untouched. */
+internal fun createBatchPlanTable(db: SQLiteDatabase) {
+    db.execSQL("""CREATE TABLE IF NOT EXISTS nutrition_batch_plan (
+        batch_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL,
+        planned_grams REAL NOT NULL, actual_ordinal INTEGER,
+        PRIMARY KEY(batch_id, ordinal))""")
+}
+
+internal fun HealthStore.nutritionBatchPlan(batchId: Long): List<BatchPlanSlot> =
+    readableDatabase.rawQuery("SELECT name, planned_grams, actual_ordinal FROM nutrition_batch_plan WHERE batch_id = ? ORDER BY ordinal",
+        arrayOf(batchId.toString())).use { c ->
+        buildList { while (c.moveToNext()) add(BatchPlanSlot(c.getString(0), c.getDouble(1), if (c.isNull(2)) null else c.getInt(2))) }
+    }
 
 /** Existing templates keep their names and quantities. A legacy recipe's old known facts are only an estimate. */
 internal fun addRecipeEstimateColumns(db: SQLiteDatabase) {
@@ -185,6 +200,12 @@ internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedD
                 put("product_name", ingredient.productName); put("barcode", ingredient.barcode); put("grams", ingredient.grams)
                 batchFacts(ingredient.facts)
                 putCatalog(ingredient.brand, ingredient.catalogSource, ingredient.catalogSourceId)
+            })
+        }
+        draft.plan.forEachIndexed { index, slot ->
+            db.insertOrThrow("nutrition_batch_plan", null, ContentValues().apply {
+                put("batch_id", id); put("ordinal", index); put("name", slot.name); put("planned_grams", slot.plannedGrams)
+                if (slot.actualIndex == null) putNull("actual_ordinal") else put("actual_ordinal", slot.actualIndex)
             })
         }
         db.setTransactionSuccessful()

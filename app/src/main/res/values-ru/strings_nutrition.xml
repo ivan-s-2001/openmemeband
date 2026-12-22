@@ -161,4 +161,26 @@
     <string name="nutrition_recent_empty">Пока нет недавно добавленных продуктов. Найдите продукт или отсканируйте штрихкод.</string>
     <string name="nutrition_recent_no_match">Среди недавних нет совпадений. Переключитесь на все продукты.</string>
     <string name="nutrition_scan_short">Штрихкод</string>
+    <string name="nutrition_clear_search">Очистить поиск</string>
+    <string name="nutrition_recent_short">Недавние</string>
+    <string name="nutrition_edit_product">Изменить продукт</string>
+    <string name="nutrition_portion_summary">КБЖУ порции</string>
+    <string name="nutrition_search_short">Поиск продуктов</string>
+    <string name="nutrition_portion_title">Порция</string>
+    <string name="nutrition_portion_invalid_mass">Укажите вес больше нуля, не более 100 000 г.</string>
+    <string name="nutrition_recipe_estimate_title">Примерное КБЖУ</string>
+    <string name="nutrition_ingredient_number">Ингредиент %1$d</string>
+    <string name="nutrition_actual_product_selected">Продукт выбран</string>
+    <string name="nutrition_planned_grams">По рецепту: %1$s г</string>
+    <string name="nutrition_actual_product_line">Фактически: %1$s · %2$s г</string>
+    <string name="nutrition_recipe_relation">Связь с рецептом</string>
+    <string name="nutrition_original_recipe">Открыть рецепт</string>
+    <string name="nutrition_weights_title">Вес блюда</string>
+    <string name="nutrition_weight_plan">Вес по рецепту</string>
+    <string name="nutrition_weight_raw">Фактический сырой вес</string>
+    <string name="nutrition_weight_cooked">Вес готового блюда</string>
+    <string name="nutrition_weight_used">Израсходовано из остатка</string>
+    <string name="nutrition_cooked_total">Из %1$s г готового блюда</string>
+    <string name="nutrition_legacy_plan_missing">Для этого блюда исходный план не был сохранён. Показаны фактические ингредиенты.</string>
+    <string name="nutrition_recipe_snapshot_name">Название рецепта на момент приготовления</string>
 </resources>

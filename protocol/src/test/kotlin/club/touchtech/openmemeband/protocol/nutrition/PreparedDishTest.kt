@@ -34,6 +34,26 @@ class PreparedDishTest {
         assertFailsWith<IllegalArgumentException> { prepared.copy(ingredients = emptyList()) }
     }
 
+    @Test fun `original recipe plan keeps skipped and changed ingredients distinct from extras and actual yield`() {
+        val ingredients = listOf(
+            BatchIngredient("chicken", breast.id, breast.name, breast.facts, 520.0),
+            BatchIngredient("extra", rice.id, rice.name, rice.facts, 60.0),
+        )
+        val original = listOf(BatchPlanSlot("chicken", 500.0, 0), BatchPlanSlot("rice", 100.0, null))
+        val dish = PreparedDishDraft(1, "Dinner", ingredients, 510.0, original)
+        assertEquals(600.0, dish.plan.sumOf { it.plannedGrams })
+        assertEquals(580.0, dish.rawGrams)
+        assertEquals(510.0, dish.cookedGrams)
+        assertEquals(520.0, dish.ingredients[dish.plan.first().actualIndex!!].grams)
+        assertEquals(null, dish.plan.last().actualIndex)
+        assertEquals(setOf(0), dish.plan.mapNotNull { it.actualIndex }.toSet())
+        assertFailsWith<IllegalArgumentException> { dish.copy(plan = listOf(BatchPlanSlot("wrong", 1.0, 0))) }
+        assertFailsWith<IllegalArgumentException> { dish.copy(plan = listOf(BatchPlanSlot("chicken", 1.0, 3))) }
+        assertFailsWith<IllegalArgumentException> { dish.copy(plan = listOf(original.first(), original.first())) }
+        // The plan is never used to recalculate actual batch nutrition.
+        assertEquals(dish.facts, dish.copy(plan = emptyList()).facts)
+    }
+
     @Test fun `batch inventory consumption edits deletes and family removal preserve mass`() {
         val initial = BatchMass.units(2000.0)
         val diary = BatchMass.units(300.0)

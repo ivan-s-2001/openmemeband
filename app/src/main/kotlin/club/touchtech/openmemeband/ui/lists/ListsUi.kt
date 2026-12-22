@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -69,18 +70,24 @@ internal fun FilledField(
     onValue: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    modifier: Modifier = Modifier,
+    focusUnderlineOnly: Boolean = false,
+    container: androidx.compose.ui.graphics.Color? = null,
+    inputTransformation: InputTransformation? = null,
 ) {
     val c = Omb.colors
     var focused by remember { mutableStateOf(false) }
     val line = if (focused) c.primary else c.textSecondary.copy(alpha = 0.5f)
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(c.surfaceContainer)
+            .clip(if (focusUnderlineOnly) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(container ?: c.surfaceContainer)
             .drawBehind {
-                val w = (if (focused) 2.dp else 1.dp).toPx()
-                drawLine(line, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
+                if (!focusUnderlineOnly || focused) {
+                    val w = (if (focused) 2.dp else 1.dp).toPx()
+                    drawLine(line, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
+                }
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -88,6 +95,7 @@ internal fun FilledField(
         BasicTextField(
             state = rememberHoistedTextFieldState(value, onValue),
             lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = inputTransformation,
             textStyle = Omb.text.body.copy(fontSize = 17.sp, fontWeight = Omb.text.rowTitle.fontWeight, color = c.text),
             cursorBrush = SolidColor(c.primary),
             keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = ImeAction.Done),

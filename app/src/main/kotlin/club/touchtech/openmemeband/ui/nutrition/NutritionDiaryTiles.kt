@@ -55,9 +55,9 @@ internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: 
     val c = Omb.colors
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        KitchenTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_recipes), recipes,
+        KitchenTile(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), recipes,
             c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onRecipes)
-        KitchenTile(R.drawable.ic_check_circle, stringResource(R.string.nutrition_batches), batches,
+        KitchenTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), batches,
             c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatches)
     }
 }
@@ -299,14 +299,25 @@ private fun MealSection(meal: Meal, diary: NutritionDay?, onAdd: () -> Unit, onE
 @Composable
 internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
     val c = Omb.colors
-    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AddMethodTile(R.drawable.ic_qr_code, stringResource(R.string.nutrition_scan_short),
-            c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onBarcode)
-        AddMethodTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab),
-            c.mintContainer, c.onMintContainer, Modifier.weight(1f), onBatch)
-        AddMethodTile(R.drawable.ic_check_circle, stringResource(R.string.nutrition_recipes),
-            c.sunContainer, c.onSunContainer, Modifier.weight(1f), onRecipe)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f
+        if (stacked) {
+            RowGroup {
+                row { MethodRow(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), c.primaryContainer, c.onPrimaryContainer, onBarcode) }
+                row { MethodRow(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab), c.mintContainer, c.onMintContainer, onBatch) }
+                row { MethodRow(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.sunContainer, c.onSunContainer, onRecipe) }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AddMethodTile(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short),
+                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onBarcode)
+                AddMethodTile(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab),
+                    c.mintContainer, c.onMintContainer, Modifier.weight(1f), onBatch)
+                AddMethodTile(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes),
+                    c.sunContainer, c.onSunContainer, Modifier.weight(1f), onRecipe)
+            }
+        }
     }
 }
 
@@ -314,12 +325,59 @@ internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe
 private fun AddMethodTile(@DrawableRes icon: Int, title: String, container: Color, fg: Color,
     modifier: Modifier, open: () -> Unit) {
     Column(
-        modifier.fillMaxHeight().clip(OmbShapes.inner).background(container)
+        modifier.fillMaxHeight().clip(OmbShapes.tile).background(container)
             .clickable(role = Role.Button, onClick = open).padding(vertical = 14.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(painterResource(icon), null, Modifier.size(26.dp), tint = fg)
         Text(title, style = Omb.text.tileLabel, color = fg, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun MethodRow(@DrawableRes icon: Int, title: String, container: Color, fg: Color, open: () -> Unit) {
+    ListRow(title, leading = { IconTile(icon, container, fg) }, onClick = open,
+        trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
+}
+
+/** Live portion values use the same semantic colours and figure styles as the diary. */
+@Composable
+internal fun NutritionPortionCard(amount: Nutrients?, title: String = stringResource(R.string.nutrition_portion_summary), subtitle: String? = null) {
+    val c = Omb.colors
+    Column(
+        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TileTitle(R.drawable.ic_restaurant, title, c.onPrimaryContainer)
+        }
+        Text(amount?.let { stringResource(R.string.nutrition_kcal_value, fmt(it.kcal, 0)) } ?: "—",
+            style = Omb.text.figureL, color = c.onPrimaryContainer)
+        if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = c.onPrimaryContainer)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 235.dp || LocalDensity.current.fontScale > 1.25f) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PortionMacro(stringResource(R.string.nutrition_protein), amount?.protein, c.roseContainer, c.onRoseContainer, Modifier.fillMaxWidth())
+                    PortionMacro(stringResource(R.string.nutrition_fat), amount?.fat, c.sunContainer, c.onSunContainer, Modifier.fillMaxWidth())
+                    PortionMacro(stringResource(R.string.nutrition_carbs), amount?.carbs, c.mintContainer, c.onMintContainer, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PortionMacro(stringResource(R.string.nutrition_protein), amount?.protein, c.roseContainer, c.onRoseContainer, Modifier.weight(1f))
+                    PortionMacro(stringResource(R.string.nutrition_fat), amount?.fat, c.sunContainer, c.onSunContainer, Modifier.weight(1f))
+                    PortionMacro(stringResource(R.string.nutrition_carbs), amount?.carbs, c.mintContainer, c.onMintContainer, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortionMacro(label: String, grams: Double?, container: Color, fg: Color, modifier: Modifier) {
+    Column(modifier.clip(OmbShapes.inner).background(container).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = Omb.text.meta, color = fg)
+        Text(grams?.let { stringResource(R.string.nutrition_grams_value, fmt(it)) } ?: "—", style = Omb.text.figureM, color = fg)
     }
 }

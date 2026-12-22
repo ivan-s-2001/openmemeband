@@ -59,17 +59,30 @@ public data class BatchIngredient(
     public val nutrients: Nutrients get() = facts.portion(grams)
 }
 
+/** Immutable original recipe slot. A null actual index means the cook deliberately skipped it. */
+public data class BatchPlanSlot(public val name: String, public val plannedGrams: Double, public val actualIndex: Int?) {
+    init {
+        nutritionName(name)
+        validGrams(plannedGrams)
+        require(actualIndex == null || actualIndex >= 0)
+    }
+}
+
 public data class PreparedDishDraft(
     public val recipeId: Long,
     public val name: String,
     public val ingredients: List<BatchIngredient>,
     public val cookedGrams: Double,
+    public val plan: List<BatchPlanSlot> = emptyList(),
 ) {
     init {
         require(recipeId > 0)
         nutritionName(name)
         require(ingredients.isNotEmpty())
         BatchMass.units(cookedGrams)
+        val mapped = plan.mapNotNull { it.actualIndex }
+        require(mapped.distinct().size == mapped.size)
+        require(plan.all { slot -> slot.actualIndex?.let { ingredients.getOrNull(it)?.plannedName == slot.name } ?: true })
         // Reject inconsistent inputs (e.g. a finished mass too small to hold its nutrients).
         facts
     }
