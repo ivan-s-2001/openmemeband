@@ -49,7 +49,12 @@ internal fun ScaleWatchHost(navigator: Navigator, vm: ScaleWeighingViewModel = v
     val weighing = top == Route.ScaleWeighing
     // Do not discard an unrelated unsaved editor or interrupt setup/training.
     val eligible = top == null || top == Route.BodyMeasurements || top == Route.ScaleDevice || weighing
-    val enabled = resumed && !navigator.setupRoot && bluetoothReady && !discovering && eligible && (automatic || weighing)
+    // An explicit measurement after registering a scale must not wait for the background
+    // two-second availability poll or interrupt a session that was just requested.
+    val ready = if (weighing && registered != null && resumed) {
+        scaleHasPermissions(context) && runCatching { PairedDevices.isBluetoothOn(context) }.getOrDefault(false)
+    } else bluetoothReady
+    val enabled = resumed && !navigator.setupRoot && ready && !discovering && eligible && (automatic || weighing)
     LaunchedEffect(registered, enabled) { vm.configure(registered, enabled) }
     DisposableEffect(vm) { onDispose { vm.stopForeground() } }
 

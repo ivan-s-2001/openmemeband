@@ -234,6 +234,11 @@ private val tabs = if (BuildConfig.NUTRITION_ONLY) listOf(
 @Composable
 fun AppShell(startOnSetup: Boolean) {
     val navigator: Navigator = viewModel()
+    val profileQuestionnaire: club.touchtech.openmemeband.ui.settings.ProfileQuestionnaireViewModel = viewModel()
+    val questionnairePresent = Route.ProfileQuestionnaire in navigator.stack
+    LaunchedEffect(questionnairePresent) {
+        if (!questionnairePresent) profileQuestionnaire.discard()
+    }
     val initialised = rememberSaveable { booleanArrayOf(false) }
     if (!initialised[0]) {
         navigator.setupRoot = startOnSetup && !BuildConfig.NUTRITION_ONLY
@@ -263,7 +268,7 @@ fun AppShell(startOnSetup: Boolean) {
     val chartFocus = remember { ChartFocus() }
     // How far a back swipe has got, 0..1; below zero while there is none.
     var backSwipe by remember { mutableFloatStateOf(-1f) }
-    PredictiveBackHandler(enabled = navigator.stack.isNotEmpty()) { swipe ->
+    PredictiveBackHandler(enabled = navigator.stack.isNotEmpty() && navigator.top != Route.ProfileQuestionnaire) { swipe ->
         try {
             swipe.collect { backSwipe = it.progress }
             backSwipe = -1f
@@ -389,6 +394,7 @@ private fun RouteScreen(route: Route) {
         is Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = route.date)
         Route.NutritionFlow -> club.touchtech.openmemeband.ui.nutrition.NutritionFlowScreen()
         Route.NutritionImport -> club.touchtech.openmemeband.ui.nutrition.NutritionImportScreen()
+        Route.ProfileQuestionnaire -> club.touchtech.openmemeband.ui.settings.ProfileQuestionnaireScreen()
         Route.BandDevice -> BandTab()
         Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
         Route.ScaleWeighing -> club.touchtech.openmemeband.ui.devices.ScaleWeighingScreen()

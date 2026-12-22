@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_wizard_title">Ваш план</string>
+    <string name="profile_wizard_start">Настроить профиль</string>
+    <string name="profile_wizard_edit">Изменить мой план</string>
+    <string name="profile_wizard_step">Шаг %1$d из %2$d</string>
+    <string name="profile_wizard_next">Продолжить</string>
+    <string name="profile_wizard_save">Сохранить мой план</string>
+    <string name="profile_wizard_skip">Задать позже</string>
+    <string name="profile_wizard_goal">Какая у вас цель?</string>
+    <string name="profile_wizard_lose">Снизить вес</string>
+    <string name="profile_wizard_maintain">Поддерживать вес</string>
+    <string name="profile_wizard_gain">Набрать вес</string>
+    <string name="profile_wizard_sex">Укажите ваш пол</string>
+    <string name="profile_wizard_sex_hint">Нужен для расчёта нормы энергии.</string>
+    <string name="profile_wizard_birth">Когда вы родились?</string>
+    <string name="profile_wizard_day">День</string>
+    <string name="profile_wizard_month">Месяц</string>
+    <string name="profile_wizard_year">Год</string>
+    <string name="profile_wizard_age">Возраст: %1$d</string>
+    <string name="profile_wizard_height">Какой у вас рост?</string>
+    <string name="profile_wizard_weight">Сколько вы сейчас весите?</string>
+    <string name="profile_wizard_weigh">Взвеситься на весах</string>
+    <string name="profile_wizard_scale_confirmed">Ваш подтверждённый замер</string>
+    <string name="profile_wizard_weight_existing">Ваш текущий сохранённый вес</string>
+    <string name="profile_wizard_activity">Сколько вы обычно двигаетесь?</string>
+    <string name="profile_wizard_sedentary">В основном сидите, мало движения. Например, офисная работа.</string>
+    <string name="profile_wizard_light">Короткие прогулки, дела по дому, работа стоя. Например, учитель.</string>
+    <string name="profile_wizard_moderate">Много ходите или регулярно тренируетесь.</string>
+    <string name="profile_wizard_active">Физически тяжёлая работа или значительные регулярные нагрузки.</string>
+    <string name="profile_wizard_target">К какому весу вы стремитесь?</string>
+    <string name="profile_wizard_target_invalid">Укажите вес, соответствующий выбранной цели.</string>
+    <string name="profile_wizard_milestone">Первый ориентир, а не «идеальный» вес.</string>
+    <string name="profile_wizard_pace">Какой темп вам подходит?</string>
+    <string name="profile_wizard_pace_hint">Щадящий стартовый темп в пределах расчёта калорий.</string>
+    <string name="profile_wizard_gain_hint">Универсального темпа набора нет. Выберите свой или задайте позже.</string>
+    <string name="profile_wizard_strategy">Как вы хотите питаться?</string>
+    <string name="profile_wizard_manual_hint">Собственные нормы КБЖУ можно указать в настройках питания.</string>
+    <string name="profile_wizard_review">Ваш план готов</string>
+    <string name="profile_wizard_no_estimate">Автоматический расчёт калорий недоступен.</string>
+    <string name="profile_wizard_estimate_note">Расчёт для взрослых, не медицинское назначение. При беременности, диабете, болезнях почек и других особых состояниях необходимы индивидуальные нормы.</string>
+    <string name="profile_wizard_save_failed">Не удалось сохранить план. Проверьте текущий вес или попробуйте ещё раз.</string>
+    <string name="profile_wizard_scale_privacy">Сейчас сохраняется только подтверждённый замер. Ответы анкеты — в конце.</string>
+</resources>

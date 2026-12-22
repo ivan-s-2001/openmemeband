@@ -13,11 +13,14 @@ import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.health.HealthHub
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.recordBodyMeasurement
+import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.features.DeviceSettings
 import club.touchtech.openmemeband.protocol.features.Incoming
 import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.protocol.features.UserProfile
+import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
+import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -165,6 +168,31 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         store.update { state ->
             state.copy(profile = profile.copy(weightKg = state.profile?.weightKg ?: profile.weightKg))
         }
+    }
+
+    /** One explicit questionnaire save, not a series of intermediate profile edits.
+     * A confirmed scale observation must still be the current one; a manual weight is recorded only when changed.
+     * If saving the second local store fails, retrying is idempotent for the manual weight.
+     */
+    internal suspend fun saveHealthPlan(profile: UserProfile, weightKg: Double, manualWeight: Boolean,
+        goals: HealthLifestyleGoals, nutrition: NutritionSettings, effective: NutritionTargets) = profileSyncMutex.withLock {
+        val existing = store.current().profile
+        val current = health.store.currentHealthProfile(existing)
+        if (manualWeight) {
+            current.manualWeightChange(weightKg, Instant.now().epochSecond)?.let { measurement ->
+                withContext(Dispatchers.IO) { health.store.recordBodyMeasurement(measurement) }
+            }
+        } else {
+            require(current.currentWeightKg?.let { kotlin.math.abs(it - weightKg) < 0.05 } == true)
+        }
+        store.update { state ->
+            val saved = state.profile
+            val personal = saved?.copy(heightCm = profile.heightCm, birthday = profile.birthday, sex = profile.sex) ?: profile
+            state.copy(profile = personal,
+                lifestyleGoals = state.lifestyleGoals.copy(bodyDirection = goals.bodyDirection, targetWeightKg = goals.targetWeightKg,
+                    paceKgPerWeek = goals.paceKgPerWeek, activityLevel = goals.activityLevel))
+        }
+        withContext(Dispatchers.IO) { health.store.saveNutritionSettings(nutrition, effective) }
     }
 
     fun start() {

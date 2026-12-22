@@ -148,6 +148,9 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val sharedBatches = if (familyGuest) familyState.snapshot.batches.count { it.remaining > 0 } else 0
     val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
     val targets by vm.targets.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val nutritionSettings by vm.settings.collectAsStateWithLifecycle()
+    val incompleteProfile = profile.input == null || (nutritionSettings.mode == NutritionGoalMode.ESTIMATED && (profile.direction == null || profile.activity == null))
     val water by vm.water.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
@@ -199,8 +202,14 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         item(key = "energy") {
             NutritionTodayCard(
                 diary?.total, targets,
-                onTargets = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) },
+                onTargets = {
+                    navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION))
+                },
             )
+        }
+        if (incompleteProfile) item(key = "profile_questionnaire") {
+            PillButton(stringResource(R.string.profile_wizard_start), { navigator.push(Route.ProfileQuestionnaire) },
+                Modifier.fillMaxWidth(), icon = R.drawable.ic_accessibility, large = true)
         }
         item(key = "kitchen_shortcuts") {
             NutritionKitchenShortcuts(

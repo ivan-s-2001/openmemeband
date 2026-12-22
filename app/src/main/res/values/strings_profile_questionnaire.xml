@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_wizard_title">Your plan</string>
+    <string name="profile_wizard_start">Set up my profile</string>
+    <string name="profile_wizard_edit">Update my plan</string>
+    <string name="profile_wizard_step">Step %1$d of %2$d</string>
+    <string name="profile_wizard_next">Continue</string>
+    <string name="profile_wizard_save">Save my plan</string>
+    <string name="profile_wizard_skip">Set later</string>
+    <string name="profile_wizard_goal">What is your weight goal?</string>
+    <string name="profile_wizard_lose">Lose weight</string>
+    <string name="profile_wizard_maintain">Maintain weight</string>
+    <string name="profile_wizard_gain">Gain weight</string>
+    <string name="profile_wizard_sex">What is your sex?</string>
+    <string name="profile_wizard_sex_hint">Used in the energy estimate.</string>
+    <string name="profile_wizard_birth">When were you born?</string>
+    <string name="profile_wizard_day">Day</string>
+    <string name="profile_wizard_month">Month</string>
+    <string name="profile_wizard_year">Year</string>
+    <string name="profile_wizard_age">Age: %1$d</string>
+    <string name="profile_wizard_height">How tall are you?</string>
+    <string name="profile_wizard_weight">What is your current weight?</string>
+    <string name="profile_wizard_weigh">Weigh using my scale</string>
+    <string name="profile_wizard_scale_confirmed">Your confirmed scale reading</string>
+    <string name="profile_wizard_weight_existing">Your existing weight</string>
+    <string name="profile_wizard_activity">How active is your usual week?</string>
+    <string name="profile_wizard_sedentary">Mostly sitting, little daily movement (office work).</string>
+    <string name="profile_wizard_light">Short walks, household tasks, time standing (for example teaching).</string>
+    <string name="profile_wizard_moderate">Moving a lot on most days or regular workouts.</string>
+    <string name="profile_wizard_active">Physically demanding work or substantial regular exercise.</string>
+    <string name="profile_wizard_target">What weight would you like to reach?</string>
+    <string name="profile_wizard_target_invalid">Enter a weight that matches your chosen goal.</string>
+    <string name="profile_wizard_milestone">An optional first milestone, not an ideal weight.</string>
+    <string name="profile_wizard_pace">What weekly pace suits you?</string>
+    <string name="profile_wizard_pace_hint">A cautious starting rate within the existing calorie estimate.</string>
+    <string name="profile_wizard_gain_hint">No universal weight-gain rate. Choose your own pace or set it later.</string>
+    <string name="profile_wizard_strategy">How would you like to eat?</string>
+    <string name="profile_wizard_manual_hint">Use your own targets. You can edit them in nutrition settings.</string>
+    <string name="profile_wizard_review">Review your plan</string>
+    <string name="profile_wizard_no_estimate">No automatic calorie target is available.</string>
+    <string name="profile_wizard_estimate_note">An adult estimate, not medical advice. For pregnancy, diabetes, kidney disease or other clinical needs, use individual targets with a professional.</string>
+    <string name="profile_wizard_save_failed">Could not save your plan. Review the current weight or try again.</string>
+    <string name="profile_wizard_scale_privacy">Only the confirmed measurement is saved now. Questionnaire answers are saved at the end.</string>
+</resources>

@@ -33,6 +33,7 @@ import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.withLegacyFatEstimate
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
+import club.touchtech.openmemeband.ui.settings.ProfileQuestionnaireViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.GoalRing
@@ -40,7 +41,8 @@ import kotlinx.coroutines.launch
 
 /** One full-screen weighing session; the screen does not create its own BLE connection. */
 @Composable
-internal fun ScaleWeighingScreen(vm: ScaleWeighingViewModel = viewModel(), features: FeaturesViewModel = viewModel()) {
+internal fun ScaleWeighingScreen(vm: ScaleWeighingViewModel = viewModel(), features: FeaturesViewModel = viewModel(),
+    questionnaire: ProfileQuestionnaireViewModel = viewModel()) {
     val context = LocalContext.current
     val registration = remember(context) { ScaleRegistration(context) }
     val registered = rememberScaleRegistration(registration)
@@ -61,6 +63,7 @@ internal fun ScaleWeighingScreen(vm: ScaleWeighingViewModel = viewModel(), featu
     fun leave() {
         if (!saving) {
             vm.dismiss()
+            if (Route.ProfileQuestionnaire in navigator.stack) questionnaire.cancelScale()
             navigator.back()
         }
     }
@@ -119,7 +122,10 @@ internal fun ScaleWeighingScreen(vm: ScaleWeighingViewModel = viewModel(), featu
         if (candidate != null) item {
             fun save(value: club.touchtech.openmemeband.health.BodyMeasurement) {
                 vm.save(value) {
-                    if (navigator.top == Route.ScaleWeighing) navigator.back()
+                    if (Route.ProfileQuestionnaire in navigator.stack && questionnaire.acceptMeasurement(value)) {
+                        // Return directly, including when setup of a new scale was the intermediate page.
+                        while (navigator.top != Route.ProfileQuestionnaire && navigator.stack.isNotEmpty()) navigator.back()
+                    } else if (navigator.top == Route.ScaleWeighing) navigator.back()
                     scope.launch { snackbar.showSnackbar(savedMessage) }
                 }
             }

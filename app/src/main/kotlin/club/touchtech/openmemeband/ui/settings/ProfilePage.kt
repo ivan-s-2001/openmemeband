@@ -129,8 +129,8 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                             stringResource(R.string.settings_cm, p.heightCm), c.onPrimaryContainer, Modifier.weight(1f))
                     }
                 }
-                PillButton(stringResource(if (p == null) R.string.profile_fill else R.string.profile_edit_personal),
-                    { open(SettingsPage.PROFILE_PERSONAL) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_edit, large = true)
+                PillButton(stringResource(if (p == null) R.string.profile_wizard_start else R.string.profile_wizard_edit),
+                    { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_edit, large = true)
             }
         }
         item {
@@ -199,7 +199,6 @@ internal fun ProfilePersonalPage(features: FeaturesViewModel = viewModel()) {
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
     val p = s.profile
-    var editing by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.profile_personal), onBack = { navigator.back() }) {
         item { Text(stringResource(R.string.profile_personal_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
         if (p != null) item {
@@ -214,15 +213,13 @@ internal fun ProfilePersonalPage(features: FeaturesViewModel = viewModel()) {
             }
         }
         item {
-            PillButton(stringResource(if (p == null) R.string.profile_fill else R.string.profile_edit_personal),
-                { editing = true }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit)
+            PillButton(stringResource(if (p == null) R.string.profile_wizard_start else R.string.profile_wizard_edit),
+                { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit)
         }
         item {
             if (health.latestBody != null) Text(stringResource(R.string.profile_weight_from_history), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
     }
-    if (editing) ProfileEditorSheet(p, onSave = { features.saveProfile(it); editing = false }, onDismiss = { editing = false },
-        observedWeightKg = health.latestBody?.weightKg, activityTargets = s.activityTargets)
 }
 
 @Composable
@@ -233,7 +230,6 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     val g = s.lifestyleGoals
     val context by nutrition.profile.collectAsStateWithLifecycle()
     val config by nutrition.settings.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.profile_weight_nutrition), onBack = { navigator.back() }) {
         item {
             Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(16.dp),
@@ -258,21 +254,14 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
                 row { ValueRow(stringResource(R.string.lifestyle_activity_level), activityLabel(g.activityLevel)) }
             }
         }
-        item { PillButton(stringResource(R.string.profile_edit_goal), { editing = true }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit) }
+        item { PillButton(stringResource(R.string.profile_wizard_edit), { navigator.push(Route.ProfileQuestionnaire) }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_edit) }
         item { NutritionTargetsSection(nutrition) }
         if (config.mode == NutritionGoalMode.ESTIMATED && context.estimate(config) == null && s.profile == null) item {
             RowGroup {
-                row { SettingsNavRow(stringResource(R.string.profile_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_PERSONAL)) } }
+                row { SettingsNavRow(stringResource(R.string.profile_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.ProfileQuestionnaire) } }
             }
         }
     }
-    if (editing) BodyGoalEditor(g, context.input, config, onSave = { value ->
-        features.update {
-            it.copy(lifestyleGoals = it.lifestyleGoals.copy(
-                bodyDirection = value.bodyDirection, targetWeightKg = value.targetWeightKg, paceKgPerWeek = value.paceKgPerWeek,
-                activityLevel = value.activityLevel))
-        }; editing = false
-    }, onDismiss = { editing = false })
 }
 
 private fun activityTitle(kind: GoalKind): Int = when (kind) {

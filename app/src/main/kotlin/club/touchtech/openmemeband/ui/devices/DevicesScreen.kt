@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,11 +138,19 @@ fun DevicesTab(setup: SetupViewModel = viewModel()) {
 
 @Composable
 fun ScaleDeviceScreen() {
+    val questionnaire: club.touchtech.openmemeband.ui.settings.ProfileQuestionnaireViewModel = viewModel()
     val context = LocalContext.current
     val registration = remember(context) { ScaleRegistration(context) }
     val scale = rememberScaleRegistration(registration)
     val automatic = rememberScaleAutomatic(registration)
     val navigator = nav
+    LaunchedEffect(scale, navigator.top) {
+        if (scale != null && navigator.top == Route.ScaleDevice && Route.ProfileQuestionnaire in navigator.stack &&
+            questionnaire.scaleRequest == club.touchtech.openmemeband.ui.settings.WizardScaleRequest.REGISTERING) {
+            // The chosen device is now genuinely registered; the wizard resumes its requested measurement.
+            navigator.back()
+        }
+    }
     var confirming by remember { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.devices_scale), onBack = { navigator.back() }) {
         item {
