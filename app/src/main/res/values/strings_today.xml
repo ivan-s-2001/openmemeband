@@ -146,7 +146,7 @@
     <string name="today_hr_off">Off</string>
     <string name="today_hr_smart">Smart measuring</string>
     <plurals name="today_hr_every">
-        <item quantity="one">Every minute</item>
+        <item quantity="one">Every %d min</item>
         <item quantity="other">Every %d min</item>
     </plurals>
     <string name="today_alert_both">alert above %1$d or below %2$d</string>

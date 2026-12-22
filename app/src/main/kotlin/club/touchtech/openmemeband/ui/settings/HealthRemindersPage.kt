@@ -21,6 +21,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,7 +55,6 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Calendar
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -204,7 +204,7 @@ internal fun HealthRemindersPage() {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     DayOfWeek.entries.forEach { weekday ->
                                         val checked = weekday in value.trainingWeekdays
-                                        PillButton(weekday.getDisplayName(TextStyle.SHORT, Locale.getDefault()), {
+                                        PillButton(weekday.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0]), {
                                             val next = if (checked) value.trainingWeekdays - weekday else value.trainingWeekdays + weekday
                                             save(value.copy(trainingWeekdays = next))
                                         }, style = if (checked) PillStyle.FILLED else PillStyle.TONAL)

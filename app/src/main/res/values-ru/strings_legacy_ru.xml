@@ -1316,7 +1316,7 @@
     <string name="today_hr_off">Выключены</string>
     <string name="today_hr_smart">Умные измерения</string>
     <plurals name="today_hr_every">
-        <item quantity="one">Каждую минуту</item>
+        <item quantity="one">Каждые %d мин</item>
         <item quantity="few">Каждые %d мин</item>
         <item quantity="many">Каждые %d мин</item>
         <item quantity="other">Каждые %d мин</item>
