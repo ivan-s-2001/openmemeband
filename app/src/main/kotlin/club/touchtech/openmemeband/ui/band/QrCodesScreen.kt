@@ -69,6 +69,7 @@ import club.touchtech.openmemeband.protocol.features.CodeKind
 import club.touchtech.openmemeband.ui.bandsettings.DragHandle
 import club.touchtech.openmemeband.ui.bandsettings.ReorderColumn
 import club.touchtech.openmemeband.ui.bandsettings.rememberReorderScroll
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -385,7 +386,7 @@ private fun EditSheet(code: SavedCode, canShow: Boolean, onShow: () -> Unit, onS
             content = c.primary,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.alarms_delete), { confirmDelete = true }, large = true, style = PillStyle.TEXT, content = c.onRoseContainer)
+            DeleteButton(stringResource(R.string.alarms_delete), { confirmDelete = true })
             Spacer(Modifier.weight(1f))
             PillButton(stringResource(R.string.cancel), onDismiss, large = true, style = PillStyle.TEXT)
             PillButton(

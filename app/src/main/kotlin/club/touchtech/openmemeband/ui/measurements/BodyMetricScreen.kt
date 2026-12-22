@@ -82,6 +82,7 @@ internal fun LazyListScope.bodyMetricContent(
         if (failed && latest != null) Text(stringResource(R.string.lifestyle_error),
             modifier = Modifier.padding(vertical = 8.dp), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
+    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
     if (latest != null) {
         item(key = "weight_range") {
             Segmented(
@@ -103,7 +104,6 @@ internal fun LazyListScope.bodyMetricContent(
             BodyAnalysisCard(latest, composition, age, height, sex)
         }
     }
-    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
     if (records.isNotEmpty()) item(key = "weight_history_title") { SectionTitle(stringResource(R.string.lifestyle_history)) }
     items(records, key = { "body_${it.id}" }) { record ->
         val v = record.value

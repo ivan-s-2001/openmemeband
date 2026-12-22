@@ -24,7 +24,7 @@ internal fun normalizeFoodText(value: String): String = decodeCatalogLabel(value
     .replace(Regex("""\s+%"""), "%")
 
 private val rawWords = Regex("""(?:^|\s)(?:raw|uncooked|сыр(?:ой|ая|ое|ые|ого|ую|ых|ым|ыми)|неприготовленн\p{L}*)(?=\s|$)""")
-private val cookedWords = Regex("""(?:^|\s)(?:cooked|boiled|fried|steamed|baked|roasted|(?:(?:от)?варенн?|отварн|жаренн?|запеченн?|приготовленн)(?:ый|ая|ое|ые|ого|ую|ых|ым|ыми|ой|ом|ому))(?=\s|$)""")
+private val cookedWords = Regex("""(?:^|\s)(?:cooked|boiled|fried|steamed|baked|roasted|grilled|на гриле|(?:(?:от)?варенн?|отварн|жаренн?|запеченн?|приготовленн)(?:ый|ая|ое|ые|ого|ую|ых|ым|ыми|ой|ом|ому))(?=\s|$)""")
 private val dryWords = Regex("""(?:^|\s)(?:dry|сух(?:ой|ая|ое|ие|ого|ую|их|им|ими))(?=\s|$)""")
 private val stapleWords = Regex("""(?:^|\s)(?:rice|buckwheat|pasta|oats|lentils|millet|quinoa|рис|гречк\p{L}*|макарон\p{L}*|овсян\p{L}*|чечевиц\p{L}*|пшен\p{L}*|киноа)(?=\s|$)""")
 private val alcoholWords = Regex("""(?:^|\s)(?:beer|wine|whisky|whiskey|vodka|spirits|rum|gin|cider|liqueur|пив\p{L}*|вин[оа]|водк\p{L}*|виски|ликер\p{L}*|коньяк\p{L}*|сидр\p{L}*)(?=\s|$)""")
@@ -94,6 +94,29 @@ public fun catalogQualityIssue(food: CatalogFoodDraft): CatalogQualityIssue? {
 
 private fun tokens(value: String): List<String> = value.split(' ').filter(String::isNotBlank)
 
+// Conservative Russian inflection and a few ingredient synonyms. Do not stem numeric
+// tokens, percentages, brands or arbitrary short words. No edit-distance guessing.
+private fun ingredientToken(word: String): String = when {
+    word.matches(Regex("кур(?:ица|ицы|ице|ицу|ицей|иный|иная|иное|иные|иного|иной|иную|иных|иным|иными)")) -> "курица"
+    word.matches(Regex("грудк(?:а|и|е|у|ой|ам|ами|ах)")) -> "грудка"
+    word.matches(Regex("говядин(?:а|ы|е|у|ой)")) -> "говядина"
+    word.matches(Regex("свинин(?:а|ы|е|у|ой)")) -> "свинина"
+    word.matches(Regex("картофел(?:ь|я|ю|ем|е)")) -> "картофель"
+    word.matches(Regex("яблок(?:о|а|у|ом|е|и|ам|ами|ах)")) -> "яблоко"
+    else -> word
+}
+
+private fun ingredientTokens(text: String): List<String> = tokens(text).map(::ingredientToken)
+
+private fun ingredientMatches(query: List<String>, label: List<String>, maker: List<String>): Boolean {
+    val words = label + maker
+    val chickenBreast = ("курица" in query || "грудка" in query) && "курица" in label && "грудка" in label
+    return query.all { q ->
+        q in words || (q == "филе" && chickenBreast) ||
+            (q == "грудка" && "курица" in query && "курица" in label && "филе" in label && label.none { it.startsWith("бедр") })
+    }
+}
+
 /** Exact product names sort ahead of a brand-only match and prefix search. Word-prefix matching
  * supports partial typing without considering “ирис” to be a match for the ingredient “рис”. */
 internal fun gradeFoodMatch(name: String, brand: String?, query: String): Int {
@@ -107,9 +130,11 @@ internal fun gradeFoodMatch(name: String, brand: String?, query: String): Int {
         joined == query -> 7
         label.startsWith("$query ") -> 6
         maker == query -> 5
-        label.startsWith(query) -> 4
+        label.startsWith(query) && ('%' !in query || label == query || label.startsWith("$query ")) -> 4
         tokens(query).all { q -> words.any { it == q } } -> 3
-        tokens(query).all { q -> words.any { it.startsWith(q) } } -> 2
+        // Numeric units and fat percentages must be exact, not prefixes (5 != 50%).
+        tokens(query).all { q -> words.any { it == q || ('%' !in q && it.startsWith(q)) } } -> 2
+        ingredientMatches(ingredientTokens(query), ingredientTokens(label), tokens(maker)) -> 2
         else -> 0
     }
 }

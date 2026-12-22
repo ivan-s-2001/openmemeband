@@ -208,4 +208,6 @@
     <string name="nutrition_discard_action">Discard</string>
     <string name="nutrition_continue_editing">Continue</string>
     <string name="nutrition_discard_hint">Unsaved changes will be lost.</string>
+    <string name="nutrition_ingredient_skip_short">Skip</string>
+    <string name="future_meal_remove_confirm">Remove %1$s from the plan?</string>
 </resources>

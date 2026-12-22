@@ -78,7 +78,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewModel()) {
     val navigator = nav
-    var editingGoals by remember { mutableStateOf(false) }
     val link by vm.link.collectAsStateWithLifecycle()
     val connected = link is LinkState.Connected
     val battery by vm.battery.collectAsStateWithLifecycle()
@@ -131,7 +130,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         else goalHeadline(progress, isToday, hasActivity)
                         GoalCard(
                             progress, headline, energy, lifestyle.water, nutritionTargets?.waterMl, lifestyle.failed,
-                            onEdit = { editingGoals = true },
+                            onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
                             onNutrition = { navigator.openNutrition(date) },
                         )
                         when {
@@ -146,10 +145,6 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
             }
         }
     }
-    if (editingGoals) DailyGoalsSheet(
-        vm, onDismiss = { editingGoals = false },
-        onRecommendations = { editingGoals = false; navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) },
-    )
 }
 
 /** Lets the pager run to the screen edges past the list's [gutter], so pages slide in from the edge. */
@@ -345,7 +340,7 @@ private fun GoalCard(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Text(headline, style = Omb.text.hero, color = c.onPrimary, modifier = Modifier.weight(1f))
-            val editLabel = stringResource(R.string.today_edit_goals)
+            val editLabel = stringResource(R.string.profile_activity)
             Box(
                 Modifier
                     .size(40.dp)
@@ -355,7 +350,7 @@ private fun GoalCard(
                     .semantics { contentDescription = editLabel },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp), tint = c.onPrimary)
+                Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = c.onPrimary)
             }
         }
         EnergyRings(energy, water, waterTarget, nutritionFailed, onNutrition)

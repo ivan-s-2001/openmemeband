@@ -208,4 +208,6 @@
     <string name="nutrition_discard_action">Не сохранять</string>
     <string name="nutrition_continue_editing">Продолжить</string>
     <string name="nutrition_discard_hint">Несохранённые изменения пропадут.</string>
+    <string name="nutrition_ingredient_skip_short">Пропустить</string>
+    <string name="future_meal_remove_confirm">Убрать «%1$s» из плана?</string>
 </resources>

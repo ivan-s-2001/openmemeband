@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import club.touchtech.openmemeband.protocol.features.UserProfile
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionWeightGoal
+import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -62,6 +64,7 @@ import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
+import club.touchtech.openmemeband.ui.measurements.WeightGoalEditor
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -79,6 +82,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** The Settings row uses the current observed weight when one exists. */
 @Composable
@@ -246,6 +251,11 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
     val g = s.lifestyleGoals
+    var editingWeight by remember { mutableStateOf(false) }
+    var savingWeight by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    val error = stringResource(R.string.lifestyle_error)
     val context by nutrition.profile.collectAsStateWithLifecycle()
     val config by nutrition.settings.collectAsStateWithLifecycle()
     PushedScreen(stringResource(R.string.profile_weight_nutrition), onBack = { navigator.back() }) {
@@ -266,6 +276,10 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
         item { Text(stringResource(R.string.profile_body_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
+                row {
+                    SettingsNavRow(stringResource(R.string.body_metric_weight_plan),
+                        directionLabel(g.bodyDirection), R.drawable.ic_target) { editingWeight = true }
+                }
                 if (g.bodyDirection == BodyGoalDirection.LOSE || g.bodyDirection == BodyGoalDirection.GAIN) {
                     row { ValueRow(stringResource(R.string.lifestyle_pace), weightLabel(g.paceKgPerWeek)) }
                 }
@@ -280,6 +294,24 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
             }
         }
     }
+    if (editingWeight) WeightGoalEditor(g, health.currentWeightKg, ageYears(s.profile?.birthday, LocalDate.now()), s.profile?.heightCm,
+        savingWeight, onSave = { direction, target, pace, motivation ->
+            if (!savingWeight) {
+                savingWeight = true
+                scope.launch {
+                    try {
+                        features.saveWeightGoal(direction, target, pace, motivation)
+                        editingWeight = false
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        snackbar.showSnackbar(error)
+                    } finally {
+                        savingWeight = false
+                    }
+                }
+            }
+        }, onDismiss = { if (!savingWeight) editingWeight = false })
 }
 
 @Composable

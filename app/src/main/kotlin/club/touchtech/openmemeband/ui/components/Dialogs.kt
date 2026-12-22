@@ -142,3 +142,28 @@ fun OmbTimePickerDialog(
         TimePicker(state = state)
     }
 }
+
+/** A single destructive visual language. A minus remains a quantity control, never deletion. */
+@Composable
+fun DeleteIconButton(label: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val c = Omb.colors
+    Box(
+        modifier.size(48.dp).clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_delete_outline), null, Modifier.size(22.dp),
+            tint = c.error.copy(alpha = if (enabled) 1f else .4f))
+    }
+}
+
+/** Text and icon for consequential deletion; the confirmation uses a higher-emphasis rose surface. */
+@Composable
+fun DeleteButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, confirmed: Boolean = false) {
+    val c = Omb.colors
+    PillButton(label, onClick, modifier, style = if (confirmed) PillStyle.FILLED else PillStyle.TEXT,
+        enabled = enabled, icon = if (confirmed) null else R.drawable.ic_delete_outline,
+        container = c.roseContainer, content = if (confirmed) c.onRoseContainer else c.error)
+}

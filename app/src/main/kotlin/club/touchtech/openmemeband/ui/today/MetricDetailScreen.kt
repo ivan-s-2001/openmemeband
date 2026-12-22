@@ -188,7 +188,7 @@ fun MetricDetailScreen(
                         val isToday = start == today
                         val ctx = DetailContext(start, isToday, d, ex, live.takeIf { isToday }, vm, bandSettings)
                         when (metric) {
-                            Metric.STEPS -> stepsDetail(ctx)
+                            Metric.STEPS -> stepsDetail(ctx) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) }
                             Metric.HEART_RATE -> heartDetail(ctx)
                             Metric.STRESS -> stressDetail(ctx)
                             Metric.SPO2 -> spo2Detail(ctx)
@@ -255,7 +255,7 @@ private fun periodSubtitle(metric: Metric, period: Period, start: LocalDate, con
 
 // ------------------------------------------------------------------ Steps
 
-private fun LazyListScope.stepsDetail(x: DetailContext) {
+private fun LazyListScope.stepsDetail(x: DetailContext, onGoals: () -> Unit) {
     val d = x.d
     val steps = d.activity.withLive(x.live.takeIf { x.isToday }).steps
     if (steps == null) {
@@ -270,7 +270,12 @@ private fun LazyListScope.stepsDetail(x: DetailContext) {
             Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            FigureOf(formatInt(steps), stringResource(R.string.h_steps_of, formatInt(goal)), c.onMintContainer)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { FigureOf(formatInt(steps), stringResource(R.string.h_steps_of, formatInt(goal)), c.onMintContainer) }
+                androidx.compose.material3.IconButton(onClick = onGoals) {
+                    Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.profile_activity), tint = c.onMintContainer)
+                }
+            }
             Track(steps / goal.toFloat(), c.surface, c.onMintContainer, 12.dp)
             val note = when {
                 left <= 0 -> stringResource(R.string.today_goal_reached)
@@ -310,11 +315,14 @@ private fun LazyListScope.stepsDetail(x: DetailContext) {
             ?: d.activity.withLive(x.live.takeIf { x.isToday }).activeKcal
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(R.drawable.ic_straighten, stringResource(R.string.h_distance), d.distanceM?.let { stringResource(R.string.today_km, formatKm(it)) } ?: dash, end = false, Modifier.weight(1f).fillMaxHeight())
-                StatCard(R.drawable.ic_local_fire, stringResource(R.string.today_active_calories), active?.let { stringResource(R.string.today_kcal, formatInt(it)) } ?: dash, end = true, Modifier.weight(1f).fillMaxHeight())
+                StatCard(R.drawable.ic_straighten, stringResource(R.string.h_distance), d.distanceM?.let { stringResource(R.string.goal_distance_value, formatKm(it), x.vm.target(GoalKind.DISTANCE)) } ?: dash,
+                    end = false, Modifier.weight(1f).fillMaxHeight(), progress = d.distanceM?.let { it / (x.vm.target(GoalKind.DISTANCE) * 1000f) })
+                StatCard(R.drawable.ic_local_fire, stringResource(R.string.today_active_calories), active?.let { stringResource(R.string.goal_active_value, formatInt(it), formatInt(x.vm.target(GoalKind.CALORIES))) } ?: dash,
+                    end = true, Modifier.weight(1f).fillMaxHeight(), progress = active?.let { it / x.vm.target(GoalKind.CALORIES).toFloat() })
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(R.drawable.ic_accessibility, stringResource(R.string.h_standing), standing?.let { stringResource(R.string.today_of_h, it, x.vm.target(GoalKind.STANDING)) } ?: dash, end = false, Modifier.weight(1f).fillMaxHeight())
+                StatCard(R.drawable.ic_accessibility, stringResource(R.string.h_standing), standing?.let { stringResource(R.string.today_of_h, it, x.vm.target(GoalKind.STANDING)) } ?: dash,
+                    end = false, Modifier.weight(1f).fillMaxHeight(), progress = standing?.let { it / x.vm.target(GoalKind.STANDING).toFloat() })
                 StatCard(R.drawable.ic_bolt, stringResource(R.string.today_vitality_score), d.vitality?.toString() ?: dash, end = true, Modifier.weight(1f).fillMaxHeight())
             }
         }

@@ -100,6 +100,10 @@ private sealed interface WorkoutHistoryItem {
 @Composable
 fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = viewModel(), manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
+    val todayVm: club.touchtech.openmemeband.ui.today.TodayViewModel = viewModel()
+    val goalDay = java.time.LocalDate.now()
+    val dailyGoalData = club.touchtech.openmemeband.ui.today.dayExtrasOf(todayVm, goalDay)
+    val goalSettings by todayVm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val workouts by health.workouts.collectAsStateWithLifecycle()
     val gps by health.gps.collectAsStateWithLifecycle()
@@ -147,6 +151,20 @@ fun WorkoutsTab(health: HealthViewModel = viewModel(), vm: WorkoutsViewModel = v
                     else active?.let { localizedSportName(it) } ?: stringResource(R.string.workouts_filter_all)) { picking = true }
                 },
             )
+        }
+        item(key = "training_goal") {
+            val c = Omb.colors
+            val target = goalSettings.activityTargets[club.touchtech.openmemeband.features.GoalKind.WORKOUT] ?: club.touchtech.openmemeband.features.DailyGoal.defaultTarget(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
+            val actual = dailyGoalData?.inputs?.workouts
+            club.touchtech.openmemeband.ui.today.DetailCard {
+                club.touchtech.openmemeband.ui.today.CardHeader(stringResource(R.string.goal_workout_today)) {
+                    androidx.compose.material3.IconButton(onClick = { n.push(Route.SettingsSub(club.touchtech.openmemeband.ui.nav.SettingsPage.PROFILE_ACTIVITY)) }) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.profile_activity), tint = c.primary)
+                    }
+                }
+                Text(stringResource(R.string.goal_workout_progress, actual?.toString() ?: "—", target), style = Omb.text.figureM, color = c.text)
+                if (actual != null) club.touchtech.openmemeband.ui.today.Track(actual / target.toFloat(), c.primary.copy(alpha = .15f), c.primary, 8.dp)
+            }
         }
         if (gps.active) item(key = "live") { LiveCard(gps) }
         item(key = "manual_training") {

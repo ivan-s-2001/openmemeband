@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.family.FamilyManager
 import club.touchtech.openmemeband.family.FamilyRole
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -36,7 +37,7 @@ internal fun KitchenDeleteAction(recipe: Boolean, id: Long, busy: Boolean, faile
     var confirm by remember(id, recipe) { mutableStateOf(false) }
     var blocker by remember(id, recipe) { mutableStateOf<Int?>(null) }
     val label = stringResource(if (recipe) R.string.nutrition_delete_recipe else R.string.nutrition_delete_batch)
-    PillButton(label, {
+    DeleteButton(label, {
         checking = true
         submission = false
         scope.launch {
@@ -51,8 +52,7 @@ internal fun KitchenDeleteAction(recipe: Boolean, id: Long, busy: Boolean, faile
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { blocker = R.string.nutrition_delete_failed } finally { checking = false }
         }
-    }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, content = Omb.colors.error,
-        icon = R.drawable.ic_delete_outline, enabled = !busy && !checking)
+    }, Modifier.fillMaxWidth(), enabled = !busy && !checking)
 
     blocker?.let { problem ->
         OmbDialog(onDismiss = { blocker = null }, title = { Text(label) },
@@ -64,10 +64,10 @@ internal fun KitchenDeleteAction(recipe: Boolean, id: Long, busy: Boolean, faile
         onDismiss = { if (!busy) confirm = false },
         title = { Text(label) },
         confirmButton = {
-            PillButton(stringResource(R.string.nutrition_delete), {
+            DeleteButton(stringResource(R.string.nutrition_delete), {
                 submission = true
                 onDelete { confirm = false }
-            }, enabled = !busy, container = Omb.colors.error)
+            }, enabled = !busy, confirmed = true)
         },
         dismissButton = { PillButton(stringResource(R.string.cancel), { confirm = false }, style = PillStyle.TEXT, enabled = !busy) },
     ) {

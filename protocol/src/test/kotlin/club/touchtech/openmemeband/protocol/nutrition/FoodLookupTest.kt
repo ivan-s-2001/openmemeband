@@ -247,4 +247,31 @@ class FoodCatalogMergeTest {
         repeat(10) { assertEquals(0L, text.reserve(60_100L)) }
         repeat(15) { assertEquals(0L, barcode.reserve(60_100L)) }
     }
+
+    @Test
+    fun bundledReferenceMatchesRussianFilletAndKeepsPreparationDistinct() {
+        val reference = bundledReferenceFoods("ru")
+        assertEquals(196, reference.size)
+        assertEquals(196, bundledReferenceFoods("en").size)
+        val rows = mergeFoodCatalogs("Курица филе", "ru", searchReferenceFoods(reference, "Курица филе"))
+        assertTrue(rows.isNotEmpty())
+        assertEquals("Куриная грудка (сырая)", rows.first().name)
+        assertEquals(110.0, rows.first().kcal)
+        assertEquals(23.0, rows.first().protein)
+        assertTrue(rows.any { it.name.contains("на гриле") && it.preparation == FoodPreparation.COOKED })
+        assertTrue(searchReferenceFoods(reference, "филе грудки").any { it.sourceId == "vistienos-krutinele" })
+        assertTrue(searchReferenceFoods(reference, "грудка куриная").any { it.sourceId == "vistienos-krutinele" })
+        assertTrue(searchReferenceFoods(reference, "4610093675007").isEmpty())
+        assertNull(exactRecipeReference(reference, "Курица филе")) // ambiguous cooking state: never auto-confirm
+        assertTrue(rows.all { it.barcode == null && it.brand == null })
+    }
+
+    @Test
+    fun fullTextSearchKeepsRussianDecimalAndIngredientWords() {
+        val percent = requireNotNull(foodFullTextQuery("кефир 2.5%", "ru"))
+        assertTrue(percent.modernSearch)
+        assertTrue(percent.url.contains("q=%D0%BA%D0%B5%D1%84%D0%B8%D1%80+2%2C5%25"))
+        assertEquals(foodFullTextQuery("филе курица", "ru"), foodFullTextQuery("курица филе", "ru"))
+        assertTrue(requireNotNull(foodFullTextQuery("4610093675007", "ru")).barcode)
+    }
 }

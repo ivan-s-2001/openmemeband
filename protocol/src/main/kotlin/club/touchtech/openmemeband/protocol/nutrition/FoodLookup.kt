@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /** Public OFF API only. The URL contains a product query/identifier and display language, never diary/profile data. */
-public data class FoodLookupQuery(public val url: String, public val barcode: Boolean)
+public data class FoodLookupQuery(public val url: String, public val barcode: Boolean, public val modernSearch: Boolean = false)
 
 private const val HOST = "https://world.openfoodfacts.org"
 private const val FIELDS = "code,product_name,product_name_ru,product_name_en,brands,nutriments,quantity,product_quantity_unit,serving_quantity_unit,categories_tags,countries_tags,obsolete,no_nutrition_data"
@@ -24,6 +24,27 @@ public fun foodLookupQuery(query: String, language: String, russianMarket: Boole
     }
     val market = if (russianMarket) "&tagtype_0=countries&tag_contains_0=contains&tag_0=Russia" else ""
     return FoodLookupQuery("$HOST/cgi/search.pl?search_terms=${encode(term)}&search_simple=1&action=process&json=1&page=1&page_size=20&fields=$fields&lc=$lc$market", false)
+}
+
+/** OFF's documented Search-a-licious full-text API. One query for both domestic and foreign
+ * items; language and original market metadata are used to rank, not exclude, records.
+ * Quote the user input as literal words rather than interpreting Lucene field expressions. */
+public fun foodFullTextQuery(query: String, language: String): FoodLookupQuery? {
+    val term = query.trim()
+    val legacy = foodLookupQuery(term, language) ?: return null
+    if (legacy.barcode) return legacy
+    val normalized = normalizeFoodText(term)
+    if (normalized.isBlank()) return null
+    val words = normalized.split(" ")
+    val queryText = if (words.size == 2 && "курица" in words && "филе" in words) "куриное филе" else normalized
+    // Normalization removes search expression syntax. Russian labels normally use a decimal
+    // comma; escaping a period is unnecessary and prevents correct percentage matches.
+    val literal = if (isRussianFoodQuery(term, language)) queryText.replace('.', ',') else queryText
+    val fields = "$FIELDS,categories,countries"
+    val langs = if (isRussianFoodQuery(term, language)) "ru,en" else "en,ru"
+    fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+    return FoodLookupQuery("https://search.openfoodfacts.org/search?q=${encode(literal)}&langs=${encode(langs)}&page_size=30&fields=${encode(fields)}",
+        false, modernSearch = true)
 }
 
 public enum class FoodCatalogSource { OPEN_FOOD_FACTS, STEBI }
@@ -146,7 +167,7 @@ public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
         kcal = catalogNumber(row["kcal"], 1_000.0), protein = catalogNumber(row["protein_g"], 100.0),
         fat = catalogNumber(row["fat_g"], 100.0), carbs = catalogNumber(row["carbs_g"], 100.0),
         possibleVolume = false, source = FoodCatalogSource.STEBI, sourceId = id,
-        preparation = foodPreparation(name), energyContext = CatalogEnergyContext(possibleAlcohol = alcoholLabel(name)))
+        preparation = foodPreparation(name), energyContext = CatalogEnergyContext(fiberGrams = catalogNumber(row["fibre_g"], 100.0), possibleAlcohol = alcoholLabel(name)))
 }
 
 /** Supported product-code lengths. Check digits are enforced by the camera decoder, not
@@ -203,6 +224,12 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
     val filtered = if (barcode != null) candidates.filter { it.barcode?.let(::lookupBarcodeKey) == barcode } else candidates
     val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it.name, it.brand, query) }
         .thenByDescending { requestedPreparation != null && effectivePreparation(it) == requestedPreparation }
+        .thenByDescending {
+            // Unqualified ingredient search keeps raw and prepared references distinct.
+            // Raw is the most useful first suggestion for the common breast/fillet ingredient.
+            requestedPreparation == null && (query.contains("филе") || query.contains("грудк")) &&
+                effectivePreparation(it) == FoodPreparation.RAW
+        }
         .thenByDescending { russian && it.marketRussia }
         .thenByDescending { catalogQualityIssue(it) == null }
         .thenByDescending { it.completeness() }

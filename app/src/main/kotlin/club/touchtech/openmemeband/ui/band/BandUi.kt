@@ -55,6 +55,7 @@ import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.components.BandCard
 import club.touchtech.openmemeband.ui.components.BandState
 import club.touchtech.openmemeband.ui.components.BandStateRow
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.PermissionSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -291,13 +292,12 @@ internal fun DayCircles(mask: Int, locale: Locale, onToggle: (Int) -> Unit) {
 /** An editor sheet's bottom row: Delete on the left (when editing), Cancel and "Save to band". */
 @Composable
 internal fun SheetActions(onDelete: (() -> Unit)?, onCancel: () -> Unit, onSave: () -> Unit, saveEnabled: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (onDelete != null) {
-            PillButton(stringResource(R.string.alarms_delete), onDelete, large = true, style = PillStyle.TEXT, content = Omb.colors.onRoseContainer)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.cancel), onCancel, Modifier.weight(1f), large = true, style = PillStyle.TEXT)
+            PillButton(stringResource(R.string.band_save_to_band), onSave, Modifier.weight(1f), large = true, enabled = saveEnabled)
         }
-        Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.cancel), onCancel, large = true, style = PillStyle.TEXT)
-        PillButton(stringResource(R.string.band_save_to_band), onSave, large = true, enabled = saveEnabled)
+        if (onDelete != null) DeleteButton(stringResource(R.string.alarms_delete), onDelete, Modifier.fillMaxWidth())
     }
 }
 
@@ -306,7 +306,7 @@ internal fun SheetActions(onDelete: (() -> Unit)?, onCancel: () -> Unit, onSave:
 internal fun ConfirmDialog(question: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     OmbDialog(
         onDismiss = onDismiss,
-        confirmButton = { PillButton(confirm, onConfirm, style = PillStyle.TEXT, content = Omb.colors.onRoseContainer) },
+        confirmButton = { DeleteButton(confirm, onConfirm, confirmed = true) },
         dismissButton = { PillButton(stringResource(R.string.cancel), onDismiss, style = PillStyle.TEXT) },
     ) {
         Text(question, style = Omb.text.body, color = Omb.colors.text)

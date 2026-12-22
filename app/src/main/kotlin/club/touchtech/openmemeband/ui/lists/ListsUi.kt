@@ -159,21 +159,6 @@ private fun StepButton(@DrawableRes icon: Int, description: String, enabled: Boo
     }
 }
 
-/** A round icon button for a row's trailing slot (remove a contact, delete a period). */
-@Composable
-internal fun RowIconButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Omb.colors.textSecondary)
-    }
-}
-
 /** A date picker dialog; [latest] limits how far ahead a date can be picked. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

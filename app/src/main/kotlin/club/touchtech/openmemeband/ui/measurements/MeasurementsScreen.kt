@@ -45,6 +45,8 @@ import club.touchtech.openmemeband.health.deleteBodyMeasurement
 import club.touchtech.openmemeband.health.recordBloodPressure
 import club.touchtech.openmemeband.health.recordBodyMeasurement
 import club.touchtech.openmemeband.ui.LocalSnackbar
+import club.touchtech.openmemeband.ui.components.DeleteButton
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
@@ -131,7 +133,6 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     var adding by remember { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editingGoal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Long?>(null) }
     var range by rememberSaveable { mutableStateOf(BodyRange.QUARTER) }
@@ -168,7 +169,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                 range = range, onRange = { range = it }, metric = metric, onMetric = { metric = it },
                 goals = goals, age = ageYears(settings.profile?.birthday, LocalDate.now()), height = settings.profile?.heightCm, sex = settings.profile?.sex,
                 onAdd = { choosing = true },
-                onGoal = { editingGoal = true }, onDetails = { details = it },
+                onGoal = { navigator.push(Route.SettingsSub(club.touchtech.openmemeband.ui.nav.SettingsPage.PROFILE_BODY)) }, onDetails = { details = it },
             )
         } else {
             item {
@@ -198,7 +199,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                 RowGroup {
                     row {
                         ListRow(stringResource(R.string.lifestyle_pressure_value, v.systolicMmHg, v.diastolicMmHg), sub,
-                            trailing = { PillButton(stringResource(R.string.lifestyle_delete), onClick = { deleting = record.id }, style = PillStyle.TEXT) })
+                            trailing = { DeleteIconButton(stringResource(R.string.lifestyle_delete), { deleting = record.id }) })
                     }
                 }
             }
@@ -247,31 +248,13 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                     Text(stringResource(R.string.body_analysis_impedance, it), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 }
                 if (reading.fatEstimate != null) Text(stringResource(R.string.scale_estimate_note), style = Omb.text.meta, color = Omb.colors.textSecondary)
-                PillButton(stringResource(R.string.lifestyle_delete), onClick = {
+                DeleteButton(stringResource(R.string.lifestyle_delete), {
                     details = null
                     deleting = id
-                }, style = PillStyle.TEXT)
+                }, Modifier.fillMaxWidth())
             }
         }
     }
-    if (body && editingGoal) WeightGoalEditor(settings.lifestyleGoals, rows.body.firstOrNull()?.value?.weightKg,
-        ageYears(settings.profile?.birthday, LocalDate.now()), settings.profile?.heightCm, busy, onSave = { direction, target, pace, motivation ->
-            if (!busy) {
-                busy = true
-                scope.launch {
-                    try {
-                        features.saveWeightGoal(direction, target, pace, motivation)
-                        editingGoal = false
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        snackbar.showSnackbar(error)
-                    } finally {
-                        busy = false
-                    }
-                }
-            }
-        }, onDismiss = { if (!busy) editingGoal = false })
     if (adding) MeasurementEditor(body, busy, onDismiss = { if (!busy) adding = false },
         onBody = { value -> write { store.recordBodyMeasurement(value) } },
         onPressure = { value -> write { store.recordBloodPressure(value) } })
@@ -279,9 +262,9 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
         OmbDialog(onDismiss = { if (!busy) deleting = null },
             title = { Text(stringResource(R.string.lifestyle_delete_title)) },
             confirmButton = {
-                PillButton(stringResource(R.string.lifestyle_delete), onClick = {
+                DeleteButton(stringResource(R.string.lifestyle_delete), {
                     write { if (body) store.deleteBodyMeasurement(id) else store.deleteBloodPressure(id) }
-                }, enabled = !busy)
+                }, enabled = !busy, confirmed = true)
             },
             dismissButton = { PillButton(stringResource(R.string.lifestyle_cancel), onClick = { deleting = null }, enabled = !busy, style = PillStyle.TEXT) }) {
             Text(stringResource(R.string.lifestyle_delete_message))

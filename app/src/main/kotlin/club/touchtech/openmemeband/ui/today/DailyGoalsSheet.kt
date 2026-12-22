@@ -133,7 +133,7 @@ private fun EditableGoalRow(
                     Modifier.size(24.dp).rotate(-90f))
             }
             IconButton(onToggle, enabled = canToggle, modifier = Modifier.size(44.dp)) {
-                Icon(painterResource(if (visible) R.drawable.ic_close else R.drawable.ic_add),
+                Icon(painterResource(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_add),
                     stringResource(if (visible) R.string.today_goals_remove else R.string.goals_editor_add, stringResource(kind.label)), Modifier.size(24.dp))
             }
         },

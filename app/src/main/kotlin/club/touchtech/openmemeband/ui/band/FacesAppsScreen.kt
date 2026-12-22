@@ -59,6 +59,7 @@ import club.touchtech.openmemeband.features.QrCodes
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.features.BandApp
 import club.touchtech.openmemeband.protocol.features.WatchFace
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -415,7 +416,7 @@ private fun FaceRow(
         } else {
             PillButton(stringResource(R.string.fa_use), onUse, Modifier.heightIn(min = 44.dp), style = PillStyle.OUTLINED, enabled = enabled, content = c.primary)
             if (face.canRemove) {
-                TrashButton(stringResource(R.string.alarms_delete), enabled, onDelete)
+                DeleteIconButton(stringResource(R.string.alarms_delete), onDelete, enabled)
             } else if (reserveDelete) {
                 Spacer(Modifier.size(44.dp))
             }
@@ -444,7 +445,7 @@ private fun AppRow(app: BandApp, icon: Picture?, enabled: Boolean, onRemove: () 
             )
         }
         if (app.canRemove) {
-            TrashButton(stringResource(R.string.fa_remove), enabled, onRemove)
+            DeleteIconButton(stringResource(R.string.fa_remove), onRemove, enabled)
         } else {
             Box(Modifier.padding(end = 8.dp)) {
                 IconChip(stringResource(R.string.band_built_in), R.drawable.ic_lock, c.surface, c.text, height = 28)
@@ -511,18 +512,4 @@ private fun SuggestedAppRow(name: String, desc: String, icon: Picture?, @Drawabl
         leading = { AppIcon(icon) { IconTile(fallback) } },
         trailing = { PillButton(stringResource(R.string.band_install), onInstall, enabled = enabled, icon = R.drawable.ic_upload_file) },
     )
-}
-
-@Composable
-private fun TrashButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_delete_outline), null, Modifier.size(22.dp), tint = Omb.colors.text.copy(alpha = if (enabled) 1f else 0.4f))
-    }
 }

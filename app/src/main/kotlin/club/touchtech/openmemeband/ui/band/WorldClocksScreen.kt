@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.City
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PushedScreen
@@ -189,12 +190,7 @@ private fun ClockRow(code: String, city: City?, now: ZonedDateTime, onRemove: ()
             }
         }
         val remove = stringResource(R.string.wc_remove)
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove).semantics { contentDescription = remove },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), tint = c.text)
-        }
+        DeleteIconButton(remove, onRemove)
     }
 }
 

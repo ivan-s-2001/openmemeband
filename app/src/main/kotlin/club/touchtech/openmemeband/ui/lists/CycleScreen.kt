@@ -31,6 +31,7 @@ import club.touchtech.openmemeband.protocol.cycle.Period
 import club.touchtech.openmemeband.ui.band.CollectBandMessages
 import club.touchtech.openmemeband.ui.band.ConfirmDialog
 import club.touchtech.openmemeband.ui.band.shortDate
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -116,7 +117,7 @@ fun CycleScreen(vm: CycleViewModel = viewModel()) {
                             ListRow(
                                 title = p.end?.let { "${shortDate(p.start)} – ${shortDate(it)}" } ?: shortDate(p.start),
                                 subtitle = if (p.end == null) stringResource(R.string.cycle_ongoing, days) else pluralStringResource(R.plurals.cycle_days, days, days),
-                                trailing = { RowIconButton(R.drawable.ic_delete_outline, stringResource(R.string.cycle_delete)) { deleting = p } },
+                                trailing = { DeleteIconButton(stringResource(R.string.cycle_delete), { deleting = p }) },
                             )
                         }
                     }

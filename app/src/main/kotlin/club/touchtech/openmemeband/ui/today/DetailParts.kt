@@ -100,7 +100,7 @@ fun noteStyle() = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold)
 
 /** A small figure card in a 2-up grid (Distance, Active calories…). */
 @Composable
-fun StatCard(@DrawableRes icon: Int, label: String, value: String, end: Boolean, modifier: Modifier = Modifier) {
+fun StatCard(@DrawableRes icon: Int, label: String, value: String, end: Boolean, modifier: Modifier = Modifier, progress: Float? = null) {
     val c = Omb.colors
     Column(
         modifier.clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer).padding(16.dp),
@@ -111,7 +111,8 @@ fun StatCard(@DrawableRes icon: Int, label: String, value: String, end: Boolean,
             Icon(painterResource(icon), null, Modifier.size(16.dp), tint = c.primary)
             Text(label, style = Omb.text.chip.copy(fontWeight = FontWeight.Bold), color = c.text)
         }
-        Text(value, style = OmbType.figureM.copy(fontSize = OmbType.figureL.fontSize * 0.75f), color = c.text, maxLines = 1)
+        Text(value, style = OmbType.figureM.copy(fontSize = OmbType.figureL.fontSize * 0.75f), color = c.text, maxLines = if (progress == null) 1 else 2)
+        if (progress != null) Track(progress, c.primary.copy(alpha = .15f), c.primary, 5.dp)
     }
 }
 

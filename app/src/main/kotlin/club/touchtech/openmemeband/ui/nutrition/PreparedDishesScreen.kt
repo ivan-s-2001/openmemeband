@@ -55,6 +55,8 @@ import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.ui.alerts.SearchField
+import club.touchtech.openmemeband.ui.components.DeleteButton
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
@@ -338,9 +340,9 @@ internal fun RecipeTemplateEditor(existing: RecipeTemplate?, products: List<Food
                                     } else Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.textSecondary)
                                 })
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (slots.size > 1) IconButton(onClick = {
+                                if (slots.size > 1) DeleteIconButton(stringResource(R.string.nutrition_delete), {
                                     slots = slots.filterIndexed { i, _ -> i != index }; expanded = null
-                                }) { Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.nutrition_delete), tint = c.error) }
+                                })
                                 PillButton(stringResource(R.string.nutrition_ingredient_done), { expanded = null }, Modifier.weight(1f),
                                     enabled = slot.name.isNotBlank() && raw[index] != null, style = PillStyle.TONAL)
                             }
@@ -535,11 +537,12 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             if (editGrams.isNotBlank() && mass == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = c.error)
             if (product != null && mass != null) NutritionPortionCard(product.facts.portion(mass))
-            PillButton(stringResource(if (slot.extra) R.string.nutrition_delete else R.string.nutrition_ingredient_skip), {
-                if (slot.extra) slots = slots.filterIndexed { k, _ -> k != i }
-                else change(i) { it.copy(omitted = true) }
-                editing = null
-            }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            if (slot.extra) DeleteButton(stringResource(R.string.nutrition_delete), {
+                slots = slots.filterIndexed { k, _ -> k != i }; editing = null
+            }, Modifier.fillMaxWidth())
+            else PillButton(stringResource(R.string.nutrition_ingredient_skip), {
+                change(i) { it.copy(omitted = true) }; editing = null
+            }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, icon = R.drawable.ic_visibility_off)
         }
         return
     }
@@ -629,9 +632,13 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                             else -> listOfNotNull(product.name.takeUnless { slot.extra || it.equals(slot.plannedName, true) }, product.brand)
                                 .distinct().joinToString(" · ").ifBlank { stringResource(R.string.nutrition_actual_product_selected) }
                         }
-                        ListRow(title, status, leading = {
+                        val canSkip = product == null && !slot.extra && !slot.omitted
+                        val plannedStatus = if (canSkip) slot.plannedGrams?.let {
+                            stringResource(R.string.nutrition_planned_grams, fmt(it, 3))
+                        } else null
+                        ListRow(title, listOfNotNull(status, plannedStatus).joinToString("\n"), leading = {
                             IconTile(when {
-                                slot.omitted -> R.drawable.ic_remove
+                                slot.omitted -> R.drawable.ic_visibility_off
                                 actual != null -> R.drawable.ic_check_circle
                                 product != null -> R.drawable.ic_scale
                                 else -> R.drawable.ic_search
@@ -641,15 +648,18 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                             if (slot.omitted) change(i) { it.copy(omitted = false, confirmed = false) }
                             else if (product == null) { picking = i; clearError() } else { editing = i; editGrams = slot.grams }
                         }, trailing = {
-                            if (!slot.omitted) {
+                            if (!slot.omitted && !canSkip) {
                                 if (actual != null) MassValue(actual.grams, stringResource(R.string.nutrition_mass_actual))
                                 else if (slot.previousProductName != null) parseBatchMass(slot.grams)?.let {
                                     MassValue(it, stringResource(R.string.nutrition_prepare_previous_mass))
                                 } else slot.plannedGrams?.let { MassValue(it, stringResource(R.string.nutrition_mass_plan)) }
                             }
-                            if (product == null && !slot.omitted && !slot.extra) IconButton(onClick = {
+                            if (slot.omitted) PillButton(stringResource(R.string.nutrition_ingredient_restore), {
+                                change(i) { it.copy(omitted = false, confirmed = false) }
+                            }, style = PillStyle.TEXT)
+                            else if (canSkip) PillButton(stringResource(R.string.nutrition_ingredient_skip_short), {
                                 change(i) { it.copy(omitted = true, confirmed = false) }
-                            }) { Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.nutrition_ingredient_skip), tint = c.textSecondary) }
+                            }, style = PillStyle.TEXT)
                             else Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.textSecondary)
                         })
                     }
@@ -744,7 +754,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
         if (hasStock) RowGroup {
             row {
                 NavRow(stringResource(R.string.nutrition_batch_consume_short), stringResource(R.string.nutrition_other_consumption_short),
-                    icon = R.drawable.ic_remove, enabled = !busy, onClick = { showFamily = true })
+                    icon = R.drawable.ic_restaurant, enabled = !busy, onClick = { showFamily = true })
             }
             row {
                 NavRow(stringResource(R.string.nutrition_finish), icon = R.drawable.ic_check_circle,
@@ -787,7 +797,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
                         .distinct().joinToString(" · ").ifBlank { stringResource(R.string.nutrition_actual_product_selected) }
                     ListRow(slot.name, "$planned\n$detail", trailing = {
                         if (actual != null) MassValue(actual.grams, stringResource(R.string.nutrition_mass_actual))
-                        else Icon(painterResource(R.drawable.ic_remove), null, tint = c.textSecondary)
+                        else Icon(painterResource(R.drawable.ic_visibility_off), null, tint = c.textSecondary)
                     })
                 }
                 for ((index, item) in ingredients.withIndex()) if (index !in mapped) row {

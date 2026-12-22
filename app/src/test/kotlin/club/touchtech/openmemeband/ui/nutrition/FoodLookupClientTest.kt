@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.protocol.nutrition.bundledReferenceFoods
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -161,5 +162,59 @@ class FoodLookupClientTest {
         withTimeout(2_000L) { stopped.await() }
         assertTrue(client.search(code, "ru") is FoodLookupResult.Matches)
         assertEquals(2, calls.get())
+    }
+
+    @Test fun bundledReferenceSurvivesBothProvidersCoolingDownAndNeverPollutesBarcodeSearch() = runBlocking {
+        val calls = CopyOnWriteArrayList<String>()
+        val client = FoodLookupClient(
+            now = { 0L },
+            offlineReference = ::bundledReferenceFoods,
+            fetchJson = { url ->
+                calls += url
+                FoodHttpResponse(503, cooldown = if (url.contains("stebi.me")) 5_000L else 30_000L)
+            },
+        )
+        val cached = client.cachedSearch("Курица филе", "ru")!!
+        assertEquals(110.0, cached.foods.first().kcal)
+        val partials = mutableListOf<FoodLookupResult.Matches>()
+        val result = client.search("Курица филе", "ru") { partials += it } as FoodLookupResult.Matches
+        assertTrue(partials.first().foods.any { it.name == "Куриная грудка (сырая)" })
+        assertTrue(result.incomplete)
+        assertEquals(5_000L, result.retryAfterMs)
+        assertEquals(2, calls.size)
+        assertTrue(client.search("Куриная грудка", "ru") is FoodLookupResult.Matches)
+        assertEquals(2, calls.size)
+        assertTrue(client.cachedSearch(code, "ru") == null)
+        assertTrue(client.search(code, "ru") !is FoodLookupResult.Matches)
+        assertEquals(2, calls.size) // documented OFF 503 cooldown covers text and barcode
+    }
+
+    @Test fun officialModernSearchDecodesRealResponseShapeAndDoesNotBypassThrottle() = runBlocking {
+        val calls = mutableListOf<String>()
+        val hit = """{"hits":[{"code":"4630035077560","product_name":"Куриное филе","product_name_ru":"Куриное филе карпаччо","brands":["xx:Лавка"],"countries":["en:russia"],"nutriments":{"energy-kcal_100g":107,"fat_100g":3,"carbohydrates_100g":3,"proteins_100g":17}}],"count":1,"timed_out":false}"""
+        val client = FoodLookupClient(modernTextSearch = true, offlineReference = ::bundledReferenceFoods, fetchJson = { url ->
+            synchronized(calls) { calls += url }
+            if (url.contains("stebi.me")) FoodHttpResponse(503, cooldown = 5_000)
+            else FoodHttpResponse(200, JSONObject(hit))
+        })
+        val result = client.search("Курица филе", "ru") as FoodLookupResult.Matches
+        val row = result.foods.first { it.barcode != null }
+        assertEquals("Лавка", row.brand)
+        assertEquals("Куриное филе карпаччо", row.name)
+        assertTrue(row.marketRussia)
+        assertEquals(107.0, row.kcal)
+        assertTrue(result.foods.any { it.barcode == null })
+        assertEquals(1, calls.count { it.contains("search.openfoodfacts.org") })
+        assertTrue(calls.first { it.contains("search.openfoodfacts.org") }.contains("langs=ru%2Cen"))
+        assertTrue(calls.none { it.contains("cgi/search.pl") })
+        assertTrue(decodeModernOffResult(JSONObject("""{"hits":[],"count":0}"""), "ru") == FoodLookupResult.Matches(emptyList()))
+        assertTrue(decodeModernOffResult(JSONObject("""{"error":"unavailable"}"""), "ru") is FoodLookupResult.Unavailable)
+        val throttledCalls = mutableListOf<String>()
+        val throttled = FoodLookupClient(modernTextSearch = true, offlineReference = ::bundledReferenceFoods, fetchJson = { url ->
+            synchronized(throttledCalls) { throttledCalls += url }
+            FoodHttpResponse(429, cooldown = 30_000)
+        })
+        assertTrue(throttled.search("Курица филе", "ru") is FoodLookupResult.Matches)
+        assertEquals(1, throttledCalls.count { it.contains("openfoodfacts") })
     }
 }

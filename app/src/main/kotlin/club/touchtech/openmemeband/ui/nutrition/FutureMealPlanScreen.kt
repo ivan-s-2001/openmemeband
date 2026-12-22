@@ -36,8 +36,10 @@ import club.touchtech.openmemeband.protocol.nutrition.PlannedMealFood
 import club.touchtech.openmemeband.protocol.nutrition.PlannedNutritionSummary
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
+import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -274,6 +276,7 @@ private fun PlannedItemPage(
     save: (PlannedMealFood) -> Unit, remove: () -> Unit, confirm: ((PlannedMealFood) -> Unit)?,
 ) {
     var quantity by remember(item) { mutableStateOf(input(item.quantity)) }
+    var confirmRemove by remember(item) { mutableStateOf(false) }
     val updated = number(quantity)?.let { runCatching { item.copy(quantity = it) }.getOrNull() }
     NutritionPage(stringResource(R.string.future_meal_item), onBack, item.name, footer = {
         ErrorLine(failed)
@@ -282,7 +285,7 @@ private fun PlannedItemPage(
         PillButton(stringResource(if (new) R.string.future_meal_add else R.string.nutrition_save),
             { updated?.let(save) }, Modifier.fillMaxWidth(), large = true,
             style = if (confirm == null) PillStyle.FILLED else PillStyle.TONAL, enabled = updated != null && !busy)
-        if (!new) PillButton(stringResource(R.string.future_meal_remove), remove, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
+        if (!new) DeleteButton(stringResource(R.string.future_meal_remove), { confirmRemove = true }, Modifier.fillMaxWidth(), enabled = !busy)
     }) {
         Text(mealLabel(item.meal), style = Omb.text.cardTitle, color = Omb.colors.text)
         if (item.kind == PlannedFoodKind.RECIPE) {
@@ -302,6 +305,12 @@ private fun PlannedItemPage(
             if (updated != null && updated.estimatedNutrients == null) stringResource(R.string.future_meal_estimate_unknown) else null)
         Text(stringResource(R.string.future_meal_private_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
+    if (confirmRemove) OmbDialog(
+        onDismiss = { if (!busy) confirmRemove = false },
+        title = { Text(stringResource(R.string.future_meal_remove)) },
+        confirmButton = { DeleteButton(stringResource(R.string.future_meal_remove), remove, enabled = !busy, confirmed = true) },
+        dismissButton = { PillButton(stringResource(R.string.cancel), { confirmRemove = false }, style = PillStyle.TEXT, enabled = !busy) },
+    ) { Text(stringResource(R.string.future_meal_remove_confirm, item.name)); ErrorLine(failed) }
 }
 
 @Composable

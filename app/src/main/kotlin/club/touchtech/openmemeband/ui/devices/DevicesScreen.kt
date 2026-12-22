@@ -31,6 +31,7 @@ import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.band.CardMode
 import club.touchtech.openmemeband.ui.band.bandModelName
 import club.touchtech.openmemeband.ui.band.cardMode
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
@@ -185,7 +186,7 @@ fun ScaleDeviceScreen() {
         onDismiss = { confirming = false },
         title = { Text(stringResource(R.string.devices_forget_scale)) },
         confirmButton = {
-            PillButton(stringResource(R.string.devices_remove), onClick = { registration.forget(); confirming = false })
+            DeleteButton(stringResource(R.string.devices_remove), { registration.forget(); confirming = false }, confirmed = true)
         },
         dismissButton = {
             PillButton(stringResource(R.string.lifestyle_cancel), onClick = { confirming = false }, style = PillStyle.TEXT)

@@ -43,6 +43,7 @@ import club.touchtech.openmemeband.ui.band.ListPhase
 import club.touchtech.openmemeband.ui.band.ListStateCard
 import club.touchtech.openmemeband.ui.band.rememberConnectAction
 import club.touchtech.openmemeband.ui.band.rememberListPhase
+import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -128,7 +129,7 @@ fun SosContactsScreen(vm: SosViewModel = viewModel(), setup: SetupViewModel = vi
                                         title = contact.name.ifBlank { contact.number },
                                         subtitle = if (i == 0) stringResource(R.string.sos_first, contact.number) else contact.number,
                                         leading = { IconTile(R.drawable.ic_phone) },
-                                        trailing = { RowIconButton(R.drawable.ic_delete_outline, stringResource(R.string.sos_remove)) { removing = contact } },
+                                        trailing = { DeleteIconButton(stringResource(R.string.sos_remove), { removing = contact }) },
                                     )
                                 }
                             }

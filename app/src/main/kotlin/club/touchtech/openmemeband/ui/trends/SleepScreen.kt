@@ -447,6 +447,7 @@ private fun SleepHero(n: SleepNight, score: NightScore?, extras: List<SleepNight
             )
             if (!s.nap) {
                 val goal = goalHours * 60
+                club.touchtech.openmemeband.ui.today.Track(asleep / goal.toFloat(), on.copy(alpha = .18f), on, 6.dp)
                 Text(
                     when {
                         asleep < goal -> stringResource(R.string.sleep_short_of_goal, span(goal - asleep), goalHours)

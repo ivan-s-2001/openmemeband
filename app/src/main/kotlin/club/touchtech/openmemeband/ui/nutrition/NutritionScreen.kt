@@ -84,7 +84,9 @@ import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.rankSavedCatalogMatches
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import club.touchtech.openmemeband.ui.alerts.SearchField
+import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -738,10 +740,6 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         else -> localProducts
     }
     val matches = rankSavedCatalogMatches(visible, term)
-    if (looking) Text(
-        stringResource(R.string.nutrition_online_loading),
-        style = Omb.text.rowSub, color = Omb.colors.textSecondary,
-    )
     fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
     val shownSaved = matches.take(50).mapTo(mutableSetOf(), ::savedKey)
     val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
@@ -765,17 +763,17 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             if (saved != null) {
                 SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
             } else if (draft != null && onOnlineChoose != null) {
-                val subtitle = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
-                else stringResource(R.string.nutrition_per100) + ": " + stringResource(
-                    R.string.nutrition_amount_line,
-                    draft.kcal?.let { fmt(it, 0) } ?: "—", draft.protein?.let { fmt(it) } ?: "—",
-                    draft.fat?.let { fmt(it) } ?: "—", draft.carbs?.let { fmt(it) } ?: "—",
-                )
-                val details = listOfNotNull(subtitle, catalogFoodQualityDetail(draft)).joinToString("\n")
-                FoodResultRow(draft.name, draft.brand, draft.barcode, details, recentIds != null) { onOnlineChoose(draft) }
+                val detail = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
+                else foodResultFacts(draft.kcal, draft.protein, draft.fat, draft.carbs)
+                FoodResultRow(draft.name, draft.brand, draft.barcode, detail,
+                    catalogFoodQualityDetail(draft), recentIds != null) { onOnlineChoose(draft) }
             }
         }
     }
+    if (looking) Text(
+        stringResource(R.string.nutrition_online_loading),
+        style = Omb.text.rowSub, color = Omb.colors.textSecondary,
+    )
     if (recentOnly && matches.isEmpty()) {
         Text(stringResource(if (term.isBlank()) R.string.nutrition_recent_empty else R.string.nutrition_recent_no_match),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -810,19 +808,30 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
 }
 
+/** One native row model for saved products and both types of online search result.
+ * Use separate lines so Russian names and the per-100 basis never compete with the action. */
+@Composable
+private fun foodResultFacts(kcal: Double?, protein: Double?, fat: Double?, carbs: Double?): String =
+    stringResource(R.string.nutrition_per100_value, kcal?.let { fmt(it, 0) } ?: "—") + "\n" +
+        stringResource(R.string.nutrition_result_macros, protein?.let { fmt(it) } ?: "—",
+            fat?.let { fmt(it) } ?: "—", carbs?.let { fmt(it) } ?: "—")
+
 @Composable
 private fun SavedFoodResult(product: FoodProduct, onChoose: (FoodProduct) -> Unit, addingToMeal: Boolean = false) {
+    val value = product.facts.per100
     FoodResultRow(product.name, product.brand, product.barcode,
-        stringResource(R.string.nutrition_per100) + ": " + amountLine(product.facts.per100),
+        foodResultFacts(value.kcal, value.protein, value.fat, value.carbs), null,
         addingToMeal) { onChoose(product) }
 }
 
 @Composable
-private fun FoodResultRow(name: String, brand: String?, barcode: String?, facts: String, addingToMeal: Boolean, onChoose: () -> Unit) {
+private fun FoodResultRow(name: String, brand: String?, barcode: String?, facts: String, status: String?,
+    addingToMeal: Boolean, onChoose: () -> Unit) {
     val c = Omb.colors
     ListRow(
         name,
-        listOfNotNull(listOfNotNull(brand, barcode).distinct().joinToString(" · ").ifBlank { null }, facts).joinToString("\n"),
+        listOfNotNull(listOfNotNull(brand, barcode).distinct().joinToString(" · ").ifBlank { null },
+            facts, status).joinToString("\n"),
         onClick = onChoose,
         trailing = {
             if (addingToMeal) {
@@ -937,12 +946,17 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
         if (onTransfer != null) PillButton(stringResource(R.string.nutrition_transfer_title), onTransfer,
             Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
         if (onRemove != null) {
-            if (remove) {
-                Text(stringResource(if (returnsToBatch) R.string.nutrition_batch_delete_confirm else R.string.nutrition_delete_confirm), color = Omb.colors.textSecondary)
-                PillButton(stringResource(R.string.nutrition_delete), onRemove,
-                    Modifier.fillMaxWidth(), enabled = !busy, container = Omb.colors.error)
-            } else PillButton(stringResource(R.string.nutrition_delete), { remove = true },
-                Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+            DeleteButton(stringResource(R.string.nutrition_delete), { remove = true },
+                Modifier.fillMaxWidth(), enabled = !busy)
+            if (remove) OmbDialog(
+                onDismiss = { if (!busy) remove = false },
+                title = { Text(stringResource(R.string.nutrition_delete)) },
+                confirmButton = { DeleteButton(stringResource(R.string.nutrition_delete), onRemove, enabled = !busy, confirmed = true) },
+                dismissButton = { PillButton(stringResource(R.string.cancel), { remove = false }, style = PillStyle.TEXT, enabled = !busy) },
+            ) {
+                Text(stringResource(if (returnsToBatch) R.string.nutrition_batch_delete_confirm else R.string.nutrition_delete_confirm))
+                if (failed) ErrorLine(true)
+            }
         }
     }
 }
