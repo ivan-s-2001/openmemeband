@@ -257,7 +257,7 @@ jobs:
       - name: Test and assemble unsigned APK
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache ktlintCheck :protocol:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+          bash .github/scripts/gradle-ci.sh --no-configuration-cache ktlintCheck :protocol:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
           shopt -s nullglob
           apks=(app/build/outputs/apk/release/*.apk)
           [[ ${#apks[@]} == 1 && -s "${apks[0]}" ]]
@@ -437,25 +437,27 @@ jobs:
             [[ "$asset_id" =~ ^[0-9]+$ ]]
             jq -e --arg name "$name" --argjson size "$length" \
               '.name == $name and .size == $size and .state == "uploaded"' <<< "$uploaded" >/dev/null
-            # Verify returned metadata and the uploaded bytes themselves. This handles
-            # API versions/environments where digest is not in the upload response.
+            # A matching server-side digest verifies uploaded bytes. If that field
+            # is unavailable, download by the returned asset ID and compare bytes.
             actual=$(jq -r '.digest // ""' <<< "$uploaded")
             if [[ -n "$actual" && "$actual" != "$expected" ]]; then
               echo "::error::Uploaded artifact digest mismatch ($name)."
               exit 1
             fi
-            verified=false
-            for attempt in {1..10}; do
-              if gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > downloaded.asset \
-                && cmp -s "$file" downloaded.asset; then
-                verified=true
-                break
-              fi
-              echo "Waiting for verified asset $name ($attempt/10)."
-              sleep 3
-            done
-            rm -f downloaded.asset
-            [[ "$verified" == true ]] || { echo "::error::Could not verify uploaded bytes ($name)."; exit 1; }
+            if [[ -z "$actual" ]]; then
+              verified=false
+              for attempt in {1..10}; do
+                if gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > downloaded.asset \
+                  && cmp -s "$file" downloaded.asset; then
+                  verified=true
+                  break
+                fi
+                echo "Waiting for verified asset $name ($attempt/10)."
+                sleep 3
+              done
+              rm -f downloaded.asset
+              [[ "$verified" == true ]] || { echo "::error::Could not verify uploaded bytes ($name)."; exit 1; }
+            fi
             echo "Verified $name ($length bytes, $expected)."
           done
           # Recheck source and published history immediately before making the draft visible.

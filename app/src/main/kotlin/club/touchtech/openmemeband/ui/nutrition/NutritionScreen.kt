@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,13 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
@@ -84,7 +87,6 @@ import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.today.GoalRing
-import java.io.File
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
@@ -167,22 +169,28 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         when (flow.section) {
             NutritionSection.DIARY -> {
                 item(key = "day") {
-                    Row(Modifier.fillMaxWidth().clip(OmbShapes.banner).background(Omb.colors.surfaceContainer).padding(horizontal = 4.dp),
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { vm.shift(-1) }) {
                             Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.nutrition_previous_day), tint = Omb.colors.text)
                         }
                         Text(if (date == LocalDate.now()) stringResource(R.string.nutrition_today)
                         else date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                            style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f).clickable { vm.today() })
+                            style = Omb.text.cardTitle, color = Omb.colors.text, textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).clickable { vm.today() }.padding(vertical = 10.dp))
                         IconButton(onClick = { vm.shift(1) }, enabled = date < LocalDate.now()) {
                             Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.nutrition_next_day),
                                 tint = if (date < LocalDate.now()) Omb.colors.text else Omb.colors.textSecondary.copy(alpha = .4f))
                         }
                     }
                 }
-                item(key = "energy") { Summary(diary?.total, targets, onTargets = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) }) }
-                item(key = "water") { WaterCard(water, targets.waterMl, busy, onChange = vm::adjustWater) }
+                item(key = "energy") {
+                    NutritionTodayCard(
+                        diary?.total, targets, water, busy,
+                        onTargets = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) },
+                        onWater = vm::adjustWater,
+                    )
+                }
                 if (failed) item { ErrorLine(true) }
                 Meal.entries.forEach { meal ->
                     item(key = meal.name) {
@@ -413,46 +421,73 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     }
 }
 
+/** One compact daily overview. No second stack of colourful cards above the meals. */
 @Composable
-private fun Summary(total: Nutrients?, targets: NutritionTargets, onTargets: () -> Unit) {
+private fun NutritionTodayCard(
+    total: Nutrients?,
+    targets: NutritionTargets,
+    water: Int?,
+    busy: Boolean,
+    onTargets: () -> Unit,
+    onWater: (Int) -> Unit,
+) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(18.dp),
+        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(painterResource(R.drawable.ic_restaurant), null, Modifier.size(18.dp), tint = c.primary)
+                    Text(stringResource(R.string.nutrition_intake_kcal), style = Omb.text.tileLabel, color = c.text)
+                }
+                Text(total?.kcal?.let { fmt(it, 0) } ?: "—", style = Omb.text.figureXL, color = c.text, maxLines = 1)
+                targets.kcal?.let {
+                    Text(stringResource(R.string.nutrition_goal_value, stringResource(R.string.nutrition_kcal_value, fmt(it, 0))),
+                        style = Omb.text.meta, color = c.textSecondary)
+                }
+                PillButton(stringResource(R.string.nutrition_goals), onTargets, style = PillStyle.TONAL)
+            }
+            Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
                 val goal = targets.kcal
-                if (goal != null) GoalRing(((total?.kcal ?: 0.0) / goal).coerceIn(0.0, 1.0).toFloat(),
-                    c.onPrimaryContainer.copy(alpha = .16f), c.primary)
-                Icon(painterResource(R.drawable.ic_restaurant), null, tint = c.onPrimaryContainer, modifier = Modifier.size(24.dp))
+                if (goal != null && goal > 0) {
+                    val progress = total?.kcal?.div(goal)
+                    GoalRing(progress?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f, c.primary.copy(alpha = .14f), c.primary, diameter = 80.dp)
+                    Text(progress?.let { "${fmt(it * 100, 0)}%" } ?: "—", style = Omb.text.cardTitle, color = c.text)
+                } else {
+                    Icon(painterResource(R.drawable.ic_restaurant), null, Modifier.size(32.dp), tint = c.primary)
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.nutrition_intake_kcal), style = Omb.text.tileLabel, color = c.onPrimaryContainer)
-                Text(total?.kcal?.let { fmt(it, 0) } ?: "—",
-                    style = Omb.text.figureXL, color = c.onPrimaryContainer, maxLines = 1)
-                targets.kcal?.let { Text(stringResource(R.string.nutrition_goal_value, fmt(it, 0)), style = Omb.text.meta, color = c.onPrimaryContainer) }
-            }
-            PillButton(stringResource(R.string.nutrition_goals), onTargets, style = PillStyle.TONAL)
         }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Macro(stringResource(R.string.nutrition_protein), total?.protein, targets.protein, c.roseContainer, c.onRoseContainer, Modifier.weight(1f))
-            Macro(stringResource(R.string.nutrition_fat), total?.fat, targets.fat, c.sunContainer, c.onSunContainer, Modifier.weight(1f))
-            Macro(stringResource(R.string.nutrition_carbs), total?.carbs, targets.carbs, c.mintContainer, c.onMintContainer, Modifier.weight(1f))
+        // Native metric typography, three quiet progress tracks instead of nested circles/cards.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Macro(stringResource(R.string.nutrition_protein), total?.protein, targets.protein, c.onRoseContainer, c.roseContainer, Modifier.weight(1f))
+            Macro(stringResource(R.string.nutrition_fat), total?.fat, targets.fat, c.onSunContainer, c.sunContainer, Modifier.weight(1f))
+            Macro(stringResource(R.string.nutrition_carbs), total?.carbs, targets.carbs, c.onMintContainer, c.mintContainer, Modifier.weight(1f))
         }
+        WaterCard(water, targets.waterMl, busy, onWater)
     }
 }
 
 @Composable
-private fun Macro(label: String, amount: Double?, target: Double?, container: Color, foreground: Color, modifier: Modifier) {
-    Column(modifier.fillMaxHeight().clip(OmbShapes.inner).background(container).padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-            if (target != null) GoalRing(((amount ?: 0.0) / target).coerceIn(0.0, 1.0).toFloat(), foreground.copy(alpha = .18f), foreground)
-            Text(amount?.let { fmt(it, 0) } ?: "—", style = Omb.text.figureM, color = foreground, maxLines = 1)
+private fun Macro(label: String, amount: Double?, target: Double?, accent: Color, track: Color, modifier: Modifier) {
+    val c = Omb.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, style = Omb.text.meta, color = c.textSecondary)
+        Text(amount?.let { stringResource(R.string.nutrition_grams_value, fmt(it, 0)) } ?: "—", style = Omb.text.cardTitle, color = c.text)
+        if (target != null && target > 0) {
+            val fraction = amount?.div(target)?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(OmbShapes.banner).background(track)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
+            }
+            Text(stringResource(R.string.nutrition_goal_value, stringResource(R.string.nutrition_grams_value, fmt(target, 0))),
+                style = Omb.text.meta, color = c.textSecondary)
         }
-        Text(label, style = Omb.text.tileLabel, color = foreground, maxLines = 1)
-        if (target != null) Text(stringResource(R.string.nutrition_goal_value, fmt(target, 0)), style = Omb.text.meta, color = foreground, maxLines = 1)
     }
 }
 
@@ -513,10 +548,15 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     var retrySeconds by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var imageError by remember { mutableStateOf(false) }
     var readingImage by remember { mutableStateOf(false) }
+    var scannerOpen by rememberSaveable(barcodeMode) { mutableStateOf(barcodeMode && query.isBlank()) }
+    BackHandler(enabled = scannerOpen) { scannerOpen = false }
 
     fun changeQuery(value: String) {
+        scannerOpen = false
         if (query == value) return
         query = value
         requestId++
@@ -529,6 +569,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     fun submit(value: String = query) {
         val term = value.trim()
         if (term.length < 2 || onOnlineChoose == null) return
+        scannerOpen = false
         // Saved products already match this exact barcode, so no remote duplicate is needed.
         if (products.orEmpty().any { sameBarcode(it.barcode, term) }) return
         lookupJob?.cancel()
@@ -562,53 +603,63 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         }
     }
 
-    fun decodePhoto(uri: android.net.Uri, cleanup: (() -> Unit)? = null) {
+    fun acceptBarcode(value: String) {
+        // Stop the live session first; a queued camera callback cannot submit twice.
+        scannerOpen = false
+        val alreadyRequested = sameBarcode(query, value) && looking
+        if (!alreadyRequested) {
+            changeQuery(value)
+            submit(value)
+        }
+    }
+
+    fun decodePhoto(uri: android.net.Uri) {
+        scannerOpen = false
+        val photoRequest = ++requestId
+        lookupJob?.cancel()
+        looking = false
+        retrySeconds = 0
+        readingImage = true
+        imageError = false
         scope.launch {
-            readingImage = true
-            imageError = false
             try {
                 val code = withContext(Dispatchers.IO) { CodeImages.read(context, uri) }
-                val value = code?.takeIf { CodeImages.isBarcode(it.format) }?.text
-                if (value != null && value.length in 1..32 && value.all { it in '0'..'9' }) {
-                    changeQuery(value)
-                    submit(value)
-                } else imageError = true
+                val value = code?.takeIf { CodeImages.isBarcode(it.format) }?.let {
+                    if (it.format == "UPC_E") expandUpce(it.text) else it.text
+                }
+                // Typing or starting another search while decoding invalidates this photo.
+                if (requestId == photoRequest) {
+                    if (value != null && value.length in 1..32 && value.all { it in '0'..'9' }) acceptBarcode(value)
+                    else imageError = true
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                imageError = true
-            } finally { readingImage = false; cleanup?.invoke() }
+                if (requestId == photoRequest) imageError = true
+            } finally { readingImage = false }
         }
     }
     val barcodePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) decodePhoto(uri)
     }
-    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        val file = cameraPath?.let(::File)
-        cameraPath = null
-        if (file != null && success) {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-            decodePhoto(uri) { file.delete() }
-        } else file?.delete()
-    }
-    fun capture() {
+    fun choosePhoto() {
         if (readingImage) return
-        val directory = File(context.cacheDir, "nutrition_barcode").also { it.mkdirs() }
-        directory.listFiles()?.filter { it.isFile && System.currentTimeMillis() - it.lastModified() > 3_600_000L }?.forEach { it.delete() }
-        val file = runCatching { File.createTempFile("barcode-", ".jpg", directory) }.getOrNull()
-        if (file == null) { imageError = true; return }
-        cameraPath = file.absolutePath
-        runCatching { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file)) }.onFailure {
-            cameraPath = null; file.delete(); imageError = true
-        }
+        scannerOpen = false
+        barcodePhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
-    var cameraOpened by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(barcodeMode) {
-        if (barcodeMode && !cameraOpened && query.isBlank()) {
-            cameraOpened = true
-            capture()
-        }
+    fun openScanner() {
+        if (readingImage || scannerOpen) return
+        focusManager.clearFocus()
+        keyboard?.hide()
+        imageError = false
+        scannerOpen = true
+    }
+    if (scannerOpen) {
+        LiveBarcodeScanner(
+            onResult = { value -> if (scannerOpen) acceptBarcode(value) },
+            onDismiss = { scannerOpen = false },
+            onPhoto = ::choosePhoto,
+        )
     }
     // Tapping an ingredient opens a search already seeded with its abstract name.
     // Free typing never sends requests on each keystroke.
@@ -623,18 +674,23 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         IconButton(onClick = { submit() }, enabled = !looking && query.trim().length >= 2 && onOnlineChoose != null) {
             Icon(painterResource(R.drawable.ic_search), stringResource(R.string.nutrition_online_search), tint = Omb.colors.primary)
         }
-        IconButton(onClick = {
-            barcodePhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }, enabled = !readingImage) {
-            Icon(painterResource(R.drawable.ic_image), stringResource(R.string.nutrition_barcode_image), tint = Omb.colors.primary)
+        if (barcodeMode) {
+            IconButton(onClick = ::choosePhoto, enabled = !readingImage && !scannerOpen) {
+                Icon(painterResource(R.drawable.ic_image), stringResource(R.string.nutrition_barcode_image), tint = Omb.colors.primary)
+            }
+        } else {
+            IconButton(onClick = ::openScanner, enabled = !readingImage && !scannerOpen) {
+                Icon(painterResource(R.drawable.ic_qr_code), stringResource(R.string.nutrition_scan_camera), tint = Omb.colors.primary)
+            }
         }
     }
-    if (barcodeMode) {
-        PillButton(stringResource(R.string.nutrition_scan_camera), ::capture, Modifier.fillMaxWidth(),
+    if (barcodeMode && !scannerOpen) {
+        PillButton(stringResource(R.string.nutrition_scan_camera), ::openScanner, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_qr_code, style = PillStyle.TONAL, enabled = !readingImage)
         Text(stringResource(R.string.nutrition_barcode_help), style = Omb.text.meta, color = Omb.colors.textSecondary)
     }
     if (imageError) Text(stringResource(R.string.nutrition_barcode_image_error), color = Omb.colors.error, style = Omb.text.rowSub)
+    if (scannerOpen) return
     if (products == null) {
         Text(stringResource(R.string.nutrition_loading), style = Omb.text.body)
         return
@@ -894,21 +950,28 @@ private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileC
 
 @Composable
 private fun WaterCard(water: Int?, goal: Int?, busy: Boolean, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-            if (goal != null && goal > 0) GoalRing(((water ?: 0).toFloat() / goal).coerceIn(0f, 1f),
-                Omb.colors.onMintContainer.copy(alpha = .18f), Omb.colors.onMintContainer)
-            Icon(painterResource(R.drawable.ic_water_drop), null, tint = Omb.colors.onMintContainer, modifier = Modifier.size(22.dp))
+    val c = Omb.colors
+    Row(
+        Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surface).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+            if (goal != null && goal > 0) {
+                GoalRing(((water ?: 0).toFloat() / goal).coerceIn(0f, 1f),
+                    c.primary.copy(alpha = .14f), c.primary, diameter = 38.dp)
+            }
+            Icon(painterResource(R.drawable.ic_water_drop), null, tint = c.primary, modifier = Modifier.size(18.dp))
         }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.nutrition_water), style = Omb.text.cardTitle, color = Omb.colors.onMintContainer)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.nutrition_water), style = Omb.text.meta, color = c.textSecondary)
             Text(water?.let { stringResource(R.string.nutrition_water_ml, it) } ?: "—",
-                style = Omb.text.figureM, color = Omb.colors.onMintContainer)
-            if (goal != null) Text(stringResource(R.string.nutrition_water_goal, goal), style = Omb.text.rowSub, color = Omb.colors.onMintContainer)
+                style = Omb.text.cardTitle, color = c.text)
+            if (goal != null) Text(stringResource(R.string.nutrition_water_goal, goal), style = Omb.text.meta, color = c.textSecondary)
         }
-        PillButton("−250", { onChange(-250) }, style = PillStyle.TONAL, enabled = !busy && (water ?: 0) > 0)
-        PillButton("+250", { onChange(250) }, style = PillStyle.TONAL, enabled = !busy && water != null && water < 20_000)
+        PillButton("−250", { onChange(-250) }, style = PillStyle.TONAL, container = c.surfaceContainer,
+            enabled = !busy && (water ?: 0) > 0)
+        PillButton("+250", { onChange(250) }, enabled = !busy && water != null && water < 20_000)
     }
 }
 

@@ -14,6 +14,11 @@
 
     <!-- Background connection: a connected-device foreground service, restarted after reboot or update. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Live product barcode scanning; manual entry/photos still work without a camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Weather from Open-Meteo. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- In-app updates from the project's GitHub releases (CI builds only); the system still asks. -->

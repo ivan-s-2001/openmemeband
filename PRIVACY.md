@@ -28,7 +28,7 @@ Android's own cloud backup is turned off for the app. The app's backup feature w
 - **Contacts**: only the contacts you star as favourites are sent to the band. Call history stays on the phone.
 - **Calendar**: upcoming events are shown on the band.
 - **Location**: for weather (see below), and for GPS routes during a workout you start from the band. Location is never logged.
-- **Camera and photo picker**: only when you choose to read a product barcode, the app decodes the captured or selected image locally. A temporary camera file is removed after decoding or cancellation; only the recognized barcode may be sent to a product catalog when searching. The image is never sent.
+- **Camera and photo picker**: only when you choose to read a product barcode, the app decodes live camera frames or a selected image locally. Live camera frames are never saved; only the recognized barcode may be sent to a product catalog when searching. The image is never sent.
 - **Bluetooth and nearby devices**: to talk to the band, and to read a deliberately selected compatible household scale. No measurements are associated with a person without their confirmation.
 - **Health Connect**, only if you turn it on: the app writes your band's data there, so other apps you choose can read it. It never reads other apps' health data.
 - **Mi Fitness import**, only if you use it: the export and its password are read on the phone and used for that import only.

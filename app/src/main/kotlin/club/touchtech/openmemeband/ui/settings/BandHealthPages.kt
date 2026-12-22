@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.features.FeatureHub
+import club.touchtech.openmemeband.protocol.features.GoalAlertSettings
 import club.touchtech.openmemeband.protocol.features.HeartRateSettings
 import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.protocol.features.SleepModeSettings
@@ -91,6 +93,8 @@ internal fun stressSummary(raw: ByteArray): String {
 internal fun HealthTrackingPage(features: FeaturesViewModel = viewModel()) {
     val navigator = nav
     val unsupported by features.unsupportedSettings.collectAsStateWithLifecycle()
+    val settings by features.settings.collectAsStateWithLifecycle()
+    val syncStatus by features.profileSyncStatus.collectAsStateWithLifecycle()
     var schedule by remember { mutableStateOf<ScheduleSheet?>(null) }
     PushedScreen(stringResource(R.string.settings_band_health_title), onBack = { navigator.back() }) {
         settingsSection(R.string.settings_health_section_monitoring) {
@@ -143,6 +147,31 @@ internal fun HealthTrackingPage(features: FeaturesViewModel = viewModel()) {
             row { StandingRow(features) { schedule = ScheduleSheet.STANDING } }
             // Some bands don't keep a sleep-mode schedule; hide the row rather than show a dead one.
             if (SettingKind.SLEEP_MODE !in unsupported) row { SleepModeRow(features) { schedule = ScheduleSheet.SLEEP_MODE } }
+        }
+        settingsSection(R.string.profile_connections) {
+            row {
+                SettingsSwitchRow(
+                    stringResource(R.string.lifestyle_sync_profile),
+                    stringResource(when (syncStatus) {
+                        FeatureHub.ProfileSyncStatus.OFF -> R.string.lifestyle_sync_off
+                        FeatureHub.ProfileSyncStatus.WAITING -> R.string.lifestyle_sync_waiting
+                        FeatureHub.ProfileSyncStatus.REQUESTED -> R.string.lifestyle_sync_requested
+                        FeatureHub.ProfileSyncStatus.UNSUPPORTED_WEIGHT -> R.string.lifestyle_sync_weight_unsupported
+                    }),
+                    checked = settings.sendGoalsToBand,
+                    icon = R.drawable.ic_sync,
+                ) { enabled -> features.update { it.copy(sendGoalsToBand = enabled) } }
+            }
+        }
+        if (SettingKind.GOAL_ALERT !in unsupported) item {
+            BandSettingCard(stringResource(R.string.settings_goal_alert_title), SettingKind.GOAL_ALERT, features) { raw ->
+                val alert = GoalAlertSettings.read(raw)
+                InnerGroup {
+                    InnerSwitch(stringResource(R.string.prof_goal_alert), null, checked = alert.enabled) {
+                        features.writeSetting(SettingKind.GOAL_ALERT, alert.copy(enabled = it).applyTo(raw))
+                    }
+                }
+            }
         }
         item { Footnote(stringResource(R.string.settings_health_band_footnote)) }
     }

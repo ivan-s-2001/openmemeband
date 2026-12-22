@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Profile</string>
+    <string name="profile_shared_local">One profile · stored on this phone</string>
+    <string name="profile_setup_hint">Add basic information so your health and nutrition calculations use your actual data.</string>
+    <string name="profile_fill">Set up profile</string>
+    <string name="profile_edit_personal">Edit personal data</string>
+    <string name="profile_plan">My goals</string>
+    <string name="profile_body">Weight goal</string>
+    <string name="profile_activity">Daily activity</string>
+    <string name="profile_weight_goal_value">Target: %1$s</string>
+    <string name="profile_steps_value">%1$d steps / day</string>
+    <string name="profile_estimate_needs_data">Estimate needs profile data</string>
+    <string name="profile_connections">Sync to band</string>
+    <string name="profile_personal">Personal data</string>
+    <string name="profile_personal_hint">Your date of birth, sex, height and actual weight are used for health and nutrition estimates.</string>
+    <string name="profile_weight_from_history">Weight follows your latest measurement. Changing it here records a new measurement.</string>
+    <string name="profile_max_hr">Maximum heart rate</string>
+    <string name="profile_bpm_value">%1$d bpm</string>
+    <string name="profile_hr_explain">Used for workout heart-rate zones and the band. Leave empty to use the age-based estimate.</string>
+    <string name="profile_personal_invalid">Enter height 100–250 cm, weight 20–300 kg, date of birth and sex. Optional heart rate: 40–250 bpm.</string>
+    <string name="profile_body_hint">Choose a direction and your usual activity. The same goal is used when estimating your nutrition targets.</string>
+    <string name="profile_edit_goal">Edit goal</string>
+    <string name="profile_pace_hint">Optional weekly rate, 0.01–1 kg/week. An estimate for changing weight requires a rate; maintenance does not.</string>
+    <string name="profile_activity_level_hint">Consider usual daily movement and regular exercise together. Do not count those activities separately in the calculated food budget.</string>
+    <string name="profile_activity_hint">Tap a target to change it. These are tracked by your daily activity and goals, not used as food calorie targets.</string>
+    <string name="profile_active_calories">Active calories (kcal/day)</string>
+    <string name="profile_distance">Distance (km/day)</string>
+    <string name="profile_daily_workouts">Workouts per day</string>
+    <string name="profile_rings_hint">Choose which goals appear on the home screen</string>
+    <string name="profile_nutrition_hint">Estimated goals use the same personal data, weight goal and usual activity. Change these if your plans change, or set goals manually.</string>
+    <string name="profile_check_values">Check the entered values.</string>
+    <string name="profile_range">Range: %1$d–%2$d</string>
+    <string name="profile_hr_automatic">By age (automatic)</string>
+    <string name="profile_summary_value">%1$d cm · %2$s kg</string>
+</resources>

@@ -70,6 +70,7 @@ fun SettingsScreen(
     val navigator = nav
     val updater = LocalContext.current.updater
     val s by features.settings.collectAsStateWithLifecycle()
+    val healthProfile by features.healthProfile.collectAsStateWithLifecycle()
     val setupState by setup.state.collectAsStateWithLifecycle()
     var editGoals by remember { mutableStateOf(false) }
     var showDataLicenses by remember { mutableStateOf(false) }
@@ -93,7 +94,7 @@ fun SettingsScreen(
             row {
                 SettingsNavRow(
                     stringResource(R.string.lifestyle_profile_goals),
-                    profileSummary(s.profile),
+                    profileSummary(s.profile, healthProfile.currentWeightKg),
                     icon = R.drawable.ic_accessibility,
                     iconContainer = Omb.colors.primaryContainer,
                     iconContent = Omb.colors.onPrimaryContainer,

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App-private exported files and disposable camera output; no whole-cache sharing. -->
+<!-- App-private exported files; no whole-cache sharing. -->
 <paths>
     <cache-path name="shared" path="shared/" />
-    <cache-path name="nutrition_barcode" path="nutrition_barcode/" />
 </paths>

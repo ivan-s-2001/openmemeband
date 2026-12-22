@@ -37,7 +37,7 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color
 
       - name: Kotlin style and Android lint
-        run: ./gradlew --no-configuration-cache ktlintCheck :app:lintDebug
+        run: bash .github/scripts/gradle-ci.sh --no-configuration-cache ktlintCheck :app:lintDebug
 
       - name: Upload lint reports
         if: failure()
@@ -71,7 +71,7 @@ jobs:
           echo "OMB_VERSION_NAME=${version}-dev" >> "$GITHUB_ENV"
 
       - name: Test and build
-        run: ./gradlew --no-configuration-cache :protocol:test :app:testDebugUnitTest :app:assembleDebug
+        run: bash .github/scripts/gradle-ci.sh --no-configuration-cache :protocol:test :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -56,13 +56,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.features.DailyGoal
 import club.touchtech.openmemeband.features.GoalKind
-import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.ui.LocalSnackbar
 import club.touchtech.openmemeband.ui.components.OmbSheet
-import club.touchtech.openmemeband.ui.components.OmbSwitch
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbType
@@ -78,14 +75,7 @@ import kotlinx.coroutines.launch
 fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
     val c = Omb.colors
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val values by vm.bandSettings.collectAsStateWithLifecycle()
-    val unsupported by vm.unsupportedSettings.collectAsStateWithLifecycle()
-    val link by vm.link.collectAsStateWithLifecycle()
-    val connected = link is LinkState.Connected
     val goals = remember { mutableStateListOf<DailyGoal>().apply { addAll(settings.dailyGoals) } }
-    var send by remember { mutableStateOf(settings.sendGoalsToBand) }
-    val bandBuzz = vm.goalAlert(values)
-    var buzz by remember(bandBuzz) { mutableStateOf(bandBuzz) }
     val snackbar = LocalSnackbar.current
     val messages = mapOf(
         TodayViewModel.SaveResult.SAVED to stringResource(R.string.today_goals_saved),
@@ -115,33 +105,10 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit) {
             }
         }
         Column(Modifier.bleed(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val hasProfile = settings.profile != null
-            ToggleRow(
-                R.drawable.ic_nav_band,
-                stringResource(R.string.lifestyle_sync_profile),
-                stringResource(if (hasProfile) R.string.today_goals_send_sub else R.string.today_goals_send_no_profile),
-                checked = send && hasProfile,
-                enabled = hasProfile,
-            ) { send = it }
-            if (SettingKind.GOAL_ALERT !in unsupported) {
-                ToggleRow(
-                    R.drawable.ic_vibration,
-                    stringResource(R.string.today_goals_buzz),
-                    stringResource(
-                        when {
-                            !connected -> R.string.today_goals_buzz_connect
-                            buzz == null -> R.string.today_goals_buzz_reading
-                            else -> R.string.today_goals_buzz_sub
-                        },
-                    ),
-                    checked = buzz == true,
-                    enabled = connected && buzz != null,
-                ) { buzz = it }
-            }
             PillButton(
                 stringResource(R.string.today_goals_save),
                 onClick = {
-                    val result = vm.saveGoals(goals.toList(), send, buzz.takeIf { connected })
+                    val result = vm.saveGoals(goals.toList(), settings.sendGoalsToBand, null)
                     val message = messages.getValue(result)
                     vm.viewModelScope.launch { snackbar.showSnackbar(message) }
                     onDismiss()
@@ -312,23 +279,5 @@ private fun GoalChip(kind: GoalKind, onClick: () -> Unit) {
     ) {
         Icon(painterResource(kind.icon), null, Modifier.size(16.dp), tint = c.primary)
         Text(stringResource(kind.label), style = Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight), color = c.text)
-    }
-}
-
-@Composable
-private fun ToggleRow(icon: Int, title: String, subtitle: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    val c = Omb.colors
-    val alpha = if (enabled) 1f else 0.5f
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled) { onChange(!checked) }.padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = c.textSecondary.copy(alpha = alpha))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Omb.text.rowTitle.copy(fontWeight = Omb.text.meta.fontWeight), color = c.text.copy(alpha = alpha))
-            Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary.copy(alpha = alpha))
-        }
-        OmbSwitch(checked, onChange, enabled)
     }
 }

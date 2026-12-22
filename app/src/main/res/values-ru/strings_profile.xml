@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Профиль</string>
+    <string name="profile_shared_local">Один профиль · данные на телефоне</string>
+    <string name="profile_setup_hint">Укажите основные данные, чтобы расчёты здоровья и питания учитывали ваши реальные параметры.</string>
+    <string name="profile_fill">Заполнить профиль</string>
+    <string name="profile_edit_personal">Изменить личные данные</string>
+    <string name="profile_plan">Мои цели</string>
+    <string name="profile_body">Цель веса</string>
+    <string name="profile_activity">Активность</string>
+    <string name="profile_weight_goal_value">Цель: %1$s</string>
+    <string name="profile_steps_value">%1$d шагов в день</string>
+    <string name="profile_estimate_needs_data">Нужны данные для расчёта</string>
+    <string name="profile_connections">Синхронизация с браслетом</string>
+    <string name="profile_personal">Личные данные</string>
+    <string name="profile_personal_hint">Дата рождения, пол, рост и текущий вес используются в расчётах здоровья и питания.</string>
+    <string name="profile_weight_from_history">Вес берётся из последнего измерения. Если изменить его здесь, будет добавлено новое измерение.</string>
+    <string name="profile_max_hr">Максимальный пульс</string>
+    <string name="profile_bpm_value">%1$d уд/мин</string>
+    <string name="profile_hr_explain">Используется для пульсовых зон на тренировках и на браслете. Если оставить поле пустым, значение рассчитывается по возрасту.</string>
+    <string name="profile_personal_invalid">Укажите рост 100–250 см, вес 20–300 кг, дату рождения и пол. Максимальный пульс (необязательно): 40–250 уд/мин.</string>
+    <string name="profile_body_hint">Выберите цель и обычный уровень активности. Эти данные также используются для расчёта нормы питания.</string>
+    <string name="profile_edit_goal">Изменить цель</string>
+    <string name="profile_pace_hint">Темп, необязательно: 0,01–1 кг в неделю. Для расчёта питания при изменении веса нужен темп, при поддержании — нет.</string>
+    <string name="profile_activity_level_hint">Учитывайте привычную подвижность за день и регулярные тренировки вместе. В расчёте питания они не прибавляются повторно.</string>
+    <string name="profile_activity_hint">Нажмите на цель, чтобы изменить её. Это цели физической активности, а не нормы калорий из питания.</string>
+    <string name="profile_active_calories">Активные калории (ккал/день)</string>
+    <string name="profile_distance">Дистанция (км/день)</string>
+    <string name="profile_daily_workouts">Тренировок в день</string>
+    <string name="profile_rings_hint">Выбрать цели, которые видны на главной</string>
+    <string name="profile_nutrition_hint">Расчёт использует единые личные данные, цель веса и обычную активность. Меняйте их при смене планов или задайте нормы вручную.</string>
+    <string name="profile_check_values">Проверьте введённые значения.</string>
+    <string name="profile_range">Допустимо: %1$d–%2$d</string>
+    <string name="profile_hr_automatic">По возрасту (автоматически)</string>
+    <string name="profile_summary_value">%1$d см · %2$s кг</string>
+</resources>

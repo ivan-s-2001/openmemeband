@@ -183,7 +183,7 @@ internal fun SetupStepThree(
             row {
                 ListRow(
                     title = stringResource(R.string.settings_profile),
-                    subtitle = if (profile != null) profileSummary(profile) else stringResource(R.string.settings_setup_profile_sub),
+                    subtitle = if (profile != null) profileSummary(profile, healthProfile.currentWeightKg) else stringResource(R.string.settings_setup_profile_sub),
                     onClick = { editingProfile = true },
                     leading = { IconTile(R.drawable.ic_accessibility, c.sunContainer, c.onSunContainer) },
                     trailing = { if (profile != null) AllowedChip() else Chevron() },
