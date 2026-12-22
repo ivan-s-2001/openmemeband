@@ -62,7 +62,7 @@ internal fun SQLiteDatabase.ensureFamilyLedger() {
                 if (row.kind == "batch" && row.mass == null) continue
                 execSQL("""INSERT INTO family_events(group_id,revision,global_id,kind,stock_after)
                     VALUES(?,(SELECT COALESCE(MAX(revision),0)+1 FROM family_events WHERE group_id=?),?,?,?)""",
-                    arrayOf(row.group, row.group, row.gid, if (row.kind == "batch") "SHARE_BATCH" else "SHARE_RECIPE", row.mass))
+                    arrayOf<Any?>(row.group, row.group, row.gid, if (row.kind == "batch") "SHARE_BATCH" else "SHARE_RECIPE", row.mass))
             }
             execSQL("INSERT INTO family_ledger_initialized(id) VALUES(1)")
         }

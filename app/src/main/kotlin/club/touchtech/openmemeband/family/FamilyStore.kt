@@ -272,7 +272,7 @@ internal class FamilyStore(private val store: HealthStore) {
                             "id=?", arrayOf(deduction.entry.toString())) == 1)
                         db.execSQL("""UPDATE family_owner_deductions SET returned=returned+?
                             WHERE group_id=? AND peer=? AND operation=?""",
-                            arrayOf(request.units, group.toString(), peer.toString(), request.original.toString()))
+                            arrayOf<Any?>(request.units, group.toString(), peer.toString(), request.original.toString()))
                         true
                     }
                 }
@@ -510,7 +510,7 @@ internal class FamilyStore(private val store: HealthStore) {
                 }
                 if (receipt == FamilyReceipt.ACCEPTED && r is FamilyRequest.Return) {
                     db.execSQL("""UPDATE family_ops SET returned=returned+? WHERE group_id=? AND peer=? AND operation=?
-                        AND state='ACCEPTED'""", arrayOf(r.units, invite.group.toString(), invite.peer.toString(), r.original.toString()))
+                        AND state='ACCEPTED'""", arrayOf<Any?>(r.units, invite.group.toString(), invite.peer.toString(), r.original.toString()))
                 }
                 val state = when {
                     receipt == FamilyReceipt.ACCEPTED -> "ACCEPTED"
