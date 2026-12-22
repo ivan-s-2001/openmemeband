@@ -69,7 +69,21 @@ jobs:
       contents: write
     outputs:
       sha: ${{ steps.vault.outputs.sha }}
+      last-reserved-tag: ${{ steps.reserved.outputs.tag }}
     steps:
+      - name: Read all reserved release tags, including drafts
+        id: reserved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # GitHub hides draft releases from contents:read tokens. This trusted job
+          # already has contents:write; the project build must remain read-only.
+          releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          latest=$(jq -r '(add // [])[] | .tag_name |
+            select(test("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' <<< "$releases" | sort -V | tail -n 1)
+          echo "tag=$latest" >> "$GITHUB_OUTPUT"
+
       - name: Restore or initialize encrypted signing vault
         id: vault
         env:
@@ -174,6 +188,7 @@ jobs:
       - name: Allocate stable display version
         id: version
         env:
+          LAST_RESERVED_TAG: ${{ needs.identity.outputs.last-reserved-tag }}
           LAST_STABLE_TAG: ${{ steps.next.outputs.last-stable-tag }}
           VERSION_CODE: ${{ steps.next.outputs.code }}
         run: |
@@ -186,7 +201,7 @@ jobs:
           # Bump beyond every existing release/draft and semver tag even if baseVersionName
           # was not changed. A failed draft upload can never block the next version.
           git_latest=$(git tag --list 'v*' --sort=-v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found=1 }')
-          latest=$(printf '%s\n%s\n' "$LAST_STABLE_TAG" "$git_latest" | sort -V | tail -n 1)
+          latest=$(printf '%s\n%s\n%s\n' "$LAST_RESERVED_TAG" "$LAST_STABLE_TAG" "$git_latest" | sort -V | tail -n 1)
           if [[ -n "$latest" ]]; then
             latest="${latest#v}"
             [[ "$latest" =~ $semver ]]
@@ -413,6 +428,7 @@ jobs:
               | sort_by(.tag)' <<< "$uploaded_releases" | sha256sum | cut -d' ' -f1)
             [[ "$now" == "$SNAPSHOT" ]] || { echo "::error::Release history changed during asset verification."; exit 1; }
             if [[ -n "$uploaded" ]]; then
+              jq -e --arg source "$SOURCE" '.target_commitish == $source and (.id | type == "number")' <<< "$uploaded" >/dev/null
               verified=true
               for file in signed/*; do
                 name="${file##*/}"
@@ -439,5 +455,10 @@ jobs:
           # Recheck source immediately before making the draft visible.
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           [[ "$current" == "$SOURCE" ]]
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          release_id=$(jq -r .id <<< "$uploaded")
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          # Publish by the verified draft ID, not a tag lookup that may hide drafts.
+          published=$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -f make_latest=true)
+          jq -e --arg tag "$TAG" --arg source "$SOURCE" \
+            '.draft == false and .tag_name == $tag and .target_commitish == $source' <<< "$published" >/dev/null
           echo "Verified stable release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
