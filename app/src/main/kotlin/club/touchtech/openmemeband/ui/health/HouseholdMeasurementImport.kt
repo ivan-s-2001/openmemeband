@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -17,9 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.health.BloodPressureMeasurement
 import club.touchtech.openmemeband.health.BodyMeasurement
 import club.touchtech.openmemeband.health.FatEstimateInputs
 import club.touchtech.openmemeband.health.HouseholdMeasurements
@@ -29,6 +31,8 @@ import club.touchtech.openmemeband.protocol.household.XiaomiScaleModel
 import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.devices.ScaleRegistration
+import club.touchtech.openmemeband.ui.devices.rememberScaleRegistration
 import club.touchtech.openmemeband.ui.theme.Omb
 import java.time.Instant
 import java.time.Period
@@ -41,18 +45,17 @@ import kotlinx.coroutines.launch
 
 /** Explicit foreground import. This screen never writes until the user checks the result.
  * Unknown PICOOC models are deliberately manual-only: we claim no compatibility. */
-@Suppress("UNUSED_PARAMETER")
 @Composable
-fun HouseholdMeasurementImport(
-    body: Boolean,
+fun ScaleDeviceActions(
     onBody: (BodyMeasurement) -> Unit,
-    onBloodPressure: (BloodPressureMeasurement) -> Unit,
     profile: UserProfile? = null,
 ) {
-    if (!body) return
     val context = LocalContext.current
     val reader = remember(context) { HouseholdMeasurements(context) }
     val scope = rememberCoroutineScope()
+    val registration = remember(context) { ScaleRegistration(context) }
+    val registered = rememberScaleRegistration(registration)
+    var pendingRead by remember { mutableStateOf(false) }
     val model = XiaomiScaleModel.MI_BODY_COMPOSITION_SCALE_2
     var open by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -91,6 +94,7 @@ fun HouseholdMeasurementImport(
 
     fun read(device: HouseholdMeasurements.ScaleDevice) {
         task?.cancel()
+        open = true
         searching = true
         selected = device
         candidate = null
@@ -108,19 +112,43 @@ fun HouseholdMeasurementImport(
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
     }
+    fun runRequested() {
+        val device = registered
+        if (pendingRead && device != null) read(device) else search()
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (nearby.all { p -> ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED }) search()
+        if (nearby.all { p -> ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED }) runRequested()
         else { open = true; searching = false; error = R.string.household_permission_error }
     }
+    fun start(reading: Boolean) {
+        pendingRead = reading
+        if (nearby.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) runRequested()
+        else launcher.launch(nearby)
+    }
 
-    PillButton(
-        text = stringResource(R.string.household_scale_import),
-        onClick = {
-            if (nearby.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) search()
-            else launcher.launch(nearby)
-        },
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (registered != null) {
+            PillButton(
+                text = stringResource(R.string.household_scale_import),
+                onClick = { start(true) },
+                modifier = Modifier.fillMaxWidth(),
+                large = true,
+            )
+            PillButton(
+                text = stringResource(R.string.devices_change_scale),
+                onClick = { start(false) },
+                modifier = Modifier.fillMaxWidth(),
+                style = PillStyle.TONAL,
+            )
+        } else {
+            PillButton(
+                text = stringResource(R.string.devices_add_scale),
+                onClick = { start(false) },
+                modifier = Modifier.fillMaxWidth(),
+                large = true,
+            )
+        }
+    }
     if (!open) return
     val current = candidate
     OmbDialog(
@@ -133,8 +161,7 @@ fun HouseholdMeasurementImport(
                     reset()
                 })
                 error != null -> PillButton(stringResource(R.string.household_retry), onClick = {
-                    if (nearby.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) search()
-                    else launcher.launch(nearby)
+                    start(pendingRead)
                 })
                 else -> Unit
             }
@@ -170,9 +197,10 @@ fun HouseholdMeasurementImport(
             else -> {
                 Text(stringResource(R.string.household_choose_scale))
                 devices.forEach { device ->
-                    // The address is shown only during this scan, never stored in the user's health data.
+                    // Association is local device configuration; no weight or raw address is added to health data.
                     PillButton(device.name?.let { "$it · ${device.address.takeLast(8)}" } ?: device.address,
-                        onClick = { read(device) }, modifier = Modifier.fillMaxWidth(), style = PillStyle.OUTLINED)
+                        onClick = { registration.save(device); reset() },
+                        modifier = Modifier.fillMaxWidth(), style = PillStyle.OUTLINED)
                 }
             }
         }

@@ -84,9 +84,9 @@ private fun HealthStore.insertMeasurement(table: String, source: MeasurementSour
     }
 }
 
-fun HealthStore.bodyMeasurements(limit: Int = 200): List<RecordedBodyMeasurement> =
+fun HealthStore.bodyMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBodyMeasurement> =
     readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
-        "FROM body_measurements ORDER BY ts DESC, id DESC LIMIT ?", arrayOf(limit.coerceIn(1, 2000).toString()))
+        "FROM body_measurements WHERE ts < ? ORDER BY ts DESC, id DESC LIMIT ?", arrayOf(beforeExclusive.toString(), limit.coerceIn(1, 2000).toString()))
         .use { c ->
             buildList {
                 while (c.moveToNext()) add(RecordedBodyMeasurement(c.getLong(0),
@@ -96,9 +96,9 @@ fun HealthStore.bodyMeasurements(limit: Int = 200): List<RecordedBodyMeasurement
             }
         }
 
-fun HealthStore.bloodPressureMeasurements(limit: Int = 200): List<RecordedBloodPressure> =
+fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBloodPressure> =
     readableDatabase.rawQuery("SELECT id, ts, systolic, diastolic, pulse, user_slot, source, source_id " +
-        "FROM blood_pressure_measurements ORDER BY ts DESC, id DESC LIMIT ?", arrayOf(limit.coerceIn(1, 2000).toString()))
+        "FROM blood_pressure_measurements WHERE ts < ? ORDER BY ts DESC, id DESC LIMIT ?", arrayOf(beforeExclusive.toString(), limit.coerceIn(1, 2000).toString()))
         .use { c ->
             buildList {
                 while (c.moveToNext()) add(RecordedBloodPressure(c.getLong(0),

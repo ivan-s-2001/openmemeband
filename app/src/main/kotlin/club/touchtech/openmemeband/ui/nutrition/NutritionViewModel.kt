@@ -106,6 +106,8 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
         _date.value = _date.value.plusDays(days).coerceAtMost(LocalDate.now())
     }
 
+    fun selectDate(day: LocalDate) { _date.value = day.coerceAtMost(LocalDate.now()) }
+
     fun today() { _date.value = LocalDate.now() }
     fun clearError() { _failed.value = false }
 

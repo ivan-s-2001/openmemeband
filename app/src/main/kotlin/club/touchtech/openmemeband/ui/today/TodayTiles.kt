@@ -93,6 +93,30 @@ private fun TileTitle(@DrawableRes icon: Int, label: String, tint: Color, labelC
     Text(label, style = Omb.text.tileLabel, color = labelColor)
 }
 
+/** Same coloured tile, title and arrow as the original Today metrics. */
+@Composable
+internal fun SummaryTile(
+    @DrawableRes icon: Int,
+    title: String,
+    value: String,
+    meta: String,
+    color: Color,
+    foreground: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Tile(color, OmbShapes.tile, modifier, onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(icon), null, Modifier.size(18.dp), tint = foreground)
+            Text(title, style = Omb.text.tileLabel, color = foreground, modifier = Modifier.weight(1f))
+            TileChevron(foreground)
+        }
+        Text(value, style = OmbType.figureM, color = foreground)
+        Spacer(Modifier.weight(1f))
+        Text(meta, style = Omb.text.meta, color = foreground)
+    }
+}
+
 @Composable
 private fun StepsTile(d: DayData, live: RealtimeStats?, isToday: Boolean, standingTarget: Int) {
     val c = Omb.colors

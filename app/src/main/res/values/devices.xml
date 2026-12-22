@@ -1,0 +1,36 @@
+<resources>
+    <string name="tab_devices">Devices</string>
+    <string name="devices_subtitle">Manage connected devices</string>
+    <string name="devices_my_devices">My devices</string>
+    <string name="devices_add_section">Add a device</string>
+    <string name="devices_band">Band</string>
+    <string name="devices_scale">Scale</string>
+    <string name="devices_connected">Connected</string>
+    <string name="devices_band_battery">Connected · %1$d%% battery</string>
+    <string name="devices_not_connected">Not connected</string>
+    <string name="devices_setup_incomplete">Finish setup</string>
+    <string name="devices_connecting">Connecting</string>
+    <string name="devices_connection_error">Connection issue</string>
+    <string name="devices_add_band">Add a band</string>
+    <string name="devices_band_hint">Pair and manage your Xiaomi Smart Band</string>
+    <string name="devices_add_scale">Add a scale</string>
+    <string name="devices_change_scale">Choose another scale</string>
+    <string name="devices_saved_scale_status">Saved · reads on request</string>
+    <string name="devices_scale_not_added">No scale added</string>
+    <string name="devices_scale_explain">The scale broadcasts readings over Bluetooth. It is not continuously connected. Select your own scale and read only when weighing yourself.</string>
+    <string name="devices_pressure_monitor">Blood pressure monitor</string>
+    <string name="devices_pressure_unavailable">Bluetooth support depends on the exact model. Manual readings are available in Health.</string>
+    <string name="devices_measurement_saved">Measurement saved to Health</string>
+    <string name="devices_forget_scale">Remove scale</string>
+    <string name="devices_remove">Remove</string>
+    <string name="devices_forget_explain">This removes only the saved device association. Your measurements stay in the diary.</string>
+    <string name="tile_weight">Weight</string>
+    <string name="tile_pressure">Pressure</string>
+    <string name="tile_pressure_unit">mmHg · %1$s</string>
+    <string name="tile_fat_mass">Fat %1$.1f kg</string>
+    <string name="tile_fat_estimated">Est. fat %1$.1f kg</string>
+    <string name="tile_nutrition_water">Water: %1$s</string>
+    <string name="devices_data_section">Data and backups</string>
+    <string name="devices_button_battery">Devices · band battery %1$d%%</string>
+    <string name="tile_cycle_journal">Cycle diary</string>
+</resources>

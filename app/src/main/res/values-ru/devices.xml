@@ -1,0 +1,36 @@
+<resources>
+    <string name="tab_devices">Устройства</string>
+    <string name="devices_subtitle">Подключение и управление</string>
+    <string name="devices_my_devices">Мои устройства</string>
+    <string name="devices_add_section">Добавить устройство</string>
+    <string name="devices_band">Браслет</string>
+    <string name="devices_scale">Весы</string>
+    <string name="devices_connected">Подключён</string>
+    <string name="devices_band_battery">Подключён · заряд %1$d%%</string>
+    <string name="devices_not_connected">Нет подключения</string>
+    <string name="devices_setup_incomplete">Завершите настройку</string>
+    <string name="devices_connecting">Подключение</string>
+    <string name="devices_connection_error">Ошибка подключения</string>
+    <string name="devices_add_band">Добавить браслет</string>
+    <string name="devices_band_hint">Подключение и настройки Xiaomi Smart Band</string>
+    <string name="devices_add_scale">Добавить весы</string>
+    <string name="devices_change_scale">Выбрать другие весы</string>
+    <string name="devices_saved_scale_status">Добавлены · считывание по запросу</string>
+    <string name="devices_scale_not_added">Весы не добавлены</string>
+    <string name="devices_scale_explain">Весы передают измерения по Bluetooth без постоянного подключения. Выберите свои весы и запускайте считывание при взвешивании.</string>
+    <string name="devices_pressure_monitor">Тонометр</string>
+    <string name="devices_pressure_unavailable">Поддержка Bluetooth зависит от модели. Давление можно записывать вручную в разделе здоровья.</string>
+    <string name="devices_measurement_saved">Измерение сохранено в здоровье</string>
+    <string name="devices_forget_scale">Удалить весы</string>
+    <string name="devices_remove">Удалить</string>
+    <string name="devices_forget_explain">Удалится только привязка устройства. Все измерения останутся в дневнике.</string>
+    <string name="tile_weight">Вес</string>
+    <string name="tile_pressure">Давление</string>
+    <string name="tile_pressure_unit">мм рт. ст. · %1$s</string>
+    <string name="tile_fat_mass">Жир %1$.1f кг</string>
+    <string name="tile_fat_estimated">Жир ≈ %1$.1f кг</string>
+    <string name="tile_nutrition_water">Вода: %1$s</string>
+    <string name="devices_data_section">Данные и резервные копии</string>
+    <string name="devices_button_battery">Устройства · заряд браслета %1$d%%</string>
+    <string name="tile_cycle_journal">Дневник цикла</string>
+</resources>

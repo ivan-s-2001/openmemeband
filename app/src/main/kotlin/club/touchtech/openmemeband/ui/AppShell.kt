@@ -216,11 +216,11 @@ private val tabs = listOf(
     Triple(Tab.TODAY, R.string.tab_today, R.drawable.ic_nav_today),
     Triple(Tab.TRENDS, R.string.tab_trends, R.drawable.ic_nav_trends),
     Triple(Tab.WORKOUTS, R.string.tab_workouts, R.drawable.ic_nav_workouts),
-    Triple(Tab.BAND, R.string.tab_band, R.drawable.ic_nav_band),
+    Triple(Tab.DEVICES, R.string.tab_devices, R.drawable.ic_nav_devices),
 )
 
 /**
- * Four tabs (Today, Trends, Workouts, Band); everything else is pushed over them without the
+ * Four tabs (Today, Trends, Workouts, Devices); everything else is pushed over them without the
  * bottom bar. Until a band and key are saved, Setup is shown instead of the tabs.
  */
 @Composable
@@ -240,7 +240,7 @@ fun AppShell(startOnSetup: Boolean) {
     val shared by SharedToApp.pending.collectAsState()
     LaunchedEffect(shared, navigator.setupRoot) {
         if (shared != null && !navigator.setupRoot && navigator.top != Route.QrCodes) {
-            navigator.select(Tab.BAND)
+            navigator.select(Tab.DEVICES)
             navigator.push(Route.QrCodes)
         }
     }
@@ -296,7 +296,7 @@ fun AppShell(startOnSetup: Boolean) {
                                 Tab.TODAY -> TodayTab()
                                 Tab.TRENDS -> TrendsTab()
                                 Tab.WORKOUTS -> WorkoutsTab()
-                                Tab.BAND -> BandTab()
+                                Tab.DEVICES -> club.touchtech.openmemeband.ui.devices.DevicesTab()
                             }
                         }
                     }
@@ -371,7 +371,9 @@ private fun RouteScreen(route: Route) {
         Route.Sleep -> SleepScreen()
         Route.BodyMeasurements -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true)
         Route.BloodPressure -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = false)
-        Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen()
+        is Route.Nutrition -> club.touchtech.openmemeband.ui.nutrition.NutritionScreen(initialDate = route.date)
+        Route.BandDevice -> BandTab()
+        Route.ScaleDevice -> club.touchtech.openmemeband.ui.devices.ScaleDeviceScreen()
         is Route.MetricDetail -> MetricDetailScreen(route.metric)
         is Route.Workout -> WorkoutDetailScreen(route.start)
         Route.Alarms -> AlarmsScreen()

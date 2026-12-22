@@ -49,7 +49,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.health.ActivitySyncer
-import club.touchtech.openmemeband.ui.components.ConnectionBanner
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
@@ -95,11 +94,15 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                 TabHeader(
                     title = dayTitle(day),
                     subtitle = syncLine(sync, connected),
-                    trailing = { BandButton(battery, connected) { navigator.select(Tab.BAND) } },
+                    trailing = {
+                        androidx.compose.material3.IconButton(onClick = { navigator.push(Route.Settings) }) {
+                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
+                        }
+                        BandButton(battery, connected) { navigator.select(Tab.DEVICES) }
+                    },
                 )
                 Spacer14()
                 WeekStrip(strip, day, settings.dailyGoals, live) { health.shiftDay(ChronoUnit.DAYS.between(day, it)) }
-                ConnectionBanner(Modifier.padding(top = 14.dp))
                 UpdateCard(Modifier.padding(top = 14.dp))
                 if (showStarNudge) StarNudgeCard(onDone = vm::starNudgeDone, modifier = Modifier.padding(top = 14.dp))
             }
@@ -123,16 +126,14 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         GoalCard(progress, goalHeadline(progress, isToday, inputs.hasData || dayLive != null), onEdit = { navigator.push(Route.SettingsSub(SettingsPage.PROFILE)) })
                         when {
                             d == null -> Unit
-                            !d.hasData && dayLive == null && dayExtras?.night == null -> EmptyDay()
                             else -> HealthTiles(d, dayExtras, dayLive, isToday, connected, vm)
                         }
                         dayExtras?.readiness?.takeIf { it.hasHrv }?.let { ReadinessCard(it) }
+                        LifestyleTiles(date)
+                        if (isToday && club.touchtech.openmemeband.features.FeatureHub.cycleAllowed(settings)) CycleTodayTile()
                     }
                 }
             }
-        }
-        item(key = "lifestyle") {
-            club.touchtech.openmemeband.ui.measurements.LifestyleDashboard()
         }
     }
 }
@@ -189,11 +190,11 @@ private fun syncLine(sync: ActivitySyncer.Status, connected: Boolean): String {
     }
 }
 
-/** The watch button with the battery badge; opens the Band tab. */
+/** Quick access to all devices, retaining the original band's battery badge. */
 @Composable
 private fun BandButton(battery: Int?, connected: Boolean, onClick: () -> Unit) {
     val c = Omb.colors
-    val description = if (battery != null) stringResource(R.string.today_band_button_battery, battery) else stringResource(R.string.today_band_button)
+    val description = if (battery != null) stringResource(R.string.devices_button_battery, battery) else stringResource(R.string.tab_devices)
     Box(Modifier.size(48.dp)) {
         Box(
             Modifier
@@ -204,7 +205,7 @@ private fun BandButton(battery: Int?, connected: Boolean, onClick: () -> Unit) {
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_nav_band), null, Modifier.size(24.dp), tint = c.onPrimaryContainer)
+            Icon(painterResource(R.drawable.ic_nav_devices), null, Modifier.size(24.dp), tint = c.onPrimaryContainer)
         }
         if (battery != null) {
             Box(
@@ -336,17 +337,5 @@ private fun GoalRingTile(p: GoalProgress, modifier: Modifier) {
         }
         Text(p.figure(), style = OmbType.figureL.copy(fontSize = 26.sp, letterSpacing = (-0.65).sp), color = fg, maxLines = 1)
         Text(goalOf(p.goal), style = Omb.text.meta, color = fg, maxLines = 1, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun EmptyDay() {
-    val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().padding(top = 0.dp).clip(OmbShapes.group).background(c.surfaceContainer).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(stringResource(R.string.h_no_data_title), style = Omb.text.cardTitle, color = c.text)
-        Text(stringResource(R.string.h_no_data_body), style = Omb.text.body, color = c.textSecondary)
     }
 }

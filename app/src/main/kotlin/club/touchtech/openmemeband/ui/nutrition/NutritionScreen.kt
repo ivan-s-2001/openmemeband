@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +78,8 @@ private sealed interface NutritionPanel {
 }
 
 @Composable
-fun NutritionScreen(vm: NutritionViewModel = viewModel()) {
+fun NutritionScreen(initialDate: LocalDate = LocalDate.now(), vm: NutritionViewModel = viewModel()) {
+    LaunchedEffect(initialDate) { vm.selectDate(initialDate) }
     val navigator = nav
     val date by vm.date.collectAsStateWithLifecycle()
     val stored by vm.diary.collectAsStateWithLifecycle()

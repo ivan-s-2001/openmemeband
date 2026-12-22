@@ -53,7 +53,6 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
-import club.touchtech.openmemeband.ui.health.HouseholdMeasurementImport
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -87,38 +86,6 @@ private fun rememberMeasurementRows(store: HealthStore, limit: Int = 200): Measu
             value = value.copy(failed = true)
         }
     }.value
-}
-
-/** Native Today section. No connection or separate account is required. */
-@Composable
-fun LifestyleDashboard() {
-    val context = LocalContext.current
-    val store = remember(context) { HealthStore.get(context) }
-    val rows = rememberMeasurementRows(store, limit = 1)
-    val navigator = nav
-    val body = rows.body.firstOrNull()?.value
-    val pressure = rows.pressure.firstOrNull()?.value
-    val noData = stringResource(R.string.lifestyle_empty)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.lifestyle_title))
-        RowGroup {
-            row {
-                NavRow(stringResource(R.string.lifestyle_body),
-                    body?.let { stringResource(R.string.lifestyle_weight_value, it.weightKg) } ?: noData,
-                    R.drawable.ic_fitness_center, onClick = { navigator.push(Route.BodyMeasurements) })
-            }
-            row {
-                NavRow(stringResource(R.string.lifestyle_pressure),
-                    pressure?.let { stringResource(R.string.lifestyle_pressure_value, it.systolicMmHg, it.diastolicMmHg) } ?: noData,
-                    R.drawable.ic_monitor_heart, onClick = { navigator.push(Route.BloodPressure) })
-            }
-            row {
-                NavRow(stringResource(R.string.lifestyle_nutrition),
-                    stringResource(R.string.lifestyle_nutrition_sub),
-                    R.drawable.ic_favorite, onClick = { navigator.push(Route.Nutrition) })
-            }
-        }
-    }
 }
 
 @Composable
@@ -178,12 +145,6 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel())
                 Text(stringResource(if (body) R.string.lifestyle_body_explain else R.string.lifestyle_pressure_explain),
                     style = Omb.text.meta, color = Omb.colors.textSecondary)
             }
-        }
-        if (body) item {
-            HouseholdMeasurementImport(body,
-                profile = settings.profile,
-                onBody = { value -> write { store.recordBodyMeasurement(value) } },
-                onBloodPressure = { value -> write { store.recordBloodPressure(value) } })
         }
         if (body) {
             if (rows.body.size >= 2) item { WeightTrend(rows.body.map { it.value }.take(30).asReversed()) }

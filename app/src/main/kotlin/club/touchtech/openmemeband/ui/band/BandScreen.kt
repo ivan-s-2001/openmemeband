@@ -51,21 +51,20 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.data.LastSeen
 import club.touchtech.openmemeband.data.LinkError
 import club.touchtech.openmemeband.data.LinkState
-import club.touchtech.openmemeband.features.FeatureHub
 import club.touchtech.openmemeband.protocol.features.RaiseToWakeSettings
 import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.ui.components.ConnectionBanner
 import club.touchtech.openmemeband.ui.components.Indicator
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.StatusBanner
-import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.components.Tone
 import club.touchtech.openmemeband.ui.components.corners
-import club.touchtech.openmemeband.ui.lists.CycleBandRow
 import club.touchtech.openmemeband.ui.nav.Route
+import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupUiState
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
@@ -148,7 +147,7 @@ fun BandTab(vm: BandTabViewModel = viewModel(), setup: SetupViewModel = viewMode
     val connect = rememberConnectAction(setup)
     val fix = rememberFixAction(setup, connect)
 
-    TabScreen {
+    PushedScreen(stringResource(R.string.devices_band), onBack = { navigator.back() }) {
         if (ringing) {
             item {
                 StatusBanner(
@@ -170,7 +169,7 @@ fun BandTab(vm: BandTabViewModel = viewModel(), setup: SetupViewModel = viewMode
                 wearing = wearing,
                 now = now,
                 finding = finding,
-                onSettings = { navigator.push(Route.Settings) },
+                onSettings = { navigator.push(Route.SettingsSub(SettingsPage.CONNECTION)) },
                 onFind = { vm.findBand(!finding) },
                 onRefresh = setup::refreshBattery,
                 onDisconnect = setup::disconnect,
@@ -188,14 +187,24 @@ fun BandTab(vm: BandTabViewModel = viewModel(), setup: SetupViewModel = viewMode
                 FacesTile(faces, facePreviews, apps?.size, connected, Modifier.weight(1f).fillMaxHeight()) { navigator.push(Route.FacesApps) }
             }
         }
+        item {
+            RowGroup {
+                row {
+                    NavRow(
+                        stringResource(R.string.settings_band_health_title),
+                        stringResource(R.string.settings_band_health_sub),
+                        R.drawable.ic_monitor_heart,
+                        onClick = { navigator.push(Route.SettingsSub(SettingsPage.HEALTH_TRACKING)) },
+                    )
+                }
+            }
+        }
         item { SectionTitle(stringResource(R.string.band_section_daily)) }
         item {
             val c = Omb.colors
             val notReadSub = stringResource(if (connected) R.string.band_reading else R.string.band_connect_to_read)
             val alertsSub = alertsSubtitle(s.notificationsOn, s.allowedApps.size, s.quietHours.enabled, s.quietHours.startMinute, s.quietHours.endMinute)
             val tasksSub = tasks?.let { tasksSubtitle(it) } ?: notReadSub
-            // Cycle tracking is hidden when the profile says male.
-            val cycleShown = FeatureHub.cycleAllowed(s)
             val clocksSub = clocks?.let { clocksSubtitle(it, cities, now) } ?: notReadSub
             val weatherSub = weatherSubtitle(s.weatherOn, weather?.place?.name ?: s.weatherPlace?.name, weather?.current?.temperatureC, s.fahrenheit, s.musicOn)
             RowGroup {
@@ -219,7 +228,6 @@ fun BandTab(vm: BandTabViewModel = viewModel(), setup: SetupViewModel = viewMode
                         navigator.push(Route.WorldClocks)
                     }
                 }
-                if (cycleShown) row { CycleBandRow() }
             }
         }
         item { SectionTitle(stringResource(R.string.band_section_customise)) }

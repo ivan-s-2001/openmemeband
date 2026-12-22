@@ -7,9 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
+import java.time.LocalDate
 
 /** The four bottom-bar destinations. */
-enum class Tab { TODAY, TRENDS, WORKOUTS, BAND }
+enum class Tab { TODAY, TRENDS, WORKOUTS, DEVICES }
 
 /** What a metric detail screen shows. */
 enum class Metric { STEPS, HEART_RATE, STRESS, SPO2, CALORIES }
@@ -38,11 +39,13 @@ sealed interface Route {
     data object Sleep : Route
     data object BodyMeasurements : Route
     data object BloodPressure : Route
-    data object Nutrition : Route
+    data class Nutrition(val date: LocalDate = LocalDate.now()) : Route
     data class MetricDetail(val metric: Metric) : Route
     data class Workout(val start: Long) : Route
 
-    // Band
+    // Devices
+    data object BandDevice : Route
+    data object ScaleDevice : Route
     data object Alarms : Route
     data object Tasks : Route
     data object WorldClocks : Route

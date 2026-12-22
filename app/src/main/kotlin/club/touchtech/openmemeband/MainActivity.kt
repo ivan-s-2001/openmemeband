@@ -11,8 +11,6 @@ import club.touchtech.openmemeband.ui.AppShell
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.theme.OpenMemeBandTheme
 import club.touchtech.openmemeband.ui.theme.isAppDark
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,19 +18,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // "Add to band QR codes" from another app's share sheet; only once, not again after rotation.
         if (savedInstanceState == null) SharedToApp.take(intent)
-        // First run (no band or key yet) opens on Setup; afterwards on Today.
-        // A small local read, done once before the first frame so the wrong tab never flashes.
-        val needsSetup = runCatching {
-            runBlocking {
-                val paired = bandManager.settings.settings.first().let { it.band != null && it.authKey != null }
-                !paired && !club.touchtech.openmemeband.features.FeatureSettings(applicationContext).current().standaloneHealth
-            }
-        }.getOrDefault(true)
         setContent {
             val features: FeaturesViewModel = viewModel()
             val settings by features.settings.collectAsStateWithLifecycle()
             OpenMemeBandTheme(darkTheme = isAppDark(settings.themeMode)) {
-                AppShell(startOnSetup = needsSetup)
+                AppShell(startOnSetup = false)
             }
         }
     }

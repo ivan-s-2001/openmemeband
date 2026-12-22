@@ -72,15 +72,6 @@ fun SettingsScreen(
     PushedScreen(stringResource(R.string.settings_title), onBack = { navigator.back() }) {
         settingsSection(R.string.settings_section_health) {
             row { HealthConnectHubRow(health) }
-            row {
-                SettingsNavRow(
-                    stringResource(R.string.settings_band_health_title),
-                    stringResource(R.string.settings_band_health_sub),
-                    icon = R.drawable.ic_monitor_heart,
-                    iconContainer = Omb.colors.roseContainer,
-                    iconContent = Omb.colors.onRoseContainer,
-                ) { navigator.push(Route.SettingsSub(SettingsPage.HEALTH_TRACKING)) }
-            }
             row { PhoneGpsRow(health) }
         }
 
@@ -105,16 +96,7 @@ fun SettingsScreen(
             }
         }
 
-        settingsSection(R.string.settings_section_band_data) {
-            row {
-                SettingsNavRow(
-                    stringResource(R.string.settings_connection_hub_title),
-                    bandConnectionSummary(setupState),
-                    icon = R.drawable.ic_bluetooth,
-                    iconContainer = Omb.colors.primaryContainer,
-                    iconContent = Omb.colors.onPrimaryContainer,
-                ) { navigator.push(Route.SettingsSub(SettingsPage.CONNECTION)) }
-            }
+        settingsSection(R.string.devices_data_section) {
             row {
                 val counts by produceState<Map<String, Int>?>(null) { value = health.counts() }
                 val sub = counts?.let { stringResource(R.string.settings_data_summary, it["raw_files"] ?: 0, it["sleep"] ?: 0, it["workouts"] ?: 0) }
