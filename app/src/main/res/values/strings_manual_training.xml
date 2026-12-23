@@ -312,4 +312,6 @@
     <string name="gym_group_duplicate">The same exercise cannot occur twice in one group.</string>
     <string name="gym_group_round_mismatch">Set counts differ. Match them before grouping.</string>
     <string name="gym_group_limit">Maximum 50 groups per workout.</string>
+    <string name="gym_rounds_short">Rounds: %1$d</string>
+    <string name="gym_duration_label">Duration</string>
 </resources>

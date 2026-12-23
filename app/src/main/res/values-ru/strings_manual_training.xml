@@ -312,4 +312,6 @@
     <string name="gym_group_duplicate">Одно упражнение нельзя дважды включить в одну группу.</string>
     <string name="gym_group_round_mismatch">Число подходов различается. Уравняйте его перед объединением.</string>
     <string name="gym_group_limit">В тренировке не более 50 групп.</string>
+    <string name="gym_rounds_short">Кругов: %1$d</string>
+    <string name="gym_duration_label">Длительность</string>
 </resources>

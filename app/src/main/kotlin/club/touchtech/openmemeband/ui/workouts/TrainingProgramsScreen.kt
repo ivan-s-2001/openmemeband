@@ -94,25 +94,13 @@ internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, ed
         }, footer = {
             if (state.draft == null) PillButton(stringResource(R.string.gym_start_program), { details = false; start() }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
         }) {
-            program.blocks.forEach { block ->
+            program.blocks.forEachIndexed { index, block ->
                 item(key = block.id) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
-                        RowGroup {
-                            block.exerciseIds.forEach { id ->
-                                row {
-                                    val exercise = runCatching { state.exercise(id) }.getOrNull()?.takeIf { it.measure == block.exercise(id).measure } ?: block.exercise(id)
-                                    val rounds = checkNotNull(block.plannedRounds)
-                                    val values = (1..rounds).mapNotNull { block.targetFor(it, id) }.distinct()
-                                    val detail = stringResource(R.string.gym_planned_rounds, rounds) + " · " +
-                                        if (values.size > 1) stringResource(R.string.gym_individual_targets) else values.firstOrNull()?.let { valueLabel(it) }.orEmpty()
-                                    ListRow(gymName(exercise), detail)
-                                }
-                            }
-                        }
-                    }
+                    TrainingGroupVisual(block, program.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
+                        rowsFor = { id -> plannedVisualRows(block, id) })
                 }
             }
+            item { PlannedMuscleCard(program.blocks) }
         }
     }
 }
@@ -225,25 +213,11 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
                 if (blocks.sumOf { it.exerciseIds.size } > 1) PillButton(stringResource(R.string.gym_manage_groups), { grouping = true }, style = PillStyle.TEXT)
             }
         }
-        blocks.forEach { block ->
+        blocks.forEachIndexed { index, block ->
             item(key = block.id) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
-                    RowGroup {
-                        block.exerciseIds.forEach { exerciseId ->
-                            row {
-                                val values = (1..checkNotNull(block.plannedRounds)).mapNotNull { block.targetFor(it, exerciseId) }.distinct()
-                                val summary = stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds)) + " · " +
-                                    if (values.size > 1) stringResource(R.string.gym_individual_targets) else values.firstOrNull()?.let { valueLabel(it) }.orEmpty()
-                                ListRow(gymName(block.exercise(exerciseId)), summary, onClick = { editing = block }, trailing = {
-                                    if (exerciseId == block.exerciseIds.first()) IconButton(onClick = { blockMenu = block }) {
-                                        Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = Omb.colors.textSecondary)
-                                    }
-                                })
-                            }
-                        }
-                    }
-                }
+                TrainingGroupVisual(block, blocks.take(index).sumOf { it.exerciseIds.size } + 1,
+                    rowsFor = { id -> plannedVisualRows(block, id) },
+                    open = { editing = block }, groupOptions = { blockMenu = block })
             }
         }
         if (original != null) item {
@@ -437,28 +411,29 @@ internal fun AppointmentCard(appointment: GymAppointment, state: GymState, busy:
                 icon = R.drawable.ic_calendar_today) { details = true }
         }
     }
-    if (details) OmbSheet(onDismiss = { details = false }) {
-        Text(appointment.program.name, style = Omb.text.sheetTitle, color = Omb.colors.text)
-        Text(scheduleDate(appointment.date), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        appointment.program.blocks.forEach { block ->
-            if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
-            RowGroup {
-                block.exerciseIds.forEach { id ->
-                    row { ListRow(gymName(block.exercise(id)), stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds))) }
+    if (details) Dialog(onDismissRequest = { details = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        ActionPage(appointment.program.name, { details = false }, subtitle = scheduleDate(appointment.date), actions = {
+            if (!active && !state.appointmentComplete(appointment.id)) {
+                if (move != null) IconButton(onClick = { details = false; move() }, enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_calendar_today), stringResource(R.string.gym_move_appointment), tint = Omb.colors.text)
+                }
+                if (remove != null) IconButton(onClick = { details = false; remove() }, enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_delete_outline), stringResource(R.string.gym_remove_appointment), tint = Omb.colors.error)
                 }
             }
-        }
-        if (active || (state.draft == null && !appointment.date.isAfter(LocalDate.now()))) {
-            PillButton(stringResource(if (active) R.string.gym_resume_workout else R.string.gym_start_program), { details = false; start() },
-                Modifier.fillMaxWidth(), large = true, enabled = !busy)
-        }
-        if (!active && !state.appointmentComplete(appointment.id)) RowGroup {
-            if (move != null) row { NavRow(stringResource(R.string.gym_move_appointment), icon = R.drawable.ic_calendar_today, enabled = !busy) { details = false; move() } }
-            if (remove != null) row {
-                ListRow(stringResource(R.string.gym_remove_appointment), enabled = !busy,
-                    onClick = { details = false; remove() },
-                    leading = { club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_delete_outline, Omb.colors.roseContainer, Omb.colors.onRoseContainer) })
+        }, footer = {
+            if (active || (state.draft == null && !appointment.date.isAfter(LocalDate.now()))) {
+                PillButton(stringResource(if (active) R.string.gym_resume_workout else R.string.gym_start_program), { details = false; start() },
+                    Modifier.fillMaxWidth(), large = true, enabled = !busy)
             }
+        }) {
+            appointment.program.blocks.forEachIndexed { index, block ->
+                item(key = block.id) {
+                    TrainingGroupVisual(block, appointment.program.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
+                        rowsFor = { id -> plannedVisualRows(block, id) })
+                }
+            }
+            item { PlannedMuscleCard(appointment.program.blocks) }
         }
     }
 }

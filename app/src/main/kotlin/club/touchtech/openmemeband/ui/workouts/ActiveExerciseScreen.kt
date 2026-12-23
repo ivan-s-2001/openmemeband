@@ -144,10 +144,21 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
         if (failed) item { TrainingReadError(manual::reload, busy) }
         item {
             DetailCard {
-                Text(gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                WorkoutMetrics(draft.entries.filter { it.slot.ref() == ref }, if (bpm != null && bpm > 0) listOf(
-                    stringResource(R.string.gym_active_title) to stringResource(R.string.workouts_value_bpm, bpm)
-                ) else emptyList())
+                Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                val rows = draft.rows(ref)
+                val done = rows.count { it.actual != null }
+                val planned = block.plannedRounds
+                val c = Omb.colors
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (planned != null) "$done/$planned" else done.toString(), style = Omb.text.figureL, color = c.text)
+                        Text(stringResource(R.string.gym_sets_title), style = Omb.text.rowSub, color = c.textSecondary)
+                    }
+                    if (bpm != null && bpm > 0) Text(stringResource(R.string.workouts_value_bpm, bpm), style = Omb.text.rowTitle, color = c.primary)
+                }
+                if (planned != null && planned > 0) club.touchtech.openmemeband.ui.today.Track(done.toFloat() / planned, c.surface, c.primary, 8.dp)
+                val actual = draft.entries.filter { it.slot.ref() == ref }
+                if (actual.isNotEmpty()) WorkoutMetrics(actual)
             }
         }
         item { SectionTitle(stringResource(R.string.gym_sets_title)) }

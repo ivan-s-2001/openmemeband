@@ -1,9 +1,11 @@
 package club.touchtech.openmemeband.ui.workouts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +31,7 @@ import club.touchtech.openmemeband.training.metricsFor
 import club.touchtech.openmemeband.training.repeatBlocks
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -121,21 +125,15 @@ internal fun TrainingExerciseProgress(exercise: GymExercise, history: List<GymSe
 @Composable
 internal fun TrainingSessionSummary(session: GymSession) {
     val totals = remember(session.entries) { gymTotals(session.entries) }
+    val c = Omb.colors
     DetailCard {
-        Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = Omb.colors.text)
-        Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        Text(stringResource(R.string.gym_metric_minutes, number(session.durationSeconds / 60.0)), style = Omb.text.figureL, color = Omb.colors.text)
-        val metrics = listOf(
-            stringResource(R.string.gym_metric_working_sets) to totals.sets.toString(),
-            stringResource(R.string.gym_blocks_title) to totals.exercises.toString(),
-            stringResource(R.string.gym_reps) to totals.reps.toString(),
-        ) + if (totals.externalKg > 0) listOf(stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, number(totals.externalKg))) else emptyList()
-        EqualHeightCards(metrics, maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, style = Omb.text.rowTitle, color = Omb.colors.text)
-                Text(label, style = Omb.text.meta, color = Omb.colors.textSecondary)
-            }
+        Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = c.text)
+        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.onPrimaryContainer)
+            Text(gymClock(session.durationSeconds), style = Omb.text.figureXL, color = c.onPrimaryContainer)
         }
+        WorkoutMetrics(session.entries, listOf(stringResource(R.string.gym_blocks_title) to totals.exercises.toString()))
     }
 }
 
@@ -153,20 +151,11 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
         if (session != null) {
             item { TrainingSessionSummary(session) }
             item { SectionTitle(stringResource(R.string.gym_blocks_title)) }
-            session.blocks.forEach { block ->
-                val entries = session.entries.filter { it.slot.blockId == block.id }
-                if (entries.isNotEmpty()) item(key = block.id) {
-                    DetailCard {
-                        Text(groupLabel(block.group), style = Omb.text.rowTitle, color = Omb.colors.text)
-                        RowGroup(container = Omb.colors.surface) {
-                            entries.forEach { entry ->
-                                row {
-                                    ListRow(gymName(entry.exercise()), stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) +
-                                        " · " + setKindLabel(entry.kind), onClick = { n.push(Route.TrainingExercise(entry.slot.exerciseId)) })
-                                }
-                            }
-                        }
-                    }
+            session.blocks.forEachIndexed { index, block ->
+                if (session.entries.any { it.slot.blockId == block.id }) item(key = block.id) {
+                    TrainingGroupVisual(block, session.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
+                        rowsFor = { id -> actualVisualRows(block, id, session.entries) }, hideEmpty = true,
+                        open = { id -> n.push(Route.TrainingExercise(id)) })
                 }
             }
             item { MuscleSummaryCard(session.entries) }

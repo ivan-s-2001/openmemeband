@@ -129,7 +129,13 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                     }
                     val extra = if (planned > 0) listOf(stringResource(R.string.gym_plan_progress_label) to "$complete/$planned")
                     else listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString())
-                    WorkoutMetrics(draft.entries, extra)
+                    if (planned > 0) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            club.touchtech.openmemeband.ui.today.Track(complete.toFloat() / planned, Omb.colors.surface, Omb.colors.primary, 8.dp, Modifier.weight(1f))
+                            Text("$complete/$planned", style = Omb.text.rowTitle, color = Omb.colors.text)
+                        }
+                    }
+                    WorkoutMetrics(draft.entries, if (planned > 0) emptyList() else extra)
                 }
             }
             if (draft.remainingRest(now) > 0) item { RestSummary(draft.remainingRest(now), { restSettings = true }) }
@@ -143,16 +149,11 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
             if (draft.blocks.isEmpty()) item {
                 DetailCard { Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary) }
             }
-            draft.blocks.forEach { block ->
+            draft.blocks.forEachIndexed { index, block ->
                 item(key = block.id) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group), Modifier.padding(start = 4.dp))
-                        RowGroup {
-                            block.exerciseIds.forEach { id ->
-                                row { WorkoutExerciseOverviewRow(draft, ExerciseRef(block.id, id), { open(block.id, id) }) }
-                            }
-                        }
-                    }
+                    TrainingGroupVisual(block, draft.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
+                        rowsFor = { id -> draft.rows(ExerciseRef(block.id, id)) }, showProgress = true,
+                        open = { id -> open(block.id, id) })
                 }
             }
             item { DeleteButton(stringResource(R.string.gym_discard), { discard = true }, Modifier.fillMaxWidth(), enabled = !busy) }
@@ -176,35 +177,6 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
         PillButton(stringResource(R.string.gym_cancel), { discard = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
     }
     if (restSettings && draft != null) RestEditor(draft, now, manual, busy) { restSettings = false }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WorkoutExerciseOverviewRow(draft: GymDraft, ref: ExerciseRef, open: () -> Unit) {
-    val block = draft.blocks.first { it.id == ref.blockId }
-    val exercise = block.exercise(ref.exerciseId)
-    val rows = draft.rows(ref)
-    val active = rows.any { it.state == SetRowState.CURRENT }
-    val done = rows.all { it.actual != null } && rows.isNotEmpty()
-    val c = Omb.colors
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(gymName(exercise), style = Omb.text.rowTitle, color = if (active) c.primary else c.text)
-                Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = c.textSecondary)
-            }
-            Icon(painterResource(if (done) R.drawable.ic_check_circle else R.drawable.ic_chevron_right), null, tint = if (done || active) c.primary else c.textSecondary)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            rows.forEach { row ->
-                val value = row.actual?.value ?: row.target
-                val label = "${row.slot.round} · " + (value?.let { valueLabel(it) } ?: stringResource(R.string.gym_set_next))
-                InfoChip(label, container = if (row.state == SetRowState.CURRENT) c.primaryContainer else c.surface,
-                    content = when (row.state) { SetRowState.CURRENT -> c.onPrimaryContainer; SetRowState.DONE -> c.text; SetRowState.NEXT -> c.textSecondary })
-            }
-        }
-    }
 }
 
 @Composable

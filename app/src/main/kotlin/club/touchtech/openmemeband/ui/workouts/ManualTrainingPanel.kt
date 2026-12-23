@@ -1,6 +1,7 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -232,11 +233,25 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
 @Composable
 internal fun ManualTrainingHistoryCard(session: GymSession) {
     val n = nav
-    RowGroup {
-        row {
-            NavRow(session.programName ?: stringResource(R.string.gym_history_item), stringResource(R.string.gym_history_summary,
-                dayName(session.startMillis / 1000), gymClock(session.durationSeconds), session.entries.size),
-                icon = R.drawable.ic_history) { n.push(Route.TrainingSession(session.id)) }
+    val c = Omb.colors
+    club.touchtech.openmemeband.ui.today.DetailCard(Modifier.clip(OmbShapes.group)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button) { n.push(Route.TrainingSession(session.id)) }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = c.text)
+                Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.textSecondary)
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.textSecondary)
+        }
+        val stats = listOf(
+            stringResource(R.string.gym_duration_label) to gymClock(session.durationSeconds),
+            stringResource(R.string.gym_sets_title) to session.entries.size.toString(),
+        )
+        club.touchtech.openmemeband.ui.components.EqualHeightCards(stats, maxColumns = 2, minWidth = 100.dp) { (label, value), modifier ->
+            Column(modifier.clip(OmbShapes.inner).background(c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(value, style = Omb.text.figureM, color = c.text)
+                Text(label, style = Omb.text.meta, color = c.textSecondary)
+            }
         }
     }
 }
