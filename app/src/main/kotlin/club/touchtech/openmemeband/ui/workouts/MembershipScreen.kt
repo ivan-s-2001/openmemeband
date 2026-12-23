@@ -127,43 +127,43 @@ private fun MembershipHeadline(term: GymTerm, today: LocalDate, compact: Boolean
     } else Text(status(term, today), style = Omb.text.rowTitle, color = Omb.colors.text)
 }
 
+/** Compact route into memberships, never a second tariff/visit-management screen. */
 @Composable
 internal fun MembershipSummary() {
     val context = LocalContext.current
-    val store = remember { HealthStore.get(context) }
+    val store = remember(context) { HealthStore.get(context) }
     val read = membershipData(store)
-    val data = read.data
     val today = LocalDate.now()
     val nav = nav
-    val sections = data?.let { membershipSections(it.terms, today) }
-    val term = sections?.primary
-    if (term == null) RowGroup {
+    val teaser = read.data?.let { membershipTeaser(it.terms, today) }
+    val c = Omb.colors
+    val title = when (teaser?.status) {
+        GymTermStatus.ACTIVE -> teaser.remainingVisits?.let { stringResource(R.string.membership_remaining, it) }
+            ?: stringResource(R.string.membership_unlimited)
+        GymTermStatus.EXHAUSTED -> stringResource(R.string.membership_exhausted)
+        GymTermStatus.EXPIRED, GymTermStatus.UPCOMING, null -> stringResource(R.string.membership_title)
+    }
+    val subtitle = if (teaser == null) stringResource(when {
+        read.failed -> R.string.membership_load_failed
+        read.data == null -> R.string.nutrition_loading
+        else -> R.string.membership_empty
+    }) else listOfNotNull(
+        // Name the club if there are several active terms; keep a single pass concise.
+        teaser.term.tariff.gym.takeIf { teaser.activeCount > 1 }
+            ?: stringResource(R.string.membership_summary_label).takeIf { teaser.status == GymTermStatus.ACTIVE || teaser.status == GymTermStatus.EXHAUSTED },
+        status(teaser.term, today).takeUnless { teaser.status == GymTermStatus.EXHAUSTED },
+        stringResource(R.string.membership_active_count, teaser.activeCount).takeIf { teaser.activeCount > 1 },
+        stringResource(R.string.membership_summary_renewed).takeIf { teaser.status == GymTermStatus.ACTIVE && teaser.renewalRecorded && membershipRenewSoon(teaser.term, today) },
+        stringResource(R.string.membership_renew_soon).takeIf { teaser.renewSoon },
+        stringResource(R.string.membership_renew_short).takeIf { teaser.status == GymTermStatus.EXHAUSTED || teaser.status == GymTermStatus.EXPIRED },
+    ).joinToString(" · ")
+    val warning = teaser?.renewSoon == true || teaser?.status in setOf(GymTermStatus.EXHAUSTED, GymTermStatus.EXPIRED)
+    RowGroup {
         row {
-            NavRow(stringResource(R.string.membership_title), stringResource(when {
-                read.failed -> R.string.membership_load_failed
-                data == null -> R.string.nutrition_loading
-                else -> R.string.membership_empty
-            }), icon = R.drawable.ic_nav_workouts) { nav.push(Route.GymMembership) }
+            NavRow(title, subtitle, icon = R.drawable.ic_credit_card,
+                iconContainer = if (warning) c.sunContainer else c.primaryContainer,
+                iconContent = if (warning) c.onSunContainer else c.onPrimaryContainer) { nav.push(Route.GymMembership) }
         }
-    } else DetailCard(Modifier.clickable(role = Role.Button) { nav.push(Route.GymMembership) }) {
-        CardHeader(stringResource(R.string.membership_title)) {
-            club.touchtech.openmemeband.ui.today.TileChevron(Omb.colors.textSecondary)
-        }
-        Text(term.tariff.gym + " · " + term.tariff.name, style = Omb.text.rowTitle, color = Omb.colors.text)
-        if (term.status(today) == GymTermStatus.ACTIVE) {
-            val limit = term.tariff.visits
-            if (limit != null) Text(stringResource(R.string.membership_remaining_label), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            Text(if (limit == null) stringResource(R.string.membership_unlimited) else
-                stringResource(R.string.membership_remaining_out_of, term.remaining ?: 0, limit),
-                style = Omb.text.figureM, color = Omb.colors.primary)
-            Track(membershipRemainingFraction(term, today), Omb.colors.primaryContainer, Omb.colors.primary, 7.dp)
-            if (membershipRenewSoon(term, today) && !membershipHasRenewal(term, data?.terms.orEmpty(), today))
-                InfoChip(stringResource(R.string.membership_renew_soon), container = Omb.colors.sunContainer, content = Omb.colors.onSunContainer)
-        }
-        Text(status(term, today), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        val activeCount = sections?.active.orEmpty().size
-        if (activeCount > 1) Text(stringResource(R.string.membership_active_count, activeCount),
-            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
 }
 

@@ -1531,7 +1531,7 @@
     <string name="restore_too_new">Копия создана в новой версии. Обновите приложение перед восстановлением.</string>
     <string name="restore_confirm_title">Восстановить эту копию?</string>
     <string name="restore_confirm_from">Создана %1$s в версии %2$s.</string>
-    <string name="restore_confirm_body">Данные здоровья, QR-коды, записи цикла и настройки будут заменены, приложение перезапустится. Браслет не входит в копию: настройте его заново с ключом авторизации.</string>
+    <string name="restore_confirm_body">Данные здоровья, QR-коды, записи цикла и настройки будут заменены, приложение перезапустится. Браслет не входит в копию: настройте его заново с ключом авторизации. После успешного восстановления подключите семейные телефоны заново.</string>
     <string name="restore_confirm_button">Восстановить и перезапустить</string>
     <string name="bandsettings_nav_title">Навигация</string>
     <string name="bandsettings_nav_app_sub">На браслете · %1$s</string>

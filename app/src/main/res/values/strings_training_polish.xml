@@ -1,0 +1,10 @@
+<resources>
+    <string name="membership_summary_renewed">Renewal recorded</string>
+    <string name="gym_tile_start">Start</string>
+    <string name="gym_tile_create">Create</string>
+    <string name="gym_tile_choose">Choose</string>
+    <string name="membership_summary_label">Membership</string>
+    <string name="gym_programs_no_items">No programs yet</string>
+    <string name="gym_screen_loading">Loading…</string>
+    <string name="gym_history_compact">Completed · %1$s · Sets: %2$d</string>
+</resources>

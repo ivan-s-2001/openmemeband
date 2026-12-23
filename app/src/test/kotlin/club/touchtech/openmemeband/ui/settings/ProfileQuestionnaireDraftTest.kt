@@ -55,6 +55,17 @@ class ProfileQuestionnaireDraftTest {
         assertNull(weight.copy(target = "40", pace = "0.5").preview(today).kcal)
     }
 
+    @Test fun questionnaireAndCanonicalGoalRejectUnsafeTargetAndMinor() {
+        val adult = complete.copy(direction = BodyGoalDirection.LOSE, weight = "100", target = "50", pace = "0.5")
+        assertFalse(adult.valid(ProfileQuestion.TARGET, today))
+        assertFalse(adult.valid(ProfileQuestion.REVIEW, today))
+        val minor = adult.copy(birthYear = "2010", target = "95")
+        assertFalse(minor.valid(ProfileQuestion.TARGET, today))
+        assertFalse(minor.valid(ProfileQuestion.REVIEW, today))
+        assertFalse(minor.copy(target = "", pace = "").valid(ProfileQuestion.REVIEW, today))
+        assertTrue(adult.copy(target = "90").valid(ProfileQuestion.REVIEW, today))
+    }
+
     @Test fun unsupportedProfileDoesNotInventNutritionAndManualIsPreserved() {
         val minor = complete.copy(birthYear = "2010")
         assertTrue(minor.valid(ProfileQuestion.REVIEW, today))
@@ -71,7 +82,7 @@ class ProfileQuestionnaireDraftTest {
         val initial = QuestionnaireDraft.from(existing, 68.35, oldGoals, NutritionSettings())
         assertEquals(WizardWeightSource.EXISTING, initial.weightSource)
         assertEquals(68.35, requireNotNull(initial.weightKg), 0.000001)
-        assertTrue(initial.validTarget()) // Existing goal reached, not an invalid new loss target.
+        assertTrue(initial.validTarget(today)) // Existing goal reached, not an invalid new loss target.
         val measured = initial.measured(67.8)
         assertEquals(WizardWeightSource.SCALE, measured.weightSource)
         assertEquals(67.8, requireNotNull(measured.weightKg), 0.000001)

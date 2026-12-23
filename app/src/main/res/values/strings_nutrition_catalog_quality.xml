@@ -7,4 +7,5 @@
     <string name="nutrition_catalog_mass_warning">Total protein, fat and carbs exceed 100 g. Check the label per 100 g.</string>
     <string name="nutrition_catalog_energy_warning">Calories and nutrients may not agree. Verify the values on the label.</string>
     <string name="nutrition_catalog_conflict_warning">Different values were found for this product. Use the values on your label.</string>
+    <string name="nutrition_invalid_mass">Check the label: protein, fat and carbs must fit within 100 g; sugars cannot exceed carbs and saturated fat cannot exceed total fat.</string>
 </resources>

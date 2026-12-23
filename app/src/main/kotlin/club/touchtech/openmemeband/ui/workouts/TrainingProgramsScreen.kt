@@ -123,23 +123,33 @@ fun TrainingProgramsScreen(manual: ManualTrainingViewModel = viewModel()) {
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
     var scheduling by remember { mutableStateOf<GymProgram?>(null) }
-    PushedScreen(stringResource(R.string.gym_programs), onBack = { n.back() }) {
-        if (failed) item { TrainingReadError(manual::reload, busy) }
-        item {
-            PillButton(stringResource(R.string.gym_new_program), { n.push(Route.TrainingProgram(null)) }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_add, large = true, enabled = !busy && state != null)
+    val programs = state?.programs.orEmpty()
+    PushedScreen(stringResource(R.string.gym_programs), onBack = { n.back() }, actions = {
+        // Existing list pattern: create belongs in the toolbar once there are programs.
+        // On the empty page it is the one primary action instead.
+        if (programs.isNotEmpty()) IconButton(onClick = { n.push(Route.TrainingProgram(null)) }, enabled = !busy) {
+            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.gym_new_program), tint = Omb.colors.text)
         }
+    }) {
+        if (failed) item { TrainingReadError(manual::reload, busy) }
         val s = state
         if (s != null) {
-            if (s.programs.isEmpty()) item {
-                DetailCard { Text(stringResource(R.string.gym_programs_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            if (programs.isEmpty()) item {
+                DetailCard {
+                    Text(stringResource(R.string.gym_programs_no_items), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    Text(stringResource(R.string.gym_programs_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    PillButton(stringResource(R.string.gym_new_program), { n.push(Route.TrainingProgram(null)) }, Modifier.fillMaxWidth(),
+                        icon = R.drawable.ic_add, large = true, enabled = !busy)
+                }
             }
-            s.programs.sortedBy { it.name.lowercase() }.forEach { program ->
+            programs.sortedBy { it.name.lowercase() }.forEach { program ->
                 item(key = program.id) {
                     ProgramCard(program, s, busy, { n.push(Route.TrainingProgram(program.id)) },
                         { manual.act(GymAction.StartProgram(program.id)) { n.push(Route.ManualWorkout) } }, { scheduling = program })
                 }
             }
+        } else if (!failed) item {
+            DetailCard { Text(stringResource(R.string.gym_screen_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         }
     }
     scheduling?.let { program ->
@@ -219,9 +229,11 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
         if (failed) item { TrainingReadError(retry, busy) }
         item { FilledField(stringResource(R.string.gym_program_name), name, { name = it.take(100) }, focusUnderlineOnly = true) }
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionTitle(stringResource(R.string.gym_blocks_title), Modifier.weight(1f))
-                if (blocks.sumOf { it.exerciseIds.size } > 1) PillButton(stringResource(R.string.gym_manage_groups), { grouping = true }, style = PillStyle.TEXT)
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionTitle(stringResource(R.string.gym_blocks_title))
+                if (blocks.sumOf { it.exerciseIds.size } > 1) RowGroup {
+                    row { NavRow(stringResource(R.string.gym_manage_groups), icon = R.drawable.ic_tune, enabled = !busy) { grouping = true } }
+                }
             }
         }
         blocks.forEachIndexed { index, block ->
@@ -417,8 +429,8 @@ internal fun AppointmentCard(appointment: GymAppointment, state: GymState, busy:
     RowGroup {
         row {
             NavRow(appointment.program.name,
-                if (active) stringResource(R.string.gym_active_title) else programSummary(appointment.program),
-                icon = R.drawable.ic_calendar_today) { details = true }
+                if (active) stringResource(R.string.gym_active_title) else stringResource(R.string.gym_unified_upcoming) + " · " + programSummary(appointment.program),
+                icon = R.drawable.ic_calendar_today, iconContainer = Omb.colors.sunContainer, iconContent = Omb.colors.onSunContainer) { details = true }
         }
     }
     if (details) Dialog(onDismissRequest = { details = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

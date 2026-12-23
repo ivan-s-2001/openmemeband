@@ -5,7 +5,7 @@
     <string name="muscle_summary_total">Working strength sets: %1$d</string>
     <string name="muscle_summary_counts">%1$d main · %2$d assisting</string>
     <string name="muscle_summary_unknown">Sets without muscle classification: %1$d</string>
-    <string name="muscle_summary_note">Dark: main groups; light: assisting groups. One set may count toward multiple groups. This is not a measure of muscle activation.</string>
+    <string name="muscle_summary_note">One set may count toward multiple groups. Not a measurement of activation.</string>
     <string name="muscle_quads">Quadriceps</string>
     <string name="muscle_hamstrings">Hamstrings</string>
     <string name="muscle_glutes">Glutes</string>
@@ -20,8 +20,9 @@
     <string name="muscle_core">Core</string>
     <string name="muscle_map_front">Front</string>
     <string name="muscle_map_back">Back</string>
-    <string name="muscle_map_note">Darker color: more main working sets; lighter: assisting groups.</string>
+    <string name="muscle_map_note">Blue: main muscle groups; green: assisting muscle groups.</string>
     <string name="muscle_history_all_groups">All muscle groups</string>
     <string name="muscle_history_chart">Sets by training day</string>
     <string name="muscle_map_tap">Tap a highlighted muscle to filter history.</string>
+    <string name="muscle_map_unavailable">Diagram unavailable</string>
 </resources>

@@ -9,7 +9,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,9 +23,8 @@ import club.touchtech.openmemeband.features.BodyGoalDirection
 import club.touchtech.openmemeband.features.ForecastSource
 import club.touchtech.openmemeband.features.HealthLifestyleGoals
 import club.touchtech.openmemeband.features.WeightEncouragement
-import club.touchtech.openmemeband.features.weightGoalProgress
+import club.touchtech.openmemeband.features.WeightGoalProgress
 import club.touchtech.openmemeband.features.weightTargetAllowed
-import club.touchtech.openmemeband.health.RecordedBodyMeasurement
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -38,26 +36,19 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.CardHeader
 import club.touchtech.openmemeband.ui.today.DetailCard
 import club.touchtech.openmemeband.ui.today.Track
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @Composable
-internal fun WeightGoalCard(goals: HealthLifestyleGoals, records: List<RecordedBodyMeasurement>, age: Int?, height: Int?,
+internal fun WeightGoalCard(goals: HealthLifestyleGoals, progress: WeightGoalProgress, age: Int?, height: Int?,
     onEdit: () -> Unit) {
     val c = Omb.colors
-    val zone = ZoneId.systemDefault()
-    val now = Instant.now().epochSecond
     val target = goals.targetWeightKg
     val configured = goals.bodyDirection == BodyGoalDirection.MAINTAIN ||
         (goals.bodyDirection != null && target != null)
     val adult = age != null && age in 20..120 && height != null && height in 100..250 &&
         weightTargetAllowed(goals.bodyDirection, target, age, height, null, goals)
-    val progress = remember(goals, records, LocalDate.now(), zone, adult) {
-        weightGoalProgress(goals, records.map { it.value }, now, zone, adult)
-    }
     DetailCard {
         CardHeader(stringResource(R.string.body_metric_weight_plan)) {
             if (configured) IconButton(onClick = onEdit) {

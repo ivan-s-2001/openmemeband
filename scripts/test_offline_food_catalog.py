@@ -36,14 +36,32 @@ class OfflineFoodCatalogTest(unittest.TestCase):
     def test_records_and_integrity(self):
         self.assertEqual(self.db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
         self.assertEqual(self.manifest["databaseLicense"], "ODbL-1.0")
-        rows = self.db.execute("SELECT code,gtin,kcal,protein,fat,carbs,market_ru FROM products").fetchall()
-        self.assertEqual(len(rows), 10018)
+        rows = self.db.execute("SELECT code,gtin,kcal,protein,fat,carbs,market_ru,sugars,salt,saturated_fat,fiber FROM products").fetchall()
+        self.assertEqual(self.manifest["format"], 2)
+        self.assertEqual(len(rows), self.manifest["records"])
+        self.assertGreater(len(rows), 10018)
+        self.assertLessEqual(len(rows), 80000)
         self.assertEqual(len({r[1] for r in rows}), len(rows))
-        for code,gtin,kcal,p,f,c,ru in rows:
+        complete = sum(all(n is not None for n in r[2:6]) for r in rows)
+        self.assertEqual(complete, self.manifest["completeCore"])
+        self.assertGreater(complete, 10000)
+        self.assertEqual(sum(r[6] for r in rows), self.manifest["marketRussia"])
+        self.assertGreater(sum(r[6] for r in rows), 10000)
+        self.assertEqual(self.manifest["optionalKnown"],
+                         {name:sum(r[index] is not None for r in rows) for name,index in
+                          (("sugars",7),("salt",8),("saturatedFat",9),("fiber",10))})
+        self.assertTrue(all(v>0 for v in self.manifest["optionalKnown"].values()))
+        self.assertTrue(any(r[2] is None for r in rows))  # incomplete identity is not fabricated as zero
+        for code,gtin,kcal,p,f,c,ru,sugars,salt,sat,fiber in rows:
             self.assertTrue(len(code) in (8,12,13,14) and re.fullmatch("[0-9]+",code))
             self.assertEqual(sum(int(x)*(3 if i%2 else 1) for i,x in enumerate(reversed(code)))%10,0)
             self.assertEqual(gtin,code.zfill(14))
-            self.assertTrue(0<=kcal<=950 and all(0<=v<=100 for v in (p,f,c)) and p+f+c<=105 and ru==1)
+            self.assertTrue(kcal is None or 0<=kcal<=950)
+            self.assertTrue(all(0<=v<=100 for v in (p,f,c,sugars,salt,sat,fiber) if v is not None))
+            self.assertLessEqual(sum(v for v in (p,f,c) if v is not None),100.5)
+            if sugars is not None and c is not None: self.assertLessEqual(sugars,c+0.5)
+            if sat is not None and f is not None: self.assertLessEqual(sat,f+0.5)
+            self.assertIn(ru,(0,1))
 
     def test_actual_barcode_prefix_and_russian_name(self):
         result = self.db.execute("SELECT name,brand,kcal,protein,fat,carbs FROM products WHERE gtin=?",("4602048004345".zfill(14),)).fetchone()
@@ -62,6 +80,13 @@ class OfflineFoodCatalogTest(unittest.TestCase):
         rows = self.db.execute(f"SELECT p.brand FROM (SELECT id, count(*) hits FROM gram WHERE token IN ({q}) GROUP BY id ORDER BY hits DESC, id LIMIT 200) g JOIN products p ON p.id=g.id",grams).fetchall()
         self.assertLessEqual(len(rows),200)
         self.assertTrue(any(r[0] and "Светаево" in r[0] for r in rows))
+
+    def test_short_transposition_and_non_full_numeric_prefix(self):
+        rows = self.db.execute("SELECT p.name FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 40",("сыр",)).fetchall()
+        self.assertTrue(any("сыр" in r[0].lower() for r in rows))
+        prefix = "4602048004"
+        rows = self.db.execute("SELECT code FROM products WHERE code >= ? AND code < ? ORDER BY code LIMIT 100",(prefix,prefix+":")).fetchall()
+        self.assertTrue(rows and all(r[0].startswith(prefix) for r in rows))
 
 if __name__ == "__main__":
     unittest.main()

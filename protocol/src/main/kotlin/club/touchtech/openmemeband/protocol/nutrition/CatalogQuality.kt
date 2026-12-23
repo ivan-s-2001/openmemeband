@@ -60,7 +60,7 @@ internal fun effectivePreparation(food: CatalogFoodDraft): FoodPreparation? = fo
  * rounding/Atwater-factor differences; only substantial contradictions need review. */
 public fun catalogQualityIssue(facts: Nutrients, context: CatalogEnergyContext = CatalogEnergyContext()): CatalogQualityIssue? {
     val mass = facts.protein + facts.fat + facts.carbs
-    if (mass > 105.0) return CatalogQualityIssue.MACRO_MASS
+    if (!facts.hasPlausibleNutritionMass()) return CatalogQualityIssue.MACRO_MASS
     if (facts.kcal > 950.0) return CatalogQualityIssue.ENERGY_MISMATCH
 
     val calculated = 4 * facts.protein + 9 * facts.fat + 4 * facts.carbs
@@ -82,8 +82,8 @@ public fun catalogQualityIssue(facts: Nutrients, context: CatalogEnergyContext =
 public fun catalogQualityIssue(food: CatalogFoodDraft): CatalogQualityIssue? {
     if (food.conflictingNutrition) return CatalogQualityIssue.CONFLICTING_RECORDS
     if (food.possibleVolume) return null
-    val gramValues = listOfNotNull(food.protein, food.fat, food.carbs)
-    if (gramValues.any { !it.isFinite() || it !in 0.0..100.0 } || gramValues.sum() > 105.0)
+    if (!plausibleNutritionMass(food.protein, food.fat, food.carbs, food.sugars, food.saturatedFat) ||
+        listOfNotNull(food.fiber, food.salt).any { !it.isFinite() || it !in 0.0..100.0 })
         return CatalogQualityIssue.MACRO_MASS
     val kcal = food.kcal ?: return null
     if (!kcal.isFinite() || kcal !in 0.0..1_000.0) return CatalogQualityIssue.ENERGY_MISMATCH
@@ -96,9 +96,17 @@ public fun catalogQualityIssue(food: CatalogFoodDraft): CatalogQualityIssue? {
 }
 
 private fun comparableFacts(food: CatalogFoodDraft): List<Double?> = listOf(food.kcal, food.protein, food.fat, food.carbs)
+private fun comparableExtras(food: CatalogFoodDraft): List<Double?> = listOf(food.fiber, food.sugars, food.salt, food.saturatedFat)
+
+private fun extrasConflict(a: List<Double?>, b: List<Double?>): Boolean =
+    a.zip(b).withIndex().any { (index, pair) ->
+        val (left, right) = pair
+        left != null && right != null &&
+            abs(left - right) > max(if (index == 2) 0.1 else 0.2, max(abs(left), abs(right)) * 0.10)
+    }
 
 internal fun catalogFactsAgree(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolean =
-    a.possibleVolume == b.possibleVolume && comparableFacts(a).zip(comparableFacts(b)).withIndex().all { (i, pair) ->
+    a.possibleVolume == b.possibleVolume && !extrasConflict(comparableExtras(a), comparableExtras(b)) && comparableFacts(a).zip(comparableFacts(b)).withIndex().all { (i, pair) ->
         val (left, right) = pair
         left != null && right != null && abs(left - right) <= if (i == 0) 2.0 else 0.2
     }
@@ -108,6 +116,7 @@ internal fun catalogFactsAgree(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolea
 internal fun catalogFactsConflict(a: CatalogFoodDraft, b: CatalogFoodDraft): Boolean =
     (a.possibleVolume != b.possibleVolume && (comparableFacts(a).all { it != null } || comparableFacts(b).all { it != null })) ||
         (effectivePreparation(a) != null && effectivePreparation(b) != null && effectivePreparation(a) != effectivePreparation(b)) ||
+        extrasConflict(comparableExtras(a), comparableExtras(b)) ||
         comparableFacts(a).zip(comparableFacts(b)).withIndex().any { (i, pair) ->
             val (left, right) = pair
             left != null && right != null &&
@@ -132,10 +141,11 @@ public fun matchingSavedCatalogProduct(products: List<FoodProduct>, draft: Catal
             normalizeFoodText(saved.brand.orEmpty()) != normalizeFoodText(draft.brand.orEmpty()) ||
             foodPreparation(saved.name) != effectivePreparation(draft)) return@filter false
         val facts = saved.facts.per100
-        comparableFacts(draft).zip(listOf(facts.kcal, facts.protein, facts.fat, facts.carbs))
-            .withIndex().all { (i, values) ->
-                values.first != null &&
-                    abs(requireNotNull(values.first) - values.second) <= if (i == 0) 2.0 else 0.2
-            }
+        !extrasConflict(comparableExtras(draft), listOf(facts.fiber, facts.sugars, facts.salt, facts.saturatedFat)) &&
+            comparableFacts(draft).zip(listOf(facts.kcal, facts.protein, facts.fat, facts.carbs))
+                .withIndex().all { (i, values) ->
+                    values.first != null &&
+                        abs(requireNotNull(values.first) - values.second) <= if (i == 0) 2.0 else 0.2
+                }
     }.singleOrNull()
 }

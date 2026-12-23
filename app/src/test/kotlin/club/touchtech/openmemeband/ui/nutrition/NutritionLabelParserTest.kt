@@ -66,4 +66,26 @@ class NutritionLabelParserTest {
         assertNull(LabelValues(kcal = 1100.0).per100(LabelBasis.PER_100_GRAMS, null))
         assertEquals(LabelValues(protein = 10.0), LabelValues(protein = 2.5).per100(LabelBasis.PER_SERVING, 25.0))
     }
+
+    @Test
+    fun signedGroupedAndMilligramValuesNeverBecomePositiveSuffixes() {
+        val label = parseNutritionLabel("На порцию\nПорция 500 г\nЭнергия 1 200 ккал\nБелки −5 г\nЖиры 500 мг\nУглеводы 10 г\nСоль -2 г")
+        assertEquals(1200.0, label.values.kcal)
+        assertNull(label.values.protein)
+        assertEquals(0.5, label.values.fat)
+        assertNull(label.values.salt)
+        assertEquals(240.0, label.values.per100(label.basis, label.servingGrams)?.kcal)
+        assertNull(parseNutritionLabel("Энергия -120 ккал").values.kcal)
+        assertNull(parseNutritionLabel("Белки 5 кг").values.protein)
+        assertNull(parseNutritionLabel("Углеводы - 5 г").values.carbs)
+        assertEquals(0.1, parseNutritionLabel("Соль 100 мг").values.salt)
+        assertEquals(1200.0, parseNutritionLabel("Energy 1\u202F200 kcal").values.kcal)
+    }
+
+    @Test
+    fun inconsistentExtraAmountsAreNotNormalized() {
+        assertNull(LabelValues(fat = 3.0, saturatedFat = 12.0).per100(LabelBasis.PER_100_GRAMS, null))
+        assertNull(LabelValues(carbs = 10.0, sugars = 20.0).per100(LabelBasis.PER_100_GRAMS, null))
+        assertEquals(LabelValues(carbs = 10.0, sugars = 10.1), LabelValues(carbs = 10.0, sugars = 10.1).per100(LabelBasis.PER_100_GRAMS, null))
+    }
 }

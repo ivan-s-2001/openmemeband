@@ -27,8 +27,8 @@ internal fun weightTargetAllowed(direction: BodyGoalDirection?, target: Double?,
     observed: Double?, existing: HealthLifestyleGoals): Boolean {
     if (direction == null || direction == BodyGoalDirection.MAINTAIN) return true
     if (target == null || !target.isFinite() || target !in 20.0..300.0) return false
-    if (age != null && age < 20) return false
-    if (direction == BodyGoalDirection.LOSE && height != null && height in 100..250) {
+    if (age == null || age !in 20..120 || height == null || height !in 100..250) return false
+    if (direction == BodyGoalDirection.LOSE) {
         val minimum = 18.5 * (height / 100.0) * (height / 100.0)
         if (target < minimum) return false
     }
@@ -57,21 +57,66 @@ internal data class WeightGoalProgress(
     val forecast: WeightForecast?,
 )
 
+/** Facts from a descending stream; only recent exact daily medians are retained.
+ * Older days contribute coverage and the earliest baseline, not forecast values. */
+internal class WeightGoalFacts(private val started: Long?, private val now: Long, private val zone: ZoneId) {
+    var latest: BodyMeasurement? = null
+        private set
+    var firstInGoal: BodyMeasurement? = null
+        private set
+    var distinctDays = 0
+        private set
+    private var day: LocalDate? = null
+    private val values = ArrayList<Double>()
+    private val recent = ArrayList<Pair<LocalDate, Double>>()
+    private val cutoff = Instant.ofEpochSecond(now).atZone(zone).toLocalDate().minusDays(60)
+
+    fun accept(reading: BodyMeasurement) {
+        if (reading.timestamp > now || reading.weightKg !in 20.0..300.0) return
+        if (latest == null) latest = reading
+        if (started == null || started > now || reading.timestamp < started) return
+        firstInGoal = reading
+        val date = Instant.ofEpochSecond(reading.timestamp).atZone(zone).toLocalDate()
+        if (date != day) {
+            flushDay()
+            day = date
+            distinctDays++
+        }
+        if (!date.isBefore(cutoff)) values.add(reading.weightKg)
+    }
+
+    private fun flushDay() {
+        val date = day
+        if (date != null && values.isNotEmpty()) recent.add(date to median(values))
+        values.clear()
+    }
+
+    fun recentMedians(): List<Pair<LocalDate, Double>> {
+        flushDay()
+        return recent.sortedBy { it.first }
+    }
+}
+
 /** Real observations only. Daily medians reduce duplicate readings and scale noise. */
 internal fun weightGoalProgress(goals: HealthLifestyleGoals, readings: List<BodyMeasurement>, now: Long, zone: ZoneId,
+    adultForecast: Boolean): WeightGoalProgress {
+    val facts = WeightGoalFacts(goals.weightGoalStartedAt, now, zone)
+    readings.sortedByDescending { it.timestamp }.forEach(facts::accept)
+    return weightGoalProgress(goals, facts, now, zone, adultForecast)
+}
+
+internal fun weightGoalProgress(goals: HealthLifestyleGoals, facts: WeightGoalFacts, now: Long, zone: ZoneId,
     adultForecast: Boolean): WeightGoalProgress {
     val direction = goals.bodyDirection
     val target = goals.targetWeightKg?.takeIf { it.isFinite() && it in 20.0..300.0 }
     val started = goals.weightGoalStartedAt?.takeIf { it <= now }
-    val valid = readings.filter { it.timestamp <= now && it.weightKg in 20.0..300.0 }.sortedBy { it.timestamp }
-    val inGoal = if (started == null) emptyList() else valid.filter { it.timestamp >= started }
     val baseline = if (started == null) null else
         goals.weightGoalBaselineKg?.let { kg -> goals.weightGoalBaselineAt?.takeIf { it <= started }?.let { WeightGoalBaseline(kg, it) } }
-            ?: inGoal.firstOrNull()?.let { WeightGoalBaseline(it.weightKg, it.timestamp) }
+            ?: facts.firstInGoal?.let { WeightGoalBaseline(it.weightKg, it.timestamp) }
     fun date(ts: Long) = Instant.ofEpochSecond(ts).atZone(zone).toLocalDate()
     val today = date(now)
-    val dailies = inGoal.groupBy { date(it.timestamp) }.map { (day, rows) -> day to median(rows.map { it.weightKg }) }.sortedBy { it.first }
-    val latest = valid.lastOrNull()
+    val dailies = facts.recentMedians()
+    val latest = facts.latest
     val currentObservation = listOfNotNull(latest?.let { WeightGoalBaseline(it.weightKg, it.timestamp) }, baseline).maxByOrNull { it.timestamp }
     val recent = dailies.filter { it.first >= today.minusDays(13) }
     val fresh = currentObservation?.let { ChronoUnit.DAYS.between(date(it.timestamp), today) <= 14 } == true
@@ -92,8 +137,8 @@ internal fun weightGoalProgress(goals: HealthLifestyleGoals, readings: List<Body
         remaining != null && remaining <= .05 && fresh -> WeightEncouragement.REACHED
         progress != null && progress >= .75 && fresh -> WeightEncouragement.NEAR
         progress != null && progress >= .25 && fresh -> WeightEncouragement.MOVING
-        dailies.isEmpty() -> WeightEncouragement.BEGIN
-        dailies.size < 4 -> WeightEncouragement.RECORDING
+        facts.distinctDays == 0 -> WeightEncouragement.BEGIN
+        facts.distinctDays < 4 -> WeightEncouragement.RECORDING
         else -> WeightEncouragement.STEADY
     }
     val forecast = if (adultForecast && fresh && moving && remaining != null && remaining > .05 && baseline != null) {
@@ -101,7 +146,7 @@ internal fun weightGoalProgress(goals: HealthLifestyleGoals, readings: List<Body
         trendForecast(recentSeries, today, remaining, sign) ?: goals.paceKgPerWeek
             ?.takeIf { recentSeries.size < 4 && it.isFinite() && it in .01..1.0 }?.let { forecastRange(ForecastSource.PLAN, remaining, it * .75, it * 1.25) }
     } else null
-    return WeightGoalProgress(baseline, current, trendCurrent, remaining, progress, next, dailies.size, encouragement, forecast)
+    return WeightGoalProgress(baseline, current, trendCurrent, remaining, progress, next, facts.distinctDays, encouragement, forecast)
 }
 
 private fun median(values: List<Double>): Double {

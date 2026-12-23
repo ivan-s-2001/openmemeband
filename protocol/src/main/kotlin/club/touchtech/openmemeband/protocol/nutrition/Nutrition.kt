@@ -55,6 +55,23 @@ public fun extraNutrientCoverage(entries: List<FoodEntry>): ExtraNutrientCoverag
     return ExtraNutrientCoverage(coverage(Nutrients::fiber), coverage(Nutrients::sugars), coverage(Nutrients::salt), coverage(Nutrients::saturatedFat))
 }
 
+/**
+ * New/edited labels must be physically possible. The tolerance only covers label rounding.
+ * Keep this separate from FoodFacts so existing user history and old backups remain readable.
+ * Fiber may be included in total carbohydrates depending on label convention; never add it again.
+ */
+public fun plausibleNutritionMass(
+    protein: Double?, fat: Double?, carbs: Double?, sugars: Double? = null, saturatedFat: Double? = null,
+): Boolean {
+    val amounts = listOfNotNull(protein, fat, carbs, sugars, saturatedFat)
+    if (amounts.any { !it.isFinite() || it !in 0.0..100.0 }) return false
+    return listOfNotNull(protein, fat, carbs).sum() <= 100.5 &&
+        (sugars == null || carbs == null || sugars <= carbs + 0.5) &&
+        (saturatedFat == null || fat == null || saturatedFat <= fat + 0.5)
+}
+
+public fun Nutrients.hasPlausibleNutritionMass(): Boolean = plausibleNutritionMass(protein, fat, carbs, sugars, saturatedFat)
+
 /** Label values are supplied per 100 g, including the package's own energy value. */
 public data class FoodFacts(public val per100: Nutrients) {
     init {

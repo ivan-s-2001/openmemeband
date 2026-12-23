@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.protocol.nutrition.plausibleNutritionMass
 import kotlin.math.round
 
 internal enum class LabelBasis { PER_100_GRAMS, PER_SERVING, UNSPECIFIED, MULTIPLE }
@@ -16,21 +17,29 @@ internal data class LabelValues(val kcal: Double? = null, val protein: Double? =
         if (listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).any { it != null && (!it.isFinite() || it < 0.0) }) return null
         val normalized = LabelValues(scaled(kcal, 1000.0), scaled(protein, 100.0), scaled(fat, 100.0), scaled(carbs, 100.0), scaled(fiber, 100.0), scaled(sugars, 100.0), scaled(salt, 100.0), scaled(saturatedFat, 100.0))
         if (listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).zip(listOf(normalized.kcal, normalized.protein, normalized.fat, normalized.carbs, normalized.fiber, normalized.sugars, normalized.salt, normalized.saturatedFat)).any { (old, new) -> old != null && new == null }) return null
-        return normalized.takeIf { it.hasValue && listOfNotNull(it.protein, it.fat, it.carbs).sum() <= 100.5 }
+        return normalized.takeIf { it.hasValue && plausibleNutritionMass(it.protein, it.fat, it.carbs, it.sugars, it.saturatedFat) }
     }
 }
 internal data class LabelReading(val basis: LabelBasis, val servingGrams: Double?, val values: LabelValues)
 
-private const val NUMBER_PART = "\\d+(?:[.,]\\d+)?"
-private val numberPattern = Regex("(?<![\\d.,])$NUMBER_PART(?![\\d.,])")
-private val kcalPattern = Regex("($NUMBER_PART)\\s*(?:ккал|kcal|calories)(?![\\p{L}])")
-private val kjPattern = Regex("($NUMBER_PART)\\s*(?:кдж|kj)(?![\\p{L}])")
-private val gPattern = Regex("($NUMBER_PART)\\s*(?:г|g)(?![\\p{L}])")
+// Capture the complete signed/grouped number, never a positive suffix of a negative or
+// thousands-formatted value. Grouping by spaces is standard on Russian labels.
+private const val NUMBER_PART = "[-+−]?\\s*(?:\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+|\\d+)(?:[.,]\\d+)?"
+private val kcalPattern = Regex("(?<![\\d.,])($NUMBER_PART)\\s*(?:ккал|kcal|calories)(?![\\p{L}])")
+private val kjPattern = Regex("(?<![\\d.,])($NUMBER_PART)\\s*(?:кдж|kj)(?![\\p{L}])")
+private val gPattern = Regex("(?<![\\d.,])($NUMBER_PART)\\s*(мг|mg|г|g)(?![\\p{L}])")
+private val unitlessPattern = Regex("^\\s*:?\\s*($NUMBER_PART)\\s*$")
 private val per100 = Regex("(?:на|в|per)\\s*100\\s*(?:г(?:рамм(?:ов|а)?)?|g(?:rams?)?)(?![\\p{L}])")
 private val serving = Regex("(?:на\\s+(?:одну\\s+)?порци[юяи]|в\\s+порции|per\\s+(?:one\\s+)?serving|serving\\s+size|размер\\s+порции|порция\\s*[:(]|serving\\s*[:(])")
 private val servingMass = Regex("(?:порци[яию]|serving(?:\\s+size)?)\\s*[:(]?\\s*($NUMBER_PART)\\s*(?:г|g)(?![\\p{L}])")
 private val nutrient = Regex("(?<![\\p{L}])(?:энергетическая\\s+ценность|калорийность|энергия|energy|calories|бел(?:ки|ок|ков)|protein(?:s)?|жир(?:ы|ов)?|(?:total\\s+)?fat|углевод(?:ы|ов)?|(?:total\\s+)?carbohydrates?|carbs?)(?![\\p{L}])")
-private fun String.number(): Double? = replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+private fun String.number(): Double? = filterNot { it.isWhitespace() || it == '\u00A0' || it == '\u202F' }
+    .replace(',', '.').replace('−', '-').takeUnless { it.startsWith('-') }
+    ?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+
+private fun MatchResult.grams(): Double? = groupValues[1].number()?.let {
+    if (groupValues[2] == "мг" || groupValues[2] == "mg") it / 1000.0 else it
+}
 private enum class LabelKey { ENERGY, PROTEIN, FAT, CARBS }
 
 /** Only unambiguous candidates are suggested. Multiple basis columns/values are never guessed. */
@@ -49,13 +58,13 @@ internal fun parseNutritionLabel(text: String): LabelReading {
     val candidates = mutableMapOf<LabelKey, MutableList<Double>>()
     fun add(key: LabelKey, value: Double?) { value?.let { candidates.getOrPut(key, ::mutableListOf).add(it) } }
     fun energy(after: String, allowUnitless: Boolean): Double? {
-        val kcal = kcalPattern.findAll(after).mapNotNull { it.groupValues[1].number() }.toList()
-        val kj = kjPattern.findAll(after).mapNotNull { it.groupValues[1].number() }.toList()
+        val kcal = kcalPattern.findAll(after).map { it.groupValues[1].number() }.toList()
+        val kj = kjPattern.findAll(after).map { it.groupValues[1].number() }.toList()
         return when {
-            kcal.size > 1 || kj.size > 1 -> null
+            kcal.size > 1 || kj.size > 1 || kcal.any { it == null } || kj.any { it == null } -> null
             kcal.size == 1 -> kcal.single()
-            kj.size == 1 -> round(kj.single() / 4.184 * 10) / 10
-            allowUnitless -> numberPattern.findAll(after).mapNotNull { it.value.number() }.toList().singleOrNull()
+            kj.size == 1 -> round(requireNotNull(kj.single()) / 4.184 * 10) / 10
+            allowUnitless -> unitlessPattern.matchEntire(after)?.groupValues?.get(1)?.number()
             else -> null
         }
     }
@@ -77,11 +86,11 @@ internal fun parseNutritionLabel(text: String): LabelReading {
             if (key == LabelKey.FAT && Regex("^\\s*(?:насыщенн|транс|saturated|trans)").containsMatchIn(after)) return@forEachIndexed
             if (key == LabelKey.ENERGY) add(key, energy(after, word == "calories" || word == "калорийность"))
             else {
-                val grams = gPattern.findAll(after).mapNotNull { it.groupValues[1].number() }.toList()
+                val grams = gPattern.findAll(after).map { it.grams() }.toList()
                 val value = when {
                     grams.size == 1 -> grams.single()
                     grams.size > 1 || after.contains('%') -> null
-                    else -> numberPattern.findAll(after).mapNotNull { it.value.number() }.toList().singleOrNull()
+                    else -> unitlessPattern.matchEntire(after)?.groupValues?.get(1)?.number()
                 }
                 add(key, value)
             }
@@ -90,8 +99,9 @@ internal fun parseNutritionLabel(text: String): LabelReading {
     fun value(key: LabelKey): Double? = candidates[key]?.distinct()?.singleOrNull()
     fun explicitExtra(labels: String): Double? {
         // Only a named, explicit gram measurement on its own row. Never use sodium or added sugars.
-        val pattern = Regex("(?m)^\\s*(?:из них\\s+|of which\\s+)?(?:$labels)\\s*[:–-]?\\s*($NUMBER_PART)\\s*(?:г|g)(?:\\s+\\d+(?:[.,]\\d+)?\\s*%)?\\s*$")
-        return pattern.findAll(lower).mapNotNull { it.groupValues[1].number() }.distinct().toList().singleOrNull()
+        val pattern = Regex("(?m)^\\s*(?:из них\\s+|of which\\s+)?(?:$labels)\\s*:?\\s*($NUMBER_PART)\\s*(мг|mg|г|g)(?:\\s+\\d+(?:[.,]\\d+)?\\s*%)?\\s*$")
+        val values = pattern.findAll(lower).map { it.grams() }.distinct().toList()
+        return values.singleOrNull()
     }
     return LabelReading(basis, servingGrams, LabelValues(value(LabelKey.ENERGY), value(LabelKey.PROTEIN), value(LabelKey.FAT), value(LabelKey.CARBS),
         explicitExtra("клетчатка|пищевые волокна|(?:dietary )?fib(?:er|re)"),

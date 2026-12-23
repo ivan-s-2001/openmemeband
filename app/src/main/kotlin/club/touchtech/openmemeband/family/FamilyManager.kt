@@ -93,6 +93,7 @@ internal class FamilyManager private constructor(private val context: Context) {
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
     private var server: ServerSocket? = null
+    private val tcpSessions = FamilyTransportSessions()
     private var bluetoothServer: android.bluetooth.BluetoothServerSocket? = null
     private val bluetoothSockets = mutableSetOf<android.bluetooth.BluetoothSocket>()
 
@@ -231,6 +232,7 @@ internal class FamilyManager private constructor(private val context: Context) {
         else if (!wanted && job != null) {
             generation++
             server?.closeQuietly(); server = null
+            tcpSessions.closeAll()
             closeBluetooth()
             job?.cancel(); job = null
             mutable.update { it.copy(connection = FamilyConnection.OFFLINE, viaBluetooth = false, bluetoothListening = false) }
@@ -240,6 +242,7 @@ internal class FamilyManager private constructor(private val context: Context) {
     @Synchronized private fun restart() {
         generation++
         server?.closeQuietly(); server = null
+        tcpSessions.closeAll()
         closeBluetooth()
         job?.cancel(); job = null
         val role = role()
@@ -352,7 +355,13 @@ internal class FamilyManager private constructor(private val context: Context) {
     }.sorted()
 
     @Synchronized fun revoke(id: UUID) {
-        if (role() is FamilyRole.Owner) prefs.edit().remove("peer_$id").commit()
+        if (role() is FamilyRole.Owner && prefs.edit().remove("peer_$id").commit()) {
+            // Abort any in-flight response that might contain the revoked peer's authorized data.
+            // Other peers reconnect and replay the same immutable receipt if necessary.
+            tcpSessions.closeAll()
+            bluetoothSockets.forEach { runCatching { it.close() } }
+            bluetoothSockets.clear()
+        }
     }
 
     /** Current persisted role, not the potentially delayed UI snapshot. */
@@ -536,8 +545,19 @@ internal class FamilyManager private constructor(private val context: Context) {
             registered = true
             while (epoch == generation && currentWifi() == wifi && !listener.isClosed) {
                 try {
-                    listener.accept().use { socket ->
-                        if (wifi.permits(socket.inetAddress)) serve(socket, owner, epoch)
+                    val socket = listener.accept()
+                    val admitted = synchronized(this) {
+                        if (epoch != generation || !wifi.permits(socket.inetAddress)) {
+                            runCatching { socket.close() }; false
+                        } else tcpSessions.admit(socket, epoch, socket.inetAddress.hostAddress.orEmpty())
+                    }
+                    if (admitted) {
+                        // Bounded concurrent handlers; the listener never waits on an unauthenticated peer.
+                        scope.launch {
+                            runCatching {
+                                FamilyTransportDeadline.bounded(socket, 12_000) { serve(socket, owner, epoch, wifi) }
+                            }
+                        }.invokeOnCompletion { tcpSessions.release(socket) }
                     }
                 } catch (_: SocketTimeoutException) {
                     // no client yet; check Wi-Fi/lifecycle again
@@ -547,15 +567,16 @@ internal class FamilyManager private constructor(private val context: Context) {
             }
         } finally {
             listener.closeQuietly()
+            tcpSessions.closeEpoch(epoch)
             if (registered) runCatching { nsd.unregisterService(registration) }
             change(epoch) { it.copy(connection = FamilyConnection.WAITING) }
         }
         delay(1000)
     }
 
-    private fun serve(socket: Socket, owner: FamilyRole.Owner, epoch: Int) {
+    private fun serve(socket: Socket, owner: FamilyRole.Owner, epoch: Int, wifi: Wifi) {
         socket.soTimeout = 4000
-        serveStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), owner, epoch) { permissionGranted() }
+        serveStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), owner, epoch) { !socket.isClosed && currentWifi() == wifi }
     }
 
     private fun serveStreams(input: DataInputStream, out: DataOutputStream, owner: FamilyRole.Owner, epoch: Int, permitted: () -> Boolean) {
@@ -635,8 +656,8 @@ internal class FamilyManager private constructor(private val context: Context) {
             val v3Known = if (familyStore.productCacheSupported(invite)) known else -1
             var products = !legacy
             val result = try {
-                if (legacy) exchange(wifi, endpoint, invite, request, known.takeIf { it >= 0 }, false)
-                else exchange(wifi, endpoint, invite, request, v3Known, true)
+                if (legacy) exchange(epoch, wifi, endpoint, invite, request, known.takeIf { it >= 0 }, false)
+                else exchange(epoch, wifi, endpoint, invite, request, v3Known, true)
             } catch (e: Exception) {
                 if (e is CancellationException || familyStore.productCacheSupported(invite)) throw e
                 products = false
@@ -648,37 +669,50 @@ internal class FamilyManager private constructor(private val context: Context) {
                     pending = null
                     request = FamilyRequest.Snapshot
                 }
-                try { exchange(wifi, endpoint, invite, request, known, false) } catch (legacyError: Exception) {
+                try { exchange(epoch, wifi, endpoint, invite, request, known, false) } catch (legacyError: Exception) {
                     if (legacyError is CancellationException || known >= 0 || request is FamilyRequest.Return) throw legacyError
-                    exchange(wifi, endpoint, invite, request, null, false)
+                    exchange(epoch, wifi, endpoint, invite, request, null, false)
                 }
             }
-            val response = result.response
-            val cache = familyStore.acceptSync(invite, response, result.revision, products, result.notesSupported == true)
-            observeNoteSupport(invite, result, cache)
-            if (result.deferredRecipe) pending = null
-            if (pending != null) {
-                require(response.receipt != FamilyReceipt.NONE)
-                val available = (request as? FamilyRequest.Consume)?.let { r ->
-                    cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+            synchronized(this) {
+                if (epoch != generation || role() != FamilyRole.Guest(invite)) return
+                val response = result.response
+                val cache = familyStore.acceptSync(invite, response, result.revision, products, result.notesSupported == true)
+                observeNoteSupport(invite, result, cache)
+                if (result.deferredRecipe) pending = null
+                if (pending != null) {
+                    require(response.receipt != FamilyReceipt.NONE)
+                    val available = (request as? FamilyRequest.Consume)?.let { r ->
+                        cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+                    }
+                    familyStore.finish(invite, request.operationId(), response.receipt, available)
+                } else require(response.receipt == FamilyReceipt.NONE)
+                change(epoch) {
+                    readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
+                        receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products, legacyRecipeNotes = result.notesSupported != true, legacyDishNames = result.dishNamesSupported != true, viaBluetooth = false)
                 }
-                familyStore.finish(invite, request.operationId(), response.receipt, available)
-            } else require(response.receipt == FamilyReceipt.NONE)
-            change(epoch) {
-                readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
-                    receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null, legacyProducts = !products, legacyRecipeNotes = result.notesSupported != true, legacyDishNames = result.dishNamesSupported != true, viaBluetooth = false)
             }
             FamilyConflictNotifications.post(context, familyStore, invite)
             withTimeoutOrNull(if (state.value.pending && pending != null) 500 else 4000) { wake.receive() }
         }
     }
 
-    private fun exchange(wifi: Wifi, endpoint: InetSocketAddress, invite: FamilyInvite, request: FamilyRequest, known: Long?, products: Boolean): FamilyWire.SyncResponse {
+    private fun exchange(epoch: Int, wifi: Wifi, endpoint: InetSocketAddress, invite: FamilyInvite, request: FamilyRequest, known: Long?, products: Boolean): FamilyWire.SyncResponse {
         require(wifi.permits(endpoint.address))
-        wifi.network.socketFactory.createSocket().use { socket ->
-            socket.soTimeout = 4000; socket.connect(endpoint, 3000)
-            return exchangeStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), invite, request, known, products)
+        val socket = wifi.network.socketFactory.createSocket()
+        synchronized(this) {
+            if (epoch != generation || role() != FamilyRole.Guest(invite) || currentWifi() != wifi) {
+                socket.close()
+                error("Family connection cancelled")
+            }
+            check(tcpSessions.admit(socket, epoch, endpoint.address.hostAddress.orEmpty()))
         }
+        return try {
+            FamilyTransportDeadline.bounded(socket, 12_000) {
+                socket.soTimeout = 4000; socket.connect(endpoint, 3000)
+                exchangeStreams(DataInputStream(socket.getInputStream()), DataOutputStream(socket.getOutputStream()), invite, request, known, products)
+            }
+        } finally { tcpSessions.release(socket) }
     }
 
     private fun exchangeStreams(input: DataInputStream, out: DataOutputStream, invite: FamilyInvite, request: FamilyRequest,
@@ -721,7 +755,7 @@ internal class FamilyManager private constructor(private val context: Context) {
                             bluetoothSockets.add(socket)
                         }
                         try {
-                            FamilyBluetooth.bounded(socket, 12_000) {
+                            FamilyTransportDeadline.bounded(socket, 12_000) {
                                 serveStreams(DataInputStream(socket.inputStream), DataOutputStream(socket.outputStream), owner, epoch) {
                                     bluetoothPermissionGranted() && address in bluetoothPeers()
                                 }
@@ -749,31 +783,35 @@ internal class FamilyManager private constructor(private val context: Context) {
                     if (epoch != generation) return false
                     bluetoothSockets.add(socket)
                 }
-                FamilyBluetooth.bounded(socket, 15_000) {
+                FamilyTransportDeadline.bounded(socket, 15_000) {
                     socket.connect()
                     var pending = familyStore.pending(invite, includeNotes = canQueueRecipeNotes(invite), includeDishNames = canQueueDishNames(invite))
                     val request = pending?.request ?: FamilyRequest.Snapshot
                     val known = if (familyStore.productCacheSupported(invite)) familyStore.cached(invite)?.revision ?: -1 else -1
                     val result = exchangeStreams(DataInputStream(socket.inputStream), DataOutputStream(socket.outputStream), invite, request, known, true)
-                    if (epoch != generation || address !in bluetoothPeers() || !bluetoothPermissionGranted()) return@bounded false
-                    val response = result.response
-                    val cache = familyStore.acceptSync(invite, response, result.revision, true, result.notesSupported == true)
-                    observeNoteSupport(invite, result, cache)
-                    if (result.deferredRecipe) pending = null
-                    if (pending != null) {
-                        require(response.receipt != FamilyReceipt.NONE)
-                        val available = (request as? FamilyRequest.Consume)?.let { r ->
-                            cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+                    val acceptedCache = synchronized(this) {
+                        if (role() != FamilyRole.Guest(invite)) return@bounded false
+                        if (epoch != generation || address !in bluetoothPeers() || !bluetoothPermissionGranted()) return@bounded false
+                        val response = result.response
+                        val cache = familyStore.acceptSync(invite, response, result.revision, true, result.notesSupported == true)
+                        observeNoteSupport(invite, result, cache)
+                        if (result.deferredRecipe) pending = null
+                        if (pending != null) {
+                            require(response.receipt != FamilyReceipt.NONE)
+                            val available = (request as? FamilyRequest.Consume)?.let { r ->
+                                cache?.snapshot?.let { snap -> snap.batches.find { it.id == r.batch }?.remaining ?: 0L }
+                            }
+                            familyStore.finish(invite, request.operationId(), response.receipt, available)
+                        } else require(response.receipt == FamilyReceipt.NONE)
+                        change(epoch) {
+                            readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
+                                receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null,
+                                legacyProducts = false, legacyRecipeNotes = result.notesSupported != true, legacyDishNames = result.dishNamesSupported != true, viaBluetooth = cache != null)
                         }
-                        familyStore.finish(invite, request.operationId(), response.receipt, available)
-                    } else require(response.receipt == FamilyReceipt.NONE)
-                    change(epoch) {
-                        readGuest(invite, it).copy(connection = if (cache != null) FamilyConnection.CONNECTED else FamilyConnection.WAITING,
-                            receipt = if (pending != null) response.receipt else it.receipt, problem = cache == null,
-                            legacyProducts = false, legacyRecipeNotes = result.notesSupported != true, legacyDishNames = result.dishNamesSupported != true, viaBluetooth = cache != null)
+                        cache != null
                     }
                     FamilyConflictNotifications.post(context, familyStore, invite)
-                    cache != null
+                    acceptedCache
                 }
             }
         } catch (_: Exception) { false } finally { synchronized(this) { bluetoothSockets.remove(socket) } }

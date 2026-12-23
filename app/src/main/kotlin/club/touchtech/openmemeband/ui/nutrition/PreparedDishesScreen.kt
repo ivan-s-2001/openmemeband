@@ -55,6 +55,7 @@ import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
@@ -404,11 +405,13 @@ private fun ManualRecipeEstimate(slot: SlotDraft, dismiss: () -> Unit, save: (Re
     var protein by remember { mutableStateOf(slot.estimate?.facts?.per100?.protein?.let(::input).orEmpty()) }
     var fat by remember { mutableStateOf(slot.estimate?.facts?.per100?.fat?.let(::input).orEmpty()) }
     var carbs by remember { mutableStateOf(slot.estimate?.facts?.per100?.carbs?.let(::input).orEmpty()) }
-    val parsed = runCatching {
+    val candidate = runCatching {
         RecipeEstimate(nutritionName(slot.name), FoodFacts(Nutrients(
             requireNotNull(number(kcal)), requireNotNull(number(protein)), requireNotNull(number(fat)), requireNotNull(number(carbs)),
         )))
     }.getOrNull()
+    val invalidMass = candidate != null && candidate.facts != slot.estimate?.facts && !candidate.facts.per100.hasPlausibleNutritionMass()
+    val parsed = candidate?.takeUnless { invalidMass }
     NutritionPage(stringResource(R.string.nutrition_estimate_manual_title), dismiss, subtitle = slot.name, footer = {
         PillButton(stringResource(R.string.nutrition_save), { parsed?.let(save) }, Modifier.fillMaxWidth(), enabled = parsed != null, large = true)
     }) {
@@ -417,6 +420,7 @@ private fun ManualRecipeEstimate(slot: SlotDraft, dismiss: () -> Unit, save: (Re
         NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        if (invalidMass) Text(stringResource(R.string.nutrition_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
     }
 }
 

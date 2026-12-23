@@ -67,4 +67,10 @@ class MealBasketTest {
         assertTrue(runCatching { validateBasket(listOf(line), date.plusDays(1), date) }.isFailure)
         assertTrue(runCatching { validateBasket(emptyList(), date, date) }.isFailure)
     }
+
+    @Test fun quickMacroRejectsTotalsExceedingActualPortionMass() {
+        assertTrue(runCatching { quickMacroLine("Неверно", 100.0, Nutrients(300.0, 90.0, 90.0, 90.0)) }.isFailure)
+        assertTrue(runCatching { quickMacroLine("Неверно", 200.0, Nutrients(300.0, 90.0, 90.0, 90.0)) }.isFailure)
+        assertEquals(90.0, quickMacroLine("Обед", 300.0, Nutrients(300.0, 90.0, 90.0, 90.0)).food.nutrients.protein, 0.00001)
+    }
 }

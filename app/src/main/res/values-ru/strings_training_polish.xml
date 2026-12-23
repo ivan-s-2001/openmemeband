@@ -1,0 +1,10 @@
+<resources>
+    <string name="membership_summary_renewed">Продление оформлено</string>
+    <string name="gym_tile_start">Начать</string>
+    <string name="gym_tile_create">Создать</string>
+    <string name="gym_tile_choose">Выбрать</string>
+    <string name="membership_summary_label">Абонемент</string>
+    <string name="gym_programs_no_items">Пока нет программ</string>
+    <string name="gym_screen_loading">Загрузка…</string>
+    <string name="gym_history_compact">Выполнено · %1$s · Подходы: %2$d</string>
+</resources>

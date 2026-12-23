@@ -93,4 +93,44 @@ class MembershipPresentationTest {
         assertNull(latestUnloggedMembershipDay(short, listOf(GymVisit(5, short.id, today, false),
             GymVisit(6, short.id, today.minusDays(1), false)), today))
     }
+
+    @Test fun compactTeaserUsesActiveCreditsAndDoesNotAdvertiseExpiredCredits() {
+        val active = term(1, "A", -9, 2, used = 10, limit = 12)
+        val upcoming = term(2, "B", 3, 32, used = 0)
+        val ended = term(3, "C", -30, -5, used = 1)
+        val summary = requireNotNull(membershipTeaser(listOf(ended, upcoming, active), today))
+        assertEquals(active, summary.term)
+        assertEquals(2, summary.remainingVisits)
+        assertEquals(1, summary.activeCount)
+        assertTrue(summary.renewSoon)
+        val expired = requireNotNull(membershipTeaser(listOf(ended), today))
+        assertEquals(club.touchtech.openmemeband.health.GymTermStatus.EXPIRED, expired.status)
+        assertNull(expired.remainingVisits)
+        assertFalse(expired.renewSoon)
+        val next = requireNotNull(membershipTeaser(listOf(upcoming, ended), today))
+        assertEquals(club.touchtech.openmemeband.health.GymTermStatus.UPCOMING, next.status)
+        assertNull(next.remainingVisits)
+        assertNull(membershipTeaser(emptyList(), today))
+    }
+
+    @Test fun teaserShowsUnlimitedAndSuppressesRenewWarningIfAlreadyBought() {
+        val unlimited = term(1, "A", -9, 2, used = 16, limit = null, tariffId = 1)
+        val next = term(2, "A", 3, 30, limit = null, tariffId = 1)
+        val summary = requireNotNull(membershipTeaser(listOf(unlimited, next), today))
+        assertNull(summary.remainingVisits)
+        assertTrue(summary.renewalRecorded)
+        assertFalse(summary.renewSoon)
+        val exhausted = term(3, "B", -8, 20, used = 12)
+        val used = requireNotNull(membershipTeaser(listOf(exhausted), today))
+        assertEquals(club.touchtech.openmemeband.health.GymTermStatus.EXHAUSTED, used.status)
+        assertNull(used.remainingVisits)
+    }
+
+    @Test fun homeLikeEntryTilesStackWhenRussianLabelsCannotFit() {
+        assertEquals(1, trainingTileColumns(288f, 1f))
+        assertEquals(1, trainingTileColumns(328f, 1f))
+        assertEquals(2, trainingTileColumns(361f, 1f))
+        assertEquals(1, trainingTileColumns(361f, 1.3f))
+        assertEquals(2, trainingTileColumns(480f, 1.2f))
+    }
 }

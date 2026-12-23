@@ -68,6 +68,25 @@ class Ledger(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM family_published_products WHERE removed=0").fetchone()[0],0)
         self.assertRaises(sqlite3.IntegrityError,self.db.execute,"INSERT INTO family_published_products VALUES('g','remote',X'03',0)")
 
+    def test_recipe_tombstone_survives_pruning_and_old_seed(self):
+        with self.db:
+            self.db.execute("INSERT INTO nutrition_recipe_templates VALUES(1,'recipe')")
+            self.db.execute("INSERT INTO family_objects VALUES('g','recipe',1,'r')")
+            self.db.execute("DELETE FROM family_objects WHERE group_id='g' AND global_id='r'")
+            for i in range(2200):
+                self.db.execute("UPDATE nutrition_batches SET remaining_units=? WHERE id=1",(399999 if i%2==0 else 400000,))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM family_events WHERE global_id='r'").fetchone()[0],0)
+        query = re.search(r'db.rawQuery\("""(SELECT 1 FROM family_recipe_tombstones.*?)"""', (FAMILY/"FamilyStore.kt").read_text(), re.S).group(1)
+        self.assertIsNotNone(self.db.execute(query,("g","r")*3).fetchone())
+        self.assertIsNone(self.db.execute(query,("g","new")*3).fetchone())
+        self.assertIsNone(self.db.execute(query,("other","r")*3).fetchone())
+        # Migration seeds historical owner unshares still in the old journal.
+        self.db.execute("INSERT INTO family_events VALUES('old',1,'old-r','UNSHARE_RECIPE',NULL,NULL)")
+        seed = re.search(r'execSQL\("""(INSERT OR IGNORE INTO family_recipe_tombstones.*?NOT EXISTS\(.*?\))"""',
+                         (FAMILY/"FamilyLedgerStore.kt").read_text(), re.S).group(1)
+        self.db.execute(seed)
+        self.assertIsNotNone(self.db.execute(query,("old","old-r")*3).fetchone())
+
     def test_crash_rolls_back_stock_and_event(self):
         with self.assertRaises(RuntimeError):
             with self.db:

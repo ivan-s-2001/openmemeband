@@ -32,6 +32,14 @@ private val ingredientForms = listOf(
     Regex("картофел(?:ь|я|ю|ем|е)") to "картофель",
     Regex("яблок(?:о|а|у|ом|е|и|ам|ами|ах)") to "яблоко",
 )
+
+/** FTS may have no shared trigram with a three-letter transposition. Bound the fallback
+ * to these two exact words; the common ranker still decides whether a record is relevant. */
+public fun shortFoodTypoAlternatives(word: String): List<String> {
+    if (word.length != 3 || !word.all(Char::isLetter)) return emptyList()
+    return listOf("${word[1]}${word[0]}${word[2]}", "${word[0]}${word[2]}${word[1]}").filter { it != word }.distinct()
+}
+
 private fun ingredientToken(word: String): String = ingredientForms.firstOrNull { it.first.matches(word) }?.second ?: word
 
 private fun ingredientMatches(query: List<String>, label: List<String>, maker: List<String>): Boolean {
@@ -147,7 +155,7 @@ internal class FoodSearchRanker(term: String) {
             if (barcode == trimmed) return 2_000
             // A partial numeric code can select a local/known code prefix. Never
             // fuzzy-match or send it to the external barcode endpoint.
-            if (trimmed.length < 8 && barcode.startsWith(trimmed)) return 1_500
+            if (isPartialFoodLookupBarcode(trimmed) && barcode.startsWith(trimmed)) return 1_500
         }
         if (digitsOnly && trimmed.length >= 8) return 0
         if (words.isEmpty()) return 0

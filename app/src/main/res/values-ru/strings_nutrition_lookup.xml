@@ -6,4 +6,5 @@
     <string name="nutrition_lookup_retry_wait">Повторить через %1$d с</string>
     <string name="nutrition_invalid_product_barcode">Введите полный штрихкод товара (8, 12, 13 или 14 цифр).</string>
     <string name="nutrition_result_macros">Б %1$s г · Ж %2$s г · У %3$s г</string>
+    <string name="nutrition_barcode_continue">Продолжайте вводить штрихкод.</string>
 </resources>

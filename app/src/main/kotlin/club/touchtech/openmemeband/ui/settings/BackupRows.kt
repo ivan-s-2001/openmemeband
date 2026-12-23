@@ -111,7 +111,7 @@ internal fun rememberRestoreBackupAction(): Pair<Boolean, () -> Unit> {
                 Text(stringResource(R.string.restore_confirm_title), style = Omb.text.sheetTitle, color = Omb.colors.text)
                 val made = DateUtils.formatDateTime(context, summary.createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR)
                 Text(stringResource(R.string.restore_confirm_from, made, summary.versionName), style = Omb.text.body, color = Omb.colors.textSecondary)
-                Text(stringResource(R.string.restore_confirm_body), style = Omb.text.body, color = Omb.colors.textSecondary)
+                Text(stringResource(if (BuildConfig.NUTRITION_ONLY) R.string.restore_confirm_body_nutrition else R.string.restore_confirm_body), style = Omb.text.body, color = Omb.colors.textSecondary)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(stringResource(R.string.restore_confirm_button), { AppBackup.confirmAndRestart(context) }, Modifier.fillMaxWidth(), large = true)

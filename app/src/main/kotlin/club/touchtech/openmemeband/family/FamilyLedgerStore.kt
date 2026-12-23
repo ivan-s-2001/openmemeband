@@ -19,6 +19,18 @@ internal fun SQLiteDatabase.ensureFamilyLedger() {
             group_id TEXT NOT NULL, peer TEXT NOT NULL, revision INTEGER NOT NULL, global_id TEXT NOT NULL,
             kind TEXT NOT NULL, stock_before INTEGER, stock_after INTEGER,
             PRIMARY KEY(group_id, peer, revision))""")
+        // A recipe UUID revoked by the owner must not be resurrected by a newly queued
+        // publish with that same UUID. Keep tombstones beyond the bounded change journal.
+        execSQL("""CREATE TABLE IF NOT EXISTS family_recipe_tombstones (
+            group_id TEXT NOT NULL, global_id TEXT NOT NULL, PRIMARY KEY(group_id,global_id))""")
+        execSQL("""INSERT OR IGNORE INTO family_recipe_tombstones(group_id,global_id)
+            SELECT e.group_id,e.global_id FROM family_events e
+            WHERE e.kind='UNSHARE_RECIPE' AND NOT EXISTS(
+                SELECT 1 FROM family_objects f WHERE f.group_id=e.group_id AND f.global_id=e.global_id AND f.kind='recipe')""")
+        execSQL("""CREATE TRIGGER IF NOT EXISTS family_recipe_tombstone AFTER DELETE ON family_objects
+            WHEN OLD.kind='recipe' BEGIN
+            INSERT OR IGNORE INTO family_recipe_tombstones(group_id,global_id)
+            VALUES(OLD.group_id,OLD.global_id); END""")
         // The group revision is independent of other groups and never goes backward, even with pruning.
         execSQL("""CREATE TRIGGER IF NOT EXISTS family_event_share AFTER INSERT ON family_objects
             WHEN NEW.kind IN ('recipe', 'batch') BEGIN
