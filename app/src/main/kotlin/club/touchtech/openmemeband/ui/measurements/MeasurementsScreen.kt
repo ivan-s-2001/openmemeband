@@ -10,9 +10,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.delete
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +46,7 @@ import club.touchtech.openmemeband.health.RecordedBloodPressure
 import club.touchtech.openmemeband.health.RecordedBodyMeasurement
 import club.touchtech.openmemeband.health.bloodPressureMeasurements
 import club.touchtech.openmemeband.health.bodyMeasurements
+import club.touchtech.openmemeband.health.correctFutureBodyDate
 import club.touchtech.openmemeband.health.deleteBloodPressure
 import club.touchtech.openmemeband.health.deleteBodyMeasurement
 import club.touchtech.openmemeband.health.recordBloodPressure
@@ -72,6 +79,7 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
@@ -109,7 +117,7 @@ private fun readBodyHistory(store: HealthStore): List<RecordedBodyMeasurement> =
     var timestamp = Long.MAX_VALUE
     var beforeId: Long? = null
     while (true) {
-        val page = store.bodyMeasurements(size, timestamp, beforeId)
+        val page = store.bodyMeasurements(size, timestamp, beforeId, includeFuture = true)
         addAll(page)
         if (page.size < size) break
         val last = page.last()
@@ -118,6 +126,7 @@ private fun readBodyHistory(store: HealthStore): List<RecordedBodyMeasurement> =
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(), asTab: Boolean = false) {
     val context = LocalContext.current
@@ -130,13 +139,15 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val error = stringResource(R.string.lifestyle_error)
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var correcting by rememberSaveable { mutableStateOf<Long?>(null) }
     var range by rememberSaveable { mutableStateOf(BodyRange.QUARTER) }
     var metric by rememberSaveable { mutableStateOf(BodyMetric.WEIGHT) }
+    androidx.compose.runtime.SideEffect { navigator.setManualMeasurementEditing(adding || correcting != null) }
     fun write(action: () -> Unit) {
         if (busy) return
         busy = true
@@ -144,7 +155,10 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
             try {
                 withContext(Dispatchers.IO) { action() }
                 adding = false
+                navigator.setManualMeasurementEditing(false)
                 deleting = null
+                correcting = null
+                details = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -186,7 +200,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                         Text(stringResource(R.string.lifestyle_empty), style = Omb.text.cardTitle, color = Omb.colors.text)
                     }
                     if (rows.failed) Text(error, style = Omb.text.meta, color = Omb.colors.textSecondary)
-                    PillButton(stringResource(R.string.lifestyle_add), onClick = { adding = true }, icon = R.drawable.ic_add, large = true)
+                    PillButton(stringResource(R.string.lifestyle_add), onClick = { navigator.setManualMeasurementEditing(true); adding = true }, icon = R.drawable.ic_add, large = true)
                     Text(stringResource(R.string.lifestyle_pressure_explain), style = Omb.text.meta, color = Omb.colors.textSecondary)
                 }
             }
@@ -225,6 +239,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
             row {
                 NavRow(stringResource(R.string.body_metric_manual_add), icon = R.drawable.ic_edit, onClick = {
                     choosing = false
+                    navigator.setManualMeasurementEditing(true)
                     adding = true
                 })
             }
@@ -248,6 +263,10 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                     Text(stringResource(R.string.body_analysis_impedance, it), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 }
                 if (reading.fatEstimate != null) Text(stringResource(R.string.scale_estimate_note), style = Omb.text.meta, color = Omb.colors.textSecondary)
+                if (reading.timestamp > Instant.now().epochSecond) {
+                    Text(stringResource(R.string.body_future_explain), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    PillButton(stringResource(R.string.body_future_correct), { correcting = id; details = null }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
                 DeleteButton(stringResource(R.string.lifestyle_delete), {
                     details = null
                     deleting = id
@@ -255,9 +274,39 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
             }
         }
     }
-    if (adding) MeasurementEditor(body, busy, onDismiss = { if (!busy) adding = false },
+    if (adding) MeasurementEditor(body, busy, onDismiss = {
+        if (!busy) {
+            adding = false
+            navigator.setManualMeasurementEditing(false)
+        }
+    },
         onBody = { value -> write { store.recordBodyMeasurement(value) } },
         onPressure = { value -> write { store.recordBloodPressure(value) } })
+    correcting?.let { id ->
+        rows.body.firstOrNull { it.id == id }?.let { record ->
+            val today = LocalDate.now()
+            val todayUtc = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val state = rememberDatePickerState(initialSelectedDateMillis = todayUtc, yearRange = 1970..today.year,
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in 86_400_000L..todayUtc
+                    override fun isSelectableYear(year: Int) = year <= today.year
+                })
+            DatePickerDialog(onDismissRequest = { if (!busy) correcting = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val day = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                            ?: return@TextButton
+                        val zone = ZoneId.systemDefault()
+                        val originalTime = Instant.ofEpochSecond(record.value.timestamp).atZone(zone).toLocalTime()
+                        val now = Instant.now().epochSecond
+                        val timestamp = minOf(day.atTime(originalTime).atZone(zone).toEpochSecond(), now)
+                        write { store.correctFutureBodyDate(id, timestamp, now) }
+                    }, enabled = !busy && state.selectedDateMillis != null) { Text(stringResource(R.string.lifestyle_save)) }
+                },
+                dismissButton = { TextButton(onClick = { correcting = null }, enabled = !busy) { Text(stringResource(R.string.lifestyle_cancel)) } },
+            ) { DatePicker(state = state) }
+        }
+    }
     deleting?.let { id ->
         OmbDialog(onDismiss = { if (!busy) deleting = null },
             title = { Text(stringResource(R.string.lifestyle_delete_title)) },
@@ -275,9 +324,9 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
 @Composable
 private fun MeasurementEditor(body: Boolean, busy: Boolean, onDismiss: () -> Unit,
     onBody: (BodyMeasurement) -> Unit, onPressure: (BloodPressureMeasurement) -> Unit) {
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
-    var pulse by remember { mutableStateOf("") }
+    var first by rememberSaveable { mutableStateOf("") }
+    var second by rememberSaveable { mutableStateOf("") }
+    var pulse by rememberSaveable { mutableStateOf("") }
     val weight = first.replace(',', '.').toDoubleOrNull()
     val fat = second.replace(',', '.').toDoubleOrNull()
     val systolic = first.toIntOrNull()

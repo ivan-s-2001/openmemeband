@@ -66,7 +66,10 @@ internal fun LazyListScope.bodyMetricContent(
     onGoal: () -> Unit,
     onDetails: (Long) -> Unit,
 ) {
-    val latest = records.firstOrNull()?.value
+    val now = Instant.now().epochSecond
+    val currentRecords = records.filter { it.value.timestamp <= now }
+    val futureRecords = records.filter { it.value.timestamp > now }
+    val latest = currentRecords.firstOrNull()?.value
     if (latest != null) {
         item(key = "weight_range") {
             Segmented(
@@ -99,20 +102,37 @@ internal fun LazyListScope.bodyMetricContent(
     }
     if (latest != null) {
         item(key = "weight_trend") {
-            val readings = remember(records, range) { bodyReadingsInRange(records.map { it.value }, range, ZoneId.systemDefault()) }
+            val readings = remember(currentRecords, range) { bodyReadingsInRange(currentRecords.map { it.value }, range, ZoneId.systemDefault(), now) }
             BodyTrend(readings, metric, onMetric)
         }
     }
-    item(key = "weight_goal") { WeightGoalCard(goals, records, age, height, onGoal) }
+    item(key = "weight_goal") { WeightGoalCard(goals, currentRecords, age, height, onGoal) }
     if (latest != null) {
         item(key = "weight_bmi") { BodyReferenceCard(latest, age, height, sex) }
         item(key = "weight_composition") {
-            val composition = records.firstOrNull { it.value.bodyFatPercent != null }?.value
+            val composition = currentRecords.firstOrNull { it.value.bodyFatPercent != null }?.value
             BodyCompositionCard(latest, composition)
         }
     }
-    if (records.isNotEmpty()) item(key = "weight_history_title") { SectionTitle(stringResource(R.string.lifestyle_history)) }
-    items(records, key = { "body_${it.id}" }) { record ->
+    if (futureRecords.isNotEmpty()) {
+        item(key = "future_weight_warning") {
+            DetailCard {
+                CardHeader(stringResource(R.string.body_future_title, futureRecords.size))
+                Text(stringResource(R.string.body_future_explain), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
+        }
+        items(futureRecords, key = { "future_body_${it.id}" }) { record ->
+            RowGroup {
+                row {
+                    ListRow(stringResource(R.string.lifestyle_weight_value, record.value.weightKg),
+                        measurementDate(record.value.timestamp) + " · " + stringResource(R.string.body_future_correct),
+                        onClick = { onDetails(record.id) })
+                }
+            }
+        }
+    }
+    if (currentRecords.isNotEmpty()) item(key = "weight_history_title") { SectionTitle(stringResource(R.string.lifestyle_history)) }
+    items(currentRecords, key = { "body_${it.id}" }) { record ->
         val v = record.value
         RowGroup {
             row {

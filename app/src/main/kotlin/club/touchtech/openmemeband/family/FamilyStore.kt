@@ -304,7 +304,11 @@ internal class FamilyStore(private val store: HealthStore) {
                         fun canonical(recipe: club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate) = recipe.copy(id = 0,
                             slots = recipe.slots.map { slot -> slot.copy(estimate = slot.estimate?.copy(source = null, sourceId = null)) })
                         existing != null && canonical(existing) == canonical(request.recipe)
-                    } else if (sharedRecipes.size >= FamilyWire.MAX_OBJECTS || request.recipeId in db.objects(group, "batch").values) false
+                    } else if (sharedRecipes.size >= FamilyWire.MAX_OBJECTS ||
+                        db.rawQuery("""SELECT 1 FROM family_recipe_tombstones WHERE group_id=? AND global_id=?
+                            UNION ALL SELECT 1 FROM family_objects WHERE group_id=? AND global_id=?
+                            UNION ALL SELECT 1 FROM family_published_products WHERE group_id=? AND global_id=? LIMIT 1""",
+                            arrayOf(group.toString(), request.recipeId.toString(), group.toString(), request.recipeId.toString(), group.toString(), request.recipeId.toString())).use { it.moveToFirst() }) false
                     else {
                         val recipe = store.saveRecipeTemplate(request.recipe.copy(id = 0))
                         db.addObject(group, "recipe", recipe.id, request.recipeId)

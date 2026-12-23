@@ -172,6 +172,8 @@ internal fun ProfileQuestionnaireScreen(vm: ProfileQuestionnaireViewModel = view
                 }
                 d.birth?.let { ageYears(it, today) }?.let {
                     Text(stringResource(R.string.profile_wizard_age, it), style = Omb.text.figureM, color = c.primary)
+                    if (it < 20 && d.direction != BodyGoalDirection.MAINTAIN) Text(stringResource(R.string.profile_wizard_minor_goal),
+                        style = Omb.text.rowSub, color = c.error)
                 }
             }
             ProfileQuestion.HEIGHT -> NutritionField(stringResource(R.string.prof_height), d.height, keyboard = KeyboardType.Number) { value ->
@@ -201,7 +203,7 @@ internal fun ProfileQuestionnaireScreen(vm: ProfileQuestionnaireViewModel = view
             }
             ProfileQuestion.TARGET -> {
                 NutritionField(stringResource(R.string.lifestyle_target_weight), d.target, decimal = true) { value -> vm.change { it.copy(target = value.take(7)) } }
-                if (d.target.isNotBlank() && !d.validTarget()) Text(stringResource(R.string.profile_wizard_target_invalid), style = Omb.text.rowSub, color = c.error)
+                if (d.target.isNotBlank() && !d.validTarget(today)) Text(stringResource(R.string.profile_wizard_target_invalid), style = Omb.text.rowSub, color = c.error)
                 if (d.direction == BodyGoalDirection.LOSE) firstLossTarget(d.profileInput(today))?.let { proposed ->
                     WizardChoice(stringResource(R.string.profile_apply_weight_milestone, fmt(proposed)), stringResource(R.string.profile_wizard_milestone),
                         d.targetKg == proposed) { vm.change { it.copy(target = decimalString(proposed)) } }
@@ -230,7 +232,13 @@ internal fun ProfileQuestionnaireScreen(vm: ProfileQuestionnaireViewModel = view
                     vm.change { it.copy(mode = NutritionGoalMode.MANUAL) }
                 }
             }
-            ProfileQuestion.REVIEW -> QuestionnaireReview(d, today)
+            ProfileQuestion.REVIEW -> {
+                QuestionnaireReview(d, today)
+                if (d.direction != BodyGoalDirection.MAINTAIN && ageYears(d.birth, today)?.let { it !in 20..120 } == true)
+                    Text(stringResource(R.string.profile_wizard_minor_goal), style = Omb.text.rowSub, color = c.error)
+                else if (d.direction != BodyGoalDirection.MAINTAIN && d.target.isNotBlank() && !d.validTarget(today))
+                    Text(stringResource(R.string.profile_wizard_target_invalid), style = Omb.text.rowSub, color = c.error)
+            }
         }
     }
 }

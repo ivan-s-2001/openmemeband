@@ -23,6 +23,8 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import java.time.Period
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -174,7 +176,10 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
     internal suspend fun saveWeightGoal(direction: BodyGoalDirection?, targetKg: Double?, paceKgPerWeek: Double?,
         motivation: Boolean) = profileSyncMutex.withLock {
         val existing = store.current()
-        val latest = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing.profile).latestBody }
+        val observed = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing.profile) }
+        val latest = observed.latestBody
+        val age = existing.profile?.birthday?.let { Period.between(it, LocalDate.now()).years }
+        require(weightTargetAllowed(direction, targetKg, age, existing.profile?.heightCm, observed.currentWeightKg, existing.lifestyleGoals))
         val now = Instant.now().epochSecond
         val baseline = latest?.let { WeightGoalBaseline(it.weightKg, it.timestamp) }
         store.update { state ->
@@ -189,8 +194,15 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
      */
     internal suspend fun saveHealthPlan(profile: UserProfile, weightKg: Double, manualWeight: Boolean,
         goals: HealthLifestyleGoals, nutrition: NutritionSettings, effective: NutritionTargets) = profileSyncMutex.withLock {
-        val existing = store.current().profile
-        val current = health.store.currentHealthProfile(existing)
+        val existingState = store.current()
+        val existing = existingState.profile
+        val age = Period.between(profile.birthday, LocalDate.now()).years
+        if (goals.bodyDirection == BodyGoalDirection.LOSE || goals.bodyDirection == BodyGoalDirection.GAIN) {
+            require(age in 20..120)
+            require(goals.targetWeightKg == null || weightTargetAllowed(goals.bodyDirection, goals.targetWeightKg,
+                age, profile.heightCm, weightKg, existingState.lifestyleGoals))
+        }
+        val current = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing) }
         if (manualWeight) {
             current.manualWeightChange(weightKg, Instant.now().epochSecond)?.let { measurement ->
                 withContext(Dispatchers.IO) { health.store.recordBodyMeasurement(measurement) }

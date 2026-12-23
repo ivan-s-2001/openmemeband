@@ -263,7 +263,7 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     val s by features.settings.collectAsStateWithLifecycle()
     val health by features.healthProfile.collectAsStateWithLifecycle()
     val g = s.lifestyleGoals
-    var editingWeight by remember { mutableStateOf(false) }
+    var editingWeight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var savingWeight by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current

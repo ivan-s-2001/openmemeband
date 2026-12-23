@@ -52,4 +52,7 @@
     <string name="body_analysis_unsupported">Мышцы, кости, висцеральный жир и метаболический возраст не измеряются.</string>
     <string name="body_chart_first">Первое</string>
     <string name="body_chart_last">Последнее</string>
+    <string name="body_future_title">Измерения с будущей датой: %1$d</string>
+    <string name="body_future_explain">Не учитываются в текущем весе и динамике до исправления даты.</string>
+    <string name="body_future_correct">Исправить дату</string>
 </resources>

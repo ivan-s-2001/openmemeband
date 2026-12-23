@@ -29,6 +29,14 @@ internal data class FamilyRevision(val revision: Long, val unchanged: Boolean, v
 
 internal data class FamilyCached(val snapshot: FamilySnapshot, val revision: Long, val lastSync: Long = 0)
 
+/** Wire/UI order is not state: SQLite reloads products in UUID order, while the owner may
+ * enumerate them by label. Compare stable identities without weakening content validation. */
+private fun FamilySnapshot.canonicalOrder() = copy(
+    recipes = recipes.sortedBy { it.id.toString() },
+    batches = batches.sortedBy { it.id.toString() },
+    products = products.sortedBy { it.id.toString() },
+)
+
 /** A complete owner snapshot repairs gaps; ordered events must reconcile exactly when their prefix is known.
  * Old/replayed snapshots cannot roll stock backward in time. A legacy peer cannot overwrite v2 state. */
 internal fun reconcileFamily(previous: FamilyCached?, response: FamilyResponse, revision: FamilyRevision?): FamilyCached? {
@@ -45,7 +53,7 @@ internal fun reconcileFamily(previous: FamilyCached?, response: FamilyResponse, 
         return previous
     }
     if (previous != null && oldRevision == revision.revision) {
-        return previous.takeIf { previous.snapshot == response.snapshot }
+        return previous.takeIf { previous.snapshot.canonicalOrder() == response.snapshot.canonicalOrder() }
     }
     // If every change since our cached state is available, audit the stock reconciliation.
     // The full authenticated snapshot is still required to replace names, facts and composition.
@@ -95,7 +103,7 @@ internal fun reconcileRecipeNotes(
     val accepted = reconcileFamily(previous, normalized, revision)
     if (accepted != null) return accepted
     if (notes && previous != null && response.snapshotValid && revision != null && !revision.unchanged &&
-        previous.revision == revision.revision && previous.snapshot.withoutNotes() == response.snapshot.withoutNotes()) {
+        previous.revision == revision.revision && previous.snapshot.withoutNotes().canonicalOrder() == response.snapshot.withoutNotes().canonicalOrder()) {
         return previous.copy(snapshot = response.snapshot)
     }
     return null

@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.health
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import java.time.Instant
 
 /** Additive schema: these are user records, not re-parsable band-derived data. */
 internal fun createBodyMeasurementTables(db: SQLiteDatabase) {
@@ -89,11 +90,13 @@ fun HealthStore.bodyMeasurements(
     limit: Int = 200,
     beforeExclusive: Long = Long.MAX_VALUE,
     beforeId: Long? = null,
+    includeFuture: Boolean = false,
 ): List<RecordedBodyMeasurement> {
-    val where = if (beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
+    val bound = bodyQueryBound(beforeExclusive, beforeId, Instant.now().epochSecond, includeFuture)
+    val where = if (bound.beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
     val count = limit.coerceIn(1, 2000).toString()
-    val args = if (beforeId == null) arrayOf(beforeExclusive.toString(), count)
-    else arrayOf(beforeExclusive.toString(), beforeExclusive.toString(), beforeId.toString(), count)
+    val args = if (bound.beforeId == null) arrayOf(bound.beforeExclusive.toString(), count)
+    else arrayOf(bound.beforeExclusive.toString(), bound.beforeExclusive.toString(), bound.beforeId.toString(), count)
     return readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
         "FROM body_measurements WHERE $where ORDER BY ts DESC, id DESC LIMIT ?", args)
         .use { c ->
@@ -116,6 +119,15 @@ fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Lon
                         c.intOrNull(5), MeasurementSource.valueOf(c.getString(6)), c.getString(7))))
             }
         }
+
+/** Explicit date correction for an already stored future record. Keep source/provenance unchanged. */
+internal fun HealthStore.correctFutureBodyDate(id: Long, timestamp: Long, now: Long = Instant.now().epochSecond) {
+    require(timestamp in 1..now)
+    val changed = writableDatabase.update("body_measurements", ContentValues().apply { put("ts", timestamp) },
+        "id = ? AND ts > ?", arrayOf(id.toString(), now.toString()))
+    check(changed == 1) { "Measurement date was not corrected" }
+    notifyBodyChanged()
+}
 
 fun HealthStore.deleteBodyMeasurement(id: Long) {
     if (writableDatabase.delete("body_measurements", "id = ?", arrayOf(id.toString())) > 0) notifyBodyChanged()

@@ -96,7 +96,7 @@ internal fun HealthStore.nutritionInsights(end: LocalDate, days: Int): Nutrition
         }
         val zone = ZoneId.systemDefault()
         val from = end.minusDays(29).atStartOfDay(zone).toEpochSecond()
-        val until = end.plusDays(1).atStartOfDay(zone).toEpochSecond()
+        val until = minOf(end.plusDays(1).atStartOfDay(zone).toEpochSecond(), Instant.now().epochSecond + 1)
         val weights = db.rawQuery(
             "SELECT ts, weight FROM body_measurements WHERE ts >= ? AND ts < ? ORDER BY ts",
             arrayOf(from.toString(), until.toString()),

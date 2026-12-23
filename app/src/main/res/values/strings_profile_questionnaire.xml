@@ -41,4 +41,5 @@
     <string name="profile_wizard_estimate_note">An adult estimate, not medical advice. For pregnancy, diabetes, kidney disease or other clinical needs, use individual targets with a professional.</string>
     <string name="profile_wizard_save_failed">Could not save your plan. Review the current weight or try again.</string>
     <string name="profile_wizard_scale_privacy">Only the confirmed measurement is saved now. Questionnaire answers are saved at the end.</string>
+    <string name="profile_wizard_minor_goal">Weight-change goals require an adult profile; select maintenance to continue tracking.</string>
 </resources>

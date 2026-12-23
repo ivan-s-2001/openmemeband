@@ -18,8 +18,9 @@ internal enum class BodyMetric {
 }
 
 /** Rolling calendar-day windows ending on the last recorded date, not fabricated daily samples. */
-internal fun bodyReadingsInRange(readings: List<BodyMeasurement>, range: BodyRange, zone: ZoneId): List<BodyMeasurement> {
-    val sorted = readings.sortedBy { it.timestamp }
+internal fun bodyReadingsInRange(readings: List<BodyMeasurement>, range: BodyRange, zone: ZoneId,
+    now: Long = Instant.now().epochSecond): List<BodyMeasurement> {
+    val sorted = readings.filter { it.timestamp <= now }.sortedBy { it.timestamp }
     val last = sorted.lastOrNull() ?: return emptyList()
     val start = range.days?.let { days ->
         Instant.ofEpochSecond(last.timestamp).atZone(zone).toLocalDate()

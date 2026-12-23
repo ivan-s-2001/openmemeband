@@ -6,4 +6,5 @@
     <string name="nutrition_lookup_retry_wait">Try again in %1$d sec.</string>
     <string name="nutrition_invalid_product_barcode">Enter a full product barcode (8, 12, 13 or 14 digits).</string>
     <string name="nutrition_result_macros">P %1$s g · F %2$s g · C %3$s g</string>
+    <string name="nutrition_barcode_continue">Continue entering the barcode.</string>
 </resources>

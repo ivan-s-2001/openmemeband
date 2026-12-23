@@ -27,8 +27,8 @@ internal fun weightTargetAllowed(direction: BodyGoalDirection?, target: Double?,
     observed: Double?, existing: HealthLifestyleGoals): Boolean {
     if (direction == null || direction == BodyGoalDirection.MAINTAIN) return true
     if (target == null || !target.isFinite() || target !in 20.0..300.0) return false
-    if (age != null && age < 20) return false
-    if (direction == BodyGoalDirection.LOSE && height != null && height in 100..250) {
+    if (age == null || age !in 20..120 || height == null || height !in 100..250) return false
+    if (direction == BodyGoalDirection.LOSE) {
         val minimum = 18.5 * (height / 100.0) * (height / 100.0)
         if (target < minimum) return false
     }

@@ -50,7 +50,7 @@
     <string name="family_auto_share_hint">New recipes and dishes only.</string>
     <string name="family_selected">Selected</string>
     <string name="family_abandon_hint">The operation might already have been applied. Leaving now discards the waiting request, not the owner’s possible change. Check the owner’s dishes and stock, and correct your diary manually if necessary.</string>
-    <string name="family_publish_recipe_hint">The owner edits the shared recipe. A modified copy will not overwrite it.</string>
+    <string name="family_publish_recipe_hint">The owner edits the shared recipe. A modified copy will not overwrite it. If the owner removed it, create a new recipe to share again.</string>
     <string name="family_dish_recovery">Not accepted by owner. The cooked dish is saved for recovery.</string>
     <string name="family_dish_retry">Retry sharing</string>
     <string name="family_dish_save_local">Keep as private dish</string>
