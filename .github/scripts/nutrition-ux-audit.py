@@ -73,10 +73,25 @@ def match(node, labels, field=False):
     }
     return any(label.casefold() in values for label in labels)
 
-def swipe(direction):
+def swipe(direction, tree=None):
     w, h = size()
-    x = w // 2
-    y1, y2 = int(h * .74), int(h * .30)
+    tree = dump() if tree is None else tree
+    # The visible Compose list may end well above the fixed validation/footer.
+    # Start inside the largest vertical scroll region, not over that footer.
+    regions = []
+    for node in tree.iter("node"):
+        if node.get("package") != PACKAGE or node.get("scrollable") != "true":
+            continue
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        if y2 - y1 >= max(100, h * .22) and x2 - x1 >= w * .40:
+            regions.append((x1, y1, x2, y2))
+    if regions:
+        x1, top, x2, bottom = max(regions, key=lambda b: (b[2]-b[0])*(b[3]-b[1]))
+        x = (x1 + x2) // 2
+        y1, y2 = int(top + (bottom-top)*.80), int(top + (bottom-top)*.18)
+    else:
+        x = w // 2
+        y1, y2 = int(h * .65), int(h * .30)
     if direction == "up":
         y1, y2 = y2, y1
     shell("input", "swipe", str(x), str(y1), str(x), str(y2), "450")
@@ -85,12 +100,13 @@ def swipe(direction):
 def find(*labels, scroll=0, field=False, optional=False, seconds=12):
     deadline = time.monotonic() + seconds
     while True:
-        nodes = [n for n in dump().iter("node") if match(n, labels, field)]
+        tree = dump()
+        nodes = [n for n in tree.iter("node") if match(n, labels, field)]
         if nodes:
             # Prefer a real accessible control to an unclickable heading.
             return max(nodes, key=lambda n: (n.attrib.get("clickable") == "true", center(n)[1]))
         if scroll:
-            swipe("down" if scroll > 0 else "up")
+            swipe("down" if scroll > 0 else "up", tree)
             scroll += -1 if scroll > 0 else 1
         elif time.monotonic() >= deadline:
             if optional:
@@ -570,6 +586,10 @@ try:
         x, y = center(field)
         shell("input", "tap", str(x), str(y))
         shell("input", "text", "OMB_Audit_Landscape")
+        # The focus must actually be visible above the keyboard, not just retain text while covered.
+        visible_input = find(*NAME, field=True, seconds=10)
+        assert visible_input.get("text") == "OMB_Audit_Landscape", visible_input.attrib
+        assert center(visible_input)[1] < size()[1] * .38, visible_input.attrib
         save_step("landscape_keyboard_input")
         ime = shell("dumpsys", "input_method")
         if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
