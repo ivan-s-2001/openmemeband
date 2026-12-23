@@ -416,10 +416,7 @@ private fun ManualRecipeEstimate(slot: SlotDraft, dismiss: () -> Unit, save: (Re
         PillButton(stringResource(R.string.nutrition_save), { parsed?.let(save) }, Modifier.fillMaxWidth(), enabled = parsed != null, large = true)
     }) {
         SectionTitle(stringResource(R.string.nutrition_estimate_per100))
-        NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
-        NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
-        NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
-        NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        NutritionCoreFields(kcal, protein, fat, carbs, { kcal = it }, { protein = it }, { fat = it }, { carbs = it }, per100 = true)
         if (invalidMass) Text(stringResource(R.string.nutrition_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
     }
 }

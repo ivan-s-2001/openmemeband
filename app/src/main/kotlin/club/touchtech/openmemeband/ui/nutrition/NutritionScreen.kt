@@ -213,11 +213,8 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION))
                 },
                 onInsights = { begin(NutritionPanel.Insights(date)) },
+                setupProfile = incompleteProfile && date == LocalDate.now(),
             )
-        }
-        if (incompleteProfile) item(key = "profile_questionnaire") {
-            PillButton(stringResource(R.string.profile_wizard_start), { navigator.push(Route.ProfileQuestionnaire) },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_accessibility, large = true)
         }
         item(key = "kitchen_shortcuts") {
             NutritionKitchenShortcuts(
@@ -740,9 +737,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             onPhoto = ::choosePhoto,
         )
     }
-    // Tapping an ingredient opens a search already seeded with its abstract name.
-    // Free typing never sends requests on each keystroke.
-    LaunchedEffect(initialQuery) { if (initialQuery.isNotBlank()) submit(initialQuery) }
+    // A prefilled ingredient name, like typing, searches saved and cached products first.
+    // Only the explicit search action or a scanned barcode starts a remote request.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SearchField(
             value = query,
@@ -1134,29 +1130,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             values.salt?.let { salt = input(it) }
             values.saturatedFat?.let { saturatedFat = input(it) }
         }
-        val nutrientFields = listOf(
-            ProductNutrientInput(R.string.nutrition_energy, kcal, 1000.0) { kcal = it },
-            ProductNutrientInput(R.string.nutrition_protein, protein, 100.0) { protein = it },
-            ProductNutrientInput(R.string.nutrition_fat, fat, 100.0) { fat = it },
-            ProductNutrientInput(R.string.nutrition_carbs, carbs, 100.0) { carbs = it },
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 132f, LocalDensity.current.fontScale, 8f, 2)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                nutrientFields.chunked(columns).forEach { fields ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        fields.forEach { field ->
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                NutritionField(stringResource(field.label), field.value, decimal = true, onChange = field.update)
-                                if (field.value.isNotBlank() && number(field.value)?.let { it in 0.0..field.maximum } != true)
-                                    Text(stringResource(R.string.nutrition_product_range, fmt(field.maximum, 0)),
-                                        style = Omb.text.meta, color = Omb.colors.error)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        NutritionCoreFields(kcal, protein, fat, carbs, { kcal = it }, { protein = it }, { fat = it }, { carbs = it }, per100 = true)
         ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
         if (invalidMass) Text(stringResource(R.string.nutrition_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
         else CatalogQualityNotice(draft, parsed?.facts?.per100)
@@ -1170,8 +1144,6 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     }
     if (discard) DiscardDraftDialog({ discard = false }, dismiss)
 }
-
-private data class ProductNutrientInput(val label: Int, val value: String, val maximum: Double, val update: (String) -> Unit)
 
 /** One shared goal calculator and editor, embedded in the weight/nutrition plan. */
 @Composable

@@ -107,6 +107,38 @@ def tap(*labels, scroll=0, optional=False, seconds=12):
         time.sleep(.5)
     return n is not None
 
+def tap_row(title, detail_tokens, seconds=25):
+    """Wait for a clickable result whose own row contains the name AND its metadata.
+    Never tap an identical subtitle or the text in the search box."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        tree = dump()
+        parents = {child: parent for parent in tree.iter("node") for child in list(parent)}
+        for node in tree.iter("node"):
+            if node.get("class") != "android.widget.TextView" or not match(node, (title,)):
+                continue
+            ancestor = node
+            while ancestor in parents and ancestor.get("clickable") != "true":
+                ancestor = parents[ancestor]
+            if ancestor.get("clickable") != "true" or ancestor.get("enabled") == "false":
+                continue
+            if any(child.get("class") == "android.widget.EditText" for child in ancestor.iter("node")):
+                continue
+            row_text = " ".join(child.get("text", "") for child in ancestor.iter("node")).casefold()
+            if not any(token.casefold() in row_text for token in detail_tokens):
+                continue
+            x, y = center(node)
+            shell("input", "tap", str(x), str(y))
+            time.sleep(.6)
+            return
+        time.sleep(.3)
+    raise AssertionError(f"Clickable row with visible title and facts not found: {title} {detail_tokens}")
+
+def assert_no_covered_tabs():
+    tree = dump()
+    for label in ("Nutrition", "Питание", "Workouts", "Спорт", "Trends", "Тренды"):
+        assert not any(match(n, (label,)) for n in tree.iter("node")), f"Covered tab still exposed: {label}"
+
 def fill(labels, value):
     n = find(*labels, scroll=5, field=True)
     x, y = center(n)
@@ -281,6 +313,33 @@ try:
     breakfast()
     find(TEST_PRODUCT, scroll=4)
     save_step("meal_persisted_after_restart")
+    if args.edition == "nutrition":
+        tap("Add", "Add food", "Добавить", "Добавить продукт", scroll=3)
+        tap("Enter macros", "Ввести КБЖУ", scroll=3)
+        find("Quick nutrition entry", "Быстрая запись КБЖУ")
+        fill(NAME, "OMB_Audit_Quick")
+        fill(("Actual portion weight, g", "Вес порции, г"), "100")
+        fill(("Calories", "Калории"), "100")
+        fill(("Protein", "Белки"), "10")
+        fill(("Fat", "Жиры"), "0")
+        fill(("Carbs", "Углеводы"), "15")
+        save_step("quick_macro_fields")
+        tap(*ADD, scroll=3)
+        find("OMB_Audit_Quick", scroll=4)
+        save_step("quick_macro_saved")
+        tap("Copy meal", "Копировать приём пищи", scroll=5)
+        tap("Copy from here", "Копировать отсюда", scroll=3)
+        tap("Lunch", "Обед", scroll=4)
+        find("Food and amounts", "Продукты и количество", "Что перенести?", scroll=5)
+        save_step("copy_meal_preview")
+        tap("Copy selected", "Копировать выбранное", scroll=4)
+        find(TEST_PRODUCT, scroll=4)
+        find("OMB_Audit_Quick", scroll=4)
+        save_step("meal_copy_lunch_saved")
+        back()
+        nutrition()
+        breakfast()
+        find(TEST_PRODUCT, scroll=4)
     # Resize/rotate, retain visible UI and process; no assumptions about scroll position.
     shell("settings", "put", "system", "user_rotation", "1")
     time.sleep(2)
@@ -356,16 +415,30 @@ try:
     tap("Prepare", "Приготовить", scroll=5)
     find(TEST_PRODUCT, scroll=4)
     save_step("recipe_prepare_ingredient")
-    tap(TEST_PRODUCT, scroll=4)
-    tap(TEST_PRODUCT, scroll=4)
+    tap_row(TEST_PRODUCT, ("Choose product", "Выбрать продукт"))
+    find("Choose product", "Выбрать продукт", seconds=15)
+    assert_no_covered_tabs()
+    tap_row(TEST_PRODUCT, ("350", "kcal", "ккал"))
+    find("Actual ingredient", "Фактический ингредиент", seconds=18)
+    save_step("recipe_saved_product_selected")
     tap("Done", "Готово", scroll=4)
+    find("Ingredients selected: 1 of 1", "Продукты выбраны: 1 из 1", scroll=-4)
+    save_step("recipe_ingredient_confirmed")
     tap("Next · finished weight", "Next · dish weight", "Далее · вес блюда", scroll=5)
     fill(("Dish name", "Название блюда"), "OMB_Audit_Batch")
     fill(("Cooked weight, g", "Cooked weight (g)", "Вес готового блюда, г"), "95")
     save_step("prepared_dish_yield")
     tap("Save prepared dish", "Save dish", "Сохранить блюдо", scroll=4)
     find("OMB_Audit_Batch", scroll=5)
+    find("95 g", "95 г", scroll=-4)
     save_step("prepared_dish_saved")
+    if args.edition == "nutrition":
+        tap("Deduct", "Списать", scroll=4)
+        find("Available: 95 g", "Доступно: 95 г")
+        fill(("Grams", "Граммы"), "20")
+        tap("Remove from stock", "Списать из остатка", "Списать", scroll=3)
+        find("75 g", "75 г", scroll=-4)
+        save_step("prepared_dish_deduct_persisted")
     back()
     back()
     nutrition()
@@ -410,6 +483,7 @@ try:
         shell("am", "force-stop", PACKAGE)
         launch()
         nutrition()
+        find("Питание")
         save_step("narrow_large_font_dark_diary")
         tap("Previous week", "Предыдущая неделя")
         tap("Next week", "Следующая неделя")

@@ -1,7 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -18,6 +17,7 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
 
 @Composable
 internal fun ProductLabelOcr(enabled: Boolean, onApply: (LabelValues) -> Unit) {
@@ -30,7 +30,8 @@ internal fun ProductLabelOcr(enabled: Boolean, onApply: (LabelValues) -> Unit) {
         keyboard?.hide()
         raw = null
         open = true
-    }, Modifier.fillMaxWidth(), enabled = enabled, icon = R.drawable.ic_image, style = PillStyle.TONAL)
+    }, Modifier.fillMaxWidth(), enabled = enabled, icon = R.drawable.ic_image, style = PillStyle.TONAL,
+        container = Omb.colors.primaryContainer, content = Omb.colors.onPrimaryContainer)
     if (open) OmbSheet(onDismiss = ::close) {
         Text(stringResource(R.string.nutrition_label_scan), style = Omb.text.sheetTitle, color = Omb.colors.text)
         if (raw == null) {
@@ -75,10 +76,7 @@ private fun LabelOcrReview(result: LabelOcrResult, onRetry: () -> Unit, onApply:
     if (basis == LabelBasis.PER_SERVING) {
         NutritionField(stringResource(R.string.nutrition_label_serving_grams), grams, decimal = true, onChange = { grams = it })
     }
-    NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
-    NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
-    NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
-    NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+    NutritionCoreFields(kcal, protein, fat, carbs, { kcal = it }, { protein = it }, { fat = it }, { carbs = it }, per100 = basis == LabelBasis.PER_100_GRAMS)
     ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
     if (normalized == null && values.hasValue && basis in setOf(LabelBasis.PER_100_GRAMS, LabelBasis.PER_SERVING)) {
         Text(stringResource(R.string.nutrition_label_invalid), style = Omb.text.rowSub, color = Omb.colors.error)

@@ -54,6 +54,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -336,7 +338,9 @@ fun AppShell(startOnSetup: Boolean) {
             val dir = if (rtl) -1f else 1f
             // The tab stays composed under a pushed screen, so its scroll position survives Back. It
             // shifts aside a little as a screen comes in over it.
-            Column(Modifier.fillMaxSize().graphicsLayer { translationX = -dir * size.width * UNDER_SHIFT * slide.covered }) {
+            Column(Modifier.fillMaxSize()
+                .then(if (entry != null || slide.moving) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
+                .graphicsLayer { translationX = -dir * size.width * UNDER_SHIFT * slide.covered }) {
                 Box(Modifier.weight(1f)) {
                     if (navigator.setupRoot) {
                         SetupFlowScreen(asRoot = true)
@@ -367,6 +371,7 @@ fun AppShell(startOnSetup: Boolean) {
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer { translationX = dir * size.width * slide.offsetOf(shown) }
+                            .then(if (shown != entry) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
                             .background(surface)
                             // Touches on a screen's empty parts stop here, not on what it covers.
                             .pointerInput(Unit) {},

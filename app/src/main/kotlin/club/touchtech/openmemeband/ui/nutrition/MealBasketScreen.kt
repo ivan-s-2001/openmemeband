@@ -80,24 +80,26 @@ internal fun QuickMacroPage(meal: Meal, busy: Boolean, failed: Boolean, dismiss:
     var carbs by rememberSaveable { mutableStateOf("") }
     val fallbackName = stringResource(R.string.nutrition_quick_macro_default)
     val key = rememberSaveable { UUID.randomUUID().toString() }
+    var discard by rememberSaveable { mutableStateOf(false) }
+    val dirty = listOf(name, grams, kcal, protein, fat, carbs).any(String::isNotBlank)
     val line = runCatching { quickMacroLine(name.ifBlank { fallbackName }, requireNotNull(number(grams)), Nutrients(requireNotNull(number(kcal)), requireNotNull(number(protein)), requireNotNull(number(fat)), requireNotNull(number(carbs))), UUID.fromString(key)) }.getOrNull()
-    NutritionPage(stringResource(R.string.nutrition_quick_macro), dismiss, mealLabel(meal), footer = {
+    NutritionPage(stringResource(R.string.nutrition_quick_macro), {
+        if (!busy) { if (dirty) discard = true else dismiss() }
+    }, mealLabel(meal), footer = {
         ErrorLine(failed)
         PillButton(stringResource(R.string.nutrition_add), { line?.let(save) }, Modifier.fillMaxWidth(), enabled = line != null && !busy, large = true)
     }) {
         NutritionField(stringResource(R.string.nutrition_name), name, onChange = { name = it })
         NutritionField(stringResource(R.string.nutrition_quick_macro_mass), grams, decimal = true, onChange = { grams = it })
         SectionTitle(stringResource(R.string.nutrition_quick_macro_totals))
-        NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
-        NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
-        NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
-        NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        NutritionCoreFields(kcal, protein, fat, carbs, { kcal = it }, { protein = it }, { fat = it }, { carbs = it }, per100 = false)
         if (line != null) NutritionPortionCard(line.food.nutrients)
         else if (listOf(grams, kcal, protein, fat, carbs).all { it.isNotBlank() }) {
             Text(stringResource(R.string.nutrition_quick_macro_invalid), style = Omb.text.rowSub, color = c.error)
         }
         Text(stringResource(R.string.nutrition_quick_macro_hint), style = Omb.text.rowSub, color = c.textSecondary)
     }
+    if (discard) DiscardDraftDialog({ discard = false }, dismiss)
 }
 
 @Composable
