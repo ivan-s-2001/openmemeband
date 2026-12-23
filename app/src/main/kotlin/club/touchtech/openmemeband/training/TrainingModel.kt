@@ -33,7 +33,7 @@ data class GymExercise(
         require(originId == null || (originId.isNotBlank() && originId.length <= 700 && originId != id))
     }
 }
-enum class GymGroup(val minimum: Int, val maximum: Int) { SINGLE(1, 1), SUPERSET(2, 2), TRISET(3, 3), CIRCUIT(2, 6) }
+enum class GymGroup(val minimum: Int, val maximum: Int) { SINGLE(1, 1), SUPERSET(2, 2), TRISET(3, 3), CIRCUIT(2, 50) }
 
 object GymCatalog {
     private fun load(id: String, muscle: GymMuscle) = GymExercise(id, muscle, GymMeasure.LOAD)
@@ -253,7 +253,9 @@ sealed interface GymAction {
     data class RemoveExercise(val id: String) : GymAction
     data class AddBlock(val group: GymGroup, val exercises: List<String>, val initialRounds: Int? = null) : GymAction
     data class AddSingles(val exercises: List<String>, val initialRounds: Int? = null) : GymAction
-    data class AddRound(val blockId: String) : GymAction
+    data class Regroup(val occurrences: Set<GymOccurrence>, val group: GymGroup?) : GymAction
+    data class RemoveOccurrence(val occurrence: GymOccurrence) : GymAction
+    data class AddRound(val blockId: String, val exerciseId: String? = null, val kind: GymSetKind? = null) : GymAction
     data class SelectBlock(val id: String) : GymAction
     data class StartSet(val slot: GymSlot, val value: GymValue? = null, val kind: GymSetKind? = null) : GymAction
     data class CancelSet(val slot: GymSlot) : GymAction
@@ -351,13 +353,34 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val added = action.exercises.map { newBlock(GymGroup.SINGLE, listOf(it), action.initialRounds) }
             update(d.copy(blocks = d.blocks + added, selectedBlockId = added.first().id))
         }
+        is GymAction.Regroup -> {
+            val affected = action.occurrences.map { it.blockId }.toSet()
+            // Never mutate historical slot identities or disturb an active/resting interval.
+            if (d.pausedAt != null || d.isPerforming || d.remainingRest(now) > 0 ||
+                d.entries.any { it.slot.blockId in affected }) return this
+            val blocks = regroupBlocks(d.blocks, action.occurrences, action.group, nextId)
+            if (blocks == d.blocks) return this
+            val next = blocks.firstOrNull { it.id == d.selectedBlockId && !d.completed(it) }
+                ?: blocks.firstOrNull { !d.completed(it) }
+            update(d.copy(blocks = blocks, selectedBlockId = next?.id, restSeconds = next?.plannedRestSeconds ?: d.restSeconds))
+        }
+        is GymAction.RemoveOccurrence -> {
+            if (d.pausedAt != null || d.isPerforming || d.remainingRest(now) > 0 ||
+                d.entries.any { it.slot.blockId == action.occurrence.blockId }) return this
+            val blocks = removeOccurrence(d.blocks, action.occurrence)
+            val next = blocks.firstOrNull { it.id == d.selectedBlockId && !d.completed(it) } ?: blocks.firstOrNull { !d.completed(it) }
+            update(d.copy(blocks = blocks, selectedBlockId = next?.id, restSeconds = next?.plannedRestSeconds ?: d.restSeconds))
+        }
         is GymAction.AddRound -> {
             val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this
             val rounds = block.plannedRounds ?: return this
             if (d.pausedAt != null || d.isPerforming || rounds >= 30) return this
+            val defaultKinds = (1..rounds).map { round -> block.exerciseIds.associateWith { block.kindFor(round, it) } }
+            val chosenKinds = if (action.kind != null && action.exerciseId in block.exerciseIds) defaultKinds.last() + (checkNotNull(action.exerciseId) to action.kind)
+            else defaultKinds.last()
             val updated = block.copy(plannedRounds = rounds + 1,
                 roundTargets = block.roundTargets.takeIf { it.isNotEmpty() }?.let { it + it.last() }.orEmpty(),
-                roundKinds = block.roundKinds.takeIf { it.isNotEmpty() }?.let { it + it.last() }.orEmpty())
+                roundKinds = defaultKinds + chosenKinds)
             update(d.copy(blocks = d.blocks.map { if (it.id == block.id) updated else it }, selectedBlockId = block.id,
                 restSeconds = block.plannedRestSeconds ?: d.restSeconds))
         }

@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -121,63 +122,80 @@ fun WorkoutsTab(
         val link by context.bandManager.link.collectAsStateWithLifecycle()
         LaunchedEffect(link is LinkState.Connected) { if (link is LinkState.Connected) health.syncIfStale() }
     }
+    var selectedDate by rememberSaveable { mutableStateOf(today.toString()) }
+    val date = java.time.LocalDate.parse(selectedDate)
+    val gym = state
+    val draft = gym?.draft
+    val weekStart = trainingWeek(date).first()
+    val weekWorkouts = if (health != null && !BuildConfig.NUTRITION_ONLY) key(weekStart) {
+        val flow = remember(health, weekStart) { health.workoutsForWeek(weekStart) }
+        flow.collectAsStateWithLifecycle(initialValue = null).value
+    } else emptyList()
+    val deviceDays = remember(weekWorkouts) { weekWorkouts.orEmpty().map { trainingDay(it.start * 1000) }.toSet() }
+    val marks = remember(gym, deviceDays) { trainingMarks(gym, deviceDays) }
+    val history = gym?.history.orEmpty().filter { trainingDay(it.startMillis) == date }.sortedByDescending { it.startMillis }
+    val appointments = gym?.appointments.orEmpty().filter { it.date == date && gym?.appointmentComplete(it.id) != true }
+    val deviceWorkouts = weekWorkouts.orEmpty().filter { trainingDay(it.start * 1000) == date }.sortedByDescending { it.start }
+    val plan = rememberTrainingPlanActions(date) { selectedDate = it.toString() }
     TabScreen {
-        item { TabHeader(stringResource(R.string.tab_workouts)) }
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TabHeader(stringResource(R.string.tab_workouts))
+                TrainingCalendar(date, marks) { selectedDate = it.toString() }
+            }
+        }
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        val gym = state
-        val draft = gym?.draft
         if (draft != null) item(key = "active") {
             club.touchtech.openmemeband.ui.today.DetailCard {
                 Text(draft.programName ?: stringResource(R.string.gym_active_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                Text(stringResource(R.string.gym_active_summary, draft.blocks.size, draft.entries.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                Text(stringResource(R.string.gym_active_summary, draft.blocks.sumOf { it.exerciseIds.size }, draft.entries.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 PillButton(stringResource(R.string.gym_resume_workout), { n.push(Route.ManualWorkout) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
             }
         }
-        item { SectionTitle(stringResource(R.string.gym_today_plan)) }
         if (gym != null) {
-            val todayAppointments = gym.appointments.filter { it.date == today }
-            if (todayAppointments.isEmpty()) item(key = "today_empty") {
-                RowGroup {
-                    row {
-                        NavRow(stringResource(R.string.gym_today_no_plan), stringResource(R.string.gym_schedule), icon = R.drawable.ic_calendar_today) {
-                            n.push(Route.TrainingSchedule)
-                        }
+            item(key = "start") {
+                TrainingStartTiles(
+                    allowFree = date == today && draft == null,
+                    busy = busy,
+                    free = { manual.act(club.touchtech.openmemeband.training.GymAction.Start) { n.push(Route.ManualWorkout) } },
+                    programs = { n.push(Route.TrainingPrograms) },
+                )
+            }
+            // The same calendar drives both planned and completed sessions; never the latest unrelated workout.
+            item { SectionTitle(club.touchtech.openmemeband.ui.today.dayName(date)) }
+            if (appointments.isEmpty() && history.isEmpty() && deviceWorkouts.isEmpty() && weekWorkouts != null) item(key = "empty-day") {
+                club.touchtech.openmemeband.ui.today.DetailCard {
+                    Text(stringResource(R.string.gym_calendar_empty_day), style = Omb.text.rowTitle, color = Omb.colors.textSecondary)
+                    if (date >= today) PillButton(stringResource(R.string.gym_schedule_add), { plan.choose() }, Modifier.fillMaxWidth(),
+                        icon = R.drawable.ic_calendar_today, style = PillStyle.TONAL, enabled = !busy)
+                }
+            }
+            appointments.forEach { appointment ->
+                item(key = "appointment:${appointment.id}") {
+                    AppointmentCard(appointment, gym, busy, start = {
+                        if (draft?.appointmentId == appointment.id) n.push(Route.ManualWorkout)
+                        else manual.act(club.touchtech.openmemeband.training.GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
+                    }, remove = { plan.remove(appointment) }, move = { plan.move(appointment) })
+                }
+            }
+            history.forEach { session ->
+                item(key = "session:${session.id}") { ManualTrainingHistoryCard(session) }
+            }
+            deviceWorkouts.forEach { workout ->
+                item(key = "device:${workout.start}") {
+                    RowGroup {
+                        row { NavRow(localizedSportName(Sports.of(workout).name), summaryLine(workout), icon = sportIcon(Sports.of(workout))) { n.push(Route.Workout(workout.start)) } }
                     }
                 }
             }
-            todayAppointments.forEach { appointment ->
-                item(key = "appointment:${appointment.id}") {
-                    AppointmentCard(appointment, gym, busy, start = {
-                        manual.act(club.touchtech.openmemeband.training.GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
-                    })
-                }
-            }
-            if (draft == null) item(key = "free") {
-                PillButton(stringResource(R.string.gym_start_free), {
-                    manual.act(club.touchtech.openmemeband.training.GymAction.Start) { n.push(Route.ManualWorkout) }
-                }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy, large = true)
+            if (date >= today && (appointments.isNotEmpty() || history.isNotEmpty() || deviceWorkouts.isNotEmpty())) item(key = "plan-day") {
+                PillButton(stringResource(R.string.gym_schedule_add), { plan.choose() }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy)
             }
         }
-        item(key = "library") {
+        item(key = "exercise-library") {
             RowGroup {
-                row {
-                    NavRow(stringResource(R.string.gym_programs), gym?.let { stringResource(R.string.gym_count, it.programs.size) },
-                        icon = R.drawable.ic_fitness_center) { n.push(Route.TrainingPrograms) }
-                }
-                row { NavRow(stringResource(R.string.gym_schedule), icon = R.drawable.ic_calendar_today) { n.push(Route.TrainingSchedule) } }
-                row {
-                    NavRow(stringResource(R.string.gym_catalog_title), gym?.let { stringResource(R.string.gym_count, it.exercises.size) },
-                        icon = R.drawable.ic_nav_workouts) { n.push(Route.TrainingExercises) }
-                }
-                row {
-                    NavRow(stringResource(R.string.gym_history_title), gym?.let { stringResource(R.string.gym_count, it.history.size) },
-                        icon = R.drawable.ic_history) { n.push(Route.TrainingHistory) }
-                }
+                row { NavRow(stringResource(R.string.gym_catalog_title), gym?.let { stringResource(R.string.gym_count, it.exercises.size) }, icon = R.drawable.ic_nav_workouts) { n.push(Route.TrainingExercises) } }
             }
-        }
-        gym?.history?.maxByOrNull { it.startMillis }?.let { session ->
-            item { SectionTitle(stringResource(R.string.gym_history_latest)) }
-            item(key = "latest") { ManualTrainingHistoryCard(session) }
         }
         item(key = "gym_membership") { MembershipSummary() }
         item(key = "secondary") {
@@ -200,6 +218,7 @@ fun WorkoutsTab(
             }
         }
     }
+    TrainingPlanDialogs(plan, gym, busy, manual)
 }
 
 /** Full-page active session uses the same Activity-scoped durable draft as the tab.

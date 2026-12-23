@@ -1,0 +1,17 @@
+# Exercise selection, groups, and workout action sheets
+Reference: upstream skulptapp/skulpt commit 538363e70d8cf5a9832eddf4e9d06a6e931446cb. The source UX is inspected independently; no upstream implementation/assets are copied.
+
+| Reference source | Original behaviour | Native adaptation |
+|---|---|---|
+| src/screens/select/index.tsx | Full-screen search, filters, create, multi-select, fixed add footer; selected items normally added as singles | Full-screen ActionPage, native SearchField / ExerciseGroupFilter / RowGroup, fixed Add selected, optional typed group shortcuts. No resetting selection when choosing type. |
+| src/screens/workouts/workout/components/edit-mode-actions/index.tsx | Select occurrences, contextual group / ungroup / remove selected from group | Shared group editor in planned program and live overview, selected count, explicit super/tri/circuit choices only when valid. Entire or partial group can split. |
+| src/screens/workouts/workout/hooks/use-manage-circuit-groups.ts | Creates group in order of earliest selected row; removes empty groups and converts orphan single | Native immutable transformation over occurrence IDs; preserves order and per-round target and type, normalizes remaining group. No rewriting rows with recorded facts. |
+| src/components/overlays/actions/menus/workout-exercise/index.tsx | Add set with type, destructive exercise deletion confirmation | Set add opens native list of types; exercise removal after explicit confirmation only while its group contains no facts. |
+| src/components/overlays/actions/menus/set/index.tsx | Single-select set type with immediate close | Native RowGroup choice list for current set; correction keeps separate save confirmation. |
+| src/components/overlays/actions/menus/workout/index.tsx | Title/edit/delete/complete secondary actions | Program list rows lead to preview/action sheet, program editor uses fixed save/add and compact per-group settings icon. Active overview retains explicit partial finish/discard confirmation. |
+| src/components/overlays/actions/menus/workout-repeat/index.tsx, workout-duplicate-items/index.tsx | Repeat / duplicate routes for current, planned, completed | Existing native history repeat and appointment snapshot retained; duplication into a completed historical record not implemented in this change. |
+| src/screens/workouts/editor/index.tsx | Workout form with date/status/remind | Native plan editor and calendar scheduling are separate; date workflow is managed in the calendar task. No parallel calendar. |
+| src/components/overlays/actions/menus/exercise/index.tsx | Exercise edit/merge/delete | Existing native definition editor/archive remains (merge is not added here to avoid mutating stable identities or history). |
+
+Grouping constraint: a native circuit uses the same round count for each member. Different counts and duplicate exercise identity in one group are rejected, rather than silently adding/loss of planned sets. Grouping uses first selected group's rest target, adjustable afterward; per-round target/kind and definitions remain intact. Existing recorded slots remain immutable: live regrouping only affects untouched groups while not performing or resting, no migration or change to recorded facts.
+Tests cover super/triset grouping, partial removal, round targets/types, duplicate/uneven rejection, active history protection, typed set addition and exercise deletion. Android visuals and runtime must be validated on the actual device; code/source audit is not screenshot parity certification.

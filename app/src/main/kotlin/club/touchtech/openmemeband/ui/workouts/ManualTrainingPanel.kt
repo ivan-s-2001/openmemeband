@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -28,6 +29,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -48,6 +51,7 @@ import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.completed
 import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.ui.alerts.SearchField
+import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.InfoChip
@@ -155,7 +159,6 @@ internal fun NumberField(label: String, value: String, change: (String) -> Unit,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onDismiss: () -> Unit, onCreate: ((GymExercise) -> Unit)? = null, maxSingles: Int = 50, onPick: (GymGroup, List<String>) -> Unit) {
-    var group by remember { mutableStateOf(GymGroup.SINGLE) }
     var selected by remember { mutableStateOf(emptyList<String>()) }
     var query by rememberSaveable { mutableStateOf("") }
     var muscle by remember { mutableStateOf<GymMuscle?>(null) }
@@ -179,39 +182,47 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
         }
         return
     }
-    OmbSheet(onDismiss = onDismiss) {
-        Text(stringResource(R.string.gym_add), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GymGroup.entries.forEach { option ->
-                PillButton(groupLabel(option), { group = option; selected = emptyList() },
-                    style = if (group == option) PillStyle.FILLED else PillStyle.TONAL)
+    val choices = (recent.mapNotNull { id -> catalog.firstOrNull { it.id == id } } + catalog).distinctBy { it.id }
+        .filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }.map { it to gymName(it) }
+        .filter { (_, name) -> name.contains(query.trim(), ignoreCase = true) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, actions = {
+            if (onCreate != null) IconButton(onClick = { creating = true }) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.gym_new_exercise), tint = Omb.colors.text)
             }
-        }
-        SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search))
-        ExerciseGroupFilter(muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) { g, m, tracking, own, c, e ->
-            muscle = g; specific = m; measureFilter = tracking; ownership = own; categoryFilter = c; equipmentFilter = e
-        }
-        if (onCreate != null) PillButton(stringResource(R.string.gym_new_exercise), { creating = true }, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_add, style = PillStyle.TONAL)
-        val maxSelected = if (group == GymGroup.SINGLE) maxSingles else group.maximum
-        val choices = (recent.mapNotNull { id -> catalog.firstOrNull { it.id == id } } + catalog).distinctBy { it.id }
-            .filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }.map { it to gymName(it) }
-            .filter { (_, name) -> name.contains(query.trim(), ignoreCase = true) }
-        if (choices.isEmpty()) Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        if (selected.isNotEmpty()) {
-            selected.forEachIndexed { index, id ->
-                Text("${index + 1}. ${gymName(catalog.first { it.id == id })}", style = Omb.text.rowSub, color = Omb.colors.primary)
+        }, footer = {
+            if (selected.isNotEmpty()) {
+                Text(stringResource(R.string.gym_selected_count, selected.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                PillButton(stringResource(R.string.gym_add_selected), { onPick(GymGroup.SINGLE, selected) }, Modifier.fillMaxWidth(), large = true,
+                    enabled = selected.size <= maxSingles)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(GymGroup.SUPERSET, GymGroup.TRISET, GymGroup.CIRCUIT).filter { selected.size in it.minimum..it.maximum }.forEach { group ->
+                        PillButton(groupLabel(group), { onPick(group, selected) }, style = PillStyle.TONAL)
+                    }
+                }
             }
-            PillButton(stringResource(if (group == GymGroup.SINGLE) R.string.gym_add_selected else R.string.gym_add_group), { onPick(group, selected) }, Modifier.fillMaxWidth(), large = true,
-                enabled = selected.size in group.minimum..maxSelected)
-        }
-        RowGroup {
-            choices.forEach { (exercise, name) ->
-                row {
-                    val id = exercise.id
-                    ListRow(name, muscleSubtitle(exercise), enabled = id in selected || selected.size < maxSelected, onClick = {
-                        selected = if (id in selected) selected - id else (selected + id).take(maxSelected)
-                    }, trailing = { if (id in selected) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary) })
+        }) {
+            item { SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search)) }
+            item {
+                ExerciseGroupFilter(muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) { g, m, tracking, own, c, e ->
+                    muscle = g; specific = m; measureFilter = tracking; ownership = own; categoryFilter = c; equipmentFilter = e
+                }
+            }
+            if (choices.isEmpty()) item { Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            choices.chunked(8).forEach { choicesGroup ->
+                item(key = choicesGroup.first().first.id) {
+                    RowGroup {
+                        choicesGroup.forEach { (exercise, name) ->
+                            row {
+                                val id = exercise.id
+                                ListRow(name, muscleSubtitle(exercise), enabled = id in selected || selected.size < maxOf(maxSingles, GymGroup.CIRCUIT.maximum), onClick = {
+                                    selected = if (id in selected) selected - id else selected + id
+                                }, trailing = {
+                                    if (id in selected) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }

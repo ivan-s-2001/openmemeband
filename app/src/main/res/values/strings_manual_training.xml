@@ -198,7 +198,7 @@
     <string name="gym_rest_seconds">Rest, seconds</string>
     <string name="gym_targets">Planned values</string>
     <string name="gym_schedule_date">Workout date</string>
-    <string name="gym_schedule_weeks">Repeat weekly, weeks (1–12)</string>
+    <string name="gym_schedule_weeks">Weeks (2–12)</string>
     <string name="gym_schedule_last">Last workout: %1$s</string>
     <string name="gym_plan_complete">Completed</string>
     <string name="gym_remove_appointment">Cancel planned workout</string>
@@ -298,4 +298,18 @@
     <string name="gym_sets_title">Sets</string>
     <string name="gym_set_type">Set type</string>
     <string name="gym_cancel_set">Cancel set</string>
+    <string name="gym_calendar_planned">Planned</string>
+    <string name="gym_calendar_empty_day">No workouts on this day</string>
+    <string name="gym_repeat_weekly">Repeat every week</string>
+    <string name="gym_schedule_new_days">New workouts: %1$d</string>
+    <string name="gym_manage_groups">Groups</string>
+    <string name="gym_selected_count">Selected: %1$d</string>
+    <string name="gym_ungroup">Ungroup</string>
+    <string name="gym_group_selection_invalid">Select at least two exercises to group, or members of a group to split.</string>
+    <string name="gym_group_locked">Sets already logged</string>
+    <string name="gym_group_options">Options</string>
+    <string name="gym_remove_workout_exercise">Remove exercise</string>
+    <string name="gym_group_duplicate">The same exercise cannot occur twice in one group.</string>
+    <string name="gym_group_round_mismatch">Set counts differ. Match them before grouping.</string>
+    <string name="gym_group_limit">Maximum 50 groups per workout.</string>
 </resources>

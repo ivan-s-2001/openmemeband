@@ -913,6 +913,12 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         null,
     ).use { c -> c.map(::readWorkout) }
 
+    /** Calendar range, not the latest-100 history listing. End is exclusive. */
+    fun workoutsInRange(fromSeconds: Long, untilSeconds: Long): List<Workout> = readableDatabase.rawQuery(
+        "SELECT $WORKOUT_COLUMNS FROM workouts WHERE start >= ? AND start < ? ORDER BY start DESC",
+        arrayOf(fromSeconds.toString(), untilSeconds.toString()),
+    ).use { c -> c.map(::readWorkout) }
+
     fun workout(start: Long): Workout? = readableDatabase.rawQuery(
         "SELECT $WORKOUT_COLUMNS FROM workouts WHERE start = ?",
         arrayOf(start.toString()),

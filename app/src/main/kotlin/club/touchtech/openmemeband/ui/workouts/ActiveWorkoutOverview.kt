@@ -88,6 +88,7 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     val draft = state?.draft
     val now = workoutNow(draft)
     var adding by rememberSaveable { mutableStateOf(false) }
+    var grouping by rememberSaveable { mutableStateOf(false) }
     var finish by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     var restSettings by rememberSaveable { mutableStateOf(false) }
@@ -132,14 +133,20 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                 }
             }
             if (draft.remainingRest(now) > 0) item { RestSummary(draft.remainingRest(now), { restSettings = true }) }
-            item { SectionTitle(stringResource(R.string.gym_blocks_title)) }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.gym_blocks_title), Modifier.weight(1f))
+                    if (gymCanAdd(draft) && draft.remainingRest(now) == 0 && draft.exerciseRefs().size > 1)
+                        PillButton(stringResource(R.string.gym_manage_groups), { grouping = true }, style = PillStyle.TEXT, enabled = !busy)
+                }
+            }
             if (draft.blocks.isEmpty()) item {
                 DetailCard { Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary) }
             }
             draft.blocks.forEach { block ->
                 item(key = block.id) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (block.group != GymGroup.SINGLE) Text(groupLabel(block.group), modifier = Modifier.padding(start = 4.dp), style = Omb.text.rowSub, color = Omb.colors.primary)
+                        if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group), Modifier.padding(start = 4.dp))
                         RowGroup {
                             block.exerciseIds.forEach { id ->
                                 row { WorkoutExerciseOverviewRow(draft, ExerciseRef(block.id, id), { open(block.id, id) }) }
@@ -154,6 +161,9 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     if (adding && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { adding = false },
         onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
         manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1) else GymAction.AddBlock(group, ids, 1)) { adding = false }
+    }
+    if (grouping && draft != null) WorkoutGroupEditor(draft.blocks, draft.entries.map { it.slot.blockId }.toSet(), busy, onDismiss = { grouping = false }) { selected, group ->
+        manual.act(GymAction.Regroup(selected, group)) { grouping = false }
     }
     if (finish) OmbSheet(onDismiss = { finish = false }) {
         Text(stringResource(R.string.gym_finish_partial_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)

@@ -198,7 +198,7 @@
     <string name="gym_rest_seconds">Отдых, сек</string>
     <string name="gym_targets">Целевые значения</string>
     <string name="gym_schedule_date">Дата тренировки</string>
-    <string name="gym_schedule_weeks">Повторять еженедельно, недель (1–12)</string>
+    <string name="gym_schedule_weeks">Недель (2–12)</string>
     <string name="gym_schedule_last">Последняя тренировка: %1$s</string>
     <string name="gym_plan_complete">Выполнено</string>
     <string name="gym_remove_appointment">Отменить запланированную</string>
@@ -298,4 +298,18 @@
     <string name="gym_sets_title">Подходы</string>
     <string name="gym_set_type">Тип подхода</string>
     <string name="gym_cancel_set">Отменить подход</string>
+    <string name="gym_calendar_planned">Запланировано</string>
+    <string name="gym_calendar_empty_day">Нет тренировок в этот день</string>
+    <string name="gym_repeat_weekly">Повторять каждую неделю</string>
+    <string name="gym_schedule_new_days">Новых тренировок: %1$d</string>
+    <string name="gym_manage_groups">Группы</string>
+    <string name="gym_selected_count">Выбрано: %1$d</string>
+    <string name="gym_ungroup">Разъединить</string>
+    <string name="gym_group_selection_invalid">Выберите два упражнения для объединения или участников группы для разъединения.</string>
+    <string name="gym_group_locked">Подходы уже записаны</string>
+    <string name="gym_group_options">Действия</string>
+    <string name="gym_remove_workout_exercise">Убрать упражнение</string>
+    <string name="gym_group_duplicate">Одно упражнение нельзя дважды включить в одну группу.</string>
+    <string name="gym_group_round_mismatch">Число подходов различается. Уравняйте его перед объединением.</string>
+    <string name="gym_group_limit">В тренировке не более 50 групп.</string>
 </resources>

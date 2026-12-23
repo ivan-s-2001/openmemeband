@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -22,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
@@ -36,6 +39,7 @@ import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
+import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
@@ -54,11 +58,9 @@ import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.CardHeader
 import club.touchtech.openmemeband.ui.today.DetailCard
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 import org.json.JSONObject
 
@@ -71,25 +73,46 @@ internal fun TrainingReadError(retry: () -> Unit, busy: Boolean) {
 }
 
 @Composable
-private fun programSummary(program: GymProgram): String =
+internal fun programSummary(program: GymProgram): String =
     stringResource(R.string.gym_program_summary, program.blocks.sumOf { it.exerciseIds.size }, program.setCount)
 
 @Composable
 internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, edit: () -> Unit,
     start: () -> Unit, schedule: () -> Unit) {
-    DetailCard {
-        Text(program.name, style = Omb.text.cardTitle, color = Omb.colors.text)
-        Text(programSummary(program), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        val names = program.blocks.flatMap { block ->
-            block.exerciseIds.map { id ->
-                runCatching { state.exercise(id) }.getOrNull()?.takeIf { it.measure == block.exercise(id).measure } ?: block.exercise(id)
+    var details by remember { mutableStateOf(false) }
+    RowGroup {
+        row { NavRow(program.name, programSummary(program), onClick = { details = true }) }
+    }
+    if (details) Dialog(onDismissRequest = { details = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        ActionPage(program.name, { details = false }, subtitle = programSummary(program), actions = {
+            IconButton(onClick = { details = false; edit() }, enabled = !busy) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.gym_edit_program), tint = Omb.colors.text)
             }
-        }.take(4).map { gymName(it) }
-        Text(names.joinToString(" · "), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        if (state.draft == null) PillButton(stringResource(R.string.gym_start_program), start, Modifier.fillMaxWidth(), enabled = !busy)
-        RowGroup(container = Omb.colors.surface) {
-            row { NavRow(stringResource(R.string.gym_edit_program), icon = R.drawable.ic_edit, onClick = edit) }
-            row { NavRow(stringResource(R.string.gym_schedule_program), icon = R.drawable.ic_calendar_today, onClick = schedule) }
+            IconButton(onClick = { details = false; schedule() }, enabled = !busy) {
+                Icon(painterResource(R.drawable.ic_calendar_today), stringResource(R.string.gym_schedule_program), tint = Omb.colors.text)
+            }
+        }, footer = {
+            if (state.draft == null) PillButton(stringResource(R.string.gym_start_program), { details = false; start() }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
+        }) {
+            program.blocks.forEach { block ->
+                item(key = block.id) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
+                        RowGroup {
+                            block.exerciseIds.forEach { id ->
+                                row {
+                                    val exercise = runCatching { state.exercise(id) }.getOrNull()?.takeIf { it.measure == block.exercise(id).measure } ?: block.exercise(id)
+                                    val rounds = checkNotNull(block.plannedRounds)
+                                    val values = (1..rounds).mapNotNull { block.targetFor(it, id) }.distinct()
+                                    val detail = stringResource(R.string.gym_planned_rounds, rounds) + " · " +
+                                        if (values.size > 1) stringResource(R.string.gym_individual_targets) else values.firstOrNull()?.let { valueLabel(it) }.orEmpty()
+                                    ListRow(gymName(exercise), detail)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -121,18 +144,32 @@ fun TrainingProgramsScreen(manual: ManualTrainingViewModel = viewModel()) {
         }
     }
     scheduling?.let { program ->
-        ScheduleProgramSheet(program, LocalDate.now(), busy, { scheduling = null }) { date, weeks ->
-            manual.act(GymAction.Schedule(program.id, date, weeks)) { scheduling = null; n.push(Route.TrainingSchedule) }
+        ScheduleProgramSheet(program, LocalDate.now(), busy, { scheduling = null }, state?.appointments.orEmpty().filter { it.program.id == program.id }.map { it.date }.toSet()) { date, weeks ->
+            manual.act(GymAction.Schedule(program.id, date, weeks)) { scheduling = null; n.push(Route.TrainingSchedule(date)) }
         }
     }
 }
 
 @Composable
-fun TrainingProgramScreen(programId: String?, manual: ManualTrainingViewModel = viewModel()) {
+fun TrainingProgramScreen(programId: String?, planDate: LocalDate? = null, manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
+    var savedProgramId by rememberSaveable { mutableStateOf<String?>(null) }
+    val savedProgram = state?.programs?.firstOrNull { it.id == savedProgramId }
+    if (savedProgramId != null && planDate != null) {
+        PushedScreen(stringResource(R.string.gym_schedule), onBack = { n.back() }) {
+            if (failed) item { TrainingReadError(manual::reload, busy) }
+        }
+        if (savedProgram != null) ScheduleProgramSheet(savedProgram, maxOf(planDate, LocalDate.now()), busy, { n.back() }, state?.appointments.orEmpty().filter { it.program.id == savedProgram.id }.map { it.date }.toSet()) { date, weeks ->
+            manual.act(GymAction.Schedule(savedProgram.id, date, weeks)) {
+                n.back()
+                if (date != planDate) n.push(Route.TrainingSchedule(date))
+            }
+        }
+        return
+    }
     val original = state?.programs?.firstOrNull { it.id == programId }
     val ready = state != null && (programId == null || original != null)
     if (!ready) {
@@ -152,7 +189,7 @@ fun TrainingProgramScreen(programId: String?, manual: ManualTrainingViewModel = 
     }
     key(programId) {
         ProgramEditor(current, gym, busy, failed, manual::reload, onBack = { n.back() },
-            save = { program -> manual.act(GymAction.SaveProgram(program)) { n.back() } },
+            save = { program -> manual.act(GymAction.SaveProgram(program)) { if (planDate == null) n.back() else savedProgramId = program.id } },
             createExercise = { manual.act(GymAction.SaveExercise(it)) },
             remove = { id -> manual.act(GymAction.RemoveProgram(id)) { n.back() } })
     }
@@ -167,53 +204,47 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
         save = { list -> list.map { it.json().toString() } }, restore = { list -> list.map { readBlock(JSONObject(it)) } },
     )) { mutableStateOf(original?.blocks.orEmpty()) }
     var picking by remember { mutableStateOf(false) }
+    var grouping by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<GymBlock?>(null) }
+    var blockMenu by remember { mutableStateOf<GymBlock?>(null) }
     var removing by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     val changed = name != original?.name.orEmpty() || blocks != original?.blocks.orEmpty()
     val back = { if (changed) discard = true else onBack() }
-    BackHandler(enabled = changed && !discard && !picking && editing == null && !removing) { discard = true }
-    PushedScreen(stringResource(if (original == null) R.string.gym_new_program else R.string.gym_edit_program), back) {
+    BackHandler(enabled = changed && !discard && !picking && !grouping && editing == null && blockMenu == null && !removing) { discard = true }
+    ActionPage(stringResource(if (original == null) R.string.gym_new_program else R.string.gym_edit_program), back, footer = {
+        PillButton(stringResource(R.string.gym_save), { save(GymProgram(id, name.trim(), blocks)) }, Modifier.fillMaxWidth(), large = true,
+            enabled = !busy && name.isNotBlank() && blocks.isNotEmpty())
+        if (blocks.size < 50) PillButton(stringResource(R.string.gym_add_exercises), { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL, enabled = !busy)
+    }) {
         if (failed) item { TrainingReadError(retry, busy) }
         item { FilledField(stringResource(R.string.gym_program_name), name, { name = it.take(100) }, focusUnderlineOnly = true) }
-        item { SectionTitle(stringResource(R.string.gym_blocks_title)) }
-        blocks.forEachIndexed { index, block ->
-            item(key = block.id) {
-                DetailCard {
-                    Text(stringResource(R.string.gym_program_group, index + 1, groupLabel(block.group)), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    Text(stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                    block.exerciseIds.forEach { exerciseId ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(gymName(block.exercise(exerciseId)), modifier = Modifier.weight(1f), style = Omb.text.rowTitle, color = Omb.colors.text)
-                            val values = (1..checkNotNull(block.plannedRounds)).mapNotNull { block.targetFor(it, exerciseId) }.distinct()
-                            Text(if (values.size > 1) stringResource(R.string.gym_individual_targets) else valueLabel(values.first()),
-                                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                        }
-                    }
-                    RowGroup(container = Omb.colors.surface) {
-                        row { NavRow(stringResource(R.string.gym_edit_group), icon = R.drawable.ic_edit) { editing = block } }
-                        if (index > 0) row {
-                            ListRow(stringResource(R.string.gym_move_up), onClick = {
-                                blocks = blocks.toMutableList().apply { add(index - 1, removeAt(index)) }
-                            })
-                        }
-                        if (index < blocks.lastIndex) row {
-                            ListRow(stringResource(R.string.gym_move_down), onClick = {
-                                blocks = blocks.toMutableList().apply { add(index + 1, removeAt(index)) }
-                            })
-                        }
-                    }
-                    DeleteButton(stringResource(R.string.gym_remove_group), { blocks = blocks.filterNot { it.id == block.id } }, Modifier.fillMaxWidth())
-                }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle(stringResource(R.string.gym_blocks_title), Modifier.weight(1f))
+                if (blocks.sumOf { it.exerciseIds.size } > 1) PillButton(stringResource(R.string.gym_manage_groups), { grouping = true }, style = PillStyle.TEXT)
             }
         }
-        if (blocks.size < 50) item {
-            PillButton(stringResource(R.string.gym_add), { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL, enabled = !busy)
-        }
-        item {
-            PillButton(stringResource(R.string.gym_save), {
-                save(GymProgram(id, name.trim(), blocks))
-            }, Modifier.fillMaxWidth(), large = true, enabled = !busy && name.isNotBlank() && blocks.isNotEmpty())
+        blocks.forEach { block ->
+            item(key = block.id) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
+                    RowGroup {
+                        block.exerciseIds.forEach { exerciseId ->
+                            row {
+                                val values = (1..checkNotNull(block.plannedRounds)).mapNotNull { block.targetFor(it, exerciseId) }.distinct()
+                                val summary = stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds)) + " · " +
+                                    if (values.size > 1) stringResource(R.string.gym_individual_targets) else values.firstOrNull()?.let { valueLabel(it) }.orEmpty()
+                                ListRow(gymName(block.exercise(exerciseId)), summary, onClick = { editing = block }, trailing = {
+                                    if (exerciseId == block.exerciseIds.first()) IconButton(onClick = { blockMenu = block }) {
+                                        Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = Omb.colors.textSecondary)
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (original != null) item {
             DeleteButton(stringResource(R.string.gym_remove_program), { removing = true }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -224,8 +255,42 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
         fun newBlock(g: GymGroup, exercises: List<String>) = GymBlock(UUID.randomUUID().toString(), g, exercises,
             if (exercises.all { state.exercise(it).measure == club.touchtech.openmemeband.training.GymMeasure.DURATION }) 1 else 3,
             exercises.associateWith { state.previous(it) }, 90, exerciseDefinitions = exercises.associateWith { state.exercise(it) })
-        if (group == GymGroup.SINGLE && ids.size > 1) blocks = blocks + ids.map { newBlock(GymGroup.SINGLE, listOf(it)) }
-        else editing = newBlock(group, ids)
+        if (group == GymGroup.SINGLE) blocks = blocks + ids.map { newBlock(GymGroup.SINGLE, listOf(it)) }
+        else blocks = blocks + newBlock(group, ids)
+    }
+    blockMenu?.let { block ->
+        val index = blocks.indexOfFirst { it.id == block.id }
+        var confirming by remember(block.id) { mutableStateOf(false) }
+        OmbSheet(onDismiss = { blockMenu = null }) {
+            Text(stringResource(R.string.gym_group_options), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            RowGroup {
+                row { NavRow(stringResource(R.string.gym_edit_group), icon = R.drawable.ic_edit) { blockMenu = null; editing = block } }
+                if (index > 0) row {
+                    ListRow(stringResource(R.string.gym_move_up), onClick = {
+                        blocks = blocks.toMutableList().apply { add(index - 1, removeAt(index)) }; blockMenu = null
+                    })
+                }
+                if (index in 0 until blocks.lastIndex) row {
+                    ListRow(stringResource(R.string.gym_move_down), onClick = {
+                        blocks = blocks.toMutableList().apply { add(index + 1, removeAt(index)) }; blockMenu = null
+                    })
+                }
+                if (block.group != GymGroup.SINGLE) row {
+                    ListRow(stringResource(R.string.gym_ungroup), onClick = {
+                        val refs = block.exerciseIds.map { club.touchtech.openmemeband.training.GymOccurrence(block.id, it) }.toSet()
+                        blocks = club.touchtech.openmemeband.training.regroupBlocks(blocks, refs, null) { UUID.randomUUID().toString() }
+                        blockMenu = null
+                    })
+                }
+            }
+            DeleteButton(stringResource(R.string.gym_remove_group), {
+                if (confirming) { blocks = blocks.filterNot { it.id == block.id }; blockMenu = null } else confirming = true
+            }, Modifier.fillMaxWidth(), confirmed = confirming)
+        }
+    }
+    if (grouping) WorkoutGroupEditor(blocks, onDismiss = { grouping = false }) { selected, group ->
+        blocks = club.touchtech.openmemeband.training.regroupBlocks(blocks, selected, group) { UUID.randomUUID().toString() }
+        grouping = false
     }
     editing?.let { block ->
         PlannedBlockEditor(block, onDismiss = { editing = null }, save = { updated ->
@@ -331,22 +396,31 @@ private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (Gy
 private fun scheduleDate(date: LocalDate): String = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
 
 @Composable
-private fun ScheduleProgramSheet(program: GymProgram, initial: LocalDate, busy: Boolean, onDismiss: () -> Unit,
-    schedule: (LocalDate, Int) -> Unit) {
+internal fun ScheduleProgramSheet(program: GymProgram, initial: LocalDate, busy: Boolean, onDismiss: () -> Unit,
+    existingDates: Set<LocalDate> = emptySet(), schedule: (LocalDate, Int) -> Unit) {
     var date by rememberSaveable { mutableStateOf(initial.toString()) }
-    var weeks by rememberSaveable { mutableStateOf("1") }
+    var weekly by rememberSaveable { mutableStateOf(false) }
+    var weeks by rememberSaveable { mutableStateOf("2") }
     var chooseDate by remember { mutableStateOf(false) }
     val day = LocalDate.parse(date)
-    val repeat = weeks.toIntOrNull()?.takeIf { it in 1..12 }
+    val repeat = if (weekly) weeks.toIntOrNull()?.takeIf { it in 2..12 } else 1
+    val newDates = repeat?.let { count -> (0 until count).map { day.plusWeeks(it.toLong()) }.count { it !in existingDates } }
     OmbSheet(onDismiss = onDismiss) {
         Text(program.name, style = Omb.text.sheetTitle, color = Omb.colors.text)
         RowGroup {
-            row { NavRow(stringResource(R.string.gym_schedule_date), scheduleDate(day), icon = R.drawable.ic_calendar_today) { chooseDate = true } }
+            row { NavRow(stringResource(R.string.gym_schedule_date), scheduleDate(day), icon = R.drawable.ic_calendar_today, enabled = !busy) { chooseDate = true } }
+            row { club.touchtech.openmemeband.ui.components.SwitchListRow(stringResource(R.string.gym_repeat_weekly), checked = weekly, enabled = !busy, onChange = { weekly = it }) }
         }
-        NumberField(stringResource(R.string.gym_schedule_weeks), weeks, { weeks = it }, Modifier.fillMaxWidth(), !busy)
-        if (repeat != null && repeat > 1) Text(stringResource(R.string.gym_schedule_last, scheduleDate(day.plusWeeks((repeat - 1).toLong()))),
+        if (weekly) {
+            NumberField(stringResource(R.string.gym_schedule_weeks), weeks, { weeks = it }, Modifier.fillMaxWidth(), !busy)
+            if (repeat != null) Text(stringResource(R.string.gym_schedule_last, scheduleDate(day.plusWeeks((repeat - 1).toLong()))),
+                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        }
+        if (newDates == 0) Text(stringResource(R.string.gym_schedule_duplicate), style = Omb.text.rowSub, color = Omb.colors.error)
+        else if (newDates != null && repeat != null && newDates < repeat) Text(stringResource(R.string.gym_schedule_new_days, newDates),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        PillButton(stringResource(R.string.gym_schedule_program), { repeat?.let { schedule(day, it) } }, Modifier.fillMaxWidth(), large = true, enabled = !busy && repeat != null)
+        PillButton(stringResource(R.string.gym_schedule_program), { repeat?.let { schedule(day, it) } }, Modifier.fillMaxWidth(), large = true,
+            enabled = !busy && newDates != null && newDates > 0)
     }
     if (chooseDate) PickDateDialog(day, { date = it.toString() }, { chooseDate = false }, earliest = LocalDate.now())
 }
@@ -354,121 +428,77 @@ private fun ScheduleProgramSheet(program: GymProgram, initial: LocalDate, busy: 
 @Composable
 internal fun AppointmentCard(appointment: GymAppointment, state: GymState, busy: Boolean,
     start: () -> Unit, remove: (() -> Unit)? = null, move: (() -> Unit)? = null) {
-    val session = state.history.firstOrNull { it.appointmentId == appointment.id }
-    val complete = session != null
-    DetailCard {
-        Text(appointment.program.name, style = Omb.text.cardTitle, color = Omb.colors.text)
-        Text(programSummary(appointment.program), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        if (session != null) {
-            val planned = session.blocks.filter { it.plannedRounds != null }
-            val plannedTotal = planned.sumOf { checkNotNull(it.plannedRounds) * it.exerciseIds.size }
-            val done = planned.sumOf { block -> session.entries.count { it.slot.blockId == block.id }.coerceAtMost(checkNotNull(block.plannedRounds) * block.exerciseIds.size) }
-            Text(if (done >= plannedTotal) stringResource(R.string.gym_plan_complete) else stringResource(R.string.gym_plan_partial, done, plannedTotal),
-                style = Omb.text.rowTitle, color = Omb.colors.primary)
-        } else if (state.draft?.appointmentId == appointment.id) PillButton(stringResource(R.string.gym_resume_workout), start, Modifier.fillMaxWidth(), enabled = !busy)
-        else if (state.draft == null && !appointment.date.isAfter(LocalDate.now())) PillButton(stringResource(R.string.gym_start_program), start, Modifier.fillMaxWidth(), enabled = !busy)
-        if (!complete && state.draft?.appointmentId != appointment.id && move != null) {
-            RowGroup(container = Omb.colors.surface) {
-                row { NavRow(stringResource(R.string.gym_move_appointment), icon = R.drawable.ic_calendar_today, enabled = !busy, onClick = move) }
+    var details by rememberSaveable { mutableStateOf(false) }
+    val active = state.draft?.appointmentId == appointment.id
+    RowGroup {
+        row {
+            NavRow(appointment.program.name,
+                if (active) stringResource(R.string.gym_active_title) else programSummary(appointment.program),
+                icon = R.drawable.ic_calendar_today) { details = true }
+        }
+    }
+    if (details) OmbSheet(onDismiss = { details = false }) {
+        Text(appointment.program.name, style = Omb.text.sheetTitle, color = Omb.colors.text)
+        Text(scheduleDate(appointment.date), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        appointment.program.blocks.forEach { block ->
+            if (block.group != GymGroup.SINGLE) SectionTitle(groupLabel(block.group))
+            RowGroup {
+                block.exerciseIds.forEach { id ->
+                    row { ListRow(gymName(block.exercise(id)), stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds))) }
+                }
             }
         }
-        if (!complete && state.draft?.appointmentId != appointment.id && remove != null) {
-            DeleteButton(stringResource(R.string.gym_remove_appointment), remove, Modifier.fillMaxWidth(), enabled = !busy)
+        if (active || (state.draft == null && !appointment.date.isAfter(LocalDate.now()))) {
+            PillButton(stringResource(if (active) R.string.gym_resume_workout else R.string.gym_start_program), { details = false; start() },
+                Modifier.fillMaxWidth(), large = true, enabled = !busy)
+        }
+        if (!active && !state.appointmentComplete(appointment.id)) RowGroup {
+            if (move != null) row { NavRow(stringResource(R.string.gym_move_appointment), icon = R.drawable.ic_calendar_today, enabled = !busy) { details = false; move() } }
+            if (remove != null) row {
+                ListRow(stringResource(R.string.gym_remove_appointment), enabled = !busy,
+                    onClick = { details = false; remove() },
+                    leading = { club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_delete_outline, Omb.colors.roseContainer, Omb.colors.onRoseContainer) })
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TrainingScheduleScreen(manual: ManualTrainingViewModel = viewModel()) {
+fun TrainingScheduleScreen(initialDate: LocalDate = LocalDate.now(), manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
-    val state by manual.state.collectAsStateWithLifecycle()
+    val gym by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
+    var selected by rememberSaveable { mutableStateOf(initialDate.toString()) }
+    val date = LocalDate.parse(selected)
     val today = LocalDate.now()
-    var week by rememberSaveable { mutableStateOf(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()) }
-    var choosing by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<GymProgram?>(null) }
-    var deleting by remember { mutableStateOf<GymAppointment?>(null) }
-    var moving by remember { mutableStateOf<GymAppointment?>(null) }
-    var duplicate by remember { mutableStateOf(false) }
-    val start = LocalDate.parse(week)
-    val end = start.plusDays(6)
-    val gym = state
+    val marks = remember(gym) { trainingMarks(gym) }
+    val plan = rememberTrainingPlanActions(date) { selected = it.toString() }
     PushedScreen(stringResource(R.string.gym_schedule), onBack = { n.back() }) {
+        item { TrainingCalendar(date, marks) { selected = it.toString() } }
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        item {
-            DetailCard {
-                Text("${start.dayOfMonth}.${start.monthValue} – ${end.dayOfMonth}.${end.monthValue}.${end.year}", style = Omb.text.cardTitle, color = Omb.colors.text)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(stringResource(R.string.gym_week_previous), { week = start.minusWeeks(1).toString() }, style = PillStyle.TONAL)
-                    PillButton(stringResource(R.string.gym_week_next), { week = start.plusWeeks(1).toString() }, style = PillStyle.TONAL)
-                }
-                if (start != today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) PillButton(stringResource(R.string.gym_week_today),
-                    { week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString() }, style = PillStyle.TEXT)
+        gym?.let { state ->
+            val events = state.appointments.filter { it.date == date && !state.appointmentComplete(it.id) }
+            val sessions = state.history.filter { trainingDay(it.startMillis) == date }
+            item { SectionTitle(scheduleDate(date)) }
+            if (events.isEmpty() && sessions.isEmpty()) item {
+                DetailCard { Text(stringResource(R.string.gym_calendar_empty_day), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             }
-        }
-        if (gym != null) {
-            (0L..6L).map(start::plusDays).forEach { day ->
-                val events = gym.appointments.filter { it.date == day }
-                item(key = "day:$day") { SectionTitle(scheduleDate(day)) }
-                if (events.isEmpty()) item(key = "empty:$day") {
-                    Text(stringResource(R.string.gym_no_schedule), modifier = Modifier.padding(horizontal = 4.dp),
-                        style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                }
-                events.forEach { appointment ->
-                    item(key = appointment.id) {
-                        AppointmentCard(appointment, gym, busy,
-                            start = { manual.act(GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) } },
-                            remove = { deleting = appointment }, move = { moving = appointment })
-                    }
+            events.forEach { appointment ->
+                item(key = appointment.id) {
+                    AppointmentCard(appointment, state, busy, start = {
+                        if (state.draft?.appointmentId == appointment.id) n.push(Route.ManualWorkout)
+                        else manual.act(GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
+                    }, remove = { plan.remove(appointment) }, move = { plan.move(appointment) })
                 }
             }
-            item {
-                if (gym.programs.isEmpty()) PillButton(stringResource(R.string.gym_new_program), { n.push(Route.TrainingProgram(null)) },
-                    Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
-                else PillButton(stringResource(R.string.gym_schedule_add), { choosing = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
+            sessions.forEach { session -> item(key = "session:${session.id}") { ManualTrainingHistoryCard(session) } }
+            if (date >= today) item {
+                PillButton(stringResource(R.string.gym_schedule_add), { plan.choose() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
             }
         }
     }
-    if (choosing && gym != null) OmbSheet(onDismiss = { choosing = false }) {
-        Text(stringResource(R.string.gym_programs), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        RowGroup {
-            gym.programs.forEach { program ->
-                row {
-                    ListRow(program.name, programSummary(program), onClick = { selected = program; choosing = false })
-                }
-            }
-        }
-    }
-    selected?.let { program ->
-        ScheduleProgramSheet(program, maxOf(start, today), busy, { selected = null }) { date, weeks ->
-            manual.act(GymAction.Schedule(program.id, date, weeks)) {
-                week = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
-                selected = null
-            }
-        }
-    }
-    moving?.let { event ->
-        PickDateDialog(maxOf(event.date, today), { date ->
-            if (gym?.appointments?.any { it.id != event.id && it.program.id == event.program.id && it.date == date } == true) duplicate = true
-            else manual.act(GymAction.MoveAppointment(event.id, date)) {
-                week = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
-            }
-        }, { moving = null }, earliest = today)
-    }
-    if (duplicate) OmbSheet(onDismiss = { duplicate = false }) {
-        Text(stringResource(R.string.gym_schedule_duplicate), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        PillButton(stringResource(R.string.gym_cancel), { duplicate = false }, Modifier.fillMaxWidth())
-    }
-    deleting?.let { event ->
-        OmbSheet(onDismiss = { deleting = null }) {
-            Text(stringResource(R.string.gym_remove_appointment_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-            DeleteButton(stringResource(R.string.gym_remove_appointment), { manual.act(GymAction.RemoveAppointment(event.id)) { deleting = null } },
-                Modifier.fillMaxWidth(), confirmed = true, enabled = !busy)
-            PillButton(stringResource(R.string.gym_cancel), { deleting = null }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-        }
-    }
+    TrainingPlanDialogs(plan, gym, busy, manual)
 }
 
 @Composable

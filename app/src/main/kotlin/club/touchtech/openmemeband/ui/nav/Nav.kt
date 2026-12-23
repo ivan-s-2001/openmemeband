@@ -56,8 +56,8 @@ sealed interface Route {
     data object DeviceWorkouts : Route
     data object TrainingExercises : Route
     data object TrainingPrograms : Route
-    data class TrainingProgram(val programId: String?) : Route
-    data object TrainingSchedule : Route
+    data class TrainingProgram(val programId: String?, val planDate: LocalDate? = null) : Route
+    data class TrainingSchedule(val date: LocalDate = LocalDate.now()) : Route
     data object TrainingHistory : Route
     data object GymMembership : Route
     data class TrainingExercise(val exerciseId: String) : Route

@@ -106,6 +106,11 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** One calendar week, including older imported sessions outside the recent-list limit. */
+    fun workoutsForWeek(firstDay: LocalDate): Flow<List<HealthStore.Workout>> = store.changes.map {
+        store.workoutsInRange(firstDay.atStartOfDay(zone).toEpochSecond(), firstDay.plusWeeks(1).atStartOfDay(zone).toEpochSecond())
+    }.flowOn(Dispatchers.IO)
+
     fun shiftDay(days: Long) {
         val next = _day.value.plusDays(days)
         if (!next.isAfter(LocalDate.now())) _day.value = next

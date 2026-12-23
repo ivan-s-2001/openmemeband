@@ -27,12 +27,14 @@ import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymMeasure
+import club.touchtech.openmemeband.training.GymOccurrence
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.completed
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
+import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -88,6 +90,7 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
     val resting = draft.remainingRest(now)
     var restSettings by rememberSaveable { mutableStateOf(false) }
     var choosingKind by rememberSaveable { mutableStateOf(false) }
+    var setMenu by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSetRow?>(null) }
     val actionTitle = stringResource(when (main) {
         ExerciseMainAction.RESUME -> R.string.gym_resume
@@ -111,7 +114,7 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
             IconButton(onClick = { refs.getOrNull(index - 1)?.let(::browse) }, enabled = index > 0) {
                 Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.gym_prev_exercise))
             }
-            if (gymCanAdd(draft) && block.plannedRounds?.let { it < 30 } == true) IconButton(onClick = { manual.act(GymAction.AddRound(block.id)) }, enabled = !busy) {
+            if (gymCanAdd(draft) && block.plannedRounds?.let { it < 30 } == true) IconButton(onClick = { setMenu = true }, enabled = !busy) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.gym_add_round))
             }
             IconButton(onClick = { restSettings = true }, enabled = !busy) {
@@ -183,10 +186,39 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
             }
         }
     }
+    if (setMenu) {
+        var confirming by remember(block.id) { mutableStateOf(false) }
+        OmbSheet(onDismiss = { setMenu = false }) {
+            Text(stringResource(R.string.gym_add_round), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            RowGroup {
+                GymSetKind.entries.forEach { type ->
+                    row {
+                        ListRow(setKindLabel(type), onClick = {
+                            manual.act(GymAction.AddRound(block.id, exercise.id, type)) { setMenu = false }
+                        })
+                    }
+                }
+            }
+            if (draft.entries.none { it.slot.blockId == block.id } && draft.remainingRest(now) == 0) {
+                DeleteButton(stringResource(R.string.gym_remove_workout_exercise), {
+                    if (confirming) manual.act(GymAction.RemoveOccurrence(GymOccurrence(block.id, exercise.id))) { setMenu = false; back() }
+                    else confirming = true
+                }, Modifier.fillMaxWidth(), confirmed = confirming, enabled = !busy)
+            }
+        }
+    }
     if (restSettings) RestEditor(draft, now, manual, busy) { restSettings = false }
     if (choosingKind) OmbSheet(onDismiss = { choosingKind = false }) {
         Text(stringResource(R.string.gym_set_type), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        SetKindSelector(kind, !busy) { kind = it; choosingKind = false }
+        RowGroup {
+            GymSetKind.entries.forEach { option ->
+                row {
+                    ListRow(setKindLabel(option), enabled = !busy, onClick = { kind = option; choosingKind = false }, trailing = {
+                        if (kind == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                    })
+                }
+            }
+        }
     }
     editing?.let { set ->
         OmbSheet(onDismiss = { editing = null }) {
