@@ -117,9 +117,7 @@ internal fun NormalizeExerciseSheet(exercise: GymExercise, state: GymState, busy
         if (matches.isNotEmpty()) RowGroup {
             matches.forEach { (candidate, label, _) ->
                 row {
-                    ListRow(label, muscleSubtitle(candidate), enabled = !busy, leading = {
-                        if (GymExerciseArtwork.hasPreview(candidate.id)) GymExercisePreview(candidate.id, Modifier.size(48.dp))
-                    }, onClick = {
+                    TrainingExerciseRow(candidate, label, enabled = !busy, onClick = {
                         save(exercise.copy(muscle = candidate.muscle, category = candidate.category, equipment = candidate.equipment,
                             primaryMuscles = candidate.primaryMuscles, secondaryMuscles = candidate.secondaryMuscles,
                             reviewed = true, originId = candidate.originId ?: candidate.id, canonicalName = label.take(100)))

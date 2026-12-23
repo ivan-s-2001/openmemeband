@@ -128,11 +128,8 @@ internal fun TrainingSessionSummary(session: GymSession) {
     val c = Omb.colors
     DetailCard {
         Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = c.text)
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.onPrimaryContainer)
-            Text(gymClock(session.durationSeconds), style = Omb.text.figureXL, color = c.onPrimaryContainer)
-        }
+        Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.textSecondary)
+        Text(gymClock(session.durationSeconds), style = Omb.text.figureXL, color = c.text)
         WorkoutMetrics(session.entries, listOf(stringResource(R.string.gym_blocks_title) to totals.exercises.toString()))
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import club.touchtech.openmemeband.R
@@ -108,7 +109,7 @@ internal fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?,
             val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else fields.size
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
                 fields.forEach { weightField ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f).fillMaxRowHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (weightField) {
                             NumberField(stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
                                 mass, { mass = it }, Modifier.fillMaxWidth(), enabled, decimal = true)
@@ -132,13 +133,14 @@ internal fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?,
 }
 
 @Composable
-internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false, imeAction: ImeAction = ImeAction.Done) {
+internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false, imeAction: ImeAction = ImeAction.Done, container: androidx.compose.ui.graphics.Color = Omb.colors.surfaceContainer) {
     if (enabled) FilledField(label, value, { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
         modifier = modifier, keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, focusUnderlineOnly = true,
-        container = Omb.colors.surface, imeAction = imeAction)
-    else Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        Text(value, style = Omb.text.rowTitle, color = Omb.colors.text)
+        container = container, imeAction = imeAction)
+    else Column(modifier.fillMaxWidth().clip(OmbShapes.small).background(container).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(label, style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = Omb.colors.textSecondary)
+        Text(value.ifBlank { "—" }, Modifier.padding(top = 2.dp),
+            style = Omb.text.body.copy(fontSize = 17.sp, fontWeight = Omb.text.rowTitle.fontWeight), color = Omb.colors.textSecondary)
     }
 }
 
@@ -182,7 +184,7 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
                 PillButton(stringResource(R.string.gym_add_selected), { onPick(GymGroup.SINGLE, selected) }, Modifier.fillMaxWidth(), large = true,
                     enabled = selected.size <= maxSingles)
                 if (selected.size in 2..GymGroup.CIRCUIT.maximum) PillButton(stringResource(R.string.gym_combine),
-                    { onPick(GymGroup.CIRCUIT, selected) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+                    { onPick(GymGroup.CIRCUIT, selected) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, container = Omb.colors.surfaceContainer)
             }
         }) {
             item { SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search)) }
@@ -198,10 +200,8 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
                         choicesGroup.forEach { (exercise, name) ->
                             row {
                                 val id = exercise.id
-                                ListRow(name, muscleSubtitle(exercise), enabled = id in selected || selected.size < maxOf(maxSingles, GymGroup.CIRCUIT.maximum), onClick = {
+                                TrainingExerciseRow(exercise, name, enabled = id in selected || selected.size < maxOf(maxSingles, GymGroup.CIRCUIT.maximum), selected = id in selected, onClick = {
                                     selected = if (id in selected) selected - id else selected + id
-                                }, leading = { if (GymExerciseArtwork.hasPreview(exercise.id)) GymExercisePreview(exercise.id, Modifier.size(48.dp)) }, trailing = {
-                                    if (id in selected) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
                                 })
                             }
                         }
@@ -219,11 +219,12 @@ internal fun ManualTrainingHistoryCard(session: GymSession) {
     club.touchtech.openmemeband.ui.today.DetailCard(Modifier.clip(OmbShapes.group)
         .clickable(role = androidx.compose.ui.semantics.Role.Button) { n.push(Route.TrainingSession(session.id)) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_fitness_center, c.mintContainer, c.onMintContainer)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = c.text)
                 Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.textSecondary)
             }
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.textSecondary)
+            club.touchtech.openmemeband.ui.today.TileChevron(c.textSecondary)
         }
         val stats = listOf(
             stringResource(R.string.gym_duration_label) to gymClock(session.durationSeconds),

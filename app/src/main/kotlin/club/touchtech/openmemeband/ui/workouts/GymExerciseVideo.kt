@@ -28,9 +28,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -103,6 +106,7 @@ internal fun GymExerciseMedia(exerciseId: String) {
     var loaded by remember(exerciseId) { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val uri = LocalUriHandler.current
+    var credits by remember(exerciseId) { mutableStateOf(false) }
     LaunchedEffect(lifecycle) {
         if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) playing = false
     }
@@ -121,7 +125,7 @@ internal fun GymExerciseMedia(exerciseId: String) {
                 playing = false; requested = false; loaded = false; failed = false; useVideo = next
             }, Modifier.fillMaxWidth(), equalWidth = true,
         )
-        Box(Modifier.fillMaxWidth().height(220.dp).clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
+        Box(Modifier.fillMaxWidth().height(220.dp).clip(OmbShapes.inner).background(Omb.colors.surface),
             contentAlignment = Alignment.Center) {
             if (useVideo && video != null && requested) {
                 AndroidView(
@@ -147,7 +151,7 @@ internal fun GymExerciseMedia(exerciseId: String) {
                     },
                 )
             } else if (artwork) {
-                GymExercisePreview(exerciseId, Modifier.fillMaxSize(), animated = playing && !useVideo)
+                GymExercisePreview(exerciseId, Modifier.fillMaxSize(), animated = playing && !useVideo, container = Omb.colors.surface)
                 if (failed) Text(stringResource(R.string.gym_media_fallback), modifier = Modifier.align(Alignment.BottomCenter).background(Omb.colors.surfaceContainer).padding(8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
             } else {
                 Text(stringResource(if (failed) R.string.gym_video_error else R.string.gym_media_video), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
@@ -165,15 +169,24 @@ internal fun GymExerciseMedia(exerciseId: String) {
                 else { failed = false; requested = useVideo && video != null; playing = true }
             }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (artwork) Text(stringResource(R.string.gym_artwork_credit), modifier = Modifier.weight(1f).clickable {
-                uri.openUri("https://github.com/bryllim/workout-guide/blob/aac599224bb9780305239607ef98540b7e0ce389/ATTRIBUTION.md")
-            }.padding(vertical = 8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
-            if (video != null) Text(stringResource(R.string.gym_video_source, video.author), modifier = Modifier.weight(1f).clickable {
-                uri.openUri("https://wger.de/en/exercise/${video.wgerId}/view")
-            }.padding(vertical = 8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
+        PillButton(stringResource(R.string.gym_media_credits), { credits = true }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+    }
+    if (credits) OmbSheet(onDismiss = { credits = false }) {
+        Text(stringResource(R.string.gym_media_credits), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            if (artwork) row {
+                NavRow(stringResource(R.string.gym_artwork_credit), stringResource(R.string.gym_artwork_license)) {
+                    uri.openUri("https://github.com/bryllim/workout-guide/blob/aac599224bb9780305239607ef98540b7e0ce389/ATTRIBUTION.md")
+                }
+            }
+            if (video != null) row {
+                NavRow(stringResource(R.string.gym_video_source, video.author), "CC BY-SA 4.0") {
+                    uri.openUri("https://wger.de/en/exercise/${video.wgerId}/view")
+                }
+            }
+            row {
+                NavRow("CC BY-SA 4.0") { uri.openUri("https://creativecommons.org/licenses/by-sa/4.0/") }
+            }
         }
-        Text(if (artwork) stringResource(R.string.gym_artwork_license) else "CC BY-SA 4.0", modifier = Modifier.clickable { uri.openUri("https://creativecommons.org/licenses/by-sa/4.0/") }.padding(vertical = 8.dp),
-            style = Omb.text.meta, color = Omb.colors.textSecondary)
     }
 }

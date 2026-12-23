@@ -13,4 +13,5 @@
     <string name="gym_media_cancel_loading">Cancel loading</string>
     <string name="gym_media_illustration">Illustration</string>
     <string name="gym_media_video_short">Video</string>
+    <string name="gym_media_credits">Media sources</string>
 </resources>

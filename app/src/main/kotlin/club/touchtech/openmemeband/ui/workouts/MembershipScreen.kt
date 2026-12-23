@@ -147,7 +147,7 @@ internal fun MembershipSummary() {
         }
     } else DetailCard(Modifier.clickable(role = Role.Button) { nav.push(Route.GymMembership) }) {
         CardHeader(stringResource(R.string.membership_title)) {
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.primary)
+            club.touchtech.openmemeband.ui.today.TileChevron(Omb.colors.textSecondary)
         }
         Text(term.tariff.gym + " · " + term.tariff.name, style = Omb.text.rowTitle, color = Omb.colors.text)
         if (term.status(today) == GymTermStatus.ACTIVE) {

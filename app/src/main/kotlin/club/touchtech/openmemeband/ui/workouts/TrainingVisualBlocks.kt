@@ -47,9 +47,10 @@ internal fun TrainingGroupVisual(block: GymBlock, firstNumber: Int, rowsFor: (St
         if (block.group != GymGroup.SINGLE) {
             val label = groupLabel(block.group)
             val note = block.plannedRounds?.let { stringResource(R.string.gym_rounds_short, it) }
-            CardHeader(label, note, trailing = groupOptions?.let { action ->
+            CardHeader(label, trailing = groupOptions?.let { action ->
                 { IconButton(onClick = action) { Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = c.textSecondary) } }
             })
+            if (note != null) Text(note, style = Omb.text.rowSub, color = c.textSecondary)
         }
         val count = block.plannedRounds?.let { block.exerciseIds.sumOf { id -> (block.finalRound(id) ?: it) - block.firstRound(id) + 1 } }
         if (showProgress && count != null && count > 0) {

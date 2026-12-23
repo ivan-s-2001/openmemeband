@@ -71,7 +71,7 @@ internal fun WorkoutMetrics(entries: List<GymEntry>, extra: List<Pair<String, St
             (stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, number(totals.externalKg))).takeIf { totals.externalKg > 0 },
             (stringResource(R.string.gym_measure_time) to gymClock(totals.durationSeconds)).takeIf { totals.durationSeconds > 0 })
     EqualHeightCards(metrics, maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
-        Column(modifier.clip(OmbShapes.tile).background(Omb.colors.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier.clip(OmbShapes.inner).background(Omb.colors.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, style = Omb.text.figureM, color = Omb.colors.text)
             Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
@@ -103,14 +103,15 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     }, footer = {
         if (draft == null) PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null)
         else {
+            if (current != null) PillButton(stringResource(R.string.gym_open_set), { open(current.blockId, current.exerciseId) },
+                Modifier.fillMaxWidth(), large = true, enabled = !busy)
             if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), {
                 if (draft.blocks.any { it.plannedRounds != null && !it.freeFlow && !draft.completed(it) }) finish = true
                 else manual.act(GymAction.Finish)
-            }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
-            if (current != null) PillButton(stringResource(R.string.gym_open_set), { open(current.blockId, current.exerciseId) },
-                Modifier.fillMaxWidth(), large = !gymCanFinish(draft), style = if (gymCanFinish(draft)) PillStyle.TONAL else PillStyle.FILLED, enabled = !busy)
+            }, Modifier.fillMaxWidth(), large = current == null, style = if (current == null) PillStyle.FILLED else PillStyle.TONAL,
+                container = if (current == null) null else Omb.colors.surfaceContainer, enabled = !busy)
             if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), large = draft.blocks.isEmpty(),
-                icon = R.drawable.ic_add, style = if (draft.blocks.isEmpty()) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
+                icon = R.drawable.ic_add, style = if (draft.blocks.isEmpty()) PillStyle.FILLED else PillStyle.TONAL, container = if (draft.blocks.isEmpty()) null else Omb.colors.surfaceContainer, enabled = !busy)
         }
     }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }

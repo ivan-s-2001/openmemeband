@@ -100,9 +100,9 @@ fun TileChevron(tint: Color, size: Dp = 24.dp, icon: Dp = 18.dp, solid: Boolean 
 }
 
 @Composable
-internal fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean = false, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Tile(color: Color, shape: Shape, modifier: Modifier, end: Boolean = false, onClick: () -> Unit, enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxHeight().clip(shape).background(color).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+        modifier.fillMaxHeight().clip(shape).background(color).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(16.dp),
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,

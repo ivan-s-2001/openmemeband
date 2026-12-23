@@ -101,7 +101,7 @@ internal object GymExerciseArtwork {
 
 /** Thumbnails are static; only the one explicitly opened technique panel animates. */
 @Composable
-internal fun GymExercisePreview(exerciseId: String, modifier: Modifier = Modifier, animated: Boolean = false) {
+internal fun GymExercisePreview(exerciseId: String, modifier: Modifier = Modifier, animated: Boolean = false, container: androidx.compose.ui.graphics.Color = Omb.colors.surfaceContainer) {
     key(exerciseId, animated) {
         val context = LocalContext.current
         val assets = context.assets
@@ -132,7 +132,7 @@ internal fun GymExercisePreview(exerciseId: String, modifier: Modifier = Modifie
             }
         }
         Box(
-            modifier.clip(RoundedCornerShape(12.dp)).background(Omb.colors.surfaceContainer).padding(5.dp),
+            modifier.clip(RoundedCornerShape(12.dp)).background(container).padding(5.dp),
             contentAlignment = Alignment.Center,
         ) {
             val picture = pictures.getOrNull(index) ?: pictures.firstOrNull()

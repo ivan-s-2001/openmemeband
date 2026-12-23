@@ -13,4 +13,5 @@
     <string name="gym_media_cancel_loading">Отменить загрузку</string>
     <string name="gym_media_illustration">Иллюстрация</string>
     <string name="gym_media_video_short">Видео</string>
+    <string name="gym_media_credits">Источники материалов</string>
 </resources>

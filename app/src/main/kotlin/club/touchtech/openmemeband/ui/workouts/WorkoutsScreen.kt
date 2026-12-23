@@ -146,8 +146,13 @@ fun WorkoutsTab(
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (draft != null) item(key = "active") {
             club.touchtech.openmemeband.ui.today.DetailCard {
-                Text(draft.programName ?: stringResource(R.string.gym_active_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                Text(stringResource(R.string.gym_active_summary, draft.blocks.sumOf { it.exerciseIds.size }, draft.entries.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconTile(R.drawable.ic_fitness_center, Omb.colors.mintContainer, Omb.colors.onMintContainer, size = 48.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(draft.programName ?: stringResource(R.string.gym_active_title), style = Omb.text.cardTitle, color = Omb.colors.text)
+                        Text(stringResource(R.string.gym_active_summary, draft.blocks.sumOf { it.exerciseIds.size }, draft.entries.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    }
+                }
                 PillButton(stringResource(R.string.gym_resume_workout), { n.push(Route.ManualWorkout) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
             }
         }
@@ -188,7 +193,7 @@ fun WorkoutsTab(
                 }
             }
             if (date >= today && (appointments.isNotEmpty() || history.isNotEmpty() || deviceWorkouts.isNotEmpty())) item(key = "plan-day") {
-                PillButton(stringResource(R.string.gym_schedule_add), { plan.choose() }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy)
+                PillButton(stringResource(R.string.gym_schedule_add), { plan.choose() }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, container = Omb.colors.surfaceContainer, icon = R.drawable.ic_add, enabled = !busy)
             }
         }
         item(key = "exercise-library") {

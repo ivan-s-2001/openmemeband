@@ -30,6 +30,7 @@ import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymSource
 import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.attribution
+import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -200,8 +201,11 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
     var category by rememberSaveable { mutableStateOf<GymCategory?>(null) }
     var equipment by rememberSaveable { mutableStateOf<GymEquipment?>(null) }
     var create by rememberSaveable { mutableStateOf(false) }
-    val entries = (state?.exercises ?: GymCatalog.exercises).map { it to gymName(it) }.filter { (exercise, name) ->
-        filteredExercise(exercise, group, specific, measure, ownership, category, equipment) && name.contains(query.trim(), ignoreCase = true)
+    val labels = (state?.exercises ?: GymCatalog.exercises).map { it to gymName(it) }
+    val entries = remember(labels, group, specific, measure, ownership, category, equipment, query) {
+        labels.filter { (exercise, _) -> filteredExercise(exercise, group, specific, measure, ownership, category, equipment) }
+            .mapNotNull { (exercise, name) -> gymSearchScore(query, exercise.id, name)?.let { Triple(exercise, name, it) } }
+            .sortedByDescending { it.third }.map { it.first to it.second }
     }
     val recent = state?.recent().orEmpty()
     val recentEntries = entries.filter { it.first.id in recent }.sortedBy { recent.indexOf(it.first.id) }
@@ -210,7 +214,7 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
         item { ExerciseGroupFilter(group, specific, measure, ownership, category, equipment) { g, m, track, own, c, e -> group = g; specific = m; measure = track; ownership = own; category = c; equipment = e } }
         item {
             PillButton(stringResource(R.string.gym_new_exercise), { create = true }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_add, style = PillStyle.TONAL, enabled = state != null && !busy)
+                icon = R.drawable.ic_add, style = PillStyle.TONAL, container = Omb.colors.surfaceContainer, enabled = state != null && !busy)
         }
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (entries.isEmpty()) item {
@@ -221,18 +225,28 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
                     SectionTitle(stringResource(R.string.gym_recent))
                     RowGroup {
                         recentEntries.forEach { (exercise, name) ->
-                            row { NavRow(name, muscleSubtitle(exercise)) { n.push(Route.TrainingExercise(exercise.id)) } }
+                            row { TrainingExerciseRow(exercise, name, onClick = { n.push(Route.TrainingExercise(exercise.id)) }) }
                         }
                     }
                 }
             }
-            entries.groupBy { it.first.muscle }.toSortedMap().forEach { (muscle, matches) ->
-                item(key = "group:${muscle.name}") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionTitle(gymMuscleLabel(muscle))
+            if (query.isNotBlank()) {
+                entries.chunked(8).forEach { matches ->
+                    item(key = "results:${matches.first().first.id}") {
                         RowGroup {
-                            matches.sortedBy { it.second }.forEach { (exercise, name) ->
-                                row { NavRow(name, muscleSubtitle(exercise)) { n.push(Route.TrainingExercise(exercise.id)) } }
+                            matches.forEach { (exercise, name) ->
+                                row { TrainingExerciseRow(exercise, name, onClick = { n.push(Route.TrainingExercise(exercise.id)) }) }
+                            }
+                        }
+                    }
+                }
+            } else entries.groupBy { it.first.muscle }.toSortedMap().forEach { (muscle, matches) ->
+                item(key = "group:${muscle.name}") { SectionTitle(gymMuscleLabel(muscle)) }
+                matches.sortedBy { it.second }.chunked(8).forEach { chunk ->
+                    item(key = "group:${muscle.name}:${chunk.first().first.id}") {
+                        RowGroup {
+                            chunk.forEach { (exercise, name) ->
+                                row { TrainingExerciseRow(exercise, name, onClick = { n.push(Route.TrainingExercise(exercise.id)) }) }
                             }
                         }
                     }
@@ -370,9 +384,17 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (exercise != null) {
             item { GymExerciseMedia(exercise.originId ?: exercise.id) }
-            if (exercise.canonicalName != null && exercise.customName != null) item { Text(stringResource(R.string.gym_original_name, exercise.customName), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             item {
-                Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                RowGroup {
+                    row {
+                        ListRow(gymMuscleLabel(exercise.muscle), gymMeasureLabel(exercise.measure), leading = {
+                            club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_fitness_center)
+                        })
+                    }
+                    if (exercise.canonicalName != null && exercise.customName != null) row {
+                        ListRow(stringResource(R.string.gym_original_name, exercise.customName))
+                    }
+                }
             }
             item {
                 Segmented(listOf(0 to stringResource(R.string.gym_history_title_short), 1 to stringResource(R.string.gym_progress_tab),

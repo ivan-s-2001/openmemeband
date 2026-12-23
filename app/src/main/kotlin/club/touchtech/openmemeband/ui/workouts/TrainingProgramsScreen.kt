@@ -79,7 +79,7 @@ internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, ed
         session.programId == program.id || (session.programId == null && state.appointments.any { it.id == session.appointmentId && it.program.id == program.id })
     }.sortedByDescending { it.startMillis }
     RowGroup {
-        row { NavRow(program.name, programSummary(program), onClick = { details = true }) }
+        row { NavRow(program.name, programSummary(program), icon = R.drawable.ic_fitness_center, onClick = { details = true }) }
     }
     if (details) Dialog(onDismissRequest = { details = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ActionPage(program.name, { details = false }, subtitle = programSummary(program), actions = {
@@ -214,7 +214,7 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
     ActionPage(stringResource(if (original == null) R.string.gym_new_program else R.string.gym_edit_program), back, footer = {
         PillButton(stringResource(R.string.gym_save), { save(GymProgram(id, name.trim(), blocks)) }, Modifier.fillMaxWidth(), large = true,
             enabled = !busy && name.isNotBlank() && blocks.isNotEmpty())
-        if (blocks.size < 50) PillButton(stringResource(R.string.gym_add_exercises), { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL, enabled = !busy)
+        if (blocks.size < 50) PillButton(stringResource(R.string.gym_add_exercises), { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, style = PillStyle.TONAL, container = Omb.colors.surfaceContainer, enabled = !busy)
     }) {
         if (failed) item { TrainingReadError(retry, busy) }
         item { FilledField(stringResource(R.string.gym_program_name), name, { name = it.take(100) }, focusUnderlineOnly = true) }
