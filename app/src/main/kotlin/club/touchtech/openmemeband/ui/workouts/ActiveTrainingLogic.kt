@@ -70,3 +70,26 @@ internal fun workoutHistoryRows(rows: List<WorkoutSetRow>, freeFlow: Boolean, al
     val future = rows.filter { it.state == SetRowState.NEXT && !freeFlow }
     return if (all) actuals + future else actuals + future.take(1)
 }
+
+/** A recorded participant of a free round never means that exercise has finished. */
+internal enum class WorkoutMemberStatus { CURRENT, ROUND_RECORDED, ROUND_SKIPPED, CLOSED, WAITING, OUT_OF_ROUND }
+
+internal fun GymDraft.displayRound(block: GymBlock): Int {
+    if (selectedBlockId == block.id) {
+        roundBoundary?.let { return it }
+        slot?.takeIf { it.blockId == block.id }?.let { return it.round }
+    }
+    return nextPending(block)?.round ?: entries.filter { it.slot.blockId == block.id }.maxOfOrNull { it.slot.round } ?: 1
+}
+
+internal fun GymDraft.memberStatus(block: GymBlock, id: String): WorkoutMemberStatus {
+    val ref = ExerciseRef(block.id, id)
+    if (slot?.ref() == ref) return WorkoutMemberStatus.CURRENT
+    if (selectedBlockId != block.id && completed(block)) return WorkoutMemberStatus.CLOSED
+    val round = displayRound(block)
+    val key = GymSlot(block.id, round, id)
+    if (entries.any { it.slot == key }) return WorkoutMemberStatus.ROUND_RECORDED
+    if (key in skippedSlots) return WorkoutMemberStatus.ROUND_SKIPPED
+    if (!block.contains(key)) return WorkoutMemberStatus.OUT_OF_ROUND
+    return WorkoutMemberStatus.WAITING
+}

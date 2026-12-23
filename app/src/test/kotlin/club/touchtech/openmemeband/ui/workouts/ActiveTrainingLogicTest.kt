@@ -90,4 +90,38 @@ class ActiveTrainingLogicTest {
         assertEquals(listOf(1, 2, 3, 5), workoutHistoryRows(rows, false, false).map { it.slot.round })
         assertTrue(workoutHistoryRows(rows, true, true).all { it.actual != null })
     }
+
+    @Test fun freeSupersetParticipantIsRecordedNotFinishedUntilGroupCloses() {
+        var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 1, freeFlow = true))
+        val first = state.draft!!.slot!!
+        fun status(id: String) = state.draft!!.memberStatus(state.draft!!.blocks.single(), id)
+        assertEquals(WorkoutMemberStatus.CURRENT, status("squat"))
+        assertEquals(WorkoutMemberStatus.WAITING, status("leg_curl"))
+        state = state.act(GymAction.Record(first, GymValue(10, 5000)), 101)
+        assertEquals(WorkoutMemberStatus.ROUND_RECORDED, status("squat"))
+        assertEquals(WorkoutMemberStatus.CURRENT, status("leg_curl"))
+        val second = state.draft!!.slot!!
+        state = state.act(GymAction.Record(second, GymValue(10, 5000), allowDuringRest = true), 102)
+        assertEquals(1, state.draft!!.roundBoundary)
+        assertEquals(WorkoutMemberStatus.ROUND_RECORDED, status("leg_curl"))
+        state = state.act(GymAction.ContinueRound(first.blockId, 1), 103)
+        assertEquals(2, state.draft!!.displayRound(state.draft!!.selectedBlock!!))
+        assertEquals(WorkoutMemberStatus.CURRENT, status("squat"))
+        assertEquals(WorkoutMemberStatus.WAITING, status("leg_curl"))
+        state = state.act(GymAction.FinishBlock(first.blockId), 104)
+        assertEquals(WorkoutMemberStatus.CLOSED, status("squat"))
+        assertEquals(2, state.draft!!.entries.size)
+    }
+
+    @Test fun unequalPlanDoesNotMakeAnUnscheduledMemberCurrent() {
+        val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 2, roundEnds = mapOf("squat" to 1))
+        val a = club.touchtech.openmemeband.training.GymSlot("b", 1, "squat")
+        val b = club.touchtech.openmemeband.training.GymSlot("b", 1, "leg_curl")
+        val next = club.touchtech.openmemeband.training.GymSlot("b", 2, "leg_curl")
+        val facts = listOf(a, b).mapIndexed { i, slot -> club.touchtech.openmemeband.training.GymEntry("e$i", slot, GymValue(10, 5000), i.toLong()) }
+        val draft = club.touchtech.openmemeband.training.GymDraft("d", 100, listOf(block), "b", facts, selectedSlot = next)
+        assertEquals(2, draft.displayRound(block))
+        assertEquals(WorkoutMemberStatus.OUT_OF_ROUND, draft.memberStatus(block, "squat"))
+        assertEquals(WorkoutMemberStatus.CURRENT, draft.memberStatus(block, "leg_curl"))
+    }
 }

@@ -38,7 +38,7 @@ import club.touchtech.openmemeband.ui.today.Track
  */
 @Composable
 internal fun TrainingGroupVisual(block: GymBlock, firstNumber: Int, rowsFor: (String) -> List<WorkoutSetRow>,
-    showProgress: Boolean = false, hideEmpty: Boolean = false, open: ((String) -> Unit)? = null, groupOptions: (() -> Unit)? = null) {
+    showProgress: Boolean = false, hideEmpty: Boolean = false, open: ((String) -> Unit)? = null, groupOptions: (() -> Unit)? = null, memberStatus: ((String) -> WorkoutMemberStatus)? = null) {
     val c = Omb.colors
     val entries = block.exerciseIds.mapIndexed { index, id ->
         val rows = rowsFor(id).filterNot { showProgress && block.freeFlow && it.state == SetRowState.NEXT }
@@ -64,33 +64,35 @@ internal fun TrainingGroupVisual(block: GymBlock, firstNumber: Int, rowsFor: (St
             }
         }
         entries.forEach { (number, id, rows) ->
-            TrainingExerciseVisual(number, block, id, rows, open?.let { action -> { action(id) } }, groupOptions.takeIf { block.group == GymGroup.SINGLE })
+            TrainingExerciseVisual(number, block, id, rows, open?.let { action -> { action(id) } }, groupOptions.takeIf { block.group == GymGroup.SINGLE }, memberStatus?.invoke(id))
         }
     }
 }
 
 @Composable
-private fun TrainingExerciseVisual(number: Int, block: GymBlock, id: String, rows: List<WorkoutSetRow>, open: (() -> Unit)?, options: (() -> Unit)?) {
+private fun TrainingExerciseVisual(number: Int, block: GymBlock, id: String, rows: List<WorkoutSetRow>, open: (() -> Unit)?, options: (() -> Unit)?, status: WorkoutMemberStatus?) {
     val c = Omb.colors
-    val active = rows.any { it.state == SetRowState.CURRENT }
-    val complete = rows.isNotEmpty() && rows.all { it.actual != null }
+    val active = if (status != null) status == WorkoutMemberStatus.CURRENT else rows.any { it.state == SetRowState.CURRENT }
+    val complete = if (status != null) status == WorkoutMemberStatus.CLOSED && rows.any { it.actual != null } else rows.isNotEmpty() && rows.all { it.actual != null }
+    val recordedRound = status == WorkoutMemberStatus.ROUND_RECORDED
     val exercise = rows.firstNotNullOfOrNull { it.actual?.exercise() } ?: block.exercise(id)
     Row(Modifier.fillMaxWidth().clip(OmbShapes.inner)
         .then(if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(if (active) c.primary else if (complete) c.mintContainer else c.surface),
+        Box(Modifier.size(32.dp).clip(CircleShape).background(if (active) c.primary else if (complete || recordedRound) c.mintContainer else c.surface),
             contentAlignment = Alignment.Center) {
-            Text(number.toString(), style = Omb.text.rowTitle, color = if (active) c.onPrimary else if (complete) c.onMintContainer else c.textSecondary)
+            Text(number.toString(), style = Omb.text.rowTitle, color = if (active) c.onPrimary else if (complete || recordedRound) c.onMintContainer else c.textSecondary)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(gymName(exercise), style = Omb.text.rowTitle, color = if (active) c.primary else c.text)
+                    Text(gymName(exercise), style = Omb.text.rowTitle, color = if (active) c.primary else if (complete || recordedRound) c.textSecondary else c.text)
                     Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = c.textSecondary)
+                    if (status != null && status != WorkoutMemberStatus.WAITING) Text(stringResource(memberStatusLabel(status)), style = Omb.text.meta, color = c.textSecondary)
                 }
                 if (options != null) IconButton(onClick = options) {
                     Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = c.textSecondary)
-                } else if (open != null) Icon(painterResource(if (complete) R.drawable.ic_check_circle else R.drawable.ic_chevron_right), null,
+                } else if (open != null) Icon(painterResource(if (complete || recordedRound) R.drawable.ic_check_circle else R.drawable.ic_chevron_right), null,
                     Modifier.size(22.dp), tint = if (active || complete) c.primary else c.textSecondary)
             }
             EqualHeightCards(rows, maxColumns = 3, minWidth = 84.dp, gap = 6.dp) { row, modifier ->

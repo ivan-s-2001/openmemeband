@@ -1,11 +1,13 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -33,7 +36,6 @@ import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
-import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
@@ -100,9 +102,12 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
             active.entries.lastOrNull { it.slot.blockId == block.id }?.slot?.ref() ?: ExerciseRef(block.id, block.exerciseIds.first())
         }
     }
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     ActionPage(title, back, actions = {
         if (draft != null) PillButton(stringResource(R.string.gym_workout_actions), { actions = true }, style = PillStyle.TEXT, enabled = !busy)
-    }, footer = {}) {
+    }, footer = {
+        if (draft != null && !imeVisible) ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) }, onRest = { restSettings = true })
+    }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (draft == null) item {
             DetailCard { PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null) }
@@ -128,7 +133,6 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                         }
                     }
                     if (draft.entries.isNotEmpty()) WorkoutMetrics(draft.entries, listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString()))
-                    if (draft.remainingRest(now) > 0) ActiveWorkoutClock(draft, now, draft.remainingRest(now)) { restSettings = true }
                     if (currentRef != null) PillButton(stringResource(R.string.gym_open_set), { open(currentRef.blockId, currentRef.exerciseId) },
                         Modifier.fillMaxWidth(), large = true, enabled = !busy)
                     if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), large = currentRef == null && !gymCanFinish(draft),
@@ -158,20 +162,13 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                 item(key = block.id) {
                     TrainingGroupVisual(block, draft.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
                         rowsFor = { id -> draft.rows(ExerciseRef(block.id, id)) }, showProgress = true,
-                        open = { id -> open(block.id, id) })
+                        open = { id -> open(block.id, id) }, memberStatus = { id -> draft.memberStatus(block, id) })
                 }
             }
         }
     }
     if (actions && draft != null) OmbSheet(onDismiss = { actions = false }) {
         Text(stringResource(R.string.gym_workout_actions), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        RowGroup {
-            row {
-                NavRow(stringResource(if (draft.pausedAt == null) R.string.gym_pause else R.string.gym_resume),
-                    icon = if (draft.pausedAt == null) R.drawable.ic_pause else R.drawable.ic_play_arrow) { actions = false; manual.act(GymAction.TogglePause) }
-            }
-            row { NavRow(stringResource(R.string.gym_rest_title), gymClock(if (draft.remainingRest(now) > 0) draft.remainingRest(now).toLong() else draft.restSeconds.toLong()), icon = R.drawable.ic_schedule) { actions = false; restSettings = true } }
-        }
         DeleteButton(stringResource(R.string.gym_discard), { actions = false; discard = true }, Modifier.fillMaxWidth(), enabled = !busy)
     }
     if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
@@ -231,27 +228,45 @@ internal fun RestEditor(draft: GymDraft, now: Long, manual: ManualTrainingViewMo
     }
 }
 
-/** Compact and explicitly colored. In rest mode the whole tile opens timing controls. */
+/** Persistent concise controls, omitted while the keyboard occupies the lower screen. */
 @Composable
-internal fun ActiveWorkoutClock(draft: GymDraft, now: Long, resting: Int, editRest: () -> Unit) {
+internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, onPause: () -> Unit, onRest: () -> Unit) {
     val c = Omb.colors
     val paused = draft.pausedAt != null
+    val resting = draft.remainingRest(now)
     val work = draft.workSeconds(now)
     val seconds = if (resting > 0) resting.toLong() else work?.toLong() ?: draft.elapsedSeconds(now)
-    Row(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(if (resting > 0) c.primaryContainer else c.surface)
-        .then(if (resting > 0) Modifier.clickable(onClick = editRest) else Modifier).padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(if (paused) R.drawable.ic_pause else R.drawable.ic_schedule,
-            c.surfaceContainer,
-            if (resting > 0) c.primary else c.textSecondary, size = 36.dp)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(when {
-                paused -> R.string.gym_pause
-                resting > 0 -> R.string.gym_rest_title
-                work != null -> R.string.gym_set_duration
-                else -> R.string.gym_workout_elapsed
-            }), style = Omb.text.rowTitle, color = if (resting > 0) c.onPrimaryContainer else c.text)
+    val timerLabel = stringResource(when {
+        paused -> R.string.gym_pause
+        resting > 0 -> R.string.gym_rest_title
+        work != null -> R.string.gym_set_duration
+        else -> R.string.gym_workout_elapsed
+    })
+    val timer: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(timerLabel, style = Omb.text.meta, color = c.textSecondary)
+            Text(gymClock(seconds), style = Omb.text.figureM, color = if (resting > 0) c.primary else c.text)
         }
-        Text(gymClock(seconds), style = Omb.text.figureM, color = if (resting > 0) c.onPrimaryContainer else c.text)
+    }
+    val pause: @Composable (Modifier) -> Unit = { modifier ->
+        PillButton(stringResource(if (paused) R.string.gym_resume else R.string.gym_pause), onPause, modifier,
+            style = PillStyle.TONAL, container = c.surface, icon = if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause, enabled = !busy)
+    }
+    val rest: @Composable (Modifier) -> Unit = { modifier ->
+        PillButton(stringResource(R.string.gym_rest_title), onRest, modifier, style = PillStyle.TONAL,
+            container = if (resting > 0) c.primaryContainer else c.surface, content = if (resting > 0) c.onPrimaryContainer else c.text,
+            icon = R.drawable.ic_schedule, enabled = !busy)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surfaceContainer).padding(horizontal = 10.dp, vertical = 7.dp)) {
+        if (maxWidth < (if (paused) 340.dp else 294.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                timer(Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pause(Modifier.weight(1f)); rest(Modifier.weight(1f))
+                }
+            }
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            timer(Modifier.weight(1f)); pause(Modifier.weight(1f)); rest(Modifier.weight(1f))
+        }
     }
 }
