@@ -11,7 +11,7 @@ class MuscleSummaryTest {
     @Test
     fun builtInMappingCoversStrengthOnly() {
         GymCatalog.exercises.forEach {
-            if (it.measure == GymMeasure.DURATION) assertNull(exerciseMuscles(it.id))
+            if (it.muscle == GymMuscle.CARDIO) assertNull(exerciseMuscles(it.id))
             else assertTrue(exerciseMuscles(it.id)?.primary?.isNotEmpty() == true)
         }
         assertNull(exerciseMuscles("custom_bench"))

@@ -40,23 +40,26 @@ internal fun mealCounter(kcal: Double, goal: Int?): String =
 @Composable
 internal fun MealDetailPage(
     meal: Meal, date: LocalDate, data: MealDayData?, onBack: () -> Unit,
-    onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit, onRepeat: () -> Unit,
+    onAdd: () -> Unit, onEntry: (FoodEntry) -> Unit, onCopy: () -> Unit,
 ) {
     val c = Omb.colors
-    val entries = data?.diary?.meal(meal).orEmpty()
-    val goal = data?.takeIf { it.hasPlan }?.let { it.plan.calories(it.targets.kcal)[meal] }
-    val total = data?.diary?.mealTotal(meal)
-    val enabled = data != null && meal in data.plan.weights
+    val current = data?.takeIf { it.diary.date == date }
+    val entries = current?.diary?.meal(meal).orEmpty()
+    val goal = current?.takeIf { it.hasPlan }?.let { it.plan.calories(it.targets.kcal)[meal] }
+    val total = current?.diary?.mealTotal(meal)
+    val enabled = current != null && meal in current.plan.weights
     NutritionPage(mealLabel(meal), onBack, subtitle = dayName(date), actions = {
         if (entries.isNotEmpty()) NutritionShareAction(NutritionSharePayload.MealContents(meal, entries))
     }, footer = {
         if (enabled) PillButton(stringResource(R.string.nutrition_add), onAdd, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, large = true)
     }) {
-        if (data == null || total == null) {
+        if (current == null || total == null) {
             Text(stringResource(R.string.nutrition_loading), color = c.textSecondary)
         } else {
             NutritionPortionCard(total, title = stringResource(R.string.nutrition_meal_total_summary),
                 subtitle = if (!enabled) stringResource(R.string.nutrition_meal_unplanned) else null, energyGoal = goal)
+            if (enabled || entries.isNotEmpty()) PillButton(stringResource(R.string.nutrition_copy_meal), onCopy, Modifier.fillMaxWidth(),
+                style = PillStyle.TONAL, icon = R.drawable.ic_content_copy)
             if (entries.isEmpty()) NutritionStateCard(R.drawable.ic_restaurant, stringResource(R.string.nutrition_empty_meal))
             else RowGroup {
                 for (entry in entries) row {
@@ -67,8 +70,6 @@ internal fun MealDetailPage(
                         trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = c.textSecondary) })
                 }
             }
-            if (enabled) PillButton(stringResource(R.string.nutrition_repeat_meal), onRepeat, Modifier.fillMaxWidth(),
-                style = PillStyle.TONAL, icon = R.drawable.ic_content_copy)
         }
     }
 }

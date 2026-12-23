@@ -1,0 +1,18 @@
+<resources>
+    <string name="nutrition_copy_meal">Копировать приём пищи</string>
+    <string name="nutrition_copy_into">Копировать сюда</string>
+    <string name="nutrition_copy_into_hint">Из другого дня или приёма</string>
+    <string name="nutrition_copy_out_of">Копировать отсюда</string>
+    <string name="nutrition_copy_out_of_hint">В другой день или приём</string>
+    <string name="nutrition_copy_source">Откуда</string>
+    <string name="nutrition_copy_target">Куда</string>
+    <string name="nutrition_copy_no_direction">Нет доступных действий</string>
+    <string name="nutrition_copy_no_source">Нет приёмов для копирования</string>
+    <string name="nutrition_copy_no_target">Выберите другую дату или приём</string>
+    <string name="nutrition_copy_items">Продукты и количество</string>
+    <string name="nutrition_copy_keeps_target">Уже добавленные записи останутся.</string>
+    <string name="nutrition_copy_skipped">Будут пропущены совпадения: %1$d</string>
+    <string name="nutrition_copy_added">Будет добавлено</string>
+    <string name="nutrition_copy_line_count">Позиций: %1$d</string>
+    <string name="nutrition_copy_confirm">Копировать выбранное</string>
+</resources>

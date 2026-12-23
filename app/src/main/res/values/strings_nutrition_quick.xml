@@ -1,6 +1,4 @@
 <resources>
-    <string name="nutrition_repeat_meal">Repeat a meal</string>
-    <string name="nutrition_repeat_selected">Add selected</string>
     <string name="nutrition_repeat_stock_note">Copying does not deduct stock. Select a prepared dish to deduct it.</string>
     <string name="nutrition_transfer_title">Move or copy entry</string>
     <string name="nutrition_move_entry">Move</string>
@@ -20,7 +18,6 @@
     <string name="nutrition_measure_help">Enter a measured weight or a value from the label. Leave empty to remove a measure.</string>
     <string name="nutrition_measure_mass">Grams in one unit</string>
     <string name="nutrition_measure_density">Weight of 100 ml (g)</string>
-    <string name="nutrition_measure_option">%1$s · %2$s g</string>
     <string name="nutrition_measure_other">Units and weight</string>
     <string name="nutrition_measure_serving_mass">Weight of one serving, g</string>
     <string name="nutrition_measure_piece_mass">Weight of one piece, g</string>
@@ -29,11 +26,12 @@
     <string name="nutrition_measure_remember">Remember for this product</string>
     <string name="nutrition_measure_total">Total: %1$s g</string>
     <string name="nutrition_measure_label_check">Check the weight on your label.</string>
-    <string name="nutrition_measure_one_serving">1 serving</string>
-    <string name="nutrition_measure_one_piece">1 piece</string>
-    <string name="nutrition_measure_one_package">1 pack</string>
-    <string name="nutrition_measure_count_serving">Servings</string>
-    <string name="nutrition_measure_count_piece">Pieces</string>
-    <string name="nutrition_measure_count_package">Packs</string>
     <string name="nutrition_measure_remove">Remove unit</string>
+    <string name="nutrition_measure_select">Unit: %1$s</string>
+    <string name="nutrition_measure_short_serving">serv.</string>
+    <string name="nutrition_measure_short_piece">pc</string>
+    <string name="nutrition_measure_short_package">pack</string>
+    <string name="nutrition_measure_set_weight">Set weight</string>
+    <string name="nutrition_measure_density_value">100 ml = %1$s g</string>
+    <string name="nutrition_amount_label">Amount</string>
 </resources>

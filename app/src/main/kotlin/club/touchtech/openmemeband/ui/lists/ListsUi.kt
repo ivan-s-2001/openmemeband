@@ -75,23 +75,12 @@ internal fun FilledField(
     container: androidx.compose.ui.graphics.Color? = null,
     inputTransformation: InputTransformation? = null,
     multiline: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = Omb.colors
     var focused by remember { mutableStateOf(false) }
     val line = if (focused) c.primary else c.textSecondary.copy(alpha = 0.5f)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(if (focusUnderlineOnly) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(container ?: c.surfaceContainer)
-            .drawBehind {
-                if (!focusUnderlineOnly || focused) {
-                    val w = (if (focused) 2.dp else 1.dp).toPx()
-                    drawLine(line, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
-                }
-            }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
+    val input: @Composable () -> Unit = {
         Text(label, style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = if (focused) c.primary else c.textSecondary)
         BasicTextField(
             state = rememberHoistedTextFieldState(value, onValue),
@@ -106,6 +95,25 @@ internal fun FilledField(
                 .semantics { contentDescription = label }
                 .onFocusChanged { focused = it.isFocused },
         )
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(if (focusUnderlineOnly) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(container ?: c.surfaceContainer)
+            .drawBehind {
+                if (!focusUnderlineOnly || focused) {
+                    val w = (if (focused) 2.dp else 1.dp).toPx()
+                    drawLine(line, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
+                }
+            }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        if (trailing == null) input()
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) { input() }
+            trailing()
+        }
     }
 }
 

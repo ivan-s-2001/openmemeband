@@ -1,6 +1,4 @@
 <resources>
-    <string name="nutrition_repeat_meal">Повторить приём</string>
-    <string name="nutrition_repeat_selected">Добавить выбранное</string>
     <string name="nutrition_repeat_stock_note">Копия не списывает остаток. Для списания выберите готовое блюдо.</string>
     <string name="nutrition_transfer_title">Перенос и копирование</string>
     <string name="nutrition_move_entry">Перенести</string>
@@ -20,7 +18,6 @@
     <string name="nutrition_measure_help">Укажите вес с весов или этикетки. Пустое поле удаляет меру.</string>
     <string name="nutrition_measure_mass">Граммов в одной единице</string>
     <string name="nutrition_measure_density">Вес 100 мл, г</string>
-    <string name="nutrition_measure_option">%1$s · %2$s г</string>
     <string name="nutrition_measure_other">Единицы и вес</string>
     <string name="nutrition_measure_serving_mass">Вес одной порции, г</string>
     <string name="nutrition_measure_piece_mass">Вес одной штуки, г</string>
@@ -29,11 +26,12 @@
     <string name="nutrition_measure_remember">Запомнить для продукта</string>
     <string name="nutrition_measure_total">Всего: %1$s г</string>
     <string name="nutrition_measure_label_check">Сверьте вес с упаковкой.</string>
-    <string name="nutrition_measure_one_serving">1 порция</string>
-    <string name="nutrition_measure_one_piece">1 штука</string>
-    <string name="nutrition_measure_one_package">1 упаковка</string>
-    <string name="nutrition_measure_count_serving">Порций</string>
-    <string name="nutrition_measure_count_piece">Штук</string>
-    <string name="nutrition_measure_count_package">Упаковок</string>
     <string name="nutrition_measure_remove">Убрать единицу</string>
+    <string name="nutrition_measure_select">Единица: %1$s</string>
+    <string name="nutrition_measure_short_serving">порц.</string>
+    <string name="nutrition_measure_short_piece">шт.</string>
+    <string name="nutrition_measure_short_package">уп.</string>
+    <string name="nutrition_measure_set_weight">Указать вес</string>
+    <string name="nutrition_measure_density_value">100 мл = %1$s г</string>
+    <string name="nutrition_amount_label">Количество</string>
 </resources>

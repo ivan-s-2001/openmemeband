@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.health.MealCopyLine
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
@@ -39,4 +40,11 @@ internal fun selectedRepeatedEntries(entries: List<FoodEntry>, lines: List<Share
         val grams = parseSharedGrams(it.grams) ?: return null
         entries[it.index].copy(grams = grams)
     }
+}
+
+/** Preserve the source snapshot for the transaction's stale-source check, not merely its edited copy. */
+internal fun selectedMealCopyLines(entries: List<FoodEntry>, lines: List<SharedMealLine>): List<MealCopyLine>? {
+    val selected = selectedRepeatedEntries(entries, lines) ?: return null
+    val originals = entries.associateBy { it.id }
+    return selected.map { MealCopyLine(originals.getValue(it.id), it.grams) }
 }

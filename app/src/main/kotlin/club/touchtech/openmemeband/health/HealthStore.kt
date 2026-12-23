@@ -156,6 +156,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
             createFutureMealPlanTable(db)
         }
         if (oldVersion < 15) createGymMembershipTables(db)
+        if (oldVersion < 16) createTrainingLibraryTable(db)
     }
 
     // --- raw files ---
@@ -1020,10 +1021,11 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         createBodyMeasurementTables(db)
         createNutritionTables(db)
         createManualTrainingTables(db)
+        createTrainingLibraryTable(db)
     }
 
     companion object {
-        private const val VERSION = 15
+        private const val VERSION = 16
 
         /** The database schema this build reads; a backup from a newer one can't be restored. */
         const val SCHEMA_VERSION = VERSION

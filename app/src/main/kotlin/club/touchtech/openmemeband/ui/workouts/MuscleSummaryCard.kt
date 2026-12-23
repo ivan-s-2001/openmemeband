@@ -52,7 +52,7 @@ internal fun MuscleSummaryCard(entries: List<GymEntry>, modifier: Modifier = Mod
     }
 }
 
-private fun muscleLabel(group: TrainingMuscle): Int = when (group) {
+internal fun muscleLabel(group: TrainingMuscle): Int = when (group) {
     TrainingMuscle.QUADS -> R.string.muscle_quads
     TrainingMuscle.HAMSTRINGS -> R.string.muscle_hamstrings
     TrainingMuscle.GLUTES -> R.string.muscle_glutes
@@ -65,4 +65,6 @@ private fun muscleLabel(group: TrainingMuscle): Int = when (group) {
     TrainingMuscle.BICEPS -> R.string.muscle_biceps
     TrainingMuscle.TRICEPS -> R.string.muscle_triceps
     TrainingMuscle.CORE -> R.string.muscle_core
+    TrainingMuscle.CALVES -> R.string.muscle_calves
+    TrainingMuscle.FOREARMS -> R.string.muscle_forearms
 }

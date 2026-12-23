@@ -9,11 +9,12 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /** Quantities are a convenient display/input, never a restriction on the mass stored in the diary.
- * A quick unit choice explicitly picks one piece/pack/serving. Grams and ml are continuous. */
+ * Typed quantity remains when choosing a unit. The initial untouched gram default never turns into 100 packs. */
 internal data class PortionAmount(
     val text: String,
     val measure: PortionMeasure = PortionMeasure.GRAMS,
     private val preservedGrams: Double? = null,
+    private val enteredQuantity: Boolean = false,
 ) {
     fun grams(preferences: ProductPreferences): Double? = preservedGrams ?: measureGrams(
         text.replace(',', '.').toDoubleOrNull(),
@@ -21,10 +22,13 @@ internal data class PortionAmount(
         preferences,
     )
 
-    fun edit(text: String): PortionAmount = copy(text = text, preservedGrams = null)
+    fun edit(text: String): PortionAmount = copy(text = text, preservedGrams = null, enteredQuantity = true)
 
     fun choose(unit: PortionMeasure, preferences: ProductPreferences): PortionAmount {
         if (unit == measure || preferences.gramsPerUnit(unit) == null) return this
+        // Explicitly typed quantities are intentionally interpreted in the selected unit.
+        // Suggestions (100 g/recent mass) are not counts and must not become 100 packages.
+        if (enteredQuantity) return PortionAmount(text, unit, enteredQuantity = true)
         if (unit != PortionMeasure.GRAMS && unit != PortionMeasure.ML) return PortionAmount("1", unit)
         val mass = grams(preferences)
         val converted = mass?.div(requireNotNull(preferences.gramsPerUnit(unit)))
@@ -34,7 +38,9 @@ internal data class PortionAmount(
         }.orEmpty(), unit, mass)
     }
 
-    fun applyUnit(unit: PortionMeasure): PortionAmount = PortionAmount(if (unit == PortionMeasure.ML) "100" else "1", unit)
+    fun applyUnit(unit: PortionMeasure): PortionAmount =
+        if (enteredQuantity) PortionAmount(text, unit, enteredQuantity = true)
+        else PortionAmount(if (unit == PortionMeasure.ML) "100" else "1", unit)
 }
 
 internal fun portionPreferences(saved: ProductPreferences, draft: CatalogFoodDraft?, temporary: Map<PortionMeasure, Double>): ProductPreferences =

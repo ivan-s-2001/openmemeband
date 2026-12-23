@@ -37,7 +37,9 @@ class ManualTrainingViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    fun act(action: GymAction) {
+    fun act(action: GymAction) = act(action) {}
+
+    fun act(action: GymAction, onSuccess: () -> Unit) {
         val previous = _state.value ?: return
         if (_busy.value) return
         _busy.value = true
@@ -45,7 +47,9 @@ class ManualTrainingViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             try {
                 val next = withContext(Dispatchers.IO) { store.apply(action, System.currentTimeMillis()) }
-                _state.value = next.copy(history = next.history + previous.history.filter { old -> next.history.none { it.id == old.id } })
+                _state.value = next.copy(history = (next.history + previous.history.filter { old -> next.history.none { it.id == old.id } })
+                    .sortedByDescending { it.startMillis })
+                onSuccess()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { LogBook.w("Manual training: save failed", e); _failed.value = true } finally { _busy.value = false }
         }
     }

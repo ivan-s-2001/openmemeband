@@ -8,10 +8,13 @@ import club.touchtech.openmemeband.family.FamilyRole
 import club.touchtech.openmemeband.features
 import club.touchtech.openmemeband.features.nutritionActivity
 import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.MealCopyLine
+import club.touchtech.openmemeband.health.MealCopySlot
 import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.copyNutritionEntries
+import club.touchtech.openmemeband.health.copyNutritionMeal
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.currentMealPlan
@@ -112,6 +115,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     internal fun repeatEntries(entries: List<FoodEntry>, day: LocalDate, meal: Meal, done: () -> Unit) =
         mutate({ store.copyNutritionEntries(entries, day, meal, effectiveTargets.value) }) { done() }
 
+    internal fun copyMeal(source: MealCopySlot, destination: MealCopySlot, lines: List<MealCopyLine>, done: () -> Unit) =
+        mutate({ store.copyNutritionMeal(source, destination, lines, effectiveTargets.value) }) { done() }
+
     internal fun moveEntry(entry: FoodEntry, day: LocalDate, meal: Meal, done: () -> Unit) =
         mutate({ store.moveNutritionEntry(entry, day, meal, effectiveTargets.value) }) { done() }
 
@@ -190,7 +196,7 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value)
         }) { done() }
 
-    fun saveAndLog(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, preferences: ProductPreferences? = null, done: () -> Unit) =
+    internal fun saveAndLog(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, preferences: ProductPreferences? = null, done: () -> Unit) =
         mutate({ store.saveAndLogNutritionFood(food, day, meal, grams, effectiveTargets.value, preferences) }) { done() }
 
     fun saveRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =

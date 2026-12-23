@@ -9,6 +9,7 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.FoodRecipe
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
@@ -288,6 +289,30 @@ internal fun HealthStore.copyNutritionEntries(entries: List<FoodEntry>, day: Loc
     try {
         if (day == LocalDate.now()) db.snapshotNutritionTargets(day, targets)
         entries.forEach { db.insertNutritionEntry(detachedDiaryCopy(it, day, meal)) }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction() }
+    notifyChanged()
+}
+
+/** Copy a whole meal after rechecking the live source and destination inside the write transaction.
+ * Existing matching portions are kept; historic receipts are detached rather than deducted again. */
+internal fun HealthStore.copyNutritionMeal(source: MealCopySlot, destination: MealCopySlot,
+    lines: List<MealCopyLine>, targets: NutritionTargets) {
+    val today = LocalDate.now()
+    validateMealCopy(source, destination, today, lines)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val plan = recordedMealPlan(destination.day) ?: MealPlan.DEFAULT
+        require(destination.meal in plan.weights)
+        validateMealCopySource(lines, nutritionDay(source.day).meal(source.meal))
+        val pending = uncopiedMealLines(lines, nutritionDay(destination.day).meal(destination.meal))
+        if (pending.isNotEmpty()) {
+            if (destination.day == today) db.snapshotNutritionTargets(destination.day, targets)
+            pending.forEach { line ->
+                db.insertNutritionEntry(detachedDiaryCopy(line.original, destination.day, destination.meal, line.grams))
+            }
+        }
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()

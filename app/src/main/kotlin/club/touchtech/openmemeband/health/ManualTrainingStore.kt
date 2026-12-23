@@ -2,11 +2,14 @@ package club.touchtech.openmemeband.health
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import club.touchtech.openmemeband.training.CustomGymExercise
 import club.touchtech.openmemeband.training.GymAction
+import club.touchtech.openmemeband.training.GymAppointment
 import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymDraft
 import club.touchtech.openmemeband.training.GymEntry
 import club.touchtech.openmemeband.training.GymGroup
+import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymSlot
 import club.touchtech.openmemeband.training.GymState
@@ -14,6 +17,7 @@ import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.TrainingInterval
 import club.touchtech.openmemeband.training.applyAction
 import club.touchtech.openmemeband.training.uniqueWorkoutDays
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,9 +29,13 @@ internal fun createManualTrainingTables(db: SQLiteDatabase) {
     db.execSQL("CREATE INDEX IF NOT EXISTS manual_training_start ON manual_training_records(started_at)")
 }
 
+internal fun createTrainingLibraryTable(db: SQLiteDatabase) {
+    db.execSQL("CREATE TABLE IF NOT EXISTS manual_training_library (id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL)")
+}
+
+private const val LIBRARY = "manual_training_library"
 private const val DRAFT_ID = "draft"
 private const val TABLE = "manual_training_records"
-private const val SCHEMA = 1
 
 internal class ManualTrainingStore(private val health: HealthStore) {
     fun load(): GymState {
@@ -36,7 +44,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         val history = db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, "updated_at DESC").use { cursor ->
             buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
         }
-        return GymState(draft, history)
+        return db.libraryState().copy(draft = draft, history = history)
     }
 
     /** Reads the current draft inside the write transaction (not stale UI state).
@@ -49,13 +57,25 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val current = GymState(readDraft(db))
+            val history = if (action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+                db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
+                    buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
+                }
+            } else emptyList()
+            val current = db.libraryState().copy(draft = readDraft(db), history = history)
             result = current.applyAction(action, now)
             if (result != current) {
                 val draft = result.draft
-                if (draft == null) db.delete(TABLE, "id = ?", arrayOf(DRAFT_ID))
-                else db.put(DRAFT_ID, draft.startMillis, now, draft.json())
-                result.history.forEach { session -> db.put("session:${session.id}", session.startMillis, session.endMillis, session.json()) }
+                if (draft != current.draft) {
+                    if (draft == null) db.delete(TABLE, "id = ?", arrayOf(DRAFT_ID))
+                    else db.put(DRAFT_ID, draft.startMillis, now, draft.json())
+                }
+                result.history.filterNot { session -> current.history.any { it.id == session.id } }.forEach { session ->
+                    db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())
+                }
+                if (result.programs != current.programs || result.appointments != current.appointments || result.customExercises != current.customExercises) {
+                    db.writeLibrary(result)
+                }
                 changed = true
             }
             db.setTransactionSuccessful()
@@ -64,6 +84,38 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         }
         if (changed) health.notifyChanged()
         return result
+    }
+
+    private fun SQLiteDatabase.libraryState(): GymState {
+        val programs = mutableListOf<GymProgram>()
+        val appointments = mutableListOf<GymAppointment>()
+        val exercises = mutableListOf<club.touchtech.openmemeband.training.GymExercise>()
+        query(LIBRARY, arrayOf("kind", "payload"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) {
+                val json = JSONObject(c.getString(1))
+                when (c.getString(0)) {
+                    "program" -> programs.add(readProgram(json))
+                    "appointment" -> appointments.add(GymAppointment(json.getString("id"), LocalDate.parse(json.getString("date")),
+                        readProgram(json.getJSONObject("program"))))
+                    "exercise" -> exercises.add(requireNotNull(CustomGymExercise.decode(json.getString("id"))))
+                }
+            }
+        }
+        return GymState(programs = programs, appointments = appointments, customExercises = exercises)
+    }
+
+    private fun SQLiteDatabase.writeLibrary(state: GymState) {
+        delete(LIBRARY, null, null)
+        fun put(kind: String, id: String, payload: JSONObject) {
+            check(insertOrThrow(LIBRARY, null, ContentValues().apply {
+                put("id", "$kind:$id"); put("kind", kind); put("payload", payload.toString())
+            }) != -1L)
+        }
+        state.programs.forEach { put("program", it.id, it.json()) }
+        state.appointments.forEach {
+            put("appointment", it.id, JSONObject().put("id", it.id).put("date", it.date.toString()).put("program", it.program.json()))
+        }
+        state.customExercises.forEach { put("exercise", it.id, JSONObject().put("id", it.id)) }
     }
 
     private fun readDraft(db: SQLiteDatabase): GymDraft? =
@@ -80,44 +132,6 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         }
         check(insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
     }
-}
-
-private fun JSONObject.nullableLong(key: String) = if (isNull(key)) null else getLong(key)
-private fun JSONObject.nullableInt(key: String) = if (isNull(key)) null else getInt(key)
-private fun JSONObject.nullableString(key: String) = if (isNull(key)) null else getString(key)
-private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
-private fun <T> List<T>.asJson(encode: (T) -> Any) = JSONArray().also { a -> forEach { a.put(encode(it)) } }
-private fun JSONObject.schema() { require(getInt("version") == SCHEMA) { "Unsupported manual training schema" } }
-
-private fun GymBlock.json() = JSONObject().put("id", id).put("group", group.name).put("exercises", exerciseIds.asJson { it })
-private fun readBlock(o: JSONObject): GymBlock {
-    val a = o.getJSONArray("exercises")
-    return GymBlock(o.getString("id"), GymGroup.valueOf(o.getString("group")), (0 until a.length()).map { a.getString(it) })
-}
-private fun GymEntry.json() = JSONObject()
-    .put("id", id).put("block", slot.blockId).put("round", slot.round).put("exercise", slot.exerciseId)
-    .put("at", atMillis).put("reps", value.reps ?: JSONObject.NULL).put("grams", value.grams ?: JSONObject.NULL)
-    .put("seconds", value.seconds ?: JSONObject.NULL)
-private fun readEntry(o: JSONObject) = GymEntry(o.getString("id"), GymSlot(o.getString("block"), o.getInt("round"), o.getString("exercise")),
-    GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds")), o.getLong("at"))
-
-private fun GymDraft.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
-    .put("blocks", blocks.asJson(GymBlock::json)).put("selected", selectedBlockId ?: JSONObject.NULL)
-    .put("entries", entries.asJson(GymEntry::json)).put("paused", pausedAt ?: JSONObject.NULL).put("paused_ms", pausedMillis)
-    .put("rest_until", restUntil ?: JSONObject.NULL).put("rest_s", restSeconds).put("cardio_start", cardioStartedAt ?: JSONObject.NULL)
-private fun readDraft(o: JSONObject): GymDraft {
-    o.schema()
-    return GymDraft(o.getString("id"), o.getLong("start"), o.getJSONArray("blocks").objects().map(::readBlock),
-        o.nullableString("selected"), o.getJSONArray("entries").objects().map(::readEntry), o.nullableLong("paused"),
-        o.getLong("paused_ms"), o.nullableLong("rest_until"), o.getInt("rest_s"), o.nullableLong("cardio_start"))
-}
-private fun GymSession.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
-    .put("end", endMillis).put("duration", durationSeconds).put("blocks", blocks.asJson(GymBlock::json))
-    .put("entries", entries.asJson(GymEntry::json))
-private fun readSession(o: JSONObject): GymSession {
-    o.schema()
-    return GymSession(o.getString("id"), o.getLong("start"), o.getLong("end"), o.getLong("duration"),
-        o.getJSONArray("blocks").objects().map(::readBlock), o.getJSONArray("entries").objects().map(::readEntry))
 }
 
 internal fun HealthStore.trainingCounts(fromSeconds: Long, toSeconds: Long, zone: java.time.ZoneId, includeDevice: Boolean = true): Map<java.time.LocalDate, Int> {

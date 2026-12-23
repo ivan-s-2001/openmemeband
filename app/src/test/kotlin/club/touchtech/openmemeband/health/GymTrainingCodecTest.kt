@@ -1,0 +1,45 @@
+package club.touchtech.openmemeband.health
+
+import club.touchtech.openmemeband.training.CustomGymExercise
+import club.touchtech.openmemeband.training.GymBlock
+import club.touchtech.openmemeband.training.GymDraft
+import club.touchtech.openmemeband.training.GymEntry
+import club.touchtech.openmemeband.training.GymGroup
+import club.touchtech.openmemeband.training.GymMeasure
+import club.touchtech.openmemeband.training.GymMuscle
+import club.touchtech.openmemeband.training.GymProgram
+import club.touchtech.openmemeband.training.GymSession
+import club.touchtech.openmemeband.training.GymSlot
+import club.touchtech.openmemeband.training.GymValue
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class GymTrainingCodecTest {
+    @Test fun previousVersionSessionAndDraftStayReadable() {
+        val oldBlocks = """[{"id":"a","group":"SINGLE","exercises":["squat"]}]"""
+        val entries = """[{"id":"set","block":"a","round":1,"exercise":"squat","at":1200,"reps":20,"grams":10000,"seconds":null}]"""
+        val old = readSession(JSONObject("""{"version":1,"id":"s","start":1000,"end":1500,"duration":0,"blocks":$oldBlocks,"entries":$entries}"""))
+        assertEquals(GymValue(20, 10000), old.entries.single().value)
+        assertNull(old.programName)
+        assertNull(old.blocks.first().plannedRounds)
+        val oldDraft = readDraft(JSONObject("""{"version":1,"id":"s","start":1000,"blocks":$oldBlocks,"entries":$entries,
+            "selected":"a","paused":null,"paused_ms":0,"rest_until":null,"rest_s":90,"cardio_start":null}"""))
+        assertEquals(2, oldDraft.slot?.round)
+        assertNull(oldDraft.appointmentId)
+        assertEquals(oldDraft, readDraft(JSONObject(oldDraft.json().toString())))
+    }
+
+    @Test fun programAndSavedSessionPreserveCustomExerciseTargetsAndActuals() {
+        val exercise = CustomGymExercise.create("Моя тяга", GymMuscle.BACK, GymMeasure.LOAD, "custom")
+        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 3, mapOf(exercise.id to GymValue(20, 5000)), 30)
+        val program = GymProgram("p", "Спина", listOf(block))
+        assertEquals(program, readProgram(JSONObject(program.json().toString())))
+        val entry = GymEntry("e", GymSlot(block.id, 1, exercise.id), GymValue(12, 10000), 1000)
+        val draft = GymDraft("d", 100, listOf(block), block.id, listOf(entry), programName = program.name, appointmentId = "day1")
+        assertEquals(draft, readDraft(JSONObject(draft.json().toString())))
+        val session = GymSession("d", 100, 2000, 1, listOf(block), listOf(entry), program.name, "day1")
+        assertEquals(session, readSession(JSONObject(session.json().toString())))
+    }
+}

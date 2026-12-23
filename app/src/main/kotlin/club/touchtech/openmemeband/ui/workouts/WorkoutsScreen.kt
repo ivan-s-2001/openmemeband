@@ -123,41 +123,65 @@ fun WorkoutsTab(
     }
     TabScreen {
         item { TabHeader(stringResource(R.string.tab_workouts)) }
-        item(key = "start") {
-            val draft = state?.draft
-            val c = Omb.colors
-            Column(
-                Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(stringResource(if (draft == null) R.string.gym_title else R.string.gym_active_title),
-                    style = Omb.text.cardTitle, color = c.onPrimaryContainer)
-                Text(
-                    if (draft == null) stringResource(R.string.gym_intro)
-                    else stringResource(R.string.gym_active_summary, draft.blocks.size, draft.entries.size),
-                    style = Omb.text.rowSub, color = c.onPrimaryContainer,
-                )
-                if (failed) {
-                    PillButton(stringResource(R.string.gym_reload), manual::reload, Modifier.fillMaxWidth(), enabled = !busy)
-                }
-                PillButton(
-                    stringResource(if (draft == null) R.string.gym_start else R.string.gym_resume_workout),
-                    {
-                        if (draft == null) manual.act(club.touchtech.openmemeband.training.GymAction.Start)
-                        n.push(Route.ManualWorkout)
-                    },
-                    Modifier.fillMaxWidth(), large = true, enabled = state != null && !busy,
-                )
+        if (failed) item { TrainingReadError(manual::reload, busy) }
+        val gym = state
+        val draft = gym?.draft
+        if (draft != null) item(key = "active") {
+            club.touchtech.openmemeband.ui.today.DetailCard {
+                Text(draft.programName ?: stringResource(R.string.gym_active_title), style = Omb.text.cardTitle, color = Omb.colors.text)
+                Text(stringResource(R.string.gym_active_summary, draft.blocks.size, draft.entries.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                PillButton(stringResource(R.string.gym_resume_workout), { n.push(Route.ManualWorkout) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
             }
         }
-        item(key = "gym_membership") { MembershipSummary() }
-        item(key = "actions") {
-            RowGroup {
-                row {
-                    NavRow(stringResource(R.string.gym_catalog_title), icon = R.drawable.ic_nav_workouts) {
-                        n.push(Route.TrainingExercises)
+        item { SectionTitle(stringResource(R.string.gym_today_plan)) }
+        if (gym != null) {
+            val todayAppointments = gym.appointments.filter { it.date == today }
+            if (todayAppointments.isEmpty()) item(key = "today_empty") {
+                RowGroup {
+                    row {
+                        NavRow(stringResource(R.string.gym_today_no_plan), stringResource(R.string.gym_schedule), icon = R.drawable.ic_calendar_today) {
+                            n.push(Route.TrainingSchedule)
+                        }
                     }
                 }
+            }
+            todayAppointments.forEach { appointment ->
+                item(key = "appointment:${appointment.id}") {
+                    AppointmentCard(appointment, gym, busy, start = {
+                        manual.act(club.touchtech.openmemeband.training.GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
+                    })
+                }
+            }
+            if (draft == null) item(key = "free") {
+                PillButton(stringResource(R.string.gym_start_free), {
+                    manual.act(club.touchtech.openmemeband.training.GymAction.Start) { n.push(Route.ManualWorkout) }
+                }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy, large = true)
+            }
+        }
+        item(key = "library") {
+            RowGroup {
+                row {
+                    NavRow(stringResource(R.string.gym_programs), gym?.let { stringResource(R.string.gym_count, it.programs.size) },
+                        icon = R.drawable.ic_fitness_center) { n.push(Route.TrainingPrograms) }
+                }
+                row { NavRow(stringResource(R.string.gym_schedule), icon = R.drawable.ic_calendar_today) { n.push(Route.TrainingSchedule) } }
+                row {
+                    NavRow(stringResource(R.string.gym_catalog_title), gym?.let { stringResource(R.string.gym_count, it.exercises.size) },
+                        icon = R.drawable.ic_nav_workouts) { n.push(Route.TrainingExercises) }
+                }
+                row {
+                    NavRow(stringResource(R.string.gym_history_title), gym?.let { stringResource(R.string.gym_count, it.history.size) },
+                        icon = R.drawable.ic_history) { n.push(Route.TrainingHistory) }
+                }
+            }
+        }
+        gym?.history?.maxByOrNull { it.startMillis }?.let { session ->
+            item { SectionTitle(stringResource(R.string.gym_history_latest)) }
+            item(key = "latest") { ManualTrainingHistoryCard(session) }
+        }
+        item(key = "gym_membership") { MembershipSummary() }
+        item(key = "secondary") {
+            RowGroup {
                 row {
                     val target = goalSettings?.activityTargets?.get(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
                         ?: club.touchtech.openmemeband.features.DailyGoal.defaultTarget(club.touchtech.openmemeband.features.GoalKind.WORKOUT)
@@ -175,20 +199,6 @@ fun WorkoutsTab(
                 }
             }
         }
-        val history = state?.history.orEmpty().sortedByDescending { it.startMillis }
-        if (state != null) item(key = "muscles") {
-            val zone = java.time.ZoneId.systemDefault()
-            val today = java.time.LocalDate.now(zone)
-            val first = today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
-            val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val recent = history.filter { it.startMillis in first until end }.flatMap { it.entries }
-            MuscleSummaryCard(recent, periodLabel = stringResource(R.string.trends_last_7_days))
-        }
-        item { SectionTitle(stringResource(R.string.gym_history_title)) }
-        if (state != null && history.isEmpty()) item {
-            Text(stringResource(R.string.gym_own_history_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
-        }
-        history.forEach { session -> item(key = "manual:${session.id}") { ManualTrainingHistoryCard(session) } }
     }
 }
 

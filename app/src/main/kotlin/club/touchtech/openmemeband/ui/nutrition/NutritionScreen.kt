@@ -120,7 +120,7 @@ import kotlinx.coroutines.withContext
 
 internal sealed interface NutritionPanel {
     data class MealDetail(val meal: Meal, val date: LocalDate) : NutritionPanel
-    data class RepeatMeal(val meal: Meal, val date: LocalDate) : NutritionPanel
+    data class CopyMeal(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class TransferEntry(val entry: FoodEntry) : NutritionPanel
     data object MealSettings : NutritionPanel
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
@@ -333,10 +333,11 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             MealDetailPage(current.meal, current.date, data, ::back,
                 onAdd = { push(NutritionPanel.Pick(current.meal, current.date)) },
                 onEntry = { push(NutritionPanel.Entry(it)) },
-                onRepeat = { push(NutritionPanel.RepeatMeal(current.meal, current.date)) })
+                onCopy = { push(NutritionPanel.CopyMeal(current.meal, current.date)) })
         }
-        is NutritionPanel.RepeatMeal -> RepeatMealPage(current.date, current.meal, vm, busy, failed, ::back) {
-            afterMeal(current.meal, current.date)
+        is NutritionPanel.CopyMeal -> MealCopyPage(current.date, current.meal, vm, busy, failed, ::back) { day, meal ->
+            vm.selectDate(day)
+            afterMeal(meal, day)
         }
         is NutritionPanel.TransferEntry -> TransferDiaryPage(current.entry, vm, busy, failed, ::back) { day, meal ->
             vm.selectDate(day)
@@ -1173,12 +1174,12 @@ private fun TargetsEditor(current: NutritionSettings, context: NutritionProfileC
 @Composable
 internal fun NutritionField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(),
     decimal: Boolean = false, keyboard: KeyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text,
-    container: androidx.compose.ui.graphics.Color? = null, onChange: (String) -> Unit) {
+    container: androidx.compose.ui.graphics.Color? = null, trailing: (@Composable () -> Unit)? = null, onChange: (String) -> Unit) {
     FilledField(
         label, value, onValue = { text ->
             onChange(if (decimal) text.filter { it in '0'..'9' || it == '.' || it == ',' }.take(12) else text.take(120))
         },
-        keyboardType = keyboard, modifier = modifier, focusUnderlineOnly = true, container = container,
+        keyboardType = keyboard, modifier = modifier, focusUnderlineOnly = true, container = container, trailing = trailing,
         inputTransformation = foodTextInput(if (decimal) 12 else if (keyboard == KeyboardType.Number) 32 else 120,
             decimal = decimal, digitsOnly = keyboard == KeyboardType.Number),
     )

@@ -1,0 +1,18 @@
+<resources>
+    <string name="nutrition_copy_meal">Copy meal</string>
+    <string name="nutrition_copy_into">Copy here</string>
+    <string name="nutrition_copy_into_hint">From another date or meal</string>
+    <string name="nutrition_copy_out_of">Copy from here</string>
+    <string name="nutrition_copy_out_of_hint">To another date or meal</string>
+    <string name="nutrition_copy_source">Copy from</string>
+    <string name="nutrition_copy_target">Copy to</string>
+    <string name="nutrition_copy_no_direction">No meals available for copying</string>
+    <string name="nutrition_copy_no_source">No meals to copy</string>
+    <string name="nutrition_copy_no_target">Choose another date or meal</string>
+    <string name="nutrition_copy_items">Food and amounts</string>
+    <string name="nutrition_copy_keeps_target">Existing entries will be kept.</string>
+    <string name="nutrition_copy_skipped">Matching portions to skip: %1$d</string>
+    <string name="nutrition_copy_added">To be added</string>
+    <string name="nutrition_copy_line_count">Items: %1$d</string>
+    <string name="nutrition_copy_confirm">Copy selected</string>
+</resources>

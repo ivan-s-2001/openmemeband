@@ -16,11 +16,15 @@ class PortionAmountTest {
         assertEquals(350.0, pack.grams(prefs)!!, 0.0)
         val half = pack.edit("0,5")
         assertEquals(175.0, half.grams(prefs)!!, 0.0)
-        val grams = half.choose(PortionMeasure.GRAMS, prefs)
-        assertEquals("175", grams.text)
+        val grams = pack.choose(PortionMeasure.GRAMS, prefs)
+        assertEquals("350", grams.text)
         assertEquals(177.3, grams.edit("177,3").grams(prefs)!!, 0.0)
+        // The user can type the number before or after selecting the unit.
+        assertEquals(175.0, PortionAmount("100").edit("0,5").choose(PortionMeasure.PACKAGE, prefs).grams(prefs)!!, 0.0)
+        assertEquals(0.5, half.choose(PortionMeasure.GRAMS, prefs).grams(prefs)!!, 0.0)
         assertNull(pack.edit("0").grams(prefs))
         assertNull(pack.edit("").grams(prefs))
+        assertEquals("2", PortionAmount("100").edit("2").applyUnit(PortionMeasure.PIECE).text)
     }
 
     @Test fun volumeRequiresKnownDensityAndRetainsMassOnConversion() {

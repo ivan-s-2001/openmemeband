@@ -40,7 +40,8 @@ internal object MuscleMapGeometry {
     }
 
     private val shared = pair(TrainingMuscle.SHOULDERS, 29, 38, 37, 37, 38, 45, 28, 58, 21, 51) +
-        pair(TrainingMuscle.ABDUCTORS, 32, 99, 37, 103, 38, 116, 31, 124, 30, 108)
+        pair(TrainingMuscle.ABDUCTORS, 32, 99, 37, 103, 38, 116, 31, 124, 30, 108) +
+        pair(TrainingMuscle.FOREARMS, 16, 79, 24, 80, 19, 96, 13, 96)
 
     private val front = shared +
         pair(TrainingMuscle.CHEST, 39, 39, 48, 41, 48, 59, 39, 67, 32, 58, 39, 47) +
@@ -54,7 +55,8 @@ internal object MuscleMapGeometry {
         pair(TrainingMuscle.LATS, 39, 64, 48, 65, 48, 88, 39, 84, 35, 75) +
         pair(TrainingMuscle.TRICEPS, 24, 56, 29, 60, 25, 77, 19, 77, 20, 64) +
         pair(TrainingMuscle.GLUTES, 39, 94, 48, 93, 49, 110, 43, 118, 39, 114, 37, 104) +
-        pair(TrainingMuscle.HAMSTRINGS, 33, 127, 41, 120, 45, 125, 43, 149, 37, 157)
+        pair(TrainingMuscle.HAMSTRINGS, 33, 127, 41, 120, 45, 125, 43, 149, 37, 157) +
+        pair(TrainingMuscle.CALVES, 36, 159, 44, 160, 43, 174, 39, 183, 36, 172)
 
     fun regions(side: MuscleMapSide): List<MuscleRegion> = when (side) {
         MuscleMapSide.FRONT -> front
