@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_compact_today">Day</string>
+    <string name="nav_compact_trends">Stats</string>
+    <string name="nav_compact_sport">Sport</string>
+    <string name="nav_compact_food">Food</string>
+    <string name="nav_compact_devices">Gear</string>
+    <string name="nav_compact_profile">Me</string>
+</resources>
