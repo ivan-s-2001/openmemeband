@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""Real ADB smoke: a disposable emulator with a freshly installed debug APK only."""
+import argparse
+import json
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ALLOWED = {
+    "full": "app.falseheat.openmemeband.debug",
+    "nutrition": "app.falseheat.openmemeband.nutrition.debug",
+}
+ACTIVITY = "club.touchtech.openmemeband.MainActivity"
+parser = argparse.ArgumentParser()
+parser.add_argument("--package", required=True)
+parser.add_argument("--edition", required=True, choices=ALLOWED)
+parser.add_argument("--output", required=True, type=Path)
+args = parser.parse_args()
+assert args.package == ALLOWED[args.edition], "Only our debug package is allowed"
+PACKAGE = args.package
+OUT = args.output
+OUT.mkdir(exist_ok=True, parents=True)
+checks = []
+serials = subprocess.check_output(["adb", "devices"], text=True).splitlines()[1:]
+active = [line.split()[0] for line in serials if line.endswith("\tdevice")]
+assert len(active) == 1 and active[0].startswith("emulator-"), "Never run on a physical phone"
+ADB = ["adb", "-s", active[0]]
+
+def adb(*cmd, timeout=30, check=True):
+    return subprocess.run(ADB + list(cmd), capture_output=True, timeout=timeout, check=check)
+
+def shell(*cmd, timeout=30, check=True):
+    return adb("shell", *cmd, timeout=timeout, check=check).stdout.decode(errors="replace").strip()
+
+def dump():
+    for _ in range(3):
+        try:
+            shell("uiautomator", "dump", "/sdcard/omb-audit.xml", timeout=15)
+            raw = adb("exec-out", "cat", "/sdcard/omb-audit.xml").stdout
+            tree = ET.fromstring(raw)
+            (OUT / "last.xml").write_bytes(raw)
+            return tree
+        except (ET.ParseError, subprocess.SubprocessError):
+            time.sleep(1)
+    raise AssertionError("Could not obtain UI hierarchy")
+
+def size():
+    text = shell("wm", "size")
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", text)[-1])
+    rotation = shell("settings", "get", "system", "user_rotation")
+    return (h, w) if rotation in ("1", "3") and h > w else (w, h)
+
+def center(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+def match(node, labels, field=False):
+    a = node.attrib
+    if a.get("package") != PACKAGE or a.get("enabled") == "false":
+        return False
+    if field and a.get("class") != "android.widget.EditText":
+        return False
+    # Compose exposes the label as a separate child View inside the real EditText.
+    # This relationship was observed in the API 35 artifact, not guessed from coordinates.
+    sources = node.iter("node") if field else (node,)
+    values = {
+        part.strip().casefold()
+        for source in sources
+        for key in ("text", "content-desc")
+        for part in source.get(key, "").splitlines()
+    }
+    return any(label.casefold() in values for label in labels)
+
+def swipe(direction):
+    w, h = size()
+    x = w // 2
+    y1, y2 = int(h * .74), int(h * .30)
+    if direction == "up":
+        y1, y2 = y2, y1
+    shell("input", "swipe", str(x), str(y1), str(x), str(y2), "450")
+    time.sleep(.25)
+
+def find(*labels, scroll=0, field=False, optional=False, seconds=12):
+    deadline = time.monotonic() + seconds
+    while True:
+        nodes = [n for n in dump().iter("node") if match(n, labels, field)]
+        if nodes:
+            # Prefer a real accessible control to an unclickable heading.
+            return max(nodes, key=lambda n: (n.attrib.get("clickable") == "true", center(n)[1]))
+        if scroll:
+            swipe("down" if scroll > 0 else "up")
+            scroll += -1 if scroll > 0 else 1
+        elif time.monotonic() >= deadline:
+            if optional:
+                return None
+            raise AssertionError(f"Visible UI control not found: {labels}")
+        else:
+            time.sleep(.5)
+
+def tap(*labels, scroll=0, optional=False, seconds=12):
+    n = find(*labels, scroll=scroll, optional=optional, seconds=seconds)
+    if n is not None:
+        x, y = center(n)
+        shell("input", "tap", str(x), str(y))
+        time.sleep(.5)
+    return n is not None
+
+def fill(labels, value):
+    n = find(*labels, scroll=5, field=True)
+    x, y = center(n)
+    shell("input", "tap", str(x), str(y))
+    shell("input", "keyevent", "KEYCODE_MOVE_END")
+    # New form fields are empty; delete ordinary prefilled amounts safely.
+    for _ in range(len(n.attrib.get("text", ""))):
+        shell("input", "keyevent", "67")
+    shell("input", "text", value)
+    deadline = time.monotonic() + 8
+    while True:
+        matches = [node for node in dump().iter("node") if match(node, labels, field=True)]
+        if any(node.get("text") == value for node in matches):
+            break
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"Text entry did not reach labeled field {labels}: {value!r}")
+        time.sleep(.2)
+    ime = shell("dumpsys", "input_method")
+    if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
+        shell("input", "keyevent", "BACK")
+    time.sleep(.3)
+
+def shopping():
+    tap("Shopping list", "Список покупок", scroll=5)
+    find("What to buy", "Что купить", field=True)
+
+def shopping_checkbox(expected):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        matches = [n for n in dump().iter("node")
+                   if n.attrib.get("package") == PACKAGE
+                   and n.attrib.get("class") == "android.widget.CheckBox"
+                   and n.attrib.get("checked") == str(expected).lower()
+                   and n.attrib.get("enabled") == "true"]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise AssertionError("Expected exactly one synthetic shopping item")
+        time.sleep(.5)
+    raise AssertionError(f"Shopping checkbox not found with checked={expected}")
+
+def save_step(label):
+    (OUT / f"{label}.png").write_bytes(adb("exec-out", "screencap", "-p").stdout)
+    tree = dump()
+    (OUT / f"{label}.xml").write_bytes(ET.tostring(tree, encoding="utf-8"))
+    assert shell("pidof", PACKAGE), f"No live app process after {label}"
+    checks.append(label)
+    print("PASS", label, flush=True)
+
+def back():
+    shell("input", "keyevent", "BACK")
+    time.sleep(.6)
+
+def tap_prefix(*labels, seconds=15):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        for node in dump().iter("node"):
+            a=node.attrib
+            if a.get("package")==PACKAGE and a.get("enabled")!="false" and any(
+                a.get(k,"").casefold().startswith(prefix.casefold()) for k in ("text","content-desc") for prefix in labels
+            ):
+                x,y=center(node); shell("input","tap",str(x),str(y)); time.sleep(.6); return
+        time.sleep(.4)
+    raise AssertionError(f"Missing visible prefix control {labels}")
+
+def launch():
+    result = shell("am", "start", "-W", "-n", f"{PACKAGE}/{ACTIVITY}")
+    assert "Status: ok" in result and "Error:" not in result, result
+    assert shell("pidof", PACKAGE), "App did not launch"
+
+NUT = ("Nutrition", "Питание")
+BREAKFAST = ("Breakfast", "Завтрак")
+NAME = ("Name", "Название")
+SAVE = ("Save", "Сохранить")
+ADD = ("Add", "Добавить")
+TEST_PRODUCT = "OMB_Audit_Oats"
+
+def nutrition():
+    tap(*NUT)
+    find("Diary", "Дневник", "Set up my profile", "Настроить профиль",
+         "Recipes", "Рецепты", "Breakfast", "Завтрак", scroll=4)
+    # Journey starts at top after checking an actual nutrition-only element.
+    for _ in range(4):
+        swipe("up")
+
+def breakfast():
+    tap(*BREAKFAST, scroll=6)
+    find("Add food", "Добавить продукт", "Copy meal", "Копировать приём пищи", "Copy meal", scroll=2)
+
+try:
+    # Disable all network paths before launching: no product API lookup, links, or sync.
+    shell("svc", "wifi", "disable")
+    shell("svc", "data", "disable")
+    shell("cmd", "connectivity", "airplane-mode", "enable")
+    assert shell("settings", "get", "global", "airplane_mode_on") == "1"
+    assert shell("settings", "get", "global", "wifi_on") == "0"
+    shell("svc", "bluetooth", "disable", check=False)
+    shell("wm", "size", "720x1280")
+    shell("wm", "density", "320")  # 360 dp
+    shell("settings", "put", "system", "font_scale", "1.15")
+    shell("settings", "put", "system", "accelerometer_rotation", "0")
+    shell("settings", "put", "system", "user_rotation", "0")
+    adb("logcat", "-c")
+    launch()
+    if args.edition == "full":
+        # Depending on app initialization the first activity is the Today shell
+        # (verified in the full emulator artifact), or a setup screen.
+        if find(*NUT, seconds=4, optional=True) is None:
+            tap("Continue without a band", "Без браслета", scroll=5)
+        find("Today", "Сегодня")
+        find(*NUT)
+    nutrition()
+    save_step("fresh_offline_nutrition_360dp")
+    tap("Previous week", "Предыдущая неделя")
+    find("Next week", "Следующая неделя")
+    save_step("diary_previous_week")
+    tap("Next week", "Следующая неделя")
+    save_step("diary_current_week")
+    tap_prefix("Choose diary date:", "Выбрать дату дневника:")
+    save_step("diary_date_picker")
+    tap("Cancel", "Отмена")
+    nutrition()
+    # The water counter must not occupy a full card until explicitly expanded.
+    water_labels = ("Water", "Вода")
+    water_quick = ("+250 ml", "+250 мл")
+    find(*water_labels, scroll=4)
+    assert not any(match(n, water_quick) for n in dump().iter("node")), "Water controls visible while collapsed"
+    save_step("water_collapsed")
+    tap(*water_labels)
+    find(*water_quick, scroll=3)
+    save_step("water_expanded")
+    tap(*water_quick)
+    find(*water_labels, scroll=-3)
+    find("250 ml", "250 мл", seconds=15)
+    tap(*water_labels)
+    assert not any(match(n, water_quick) for n in dump().iter("node")), "Water controls remain expanded"
+    save_step("water_recollapsed")
+    nutrition()
+    tap("Set up my profile", "Настроить профиль", "Заполнить профиль", scroll=3)
+    find("What is your weight goal?", "Какая у вас цель?", "Your plan", "Ваш план")
+    save_step("profile_questionnaire")
+    shell("input", "keyevent", "BACK")
+    nutrition()
+    breakfast()
+    save_step("breakfast_empty")
+    tap("Add", "Add food", "Добавить продукт", "Добавить", scroll=3)
+    tap("New product", "Новый продукт")
+    find("Product details", "Данные продукта", "Название", "Name")
+    save_step("product_editor")
+    find("Enter a product name", "Введите название продукта")
+    fill(NAME, "OMB_Discard_Me")
+    back()
+    find("Discard changes?", "Discard unsaved changes?", "Отменить изменения?")
+    save_step("product_discard_confirmation")
+    tap("Continue", "Continue editing", "Продолжить редактирование")
+    fill(NAME, TEST_PRODUCT)
+    fill(("Calories", "Калории"), "350")
+    fill(("Protein", "Белки"), "12")
+    fill(("Fat", "Жиры"), "6")
+    fill(("Carbs", "Углеводы"), "62")
+    save_step("product_editor_fields")
+    tap(*SAVE, scroll=5)
+    find("Amount", "Количество", "Порция")
+    save_step("product_portion")
+    tap(*ADD)
+    find(TEST_PRODUCT, scroll=5)
+    save_step("meal_entry_visible")
+    # Recovery after process death is meaningful: assert the same synthetic meal row.
+    shell("am", "force-stop", PACKAGE)
+    launch()
+    nutrition()
+    breakfast()
+    find(TEST_PRODUCT, scroll=4)
+    save_step("meal_persisted_after_restart")
+    # Resize/rotate, retain visible UI and process; no assumptions about scroll position.
+    shell("settings", "put", "system", "user_rotation", "1")
+    time.sleep(2)
+    find(TEST_PRODUCT, "Breakfast", "Завтрак", "Nutrition", "Питание", scroll=3)
+    save_step("landscape")
+    shell("settings", "put", "system", "user_rotation", "0")
+    time.sleep(2)
+    shell("input", "keyevent", "BACK")
+    nutrition()
+    if args.edition == "nutrition":
+        tap("Weight", "Вес")
+    else:
+        tap("Today", "Сегодня")
+        tap("Weight", "Вес", "Weight and body composition", "Вес и состав тела", scroll=8)
+    tap("Add measurement", "Добавить измерение", scroll=5)
+    tap("Enter manually", "Ввести вручную", "Вручную")
+    fill(("Weight (kg)", "Вес (кг)"), "80.5")
+    tap(*SAVE)
+    find("80.5 kg", "80,5 кг", "80,5", "80.5", scroll=5)
+    save_step("manual_weight_saved")
+    if args.edition == "nutrition":
+        tap("Profile", "Профиль")
+        find("Profile", "Профиль")
+        save_step("profile_tab")
+    else:
+        shell("input", "keyevent", "BACK")
+    nutrition()
+    # Handwritten shopping checklist: exercise actual local state, not the removed meal planner.
+    # This is a synthetic item, never a real order or external action.
+    shopping()
+    find("Write down what you need to buy.", "Запишите, что нужно купить.")
+    fill(("What to buy", "Что купить"), "OMB_Audit_Milk")
+    fill(("Amount (optional)", "Количество (необязательно)"), "2")
+    tap(*ADD)
+    find("OMB_Audit_Milk", scroll=4)
+    find("To buy", "Купить")
+    x, y = center(shopping_checkbox(False))
+    shell("input", "tap", str(x), str(y))
+    find("Bought", "Куплено")
+    shopping_checkbox(True)
+    save_step("shopping_item_checked")
+    shell("am", "force-stop", PACKAGE)
+    launch()
+    nutrition()
+    shopping()
+    find("OMB_Audit_Milk", scroll=3)
+    find("Bought", "Куплено")
+    shopping_checkbox(True)
+    save_step("shopping_item_persisted_after_restart")
+    tap("OMB_Audit_Milk")
+    find("Edit item", "Изменить покупку")
+    fill(("What to buy", "Что купить"), "OMB_Audit_Edited")
+    fill(("Amount (optional)", "Количество (необязательно)"), "3")
+    tap(*SAVE)
+    find("OMB_Audit_Edited", scroll=3)
+    shopping_checkbox(True)
+    save_step("shopping_item_edited")
+    tap("OMB_Audit_Edited")
+    tap("Delete", "Удалить", scroll=4)
+    find("Write down what you need to buy.", "Запишите, что нужно купить.")
+    save_step("shopping_item_deleted")
+    back()
+    nutrition()
+    tap("Recipes", "Рецепты", scroll=4)
+    tap("New recipe", "Новый рецепт", scroll=3)
+    fill(NAME, "OMB_Audit_Recipe")
+    fill(("Ingredient", "Ингредиент"), TEST_PRODUCT)
+    fill(("Grams", "Граммы"), "100")
+    save_step("recipe_edit_valid")
+    tap(*SAVE, scroll=5)
+    find("Prepare", "Приготовить", scroll=5)
+    save_step("recipe_saved")
+    tap("Prepare", "Приготовить", scroll=5)
+    find(TEST_PRODUCT, scroll=4)
+    save_step("recipe_prepare_ingredient")
+    tap(TEST_PRODUCT, scroll=4)
+    tap(TEST_PRODUCT, scroll=4)
+    tap("Done", "Готово", scroll=4)
+    tap("Next · finished weight", "Next · dish weight", "Далее · вес блюда", scroll=5)
+    fill(("Dish name", "Название блюда"), "OMB_Audit_Batch")
+    fill(("Cooked weight, g", "Cooked weight (g)", "Вес готового блюда, г"), "95")
+    save_step("prepared_dish_yield")
+    tap("Save prepared dish", "Save dish", "Сохранить блюдо", scroll=4)
+    find("OMB_Audit_Batch", scroll=5)
+    save_step("prepared_dish_saved")
+    back()
+    back()
+    nutrition()
+    tap("Prepared dishes", "Ready dishes", "Готовые блюда", scroll=4)
+    save_step("prepared_stock")
+    back()
+    nutrition()
+    tap("Import nutrition data", "Import nutrition", "Импорт питания", scroll=5)
+    find("Scan QR code", "Scan QR", "Сканировать QR", "Paste link", "Вставить ссылку", scroll=4)
+    save_step("share_import_entry")
+    back()
+    if args.edition == "nutrition":
+        nutrition()
+        tap("Profile", "Профиль")
+        tap("Family", "Семья", scroll=6)
+        find("Create a family", "Create family", "Создать семью")
+        find("Join a family", "Join", "Присоединиться")
+        save_step("family_setup")
+        back()
+        tap("Settings", "Настройки", scroll=5)
+        find("Settings", "Настройки")
+        save_step("nutrition_settings")
+        tap("Data & backups", "Data and backups", "Данные и копии", scroll=5)
+        save_step("backup_entry")
+        back(); back()
+        tap("Workouts", "Спорт")
+        find("Free workout", "Свободная тренировка", scroll=4)
+        find("Programs", "Программы", scroll=3)
+        save_step("training_root")
+        tap("Programs", "Программы")
+        find("New program", "Новая программа", scroll=3)
+        save_step("training_programs")
+        back()
+        nutrition()
+        # A second device configuration tests large Russian labels, dark and narrow screen;
+        # use system level flags and verify via API dump, independently of the first portrait pass.
+        shell("settings", "put", "system", "font_scale", "1.5")
+        shell("wm", "size", "640x1280")
+        shell("cmd", "uimode", "night", "yes")
+        shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "ru-RU")
+        assert "ru-RU" in shell("cmd", "locale", "get-app-locales", PACKAGE, "--user", "0"), "Russian locale not applied"
+        shell("am", "force-stop", PACKAGE)
+        launch()
+        nutrition()
+        save_step("narrow_large_font_dark_diary")
+        tap("Previous week", "Предыдущая неделя")
+        tap("Next week", "Следующая неделя")
+        breakfast()
+        find(TEST_PRODUCT, scroll=5)
+        save_step("narrow_large_font_dark_meal")
+        tap("Add", "Добавить", "Add food", "Добавить продукт", scroll=3)
+        save_step("narrow_large_font_dark_picker")
+        tap("New product", "Новый продукт", scroll=2)
+        save_step("narrow_large_font_dark_editor")
+        shell("settings", "put", "system", "user_rotation", "1")
+        time.sleep(2)
+        find("New product", "Новый продукт", "Name", "Название", scroll=3)
+        save_step("narrow_large_font_landscape_editor")
+        shell("settings", "put", "system", "user_rotation", "0")
+        time.sleep(2)
+        back(); back(); back()
+        nutrition()
+    else:
+        nutrition()
+    # Monkey is bounded to our package and emits no system keys; external activities forbidden.
+    # Run last because randomized edits may change the disposable synthetic dataset.
+    monkey = adb("shell", "monkey", "-p", PACKAGE, "--pct-touch", "80",
+                 "--pct-motion", "20", "--pct-nav", "0", "--pct-majornav", "0",
+                 "--pct-syskeys", "0", "--pct-appswitch", "0", "--pct-anyevent", "0",
+                 "-s", "20261223", "--throttle", "120",
+                 "80", timeout=60, check=False)
+    output = monkey.stdout.decode(errors="replace") + monkey.stderr.decode(errors="replace")
+    (OUT / "monkey.txt").write_text(output)
+    assert monkey.returncode == 0 and "Events injected: 80" in output and "CRASH:" not in output and "ANR" not in output, output
+    launch()
+    save_step("bounded_monkey_survived")
+except Exception:
+    # Expose compact synthetic semantics in the GitHub job log as well as artifacts,
+    # including descendants of EditText for diagnosing unsupported selectors.
+    try:
+        (OUT / "failure.png").write_bytes(adb("exec-out", "screencap", "-p").stdout)
+        tree = dump()
+        for node in tree.iter("node"):
+            a = node.attrib
+            if a.get("text") or a.get("content-desc") or a.get("class") in ("android.widget.EditText", "android.widget.CheckBox"):
+                print("UI", {key: a.get(key) for key in ("class", "text", "content-desc", "bounds", "checked", "enabled")}, flush=True)
+    except Exception as diagnostic_error:
+        print("Diagnostic capture failed:", diagnostic_error, flush=True)
+    raise
+finally:
+    logs = adb("logcat", "-d", "-v", "threadtime", timeout=30, check=False).stdout.decode(errors="replace")
+    (OUT / "logcat.txt").write_text(logs)
+    (OUT / "checks.json").write_text(json.dumps(checks, indent=2))
+    fatal = [line for line in logs.splitlines() if
+             ("ANR in " + PACKAGE in line or "Process: " + PACKAGE + "," in line or
+              ("Fatal signal" in line and PACKAGE in line))]
+    assert not fatal, "App fatal/ANR log entries: " + repr(fatal)
