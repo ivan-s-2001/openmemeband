@@ -204,6 +204,22 @@ try:
         find(*NUT)
     nutrition()
     save_step("fresh_offline_nutrition_360dp")
+    # The water counter must not occupy a full card until explicitly expanded.
+    water_labels = ("Water", "Вода")
+    water_quick = ("+250 ml", "+250 мл")
+    find(*water_labels, scroll=4)
+    assert not any(match(n, water_quick) for n in dump().iter("node")), "Water controls visible while collapsed"
+    save_step("water_collapsed")
+    tap(*water_labels)
+    find(*water_quick, scroll=3)
+    save_step("water_expanded")
+    tap(*water_quick)
+    find(*water_labels, scroll=-3)
+    find("250 ml", "250 мл", seconds=15)
+    tap(*water_labels)
+    assert not any(match(n, water_quick) for n in dump().iter("node")), "Water controls remain expanded"
+    save_step("water_recollapsed")
+    nutrition()
     tap("Set up my profile", "Настроить профиль", "Заполнить профиль", scroll=3)
     find("What is your weight goal?", "Какая у вас цель?", "Your plan", "Ваш план")
     save_step("profile_questionnaire")
