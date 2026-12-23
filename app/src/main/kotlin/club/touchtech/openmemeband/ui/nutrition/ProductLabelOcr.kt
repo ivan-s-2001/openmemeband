@@ -22,7 +22,7 @@ import club.touchtech.openmemeband.ui.theme.Omb
 @Composable
 internal fun ProductLabelOcr(enabled: Boolean, onApply: (LabelValues) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    var raw by remember { mutableStateOf<String?>(null) }
+    var raw by remember { mutableStateOf<LabelOcrResult?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val keyboard = LocalSoftwareKeyboardController.current
     fun close() { open = false; raw = null }
@@ -49,8 +49,8 @@ internal fun ProductLabelOcr(enabled: Boolean, onApply: (LabelValues) -> Unit) {
 }
 
 @Composable
-private fun LabelOcrReview(raw: String, onRetry: () -> Unit, onApply: (LabelValues) -> Unit) {
-    val parsed = remember(raw) { parseNutritionLabel(raw) }
+private fun LabelOcrReview(result: LabelOcrResult, onRetry: () -> Unit, onApply: (LabelValues) -> Unit) {
+    val parsed = result.reading
     var basis by remember { mutableStateOf(parsed.basis) }
     var grams by remember { mutableStateOf(parsed.servingGrams?.let(::input).orEmpty()) }
     var kcal by remember { mutableStateOf(parsed.values.kcal?.let(::input).orEmpty()) }
@@ -68,6 +68,8 @@ private fun LabelOcrReview(raw: String, onRetry: () -> Unit, onApply: (LabelValu
 
     Text(stringResource(R.string.nutrition_label_verify), style = Omb.text.body, color = Omb.colors.textSecondary)
     if (parsed.basis == LabelBasis.MULTIPLE) Text(stringResource(R.string.nutrition_label_multiple), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (parsed.basis == LabelBasis.PER_100_MILLILITERS) Text(stringResource(R.string.nutrition_label_volume), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (result.conflicts > 0) Text(stringResource(R.string.nutrition_label_conflict), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     Segmented(listOf(LabelBasis.PER_100_GRAMS to stringResource(R.string.nutrition_label_per100g),
         LabelBasis.PER_SERVING to stringResource(R.string.nutrition_label_serving)), basis, { basis = it }, Modifier.fillMaxWidth(), equalWidth = true)
     if (basis == LabelBasis.PER_SERVING) {
@@ -92,6 +94,6 @@ private fun LabelOcrReview(raw: String, onRetry: () -> Unit, onApply: (LabelValu
     }
     PillButton(stringResource(R.string.nutrition_label_apply), { normalized?.let(onApply) }, Modifier.fillMaxWidth(), enabled = normalized != null)
     PillButton(stringResource(R.string.nutrition_label_raw), { showRaw = !showRaw }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-    if (showRaw) Text(raw, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (showRaw) Text(result.raw, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     PillButton(stringResource(R.string.nutrition_label_retake), onRetry, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
 }

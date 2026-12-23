@@ -1,6 +1,9 @@
 import java.io.File
+import java.io.SequenceInputStream
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Collections
+import java.util.zip.GZIPInputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,17 +14,19 @@ plugins {
 val nutritionOnly = providers.gradleProperty("ombNutritionOnly").map { it == "true" }.orElse(false).get()
 if (nutritionOnly) layout.buildDirectory.set(layout.projectDirectory.dir("build/nutrition"))
 
-// Exact upstream weights are resolved at build time (not on the phone), verified, and bundled.
+// Original English and locally fine-tuned Russian weights are verified and bundled at build time.
 // The app's runtime never makes a network request for OCR.
 val labelOcrRevision = "87416418657359cb625c412a48b6e1d6d41c29bd"
 val labelOcrChecksums = mapOf(
     "eng.traineddata" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
-    "rus.traineddata" to "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225",
+    "rus.traineddata" to "6fd09dd8edcdd94b93fe103874d6d6f82fcf41c9556d4206faeac2f428b3a236",
 )
 val labelOcrAssets = layout.buildDirectory.dir("generated/labelOcr")
+val labelRussianParts = fileTree("src/main/ocr-trained") { include("rus-*.bin") }
 val prepareLabelOcr = tasks.register("prepareLabelOcr") {
     inputs.property("revision", labelOcrRevision)
     inputs.property("checksums", labelOcrChecksums)
+    inputs.files(labelRussianParts)
     outputs.dir(labelOcrAssets)
     doLast {
         val folder = labelOcrAssets.get().dir("label_ocr/tessdata").asFile
@@ -33,10 +38,18 @@ val prepareLabelOcr = tasks.register("prepareLabelOcr") {
             if (!model.isFile || digest(model) != sha) {
                 val temp = folder.resolve("$name.tmp")
                 try {
-                    val connection = URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$labelOcrRevision/$name").toURL().openConnection()
-                    connection.connectTimeout = 30_000
-                    connection.readTimeout = 90_000
-                    connection.getInputStream().use { source -> temp.outputStream().use { source.copyTo(it) } }
+                    if (name == "rus.traineddata") {
+                        val parts = labelRussianParts.files.sortedBy { it.name }
+                        check(parts.isNotEmpty())
+                        SequenceInputStream(Collections.enumeration(parts.map { it.inputStream() })).use { joined ->
+                            GZIPInputStream(joined).use { source -> temp.outputStream().use { source.copyTo(it) } }
+                        }
+                    } else {
+                        val connection = URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$labelOcrRevision/$name").toURL().openConnection()
+                        connection.connectTimeout = 30_000
+                        connection.readTimeout = 90_000
+                        connection.getInputStream().use { source -> temp.outputStream().use { source.copyTo(it) } }
+                    }
                     check(digest(temp) == sha) { "OCR model checksum mismatch: $name" }
                     check(temp.renameTo(model)) { "Failed to install OCR model: $name" }
                 } finally { temp.delete() }

@@ -88,4 +88,47 @@ class NutritionLabelParserTest {
         assertNull(LabelValues(carbs = 10.0, sugars = 20.0).per100(LabelBasis.PER_100_GRAMS, null))
         assertEquals(LabelValues(carbs = 10.0, sugars = 10.1), LabelValues(carbs = 10.0, sugars = 10.1).per100(LabelBasis.PER_100_GRAMS, null))
     }
+
+    @Test
+    fun printedHeadingsAndGenitiveNutrientsAreRecognized() {
+        val r = parseNutritionLabel("Пищевая ценность 100 г продукта:\nбелка 3,0 г; жира 2,5 г; углеводов 4,7 г\n53 ккал")
+        assertEquals(LabelBasis.PER_100_GRAMS, r.basis)
+        assertEquals(LabelValues(53.0, 3.0, 2.5, 4.7), r.values)
+        assertEquals(LabelBasis.UNSPECIFIED, parseNutritionLabel("масса белков 100 г").basis)
+        val serving = parseNutritionLabel("Nutrition Facts\nServing size 7 pcs (40g)\nCalories 220")
+        assertEquals(LabelBasis.PER_SERVING, serving.basis)
+        assertEquals(40.0, serving.servingGrams)
+    }
+
+    @Test
+    fun brokenNumbersAndVolumeBasisDoNotBecomeGrams() {
+        assertNull(parseNutritionLabel("Калорийность 409 5 ккал").values.kcal)
+        assertNull(parseNutritionLabel("Белки 12 5 г").values.protein)
+        val volume = parseNutritionLabel("Пищевая ценность на 100 мл\nБелки 3 г\n39 ккал")
+        assertEquals(LabelBasis.PER_100_MILLILITERS, volume.basis)
+        assertFalse(volume.values.hasValue)
+        assertNull(LabelValues(kcal = 39.0).per100(volume.basis, null))
+    }
+
+    @Test
+    fun complementaryPassesMergeButDisagreementStaysBlank() {
+        val combined = mergeLabelPasses(listOf("На 100 г\nБелки 12 г\nЖиры 8 г", "На 100 г\nБелки 13 г\nУглеводы 20 г"))
+        assertEquals(LabelBasis.PER_100_GRAMS, combined.reading.basis)
+        assertEquals(LabelValues(fat = 8.0, carbs = 20.0), combined.reading.values)
+        assertEquals(1, combined.conflicts)
+        val conflictingBasis = mergeLabelPasses(listOf("На 100 г\nБелки 12 г", "На порцию\nБелки 12 г"))
+        assertEquals(LabelBasis.MULTIPLE, conflictingBasis.reading.basis)
+        assertFalse(conflictingBasis.reading.values.hasValue)
+        val volume = mergeLabelPasses(listOf("На 100 мл\nБелки 3 г", "Белки 3 г"))
+        assertEquals(LabelBasis.PER_100_MILLILITERS, volume.reading.basis)
+        assertFalse(volume.reading.values.hasValue)
+    }
+
+    @Test
+    fun optionalDecimalsFromOnlyOneProcessedPassAreNotSuggested() {
+        val reading = mergeLabelPasses(listOf("На 100 г", "Соль 22 г", "Соль 0,22 г"))
+        assertNull(reading.reading.values.salt)
+        assertNull(mergeLabelPasses(listOf("", "Соль 22 г")).reading.values.salt)
+        assertEquals(0.22, mergeLabelPasses(listOf("", "Соль 0,22 г", "Соль 0,22 г")).reading.values.salt)
+    }
 }

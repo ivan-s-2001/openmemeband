@@ -8,9 +8,12 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -54,7 +57,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
-internal fun LabelOcrCamera(onText: (String) -> Unit) {
+internal fun LabelOcrCamera(onText: (LabelOcrResult) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val lifecycle by owner.lifecycle.currentStateAsState()
@@ -83,20 +86,22 @@ internal fun LabelOcrCamera(onText: (String) -> Unit) {
 }
 
 @Composable
-private fun LabelCameraPreview(onText: (String) -> Unit, onRetry: () -> Unit) {
+private fun LabelCameraPreview(onText: (LabelOcrResult) -> Unit, onRetry: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val textCallback by rememberUpdatedState(onText)
     val main = remember(context) { ContextCompat.getMainExecutor(context) }
     val view = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torch by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     val live = remember(view, owner) { AtomicBoolean(true) }
     val worker = remember(view, owner) { Executors.newSingleThreadExecutor() }
     DisposableEffect(view, owner) {
         val preview = Preview.Builder().build()
-        val shot = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+        val shot = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(
                 ResolutionStrategy(Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
             ).build()).build()
@@ -111,19 +116,42 @@ private fun LabelCameraPreview(onText: (String) -> Unit, onRetry: () -> Unit) {
                     val selector = if (p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA
                     else CameraSelector.DEFAULT_FRONT_CAMERA
                     preview.setSurfaceProvider(view.surfaceProvider)
-                    p.bindToLifecycle(owner, selector, preview, shot)
+                    val boundCamera = p.bindToLifecycle(owner, selector, preview, shot)
+                    camera = boundCamera
+                    view.setOnTouchListener { v, event ->
+                        if (event.action == MotionEvent.ACTION_UP && !capturing && live.get()) {
+                            v.performClick()
+                            val point = view.meteringPointFactory.createPoint(event.x, event.y)
+                            if (boundCamera.cameraInfo.isFocusMeteringSupported(FocusMeteringAction.Builder(point).build())) {
+                                boundCamera.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                            }
+                        }
+                        true
+                    }
                     capture = shot
                 } catch (_: Exception) { error = true }
             }
         }, main)
         onDispose {
             live.set(false)
+            view.setOnTouchListener(null)
+            camera?.let { if (it.cameraInfo.hasFlashUnit()) it.cameraControl.enableTorch(false) }
             provider?.unbind(preview, shot)
             worker.shutdown()
         }
     }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxWidth().height(260.dp).clip(OmbShapes.group))
     Text(stringResource(R.string.nutrition_label_camera_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (camera?.cameraInfo?.hasFlashUnit() == true) {
+        PillButton(stringResource(if (torch) R.string.nutrition_label_torch_off else R.string.nutrition_label_torch_on), {
+            val control = camera?.cameraControl
+            val next = !torch
+            if (control != null && !capturing) {
+                val change = control.enableTorch(next)
+                change.addListener({ if (live.get() && runCatching { change.get() }.isSuccess) torch = next }, main)
+            }
+        }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !capturing, icon = R.drawable.ic_brightness_high)
+    }
     if (error) Text(stringResource(R.string.nutrition_label_camera_error), style = Omb.text.rowSub, color = Omb.colors.error)
     if (error && capture == null) {
         PillButton(stringResource(R.string.nutrition_scan_retry), onRetry, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
@@ -147,7 +175,7 @@ private fun LabelCameraPreview(onText: (String) -> Unit, onRetry: () -> Unit) {
                                 bitmap = original
                                 val rotation = image.imageInfo.rotationDegrees
                                 rotated = if (rotation == 0) original else Bitmap.createBitmap(original, 0, 0, original.width, original.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
-                                if (live.get()) LocalLabelOcr.recognize(context.applicationContext, requireNotNull(rotated)) else null
+                                if (live.get()) LocalLabelOcr.recognize(context.applicationContext, requireNotNull(rotated), live::get) else null
                             } catch (_: Exception) { null } catch (_: LinkageError) { null } finally {
                                 if (rotated !== bitmap) rotated?.recycle()
                                 bitmap?.recycle()
@@ -156,7 +184,7 @@ private fun LabelCameraPreview(onText: (String) -> Unit, onRetry: () -> Unit) {
                             main.execute {
                                 if (live.get()) {
                                     capturing = false
-                                    if (result.isNullOrBlank()) error = true else textCallback(result)
+                                    if (result == null || result.raw.isBlank()) error = true else textCallback(result)
                                 }
                             }
                         }

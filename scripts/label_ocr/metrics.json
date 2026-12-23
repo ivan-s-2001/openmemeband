@@ -1,0 +1,101 @@
+{
+  "training": {
+    "generated_lines": 640,
+    "generated_validation": 100,
+    "lstmf_lines": 588,
+    "lstmf_validation": 89,
+    "iterations": 1200,
+    "checkpoint_iteration": 1100,
+    "validation_BCER_percent": 6.517,
+    "line_test_CER_fast_percent": 13.74,
+    "line_test_CER_tuned_percent": 13.71
+  },
+  "development": {
+    "synthetic_table_count": 90,
+    "baseline_core_correct": 113,
+    "baseline_core_wrong": 21,
+    "candidate_core_correct": 161,
+    "candidate_core_wrong": 16,
+    "real_labels_annotated": 8,
+    "readable_mass_or_serving_labels": 7,
+    "candidate_real_core_correct": 6,
+    "candidate_real_core_wrong": 2,
+    "per100ml_fields_abstained": 4
+  },
+  "note": "Development and real photographs are exploratory; raw recognized values before user review. Final held-out results separately.",
+  "final_holdout": {
+    "baseline": {
+      "clean": {
+        "basis_correct": 0,
+        "samples": 10,
+        "core_n": 40,
+        "core_correct": 19,
+        "core_unknown": 20,
+        "other_n": 40,
+        "other_unknown": 23,
+        "other_correct": 17,
+        "core_wrong": 1
+      },
+      "degraded": {
+        "basis_correct": 5,
+        "samples": 38,
+        "core_n": 152,
+        "core_correct": 31,
+        "core_wrong": 15,
+        "other_n": 152,
+        "other_correct": 18,
+        "other_unknown": 132,
+        "core_unknown": 106,
+        "other_wrong": 2
+      },
+      "all": {
+        "basis_correct": 5,
+        "samples": 48,
+        "core_n": 192,
+        "core_correct": 50,
+        "core_unknown": 126,
+        "other_n": 192,
+        "other_unknown": 155,
+        "other_correct": 35,
+        "core_wrong": 16,
+        "other_wrong": 2
+      }
+    },
+    "improved": {
+      "clean": {
+        "basis_correct": 6,
+        "samples": 10,
+        "core_n": 40,
+        "core_correct": 20,
+        "core_unknown": 20,
+        "other_n": 40,
+        "other_unknown": 22,
+        "other_correct": 18
+      },
+      "degraded": {
+        "basis_correct": 15,
+        "samples": 38,
+        "core_n": 152,
+        "core_correct": 47,
+        "core_unknown": 98,
+        "other_n": 152,
+        "other_unknown": 124,
+        "other_correct": 26,
+        "core_wrong": 7,
+        "other_wrong": 2
+      },
+      "all": {
+        "basis_correct": 21,
+        "samples": 48,
+        "core_n": 192,
+        "core_correct": 67,
+        "core_unknown": 118,
+        "other_n": 192,
+        "other_unknown": 146,
+        "other_correct": 44,
+        "core_wrong": 7,
+        "other_wrong": 2
+      }
+    }
+  }
+}

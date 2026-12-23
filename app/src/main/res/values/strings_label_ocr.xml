@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nutrition_label_scan">Scan nutrition label</string>
-    <string name="nutrition_label_camera_hint">Frame the nutrition table, keep it still and in focus.</string>
+    <string name="nutrition_label_camera_hint">Frame the nutrition table. Keep the label flat, close and in focus.</string>
     <string name="nutrition_label_camera_error">Could not read the label. Try again or enter values manually.</string>
     <string name="nutrition_label_reading">Reading…</string>
     <string name="nutrition_label_read">Read label</string>
@@ -21,4 +21,8 @@
     <string name="nutrition_label_protein_value">P %1$s g</string>
     <string name="nutrition_label_fat_value">F %1$s g</string>
     <string name="nutrition_label_carbs_value">C %1$s g</string>
+    <string name="nutrition_label_volume">Label values are per 100 ml. Enter values per 100 g; volume alone cannot be converted to mass.</string>
+    <string name="nutrition_label_conflict">Some readings disagreed. Check the label and fill in the blank fields.</string>
+    <string name="nutrition_label_torch_on">Light on</string>
+    <string name="nutrition_label_torch_off">Light off</string>
 </resources>

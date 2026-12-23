@@ -4,10 +4,17 @@ Apache License, Version 2.0; see LICENSE. Tesseract4Android includes software
 based on tess-two and Tesseract Tools for Android, with notices in upstream
 Java and JNI source files.
 
-Models: Tesseract OCR tessdata_fast eng.traineddata and rus.traineddata.
+English model: Tesseract OCR tessdata_fast eng.traineddata.
 Source revision 87416418657359cb625c412a48b6e1d6d41c29bd.
 https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd
-Unmodified models, Apache-2.0, license reproduced in this directory.
+Unmodified English model, Apache-2.0, license reproduced in this directory.
+
+Russian model: adapted from tessdata_best rus.traineddata (Apache-2.0),
+https://github.com/tesseract-ocr/tessdata_best/tree/e12c65a915945e4c28e237a9b52bc4a8f39a0cec
+Baseline SHA256 b617eb6830ffabaaa795dd87ea7fd251adfe9cf0efe05eb9a2e8128b7728d6b6.
+Fine-tuned and converted to integer weights using Tesseract 5.5.0 on
+synthetic degraded Russian nutrition label lines. See docs/label-ocr.md.
+Adapted SHA256 6fd09dd8edcdd94b93fe103874d6d6f82fcf41c9556d4206faeac2f428b3a236.
 
 Native dependencies supplied by the wrapper:
 Tesseract (Apache-2.0), https://github.com/tesseract-ocr/tesseract

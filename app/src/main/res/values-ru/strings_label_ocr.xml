@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nutrition_label_scan">Сканировать КБЖУ</string>
-    <string name="nutrition_label_camera_hint">Наведите камеру на таблицу КБЖУ. Держите этикетку ровно.</string>
+    <string name="nutrition_label_camera_hint">Наведите камеру на таблицу КБЖУ. Держите этикетку ровно, близко и в фокусе.</string>
     <string name="nutrition_label_camera_error">Не удалось прочитать этикетку. Повторите или введите данные вручную.</string>
     <string name="nutrition_label_reading">Распознаём…</string>
     <string name="nutrition_label_read">Распознать</string>
@@ -21,4 +21,8 @@
     <string name="nutrition_label_protein_value">Б %1$s г</string>
     <string name="nutrition_label_fat_value">Ж %1$s г</string>
     <string name="nutrition_label_carbs_value">У %1$s г</string>
+    <string name="nutrition_label_volume">На этикетке указано на 100 мл. Введите значения на 100 г: без плотности пересчёт невозможен.</string>
+    <string name="nutrition_label_conflict">Результаты распознавания различаются. Сверьте этикетку и заполните пропуски.</string>
+    <string name="nutrition_label_torch_on">Включить подсветку</string>
+    <string name="nutrition_label_torch_off">Выключить подсветку</string>
 </resources>
