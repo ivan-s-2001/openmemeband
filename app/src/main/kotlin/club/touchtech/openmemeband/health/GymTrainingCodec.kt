@@ -1,13 +1,22 @@
 package club.touchtech.openmemeband.health
 
+import club.touchtech.openmemeband.training.CustomGymExercise
 import club.touchtech.openmemeband.training.GymBlock
+import club.touchtech.openmemeband.training.GymCategory
 import club.touchtech.openmemeband.training.GymDraft
 import club.touchtech.openmemeband.training.GymEntry
+import club.touchtech.openmemeband.training.GymEquipment
+import club.touchtech.openmemeband.training.GymExercise
 import club.touchtech.openmemeband.training.GymGroup
+import club.touchtech.openmemeband.training.GymMeasure
+import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymSession
+import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymSlot
+import club.touchtech.openmemeband.training.GymSource
 import club.touchtech.openmemeband.training.GymValue
+import club.touchtech.openmemeband.training.TrainingMuscle
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,26 +30,56 @@ private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 private fun <T> List<T>.asJson(encode: (T) -> Any) = JSONArray().also { a -> forEach { a.put(encode(it)) } }
 private fun JSONObject.schema() { require(getInt("version") == SCHEMA) { "Unsupported manual training schema" } }
 
+internal fun GymExercise.json() = JSONObject().put("id", id).put("name", customName ?: JSONObject.NULL)
+    .put("muscle", muscle.name).put("measure", measure.name).put("category", category.name)
+    .put("equipment", equipment.toList().sortedBy { it.ordinal }.asJson { it.name })
+    .put("primary", primaryMuscles.toList().sortedBy { it.ordinal }.asJson { it.name })
+    .put("secondary", secondaryMuscles.toList().sortedBy { it.ordinal }.asJson { it.name })
+    .put("notes", notes ?: JSONObject.NULL).put("archived", archived)
+    .put("source", source.name).put("origin", originId ?: JSONObject.NULL)
+
+internal fun readExercise(o: JSONObject): GymExercise {
+    val id = o.getString("id")
+    if (!o.has("measure")) return requireNotNull(CustomGymExercise.decode(id))
+    fun names(key: String) = o.optJSONArray(key)?.let { array -> (0 until array.length()).map { array.getString(it) } }.orEmpty()
+    val muscle = GymMuscle.valueOf(o.getString("muscle"))
+    val category = o.nullableString("category")?.let(GymCategory::valueOf)
+        ?: if (muscle == GymMuscle.CARDIO) GymCategory.CARDIO else GymCategory.STRENGTH
+    val name = o.nullableString("name")
+    return GymExercise(id, muscle, GymMeasure.valueOf(o.getString("measure")), name, category,
+        names("equipment").map(GymEquipment::valueOf).toSet(), names("primary").map(TrainingMuscle::valueOf).toSet(),
+        names("secondary").map(TrainingMuscle::valueOf).toSet(), o.nullableString("notes"), o.optBoolean("archived"),
+        o.nullableString("source")?.let(GymSource::valueOf) ?: if (name == null) GymSource.BUILTIN else GymSource.USER, o.nullableString("origin"))
+}
+
 private fun GymValue.json() = JSONObject().put("reps", reps ?: JSONObject.NULL)
     .put("grams", grams ?: JSONObject.NULL).put("seconds", seconds ?: JSONObject.NULL)
 private fun readValue(o: JSONObject) = GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds"))
 internal fun GymBlock.json() = JSONObject().put("id", id).put("group", group.name).put("exercises", exerciseIds.asJson { it })
     .put("rounds", plannedRounds ?: JSONObject.NULL).put("rest", plannedRestSeconds ?: JSONObject.NULL)
     .put("targets", JSONObject().also { json -> targets.forEach { (id, value) -> json.put(id, value.json()) } })
+    .put("round_targets", roundTargets.asJson { target -> JSONObject().also { json -> target.forEach { (id, value) -> json.put(id, value.json()) } } })
+    .put("round_kinds", roundKinds.asJson { kinds -> JSONObject().also { json -> kinds.forEach { (id, kind) -> json.put(id, kind.name) } } })
+    .put("definitions", exerciseDefinitions.values.toList().asJson(GymExercise::json))
 internal fun readBlock(o: JSONObject): GymBlock {
     val a = o.getJSONArray("exercises")
     val targets = o.optJSONObject("targets")
     return GymBlock(o.getString("id"), GymGroup.valueOf(o.getString("group")), (0 until a.length()).map { a.getString(it) },
-        o.nullableInt("rounds"), targets?.keys()?.asSequence()?.associateWith { readValue(targets.getJSONObject(it)) }.orEmpty(), o.nullableInt("rest"))
+        o.nullableInt("rounds"), targets?.keys()?.asSequence()?.associateWith { readValue(targets.getJSONObject(it)) }.orEmpty(), o.nullableInt("rest"),
+        o.optJSONArray("round_targets")?.objects()?.map { round -> round.keys().asSequence().associateWith { readValue(round.getJSONObject(it)) } }.orEmpty(),
+        o.optJSONArray("round_kinds")?.objects()?.map { round -> round.keys().asSequence().associateWith { GymSetKind.valueOf(round.getString(it)) } }.orEmpty(),
+        o.optJSONArray("definitions")?.objects()?.map(::readExercise)?.associateBy { it.id }.orEmpty())
 }
 internal fun GymProgram.json() = JSONObject().put("id", id).put("name", name).put("blocks", blocks.asJson(GymBlock::json))
 internal fun readProgram(o: JSONObject) = GymProgram(o.getString("id"), o.getString("name"), o.getJSONArray("blocks").objects().map(::readBlock))
 private fun GymEntry.json() = JSONObject()
     .put("id", id).put("block", slot.blockId).put("round", slot.round).put("exercise", slot.exerciseId)
     .put("at", atMillis).put("reps", value.reps ?: JSONObject.NULL).put("grams", value.grams ?: JSONObject.NULL)
-    .put("seconds", value.seconds ?: JSONObject.NULL)
+    .put("seconds", value.seconds ?: JSONObject.NULL).put("kind", kind.name)
+    .put("definition", exerciseDefinition?.json() ?: JSONObject.NULL)
 private fun readEntry(o: JSONObject) = GymEntry(o.getString("id"), GymSlot(o.getString("block"), o.getInt("round"), o.getString("exercise")),
-    GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds")), o.getLong("at"))
+    GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds")), o.getLong("at"),
+    o.nullableString("kind")?.let(GymSetKind::valueOf) ?: GymSetKind.WORKING, o.optJSONObject("definition")?.let(::readExercise))
 
 internal fun GymDraft.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
     .put("blocks", blocks.asJson(GymBlock::json)).put("selected", selectedBlockId ?: JSONObject.NULL)

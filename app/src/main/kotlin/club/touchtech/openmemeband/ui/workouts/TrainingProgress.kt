@@ -1,0 +1,203 @@
+package club.touchtech.openmemeband.ui.workouts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.training.GymAction
+import club.touchtech.openmemeband.training.GymExercise
+import club.touchtech.openmemeband.training.GymMetric
+import club.touchtech.openmemeband.training.GymProgram
+import club.touchtech.openmemeband.training.GymSession
+import club.touchtech.openmemeband.training.GymState
+import club.touchtech.openmemeband.training.exerciseMetric
+import club.touchtech.openmemeband.training.gymTotals
+import club.touchtech.openmemeband.training.metricsFor
+import club.touchtech.openmemeband.training.repeatBlocks
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
+import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.OmbSheet
+import club.touchtech.openmemeband.ui.components.PillButton
+import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.PushedScreen
+import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.lists.FilledField
+import club.touchtech.openmemeband.ui.nav.Route
+import club.touchtech.openmemeband.ui.nav.nav
+import club.touchtech.openmemeband.ui.theme.Omb
+import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.Bar
+import club.touchtech.openmemeband.ui.today.Bars
+import club.touchtech.openmemeband.ui.today.DetailCard
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+@Composable
+private fun metricLabel(metric: GymMetric) = stringResource(when (metric) {
+    GymMetric.MAX_LOAD -> R.string.gym_metric_max_load
+    GymMetric.VOLUME -> R.string.gym_metric_volume
+    GymMetric.MEAN_LOAD -> R.string.gym_metric_average
+    GymMetric.ESTIMATED_ONE_RM -> R.string.gym_metric_one_rm
+    GymMetric.REPS -> R.string.gym_reps
+    GymMetric.MIN_ASSISTANCE -> R.string.gym_metric_assistance
+    GymMetric.DURATION -> R.string.gym_measure_time
+})
+
+private fun number(value: Double): String = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(value)
+
+@Composable
+private fun metricValue(metric: GymMetric, value: Double): String = when (metric) {
+    GymMetric.REPS -> stringResource(R.string.gym_reps_value, value.toLong())
+    GymMetric.DURATION -> stringResource(R.string.gym_metric_minutes, number(value / 60.0))
+    else -> stringResource(R.string.gym_metric_kg, number(value))
+}
+
+private fun shortDate(timestamp: Long): String = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd.MM.yy"))
+
+/** Actual sessions are ordinal bars, not a fictional daily timeline: tooltip carries the exact date. */
+@Composable
+internal fun TrainingExerciseProgress(exercise: GymExercise, history: List<GymSession>) {
+    val c = Omb.colors
+    val metrics = metricsFor(exercise)
+    val all = remember(exercise, history) { metrics.associateWith { exerciseMetric(exercise, history, it) } }
+    val hasAny = all.values.any { it.isNotEmpty() }
+    if (!hasAny) {
+        DetailCard { Text(stringResource(R.string.gym_exercise_history_empty), style = Omb.text.rowSub, color = c.textSecondary) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        metrics.forEach { metric ->
+            val series = all.getValue(metric)
+            if (series.isNotEmpty()) DetailCard {
+                Text(metricLabel(metric), style = Omb.text.cardTitle, color = c.text)
+                val latest = series.last()
+                val best = if (metric == GymMetric.MIN_ASSISTANCE) series.minBy { it.value } else series.maxBy { it.value }
+                Text(metricValue(metric, latest.value), style = Omb.text.figureL, color = c.text)
+                EqualHeightCards(listOf(stringResource(R.string.gym_metric_best) to metricValue(metric, best.value),
+                    stringResource(R.string.gym_metric_samples) to series.size.toString()), maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(value, style = Omb.text.rowTitle, color = c.text)
+                        Text(label, style = Omb.text.meta, color = c.textSecondary)
+                    }
+                }
+                val points = series.takeLast(12)
+                val top = points.maxOf { it.value }.coerceAtLeast(1.0)
+                val description = stringResource(R.string.gym_metric_sessions, points.size)
+                Text(description, style = Omb.text.meta, color = c.textSecondary)
+                Bars(points.map { Bar((it.value / top).toFloat().coerceIn(0f, 1f), c.primary) }, 100.dp, description,
+                    gap = 4.dp, radius = 4.dp, tip = { i -> "${shortDate(points[i].timestamp)} · ${metricValue(metric, points[i].value)}" })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(shortDate(points.first().timestamp), style = Omb.text.meta, color = c.textSecondary)
+                    if (points.size > 1) Text(shortDate(points.last().timestamp), style = Omb.text.meta, color = c.textSecondary)
+                }
+                if (series.size > 1) {
+                    val previous = series[series.lastIndex - 1].value
+                    val delta = latest.value - previous
+                    val prefix = if (delta > 0) "+" else ""
+                    Text(stringResource(R.string.gym_metric_delta, prefix + metricValue(metric, delta)), style = Omb.text.rowSub, color = c.textSecondary)
+                }
+                if (metric == GymMetric.ESTIMATED_ONE_RM) Text(stringResource(R.string.gym_metric_one_rm_note), style = Omb.text.meta, color = c.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TrainingSessionSummary(session: GymSession) {
+    val totals = remember(session.entries) { gymTotals(session.entries) }
+    DetailCard {
+        Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = Omb.colors.text)
+        Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        Text(stringResource(R.string.gym_metric_minutes, number(session.durationSeconds / 60.0)), style = Omb.text.figureL, color = Omb.colors.text)
+        val metrics = listOf(
+            stringResource(R.string.gym_metric_working_sets) to totals.sets.toString(),
+            stringResource(R.string.gym_blocks_title) to totals.exercises.toString(),
+            stringResource(R.string.gym_reps) to totals.reps.toString(),
+        ) + if (totals.externalKg > 0) listOf(stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, number(totals.externalKg))) else emptyList()
+        EqualHeightCards(metrics, maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(value, style = Omb.text.rowTitle, color = Omb.colors.text)
+                Text(label, style = Omb.text.meta, color = Omb.colors.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = viewModel()) {
+    val n = nav
+    val state by manual.state.collectAsStateWithLifecycle()
+    val busy by manual.busy.collectAsStateWithLifecycle()
+    val failed by manual.failed.collectAsStateWithLifecycle()
+    val session = state?.history?.firstOrNull { it.id == sessionId }
+    var saveProgram by remember { mutableStateOf(false) }
+    val programBlocks = remember(session) { session?.let { repeatBlocks(it) { UUID.randomUUID().toString() } }.orEmpty() }
+    PushedScreen(stringResource(R.string.gym_history_item), onBack = { n.back() }) {
+        if (failed) item { TrainingReadError(manual::reload, busy) }
+        if (session != null) {
+            item { TrainingSessionSummary(session) }
+            item { SectionTitle(stringResource(R.string.gym_blocks_title)) }
+            session.blocks.forEach { block ->
+                val entries = session.entries.filter { it.slot.blockId == block.id }
+                if (entries.isNotEmpty()) item(key = block.id) {
+                    DetailCard {
+                        Text(groupLabel(block.group), style = Omb.text.rowTitle, color = Omb.colors.text)
+                        RowGroup(container = Omb.colors.surface) {
+                            entries.forEach { entry ->
+                                row {
+                                    ListRow(gymName(entry.exercise()), stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) +
+                                        " · " + setKindLabel(entry.kind), onClick = { n.push(Route.TrainingExercise(entry.slot.exerciseId)) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item { MuscleSummaryCard(session.entries) }
+            if (state?.draft == null) item {
+                PillButton(stringResource(R.string.gym_repeat_session), {
+                    manual.act(GymAction.RepeatSession(session.id)) { n.push(Route.ManualWorkout) }
+                }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
+            }
+            if (programBlocks.size in 1..50) item {
+                PillButton(stringResource(R.string.gym_save_as_program), { saveProgram = true }, Modifier.fillMaxWidth(),
+                    style = PillStyle.TONAL, enabled = !busy)
+            }
+        }
+    }
+    if (saveProgram && session != null) SaveRepeatedProgram(session, state, programBlocks, busy, onDismiss = { saveProgram = false }) {
+        manual.act(GymAction.SaveProgram(it)) { saveProgram = false; n.push(Route.TrainingProgram(it.id)) }
+    }
+}
+
+@Composable
+private fun SaveRepeatedProgram(session: GymSession, state: GymState?, blocks: List<club.touchtech.openmemeband.training.GymBlock>, busy: Boolean,
+    onDismiss: () -> Unit, save: (GymProgram) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(session.programName.orEmpty()) }
+    val id = rememberSaveable { UUID.randomUUID().toString() }
+    val duplicate = state?.programs?.any { it.name.equals(name.trim(), ignoreCase = true) } == true
+    OmbSheet(onDismiss = onDismiss) {
+        Text(stringResource(R.string.gym_save_as_program), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        FilledField(stringResource(R.string.gym_program_name), name, { name = it.take(100) }, focusUnderlineOnly = true)
+        if (duplicate) Text(stringResource(R.string.gym_program_name_exists), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        PillButton(stringResource(R.string.gym_save), {
+            save(GymProgram(id, name.trim(), blocks))
+        }, Modifier.fillMaxWidth(), large = true, enabled = !busy && name.isNotBlank() && !duplicate)
+    }
+}

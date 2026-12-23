@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="muscle_summary_title">Группы мышц</string>
-    <string name="muscle_summary_empty">Нет записанных силовых подходов.</string>
-    <string name="muscle_summary_total">Силовых подходов: %1$d</string>
+    <string name="muscle_summary_empty">Нет записанных рабочих силовых подходов.</string>
+    <string name="muscle_summary_total">Рабочих силовых подходов: %1$d</string>
     <string name="muscle_summary_counts">%1$d осн. · %2$d доп.</string>
     <string name="muscle_summary_unknown">Без указания мышц: %1$d</string>
     <string name="muscle_summary_note">Тёмный цвет — основные мышцы, светлый — дополнительные. Подход может учитываться в нескольких группах. Это не измерение нагрузки на мышцы.</string>

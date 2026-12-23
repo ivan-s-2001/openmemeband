@@ -31,7 +31,9 @@ import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymAppointment
 import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymCatalog
+import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymProgram
+import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.ui.components.DeleteButton
@@ -43,6 +45,7 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.lists.PickDateDialog
 import club.touchtech.openmemeband.ui.nav.Route
@@ -77,7 +80,11 @@ internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, ed
     DetailCard {
         Text(program.name, style = Omb.text.cardTitle, color = Omb.colors.text)
         Text(programSummary(program), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        val names = program.blocks.flatMap { it.exerciseIds }.take(4).map { gymName(it) }
+        val names = program.blocks.flatMap { block ->
+            block.exerciseIds.map { id ->
+                runCatching { state.exercise(id) }.getOrNull()?.takeIf { it.measure == block.exercise(id).measure } ?: block.exercise(id)
+            }
+        }.take(4).map { gymName(it) }
         Text(names.joinToString(" · "), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         if (state.draft == null) PillButton(stringResource(R.string.gym_start_program), start, Modifier.fillMaxWidth(), enabled = !busy)
         RowGroup(container = Omb.colors.surface) {
@@ -135,8 +142,16 @@ fun TrainingProgramScreen(programId: String?, manual: ManualTrainingViewModel = 
         return
     }
     val gym = checkNotNull(state)
+    val current = original?.let { program ->
+        program.copy(blocks = program.blocks.map { block ->
+            block.copy(exerciseDefinitions = block.exerciseIds.associateWith { id ->
+                val saved = block.exercise(id)
+                runCatching { gym.exercise(id) }.getOrNull()?.takeIf { it.measure == saved.measure } ?: saved
+            })
+        })
+    }
     key(programId) {
-        ProgramEditor(original, gym, busy, failed, manual::reload, onBack = { n.back() },
+        ProgramEditor(current, gym, busy, failed, manual::reload, onBack = { n.back() },
             save = { program -> manual.act(GymAction.SaveProgram(program)) { n.back() } },
             createExercise = { manual.act(GymAction.SaveExercise(it)) },
             remove = { id -> manual.act(GymAction.RemoveProgram(id)) { n.back() } })
@@ -169,8 +184,10 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
                     Text(stringResource(R.string.gym_planned_rounds, checkNotNull(block.plannedRounds)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                     block.exerciseIds.forEach { exerciseId ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(gymName(exerciseId), modifier = Modifier.weight(1f), style = Omb.text.rowTitle, color = Omb.colors.text)
-                            Text(valueLabel(block.targets.getValue(exerciseId)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                            Text(gymName(block.exercise(exerciseId)), modifier = Modifier.weight(1f), style = Omb.text.rowTitle, color = Omb.colors.text)
+                            val values = (1..checkNotNull(block.plannedRounds)).mapNotNull { block.targetFor(it, exerciseId) }.distinct()
+                            Text(if (values.size > 1) stringResource(R.string.gym_individual_targets) else valueLabel(values.first()),
+                                style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                         }
                     }
                     RowGroup(container = Omb.colors.surface) {
@@ -202,10 +219,13 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
             DeleteButton(stringResource(R.string.gym_remove_program), { removing = true }, Modifier.fillMaxWidth(), enabled = !busy)
         }
     }
-    if (picking) PickExercises(state.exercises, state.recent(), onDismiss = { picking = false }, onCreate = createExercise) { group, ids ->
+    if (picking) PickExercises(state.exercises, state.recent(), onDismiss = { picking = false }, onCreate = createExercise, maxSingles = 50 - blocks.size) { group, ids ->
         picking = false
-        editing = GymBlock(UUID.randomUUID().toString(), group, ids, if (ids.all { GymCatalog.get(it).measure == club.touchtech.openmemeband.training.GymMeasure.DURATION }) 1 else 3,
-            ids.associateWith { state.previous(it) }, 90)
+        fun newBlock(g: GymGroup, exercises: List<String>) = GymBlock(UUID.randomUUID().toString(), g, exercises,
+            if (exercises.all { state.exercise(it).measure == club.touchtech.openmemeband.training.GymMeasure.DURATION }) 1 else 3,
+            exercises.associateWith { state.previous(it) }, 90, exerciseDefinitions = exercises.associateWith { state.exercise(it) })
+        if (group == GymGroup.SINGLE && ids.size > 1) blocks = blocks + ids.map { newBlock(GymGroup.SINGLE, listOf(it)) }
+        else editing = newBlock(group, ids)
     }
     editing?.let { block ->
         PlannedBlockEditor(block, onDismiss = { editing = null }, save = { updated ->
@@ -226,34 +246,79 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
 }
 
 /** Plain planned rounds and targets; the same set editor as a live session adjusts the targets. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (GymBlock) -> Unit) {
     var rounds by rememberSaveable(block.id) { mutableStateOf(block.plannedRounds.toString()) }
     var rest by rememberSaveable(block.id) { mutableStateOf((block.plannedRestSeconds ?: 90).toString()) }
     var targets by remember(block.id) { mutableStateOf(block.targets) }
+    var kinds by remember(block.id) { mutableStateOf(block.exerciseIds.associateWith { block.kindFor(1, it) }) }
+    var roundTargets by remember(block.id) { mutableStateOf(block.roundTargets) }
+    var roundKinds by remember(block.id) { mutableStateOf(block.roundKinds) }
+    var individual by rememberSaveable(block.id) { mutableStateOf(block.roundTargets.isNotEmpty() || block.roundKinds.distinct().size > 1) }
+    var selectedRound by rememberSaveable(block.id) { mutableStateOf(1) }
     var targetId by remember { mutableStateOf<String?>(null) }
+    val count = rounds.toIntOrNull()?.takeIf { it in 1..30 } ?: checkNotNull(block.plannedRounds)
+    val index = selectedRound.coerceIn(1, count) - 1
+    fun values() = (0 until count).map { roundTargets.getOrNull(it) ?: roundTargets.lastOrNull() ?: targets }
+    fun types() = (0 until count).map { roundKinds.getOrNull(it) ?: roundKinds.lastOrNull() ?: kinds }
+    val shownTargets = if (individual) values()[index] else targets
+    val shownKinds = if (individual) types()[index] else kinds
     OmbSheet(onDismiss = onDismiss) {
         Text(groupLabel(block.group), style = Omb.text.sheetTitle, color = Omb.colors.text)
         if (targetId == null) {
             NumberField(stringResource(R.string.gym_rounds), rounds, { rounds = it }, Modifier.fillMaxWidth(), true)
             NumberField(stringResource(R.string.gym_rest_seconds), rest, { rest = it }, Modifier.fillMaxWidth(), true)
             SectionTitle(stringResource(R.string.gym_targets))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (individual) {
+                    PillButton(stringResource(R.string.gym_uniform_targets), {
+                        targets = shownTargets
+                        kinds = shownKinds
+                        individual = false
+                    }, style = PillStyle.TONAL)
+                    if (index > 0) PillButton("‹", { selectedRound = index }, style = PillStyle.TONAL)
+                    Text(stringResource(R.string.gym_round_progress, index + 1, count), style = Omb.text.rowTitle, color = Omb.colors.text)
+                    if (index + 1 < count) PillButton("›", { selectedRound = index + 2 }, style = PillStyle.TONAL)
+                } else PillButton(stringResource(R.string.gym_individual_targets), {
+                    roundTargets = List(count) { targets }
+                    roundKinds = List(count) { kinds }
+                    selectedRound = 1
+                    individual = true
+                }, style = PillStyle.TONAL)
+            }
             RowGroup {
                 block.exerciseIds.forEach { exercise ->
-                    row { NavRow(gymName(exercise), valueLabel(targets.getValue(exercise)), icon = R.drawable.ic_edit) { targetId = exercise } }
+                    row {
+                        NavRow(gymName(block.exercise(exercise)), valueLabel(shownTargets.getValue(exercise)) + " · " + setKindLabel(shownKinds.getValue(exercise)),
+                            icon = R.drawable.ic_edit) { targetId = exercise }
+                    }
                 }
             }
             val validRounds = rounds.toIntOrNull()?.takeIf { it in 1..30 }
             val validRest = rest.toIntOrNull()?.takeIf { it in 0..1200 }
             PillButton(stringResource(R.string.gym_save), {
-                if (validRounds != null && validRest != null) save(block.copy(plannedRounds = validRounds, targets = targets, plannedRestSeconds = validRest))
+                if (validRounds != null && validRest != null) {
+                    val plannedValues = if (individual) values() else emptyList()
+                    val plannedKinds = if (individual) types() else List(validRounds) { kinds }
+                    save(block.copy(plannedRounds = validRounds, targets = plannedValues.firstOrNull() ?: targets, plannedRestSeconds = validRest,
+                        roundTargets = plannedValues, roundKinds = plannedKinds))
+                }
             }, Modifier.fillMaxWidth(), large = true, enabled = validRounds != null && validRest != null)
         } else {
             val current = checkNotNull(targetId)
-            Text(gymName(current), style = Omb.text.cardTitle, color = Omb.colors.text)
-            key(current) {
-                SetFields(GymCatalog.get(current), targets.getValue(current), null, true, stringResource(R.string.gym_save)) {
-                    targets = targets + (current to it)
+            Text(gymName(block.exercise(current)), style = Omb.text.cardTitle, color = Omb.colors.text)
+            key(current, index) {
+                var kind by rememberSaveable { mutableStateOf(shownKinds.getValue(current)) }
+                if (block.exercise(current).measure != club.touchtech.openmemeband.training.GymMeasure.DURATION) SetKindSelector(kind, true) { kind = it }
+                SetFields(block.exercise(current), shownTargets.getValue(current), null, true, stringResource(R.string.gym_save)) {
+                    if (individual) {
+                        roundTargets = values().mapIndexed { i, target -> if (i == index) target + (current to it) else target }
+                        roundKinds = types().mapIndexed { i, type -> if (i == index) type + (current to kind) else type }
+                    } else {
+                        targets = targets + (current to it)
+                        kinds = kinds + (current to kind)
+                    }
                     targetId = null
                 }
             }
@@ -412,17 +477,30 @@ fun TrainingHistoryScreen(manual: ManualTrainingViewModel = viewModel()) {
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
-    val history = state?.history.orEmpty().sortedByDescending { it.startMillis }
+    var period by rememberSaveable { mutableStateOf(30) }
+    val zone = java.time.ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val first = if (period == 0) Long.MIN_VALUE else today.minusDays((period - 1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+    val history = state?.history.orEmpty().filter { it.startMillis >= first }.sortedByDescending { it.startMillis }
     PushedScreen(stringResource(R.string.gym_history_title), onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        if (state != null && history.isEmpty()) item { Text(stringResource(R.string.gym_own_history_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
-        if (history.isNotEmpty()) item {
-            val zone = java.time.ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            val first = today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
-            val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            MuscleSummaryCard(history.filter { it.startMillis in first until end }.flatMap { it.entries }, periodLabel = stringResource(R.string.trends_last_7_days))
+        item {
+            Segmented(listOf(7 to stringResource(R.string.gym_history_week), 30 to stringResource(R.string.gym_history_month),
+                0 to stringResource(R.string.gym_ownership_all)), period, { period = it }, Modifier.fillMaxWidth(), equalWidth = true)
         }
-        history.forEach { session -> item(key = session.id) { ManualTrainingHistoryCard(session) } }
+        if (state != null && history.isEmpty()) item {
+            Text(stringResource(if (period == 0) R.string.gym_own_history_empty else R.string.gym_history_period_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        }
+        if (history.isNotEmpty()) item {
+            MuscleSummaryCard(history.flatMap { it.entries }, periodLabel = stringResource(when (period) {
+                7 -> R.string.gym_history_week
+                30 -> R.string.gym_history_month
+                else -> R.string.gym_ownership_all
+            }))
+        }
+        history.groupBy { java.time.Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate() }.forEach { (date, sessions) ->
+            item(key = "history:$date") { SectionTitle(scheduleDate(date)) }
+            sessions.forEach { session -> item(key = session.id) { ManualTrainingHistoryCard(session) } }
+        }
     }
 }

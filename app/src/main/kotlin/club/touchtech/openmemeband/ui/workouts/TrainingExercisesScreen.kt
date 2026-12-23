@@ -2,6 +2,8 @@ package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -20,11 +22,14 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.CustomGymExercise
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymCatalog
+import club.touchtech.openmemeband.training.GymCategory
+import club.touchtech.openmemeband.training.GymEquipment
 import club.touchtech.openmemeband.training.GymExercise
 import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
+import club.touchtech.openmemeband.training.GymSource
 import club.touchtech.openmemeband.training.TrainingMuscle
-import club.touchtech.openmemeband.training.exerciseMuscles
+import club.touchtech.openmemeband.training.attribution
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -35,6 +40,7 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -62,50 +68,120 @@ internal fun gymMeasureLabel(measure: GymMeasure): String = stringResource(when 
 
 @Composable
 internal fun muscleSubtitle(exercise: GymExercise): String =
-    exerciseMuscles(exercise.id)?.primary?.sortedBy { it.ordinal }?.map { stringResource(muscleLabel(it)) }
+    attribution(exercise)?.primary?.sortedBy { it.ordinal }?.map { stringResource(muscleLabel(it)) }
         ?.joinToString(" · ") ?: gymMuscleLabel(exercise.muscle)
 
+internal enum class ExerciseOwnership { ALL, CUSTOM, BUILTIN }
+
 @Composable
-internal fun ExerciseGroupFilter(group: GymMuscle?, specific: TrainingMuscle?, choose: (GymMuscle?, TrainingMuscle?) -> Unit) {
+private fun ownershipLabel(value: ExerciseOwnership): String = stringResource(when (value) {
+    ExerciseOwnership.ALL -> R.string.gym_ownership_all
+    ExerciseOwnership.CUSTOM -> R.string.gym_ownership_custom
+    ExerciseOwnership.BUILTIN -> R.string.gym_ownership_builtin
+})
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ExerciseGroupFilter(group: GymMuscle?, specific: TrainingMuscle?, measure: GymMeasure?, ownership: ExerciseOwnership, category: GymCategory?, equipment: GymEquipment?,
+    choose: (GymMuscle?, TrainingMuscle?, GymMeasure?, ExerciseOwnership, GymCategory?, GymEquipment?) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val summary = listOfNotNull(specific?.let { stringResource(muscleLabel(it)) } ?: group?.let { gymMuscleLabel(it) },
+        measure?.let { gymMeasureLabel(it) }, ownership.takeIf { it != ExerciseOwnership.ALL }?.let { ownershipLabel(it) },
+        category?.let { categoryLabel(it) }, equipment?.let { equipmentLabel(it) })
     RowGroup {
         row {
-            NavRow(stringResource(R.string.gym_filter_muscles),
-                specific?.let { stringResource(muscleLabel(it)) } ?: group?.let { gymMuscleLabel(it) }
-                    ?: stringResource(R.string.gym_filter_all),
-                icon = R.drawable.ic_tune) { open = true }
+            NavRow(stringResource(R.string.gym_catalog_filters), summary.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                ?: stringResource(R.string.gym_ownership_all), icon = R.drawable.ic_tune) { open = true }
         }
     }
-    if (open) OmbSheet(onDismiss = { open = false }) {
-        Text(stringResource(R.string.gym_filter_muscles), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        RowGroup {
-            row { ListRow(stringResource(R.string.gym_filter_all), onClick = { choose(null, null); open = false }) }
-            GymMuscle.entries.forEach { option ->
-                row {
-                    ListRow(gymMuscleLabel(option), onClick = { choose(option, null); open = false }, trailing = {
-                        if (group == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                    })
+    if (open) {
+        var g by remember(group) { mutableStateOf(group) }
+        var m by remember(specific) { mutableStateOf(specific) }
+        var tracking by remember(measure) { mutableStateOf(measure) }
+        var scope by remember(ownership) { mutableStateOf(ownership) }
+        var c by remember(category) { mutableStateOf(category) }
+        var e by remember(equipment) { mutableStateOf(equipment) }
+        OmbSheet(onDismiss = { open = false }) {
+            Text(stringResource(R.string.gym_catalog_filters), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            SectionTitle(stringResource(R.string.gym_ownership))
+            RowGroup {
+                ExerciseOwnership.entries.forEach { option ->
+                    row {
+                        ListRow(ownershipLabel(option), onClick = { scope = option }, trailing = {
+                            if (scope == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                        })
+                    }
                 }
             }
-        }
-        SectionTitle(stringResource(R.string.gym_muscles_detail))
-        RowGroup {
-            TrainingMuscle.entries.forEach { option ->
+            SectionTitle(stringResource(R.string.gym_measure_title))
+            RowGroup {
                 row {
-                    ListRow(stringResource(muscleLabel(option)), onClick = { choose(null, option); open = false }, trailing = {
-                        if (specific == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                    ListRow(stringResource(R.string.gym_ownership_all), onClick = { tracking = null }, trailing = {
+                        if (tracking == null) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
                     })
                 }
+                GymMeasure.entries.forEach { option ->
+                    row {
+                        ListRow(gymMeasureLabel(option), onClick = { tracking = option }, trailing = {
+                            if (tracking == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                        })
+                    }
+                }
             }
+            SectionTitle(stringResource(R.string.gym_category))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PillButton(stringResource(R.string.gym_ownership_all), { c = null }, style = if (c == null) PillStyle.FILLED else PillStyle.TONAL)
+                GymCategory.entries.forEach { option ->
+                    PillButton(categoryLabel(option), { c = option }, style = if (c == option) PillStyle.FILLED else PillStyle.TONAL)
+                }
+            }
+            SectionTitle(stringResource(R.string.gym_equipment))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PillButton(stringResource(R.string.gym_ownership_all), { e = null }, style = if (e == null) PillStyle.FILLED else PillStyle.TONAL)
+                GymEquipment.entries.forEach { option ->
+                    PillButton(equipmentLabel(option), { e = option }, style = if (e == option) PillStyle.FILLED else PillStyle.TONAL)
+                }
+            }
+            SectionTitle(stringResource(R.string.gym_filter_muscles))
+            RowGroup {
+                row {
+                    ListRow(stringResource(R.string.gym_filter_all), onClick = { g = null; m = null }, trailing = {
+                        if (g == null && m == null) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                    })
+                }
+                GymMuscle.entries.forEach { option ->
+                    row {
+                        ListRow(gymMuscleLabel(option), onClick = { g = option; m = null }, trailing = {
+                            if (g == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                        })
+                    }
+                }
+            }
+            SectionTitle(stringResource(R.string.gym_muscles_detail))
+            RowGroup {
+                TrainingMuscle.entries.forEach { option ->
+                    row {
+                        ListRow(stringResource(muscleLabel(option)), onClick = { g = null; m = option }, trailing = {
+                            if (m == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
+                        })
+                    }
+                }
+            }
+            PillButton(stringResource(R.string.gym_filter_apply), { choose(g, m, tracking, scope, c, e); open = false }, Modifier.fillMaxWidth(), large = true)
+            if (g != null || m != null || tracking != null || scope != ExerciseOwnership.ALL || c != null || e != null) PillButton(stringResource(R.string.gym_filter_clear), {
+                g = null; m = null; tracking = null; scope = ExerciseOwnership.ALL; c = null; e = null
+            }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
         }
     }
 }
 
-/** Reuse same search, group filters and labels in the library and exercise picker. */
-internal fun filteredExercise(exercise: GymExercise, group: GymMuscle?, specific: TrainingMuscle?): Boolean =
-    (group == null || group == exercise.muscle) && (specific == null || exerciseMuscles(exercise.id)?.let {
-        specific in it.primary || specific in it.secondary
-    } == true)
+/** Reuse the same query constraints inside the library and the exercise picker. */
+internal fun filteredExercise(exercise: GymExercise, group: GymMuscle?, specific: TrainingMuscle?, measure: GymMeasure?,
+    ownership: ExerciseOwnership, category: GymCategory?, equipment: GymEquipment?): Boolean =
+    (category == null || category == exercise.category) && (equipment == null || equipment in exercise.equipment) &&
+        (group == null || group == exercise.muscle) && (measure == null || measure == exercise.measure) &&
+        (ownership == ExerciseOwnership.ALL || (ownership == ExerciseOwnership.CUSTOM) == (exercise.source == GymSource.USER)) &&
+        (specific == null || attribution(exercise)?.let { specific in it.primary || specific in it.secondary } == true)
 
 @Composable
 fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
@@ -116,15 +192,19 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf<GymMuscle?>(null) }
     var specific by rememberSaveable { mutableStateOf<TrainingMuscle?>(null) }
+    var measure by rememberSaveable { mutableStateOf<GymMeasure?>(null) }
+    var ownership by rememberSaveable { mutableStateOf(ExerciseOwnership.ALL) }
+    var category by rememberSaveable { mutableStateOf<GymCategory?>(null) }
+    var equipment by rememberSaveable { mutableStateOf<GymEquipment?>(null) }
     var create by rememberSaveable { mutableStateOf(false) }
-    val entries = (state?.exercises ?: GymCatalog.exercises).map { it to gymName(it.id) }.filter { (exercise, name) ->
-        filteredExercise(exercise, group, specific) && name.contains(query.trim(), ignoreCase = true)
+    val entries = (state?.exercises ?: GymCatalog.exercises).map { it to gymName(it) }.filter { (exercise, name) ->
+        filteredExercise(exercise, group, specific, measure, ownership, category, equipment) && name.contains(query.trim(), ignoreCase = true)
     }
     val recent = state?.recent().orEmpty()
     val recentEntries = entries.filter { it.first.id in recent }.sortedBy { recent.indexOf(it.first.id) }
     PushedScreen(stringResource(R.string.gym_catalog_title), onBack = { n.back() }) {
         item { SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search)) }
-        item { ExerciseGroupFilter(group, specific) { g, m -> group = g; specific = m } }
+        item { ExerciseGroupFilter(group, specific, measure, ownership, category, equipment) { g, m, track, own, c, e -> group = g; specific = m; measure = track; ownership = own; category = c; equipment = e } }
         item {
             PillButton(stringResource(R.string.gym_new_exercise), { create = true }, Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_add, style = PillStyle.TONAL, enabled = state != null && !busy)
@@ -133,7 +213,7 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
         if (entries.isEmpty()) item {
             Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         } else {
-            if (query.isBlank() && group == null && specific == null && recentEntries.isNotEmpty()) item {
+            if (query.isBlank() && group == null && specific == null && measure == null && ownership == ExerciseOwnership.ALL && category == null && equipment == null && recentEntries.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.gym_recent))
                     RowGroup {
@@ -163,37 +243,108 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
 }
 
 @Composable
-internal fun CreateExerciseSheet(busy: Boolean, onDismiss: () -> Unit, save: (GymExercise) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var muscle by remember { mutableStateOf<GymMuscle?>(null) }
-    var measure by remember { mutableStateOf<GymMeasure?>(null) }
+internal fun categoryLabel(category: GymCategory): String = stringResource(when (category) {
+    GymCategory.STRENGTH -> R.string.gym_category_strength
+    GymCategory.CARDIO -> R.string.gym_muscle_cardio
+    GymCategory.MOBILITY -> R.string.gym_category_mobility
+    GymCategory.YOGA -> R.string.gym_category_yoga
+    GymCategory.PILATES -> R.string.gym_category_pilates
+    GymCategory.OTHER -> R.string.gym_category_other
+})
+
+@Composable
+internal fun equipmentLabel(item: GymEquipment): String = stringResource(when (item) {
+    GymEquipment.BODYWEIGHT -> R.string.gym_equipment_bodyweight
+    GymEquipment.MACHINE -> R.string.gym_equipment_machine
+    GymEquipment.BARBELL -> R.string.gym_equipment_barbell
+    GymEquipment.DUMBBELL -> R.string.gym_equipment_dumbbell
+    GymEquipment.CABLE -> R.string.gym_equipment_cable
+    GymEquipment.KETTLEBELL -> R.string.gym_equipment_kettlebell
+    GymEquipment.BAND -> R.string.gym_equipment_band
+    GymEquipment.BENCH -> R.string.gym_equipment_bench
+    GymEquipment.OTHER -> R.string.gym_category_other
+})
+
+/** Name, muscles, category and equipment can be edited without changing identity.
+ * Measurement semantics are fixed for the same ID; a system movement becomes a new variant. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CreateExerciseSheet(busy: Boolean, onDismiss: () -> Unit, initial: GymExercise? = null, save: (GymExercise) -> Unit) {
+    val initialLabel = initial?.let { gymName(it) }.orEmpty()
+    val editing = initial?.customName != null
+    var name by rememberSaveable { mutableStateOf(initialLabel) }
+    var muscle by remember { mutableStateOf(initial?.muscle) }
+    var measure by remember { mutableStateOf(initial?.measure) }
+    var category by remember { mutableStateOf(initial?.category ?: GymCategory.STRENGTH) }
+    var equipment by remember { mutableStateOf(initial?.equipment.orEmpty()) }
+    var primary by remember { mutableStateOf(initial?.primaryMuscles.orEmpty()) }
+    var secondary by remember { mutableStateOf(initial?.secondaryMuscles.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(initial?.notes.orEmpty()) }
+    var more by rememberSaveable { mutableStateOf(initial != null) }
+    var selectingSecondary by rememberSaveable { mutableStateOf(false) }
     OmbSheet(onDismiss = onDismiss) {
-        Text(stringResource(R.string.gym_new_exercise), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        Text(stringResource(if (editing) R.string.gym_edit_exercise else if (initial != null) R.string.gym_copy_exercise else R.string.gym_new_exercise),
+            style = Omb.text.sheetTitle, color = Omb.colors.text)
         FilledField(stringResource(R.string.gym_exercise_name), name, { name = it.take(100) }, focusUnderlineOnly = true)
         SectionTitle(stringResource(R.string.gym_filter_muscles))
-        RowGroup {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GymMuscle.entries.forEach { option ->
-                row {
-                    ListRow(gymMuscleLabel(option), onClick = { muscle = option }, trailing = {
-                        if (muscle == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                    })
-                }
+                PillButton(gymMuscleLabel(option), {
+                    muscle = option
+                    if (option == GymMuscle.CARDIO) category = GymCategory.CARDIO
+                    else if (category == GymCategory.CARDIO) category = GymCategory.STRENGTH
+                }, style = if (muscle == option) PillStyle.FILLED else PillStyle.TONAL)
             }
         }
         SectionTitle(stringResource(R.string.gym_measure_title))
-        RowGroup {
+        if (editing && measure != null) {
+            RowGroup { row { ListRow(gymMeasureLabel(checkNotNull(measure)), stringResource(R.string.gym_tracking_fixed)) } }
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GymMeasure.entries.forEach { option ->
-                row {
-                    ListRow(gymMeasureLabel(option), onClick = { measure = option }, trailing = {
-                        if (measure == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                    })
+                PillButton(gymMeasureLabel(option), { measure = option }, style = if (measure == option) PillStyle.FILLED else PillStyle.TONAL)
+            }
+        }
+        RowGroup {
+            row { NavRow(stringResource(R.string.gym_exercise_metadata), icon = R.drawable.ic_tune) { more = !more } }
+        }
+        if (more) {
+            SectionTitle(stringResource(R.string.gym_category))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GymCategory.entries.forEach { option ->
+                    PillButton(categoryLabel(option), { category = option }, style = if (category == option) PillStyle.FILLED else PillStyle.TONAL)
                 }
             }
+            SectionTitle(stringResource(R.string.gym_equipment))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GymEquipment.entries.forEach { option ->
+                    PillButton(equipmentLabel(option), { equipment = if (option in equipment) equipment - option else equipment + option },
+                        style = if (option in equipment) PillStyle.FILLED else PillStyle.TONAL)
+                }
+            }
+            Segmented(listOf(false to stringResource(R.string.gym_primary_muscles), true to stringResource(R.string.gym_secondary_muscles)),
+                selectingSecondary, { selectingSecondary = it }, Modifier.fillMaxWidth(), equalWidth = true)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TrainingMuscle.entries.forEach { group ->
+                    val chosen = group in if (selectingSecondary) secondary else primary
+                    PillButton(stringResource(muscleLabel(group)), {
+                        if (selectingSecondary) {
+                            secondary = if (chosen) secondary - group else secondary + group
+                            primary = primary - group
+                        } else {
+                            primary = if (chosen) primary - group else primary + group
+                            secondary = secondary - group
+                        }
+                    }, style = if (chosen) PillStyle.FILLED else PillStyle.TONAL)
+                }
+            }
+            FilledField(stringResource(R.string.gym_exercise_notes), notes, { notes = it.take(2000) }, focusUnderlineOnly = true, multiline = true)
         }
         PillButton(stringResource(R.string.gym_save), {
             val g = muscle ?: return@PillButton
             val m = measure ?: return@PillButton
-            save(CustomGymExercise.create(name, g, m))
+            val identity = if (editing) checkNotNull(initial) else CustomGymExercise.create(name, g, m).copy(originId = initial?.id)
+            save(identity.copy(customName = name.trim(), muscle = g, category = category, equipment = equipment,
+                primaryMuscles = primary, secondaryMuscles = secondary, notes = notes.trim().ifBlank { null }, archived = false))
         }, Modifier.fillMaxWidth(), large = true, enabled = !busy && name.isNotBlank() && name.none(Char::isISOControl) && muscle != null && measure != null)
     }
 }
@@ -205,47 +356,77 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
-    val exercise = runCatching { GymCatalog.get(exerciseId) }.getOrNull()
-    val title = if (exercise != null) gymName(exerciseId) else stringResource(R.string.gym_catalog_title)
+    val exercise = runCatching { state?.exercise(exerciseId) ?: GymCatalog.get(exerciseId) }.getOrNull()
+    val title = if (exercise != null) gymName(exercise) else stringResource(R.string.gym_catalog_title)
     val sessions = state?.history.orEmpty().filter { session -> session.entries.any { it.slot.exerciseId == exerciseId } }
         .sortedByDescending { it.startMillis }
     var remove by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     PushedScreen(title, onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        if (exercise != null) item {
-            val attribution = exerciseMuscles(exercise.id)
-            RowGroup {
-                row { ListRow(stringResource(R.string.gym_filter_muscles), gymMuscleLabel(exercise.muscle)) }
-                if (attribution != null) {
-                    row { ListRow(stringResource(R.string.gym_primary_muscles), attribution.primary.map { stringResource(muscleLabel(it)) }.joinToString(" · ")) }
-                    if (attribution.secondary.isNotEmpty()) row {
-                        ListRow(stringResource(R.string.gym_secondary_muscles), attribution.secondary.map { stringResource(muscleLabel(it)) }.joinToString(" · "))
+        if (exercise != null) {
+            item {
+                Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
+            item {
+                Segmented(listOf(0 to stringResource(R.string.gym_history_title_short), 1 to stringResource(R.string.gym_progress_tab),
+                    2 to stringResource(R.string.gym_muscles_tab)), tab, { tab = it }, Modifier.fillMaxWidth(), equalWidth = true)
+            }
+            when (tab) {
+                1 -> item { TrainingExerciseProgress(exercise, sessions) }
+                2 -> item {
+                    val muscles = attribution(exercise)
+                    RowGroup {
+                        row { ListRow(stringResource(R.string.gym_filter_muscles), gymMuscleLabel(exercise.muscle)) }
+                        if (muscles != null) {
+                            row { ListRow(stringResource(R.string.gym_primary_muscles), muscles.primary.map { stringResource(muscleLabel(it)) }.joinToString(" · ")) }
+                            if (muscles.secondary.isNotEmpty()) row {
+                                ListRow(stringResource(R.string.gym_secondary_muscles), muscles.secondary.map { stringResource(muscleLabel(it)) }.joinToString(" · "))
+                            }
+                        }
+                        row { ListRow(stringResource(R.string.gym_measure_title), gymMeasureLabel(exercise.measure)) }
+                        row { ListRow(stringResource(R.string.gym_category), categoryLabel(exercise.category)) }
+                        if (exercise.equipment.isNotEmpty()) row {
+                            ListRow(stringResource(R.string.gym_equipment), exercise.equipment.map { equipmentLabel(it) }.joinToString(" · "))
+                        }
+                        exercise.notes?.let { note -> row { ListRow(stringResource(R.string.gym_exercise_notes), note) } }
                     }
                 }
-                row { ListRow(stringResource(R.string.gym_measure_title), gymMeasureLabel(exercise.measure)) }
-            }
-        }
-        item { SectionTitle(stringResource(R.string.gym_history_title)) }
-        if (state != null && sessions.isEmpty()) item {
-            Text(stringResource(R.string.gym_exercise_history_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
-        }
-        sessions.forEach { session ->
-            item(key = session.id) {
-                RowGroup {
-                    row { ListRow(dayName(session.startMillis / 1000), session.programName) }
-                    session.entries.filter { it.slot.exerciseId == exerciseId }.forEach { entry ->
-                        row { ListRow(stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value))) }
+                else -> {
+                    if (state != null && sessions.isEmpty()) item {
+                        Text(stringResource(R.string.gym_exercise_history_empty), style = Omb.text.body, color = Omb.colors.textSecondary)
+                    }
+                    sessions.forEach { session ->
+                        item(key = session.id) {
+                            RowGroup {
+                                row { NavRow(dayName(session.startMillis / 1000), session.programName) { n.push(Route.TrainingSession(session.id)) } }
+                                session.entries.filter { it.slot.exerciseId == exerciseId }.forEach { entry ->
+                                    row { ListRow(stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) + " · " + setKindLabel(entry.kind)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
+            if (tab == 2) item {
+                PillButton(stringResource(if (exercise.customName == null) R.string.gym_copy_exercise else R.string.gym_edit_exercise),
+                    { edit = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_edit, enabled = !busy)
+                if (exercise.customName != null) {
+                    if (exercise.archived || state?.customExercises?.none { it.id == exerciseId } == true) {
+                        PillButton(stringResource(R.string.gym_restore_exercise), { manual.act(GymAction.SaveExercise(exercise.copy(archived = false))) },
+                            Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
+                    } else DeleteButton(stringResource(R.string.gym_remove_exercise), { remove = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
+            }
         }
-        if (state?.customExercises?.any { it.id == exerciseId } == true) item {
-            DeleteButton(stringResource(R.string.gym_remove_exercise), { remove = true }, Modifier.fillMaxWidth(), enabled = !busy)
-        }
+    }
+    if (edit && exercise != null) CreateExerciseSheet(busy, onDismiss = { edit = false }, initial = exercise) { updated ->
+        manual.act(GymAction.SaveExercise(updated)) { edit = false; if (updated.id != exerciseId) n.push(Route.TrainingExercise(updated.id)) }
     }
     if (remove) OmbSheet(onDismiss = { remove = false }) {
         Text(stringResource(R.string.gym_remove_exercise_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        DeleteButton(stringResource(R.string.gym_remove_exercise), { manual.act(GymAction.RemoveExercise(exerciseId)); remove = false; n.back() },
+        DeleteButton(stringResource(R.string.gym_remove_exercise), { manual.act(GymAction.RemoveExercise(exerciseId)) { remove = false; n.back() } },
             Modifier.fillMaxWidth(), enabled = !busy, confirmed = true)
         PillButton(stringResource(R.string.gym_cancel), { remove = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
     }

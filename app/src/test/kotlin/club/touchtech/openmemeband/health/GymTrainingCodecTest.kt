@@ -4,13 +4,16 @@ import club.touchtech.openmemeband.training.CustomGymExercise
 import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymDraft
 import club.touchtech.openmemeband.training.GymEntry
+import club.touchtech.openmemeband.training.GymEquipment
 import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymSession
+import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymSlot
 import club.touchtech.openmemeband.training.GymValue
+import club.touchtech.openmemeband.training.TrainingMuscle
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +26,7 @@ class GymTrainingCodecTest {
         val old = readSession(JSONObject("""{"version":1,"id":"s","start":1000,"end":1500,"duration":0,"blocks":$oldBlocks,"entries":$entries}"""))
         assertEquals(GymValue(20, 10000), old.entries.single().value)
         assertNull(old.programName)
+        assertEquals(GymSetKind.WORKING, old.entries.single().kind)
         assertNull(old.blocks.first().plannedRounds)
         val oldDraft = readDraft(JSONObject("""{"version":1,"id":"s","start":1000,"blocks":$oldBlocks,"entries":$entries,
             "selected":"a","paused":null,"paused_ms":0,"rest_until":null,"rest_s":90,"cardio_start":null}"""))
@@ -33,13 +37,25 @@ class GymTrainingCodecTest {
 
     @Test fun programAndSavedSessionPreserveCustomExerciseTargetsAndActuals() {
         val exercise = CustomGymExercise.create("Моя тяга", GymMuscle.BACK, GymMeasure.LOAD, "custom")
-        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 3, mapOf(exercise.id to GymValue(20, 5000)), 30)
+        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 3, mapOf(exercise.id to GymValue(20, 5000)), 30,
+            listOf(mapOf(exercise.id to GymValue(20, 5000)), mapOf(exercise.id to GymValue(12, 10000)), mapOf(exercise.id to GymValue(8, 15000))),
+            listOf(mapOf(exercise.id to GymSetKind.WARMUP), mapOf(exercise.id to GymSetKind.WORKING), mapOf(exercise.id to GymSetKind.DROP)), mapOf(exercise.id to exercise))
         val program = GymProgram("p", "Спина", listOf(block))
         assertEquals(program, readProgram(JSONObject(program.json().toString())))
-        val entry = GymEntry("e", GymSlot(block.id, 1, exercise.id), GymValue(12, 10000), 1000)
+        val entry = GymEntry("e", GymSlot(block.id, 1, exercise.id), GymValue(12, 10000), 1000, GymSetKind.FAILURE, exercise)
         val draft = GymDraft("d", 100, listOf(block), block.id, listOf(entry), programName = program.name, appointmentId = "day1")
         assertEquals(draft, readDraft(JSONObject(draft.json().toString())))
         val session = GymSession("d", 100, 2000, 1, listOf(block), listOf(entry), program.name, "day1")
         assertEquals(session, readSession(JSONObject(session.json().toString())))
+    }
+
+    @Test fun definitionRoundTripAndLegacyIdOnlyRow() {
+        val legacy = "custom:legacy-1:CHEST:LOAD:VGVzdA"
+        val decoded = readExercise(JSONObject().put("id", legacy))
+        assertEquals("Test", decoded.customName)
+        val changed = decoded.copy(customName = "Новый жим", equipment = setOf(GymEquipment.DUMBBELL, GymEquipment.BENCH),
+            primaryMuscles = setOf(TrainingMuscle.CHEST), secondaryMuscles = setOf(TrainingMuscle.TRICEPS), notes = "Проверка", archived = true)
+        assertEquals(changed, readExercise(JSONObject(changed.json().toString())))
+        assertEquals(legacy, changed.id)
     }
 }

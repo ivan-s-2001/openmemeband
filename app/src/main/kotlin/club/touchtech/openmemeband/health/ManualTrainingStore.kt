@@ -57,7 +57,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val history = if (action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+            val history = if (action is GymAction.SaveExercise || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
                 db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
                 }
@@ -73,9 +73,8 @@ internal class ManualTrainingStore(private val health: HealthStore) {
                 result.history.filterNot { session -> current.history.any { it.id == session.id } }.forEach { session ->
                     db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())
                 }
-                if (result.programs != current.programs || result.appointments != current.appointments || result.customExercises != current.customExercises) {
-                    db.writeLibrary(result)
-                }
+                if (result.programs != current.programs || result.appointments != current.appointments) db.writeLibrary(result)
+                result.customExercises.filter { item -> current.customExercises.none { it == item } }.forEach { db.writeTrainingExercise(it, now) }
                 changed = true
             }
             db.setTransactionSuccessful()
@@ -89,7 +88,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
     private fun SQLiteDatabase.libraryState(): GymState {
         val programs = mutableListOf<GymProgram>()
         val appointments = mutableListOf<GymAppointment>()
-        val exercises = mutableListOf<club.touchtech.openmemeband.training.GymExercise>()
+        val exercises = trainingExercises()
         query(LIBRARY, arrayOf("kind", "payload"), null, null, null, null, null).use { c ->
             while (c.moveToNext()) {
                 val json = JSONObject(c.getString(1))
@@ -97,7 +96,6 @@ internal class ManualTrainingStore(private val health: HealthStore) {
                     "program" -> programs.add(readProgram(json))
                     "appointment" -> appointments.add(GymAppointment(json.getString("id"), LocalDate.parse(json.getString("date")),
                         readProgram(json.getJSONObject("program"))))
-                    "exercise" -> exercises.add(requireNotNull(CustomGymExercise.decode(json.getString("id"))))
                 }
             }
         }
@@ -115,7 +113,6 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         state.appointments.forEach {
             put("appointment", it.id, JSONObject().put("id", it.id).put("date", it.date.toString()).put("program", it.program.json()))
         }
-        state.customExercises.forEach { put("exercise", it.id, JSONObject().put("id", it.id)) }
     }
 
     private fun readDraft(db: SQLiteDatabase): GymDraft? =

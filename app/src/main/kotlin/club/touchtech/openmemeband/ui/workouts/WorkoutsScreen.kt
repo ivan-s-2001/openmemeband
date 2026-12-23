@@ -205,7 +205,7 @@ fun WorkoutsTab(
 /** Full-page active session uses the same Activity-scoped durable draft as the tab.
  * Leaving the screen does not finish/discard a workout. Finishing returns to its history. */
 @Composable
-fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel(), manual: ManualTrainingViewModel = viewModel()) {
+fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONLY) null else viewModel(), manual: ManualTrainingViewModel = viewModel(), exerciseOnly: Boolean = false) {
     val n = nav
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
@@ -218,12 +218,20 @@ fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONL
         live?.heartRate?.takeIf { connected }
     } else null
     var hadDraft by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state?.draft?.id, busy) {
+    LaunchedEffect(state?.draft?.id, state?.draft?.selectedBlockId, busy) {
         if (state?.draft != null) hadDraft = true
-        else if (hadDraft && state != null && !busy && n.top == Route.ManualWorkout) n.back()
+        if (exerciseOnly && !busy && state != null && state?.draft?.selectedBlock == null && n.top == Route.ManualWorkoutExercise) n.back()
+        else if (!exerciseOnly && hadDraft && state?.draft == null && state != null && !busy && n.top == Route.ManualWorkout) n.back()
     }
-    PushedScreen(stringResource(R.string.gym_title), onBack = { n.back() }) {
-        item { ManualTrainingPanel(state, busy, failed, bpm, manual::act, manual::reload) }
+    val title = if (exerciseOnly) stringResource(R.string.gym_current_exercise) else stringResource(R.string.gym_title)
+    PushedScreen(title, onBack = { n.back() }) {
+        item {
+            ManualTrainingPanel(state, busy, failed, bpm, manual::act, manual::reload, exerciseOnly,
+                openExercise = { blockId ->
+                    if (blockId == state?.draft?.selectedBlockId) n.push(Route.ManualWorkoutExercise)
+                    else manual.act(club.touchtech.openmemeband.training.GymAction.SelectBlock(blockId)) { n.push(Route.ManualWorkoutExercise) }
+                })
+        }
     }
 }
 

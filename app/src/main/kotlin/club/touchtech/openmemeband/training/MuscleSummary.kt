@@ -16,7 +16,7 @@ import club.touchtech.openmemeband.training.TrainingMuscle.TRICEPS
 import club.touchtech.openmemeband.training.TrainingMuscle.UPPER_BACK
 
 /** Exercise-category attribution only, not a measure of muscle activation. */
-internal enum class TrainingMuscle {
+enum class TrainingMuscle {
     QUADS, HAMSTRINGS, GLUTES, ABDUCTORS, ADDUCTORS,
     LATS, UPPER_BACK, CHEST, SHOULDERS, BICEPS, TRICEPS, CORE, CALVES, FOREARMS,
 }
@@ -110,8 +110,8 @@ internal data class MuscleSummary(val totalStrengthSets: Int, val unknownSets: I
 
 /** Count completed, valid strength entries only, once per entry; a set may hit several groups. */
 internal fun muscleSummary(entries: List<GymEntry>): MuscleSummary {
-    val strength = entries.distinctBy { it.id }.filter { it.value.reps != null || (it.value.seconds != null && exerciseMuscles(it.slot.exerciseId) != null) }
-    val attributed = strength.map { exerciseMuscles(it.slot.exerciseId) }
+    val strength = entries.distinctBy { it.id }.filter { it.kind != GymSetKind.WARMUP && (it.value.reps != null || (it.value.seconds != null && attribution(it.exercise()) != null)) }
+    val attributed = strength.map { attribution(it.exercise()) }
     val counts = TrainingMuscle.entries.map { muscle ->
         MuscleSetCount(muscle, attributed.count { it?.primary?.contains(muscle) == true },
             attributed.count { it?.secondary?.contains(muscle) == true })
@@ -119,3 +119,8 @@ internal fun muscleSummary(entries: List<GymEntry>): MuscleSummary {
         .thenByDescending { it.primary }.thenBy { it.muscle.ordinal })
     return MuscleSummary(strength.size, attributed.count { it == null }, counts)
 }
+
+/** Historical definition snapshot, never current mutable metadata. */
+internal fun attribution(exercise: GymExercise): MuscleAttribution? =
+    if (exercise.primaryMuscles.isNotEmpty() || exercise.secondaryMuscles.isNotEmpty()) MuscleAttribution(exercise.primaryMuscles, exercise.secondaryMuscles)
+    else if (exercise.customName == null) exerciseMuscles(exercise.id) else null

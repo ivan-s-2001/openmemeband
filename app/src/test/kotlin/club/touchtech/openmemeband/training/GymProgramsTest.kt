@@ -63,7 +63,8 @@ class GymProgramsTest {
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 30000)), 105).act(GymAction.Finish, 110)
         state = state.act(GymAction.RemoveExercise(exercise.id))
         assertFalse(state.exercises.any { it.id == exercise.id })
-        assertEquals(exercise, GymCatalog.get(state.history.single().entries.single().slot.exerciseId))
+        assertEquals(exercise, state.history.single().entries.single().exercise())
+        assertTrue(state.exercise(exercise.id).archived)
         assertNull(CustomGymExercise.decode("custom:bogus"))
     }
 }
