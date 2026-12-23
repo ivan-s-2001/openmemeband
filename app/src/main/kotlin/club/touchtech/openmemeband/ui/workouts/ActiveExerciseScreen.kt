@@ -84,7 +84,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val firstRef = (initialRef?.takeIf { it in refs } ?: activeRef ?: refs.first())
     var blockId by rememberSaveable(draft.id) { mutableStateOf(firstRef.blockId) }
     var exerciseId by rememberSaveable(draft.id) { mutableStateOf(firstRef.exerciseId) }
-    var expanded by rememberSaveable(draft.id) { mutableStateOf(initialRef != null && initialRef in refs || activeRef != null) }
+    var expanded by rememberSaveable(draft.id) { mutableStateOf((initialRef != null && initialRef in refs) || activeRef != null) }
     fun browse(ref: ExerciseRef) { blockId = ref.blockId; exerciseId = ref.exerciseId; expanded = true }
     var lastActive by remember(draft.id) { mutableStateOf(activeRef) }
     LaunchedEffect(activeRef) {
