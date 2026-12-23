@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import subprocess
+import struct
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -29,7 +30,22 @@ assert len(active) == 1 and active[0].startswith("emulator-"), "Never run on a p
 ADB = ["adb", "-s", active[0]]
 
 def adb(*cmd, timeout=30, check=True):
-    return subprocess.run(ADB + list(cmd), capture_output=True, timeout=timeout, check=check)
+    # Retry only diagnostic reads (never replay a tap or edit after transport loss).
+    read_only = cmd[:2] in (("exec-out", "screencap"), ("exec-out", "cat"),
+                           ("shell", "dumpsys"), ("shell", "pidof"),
+                           ("shell", "uiautomator"), ("shell", "wm"),
+                           ("shell", "settings")) and not (
+                               cmd[:2] == ("shell", "settings") and cmd[2:3] != ("get",)
+                           ) and not (cmd[:2] == ("shell", "wm") and len(cmd) > 3)
+    attempts = 3 if read_only and check else 1
+    for attempt in range(attempts):
+        try:
+            return subprocess.run(ADB + list(cmd), capture_output=True, timeout=timeout, check=check)
+        except subprocess.CalledProcessError:
+            if attempt + 1 == attempts:
+                raise
+            time.sleep(1)
+            subprocess.run(ADB + ["wait-for-device"], capture_output=True, timeout=12, check=True)
 
 def shell(*cmd, timeout=30, check=True):
     return adb("shell", *cmd, timeout=timeout, check=check).stdout.decode(errors="replace").strip()
@@ -47,10 +63,24 @@ def dump():
     raise AssertionError("Could not obtain UI hierarchy")
 
 def size():
-    text = shell("wm", "size")
-    w, h = map(int, re.findall(r"(\d+)x(\d+)", text)[-1])
-    rotation = shell("settings", "get", "system", "user_rotation")
-    return (h, w) if rotation in ("1", "3") and h > w else (w, h)
+    png = adb("exec-out", "screencap", "-p").stdout
+    assert png[:8] == b"\x89PNG\r\n\x1a\n", "No screen image"
+    return struct.unpack(">II", png[16:24])
+
+def rotate(landscape):
+    # Lock actual window-manager display rotation, not just the Settings value.
+    shell("wm", "fixed-to-user-rotation", "enabled")
+    shell("wm", "user-rotation", "lock", "1" if landscape else "0")
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        w, h = size()
+        if (w > h) == landscape:
+            time.sleep(.8)
+            w, h = size()
+            if (w > h) == landscape:
+                return
+        time.sleep(.5)
+    raise AssertionError(f"Display failed to rotate: {size()}, landscape={landscape}")
 
 def center(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
@@ -256,7 +286,7 @@ try:
     shell("wm", "density", "320")  # 360 dp
     shell("settings", "put", "system", "font_scale", "1.15")
     shell("settings", "put", "system", "accelerometer_rotation", "0")
-    shell("settings", "put", "system", "user_rotation", "0")
+    rotate(False)
     adb("logcat", "-c")
     launch()
     if args.edition == "full":
@@ -365,11 +395,11 @@ try:
         breakfast()
         find(TEST_PRODUCT, scroll=4)
     # Resize/rotate, retain visible UI and process; no assumptions about scroll position.
-    shell("settings", "put", "system", "user_rotation", "1")
+    rotate(True)
     time.sleep(2)
     find(TEST_PRODUCT, "Breakfast", "Завтрак", "Nutrition", "Питание", scroll=3)
     save_step("landscape")
-    shell("settings", "put", "system", "user_rotation", "0")
+    rotate(False)
     time.sleep(2)
     shell("input", "keyevent", "BACK")
     nutrition()
@@ -578,7 +608,7 @@ try:
         save_step("narrow_large_font_dark_picker")
         tap("New product", "Новый продукт", scroll=2)
         save_step("narrow_large_font_dark_editor")
-        shell("settings", "put", "system", "user_rotation", "1")
+        rotate(True)
         time.sleep(2)
         find("New product", "Новый продукт", "Name", "Название", scroll=3)
         save_step("narrow_large_font_landscape_editor")
@@ -589,12 +619,14 @@ try:
         # The focus must actually be visible above the keyboard, not just retain text while covered.
         visible_input = find(*NAME, field=True, seconds=10)
         assert visible_input.get("text") == "OMB_Audit_Landscape", visible_input.attrib
-        assert center(visible_input)[1] < size()[1] * .38, visible_input.attrib
+        w, h = size()
+        assert w > h, f"Keyboard changed orientation: {w}x{h}"
+        assert center(visible_input)[1] < h * .38, visible_input.attrib
         save_step("landscape_keyboard_input")
         ime = shell("dumpsys", "input_method")
         if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
             shell("input", "keyevent", "BACK")
-        shell("settings", "put", "system", "user_rotation", "0")
+        rotate(False)
         time.sleep(2)
         field = find(*NAME, field=True, scroll=-4)
         assert field.get("text") == "OMB_Audit_Landscape", f"Landscape draft did not survive rotation: {field.get('text')}"
