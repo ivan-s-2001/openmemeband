@@ -22,29 +22,55 @@ public fun foodLookupQuery(query: String, language: String, russianMarket: Boole
         if (!isFoodLookupBarcode(term)) return null
         return FoodLookupQuery("$HOST/api/v2/product/$term.json?fields=$fields&lc=$lc", true)
     }
+    // Very short input is useful for filtering on the phone, not for querying the internet.
+    if (normalizeFoodText(term).count(Char::isLetterOrDigit) < 3) return null
     val market = if (russianMarket) "&tagtype_0=countries&tag_contains_0=contains&tag_0=Russia" else ""
     return FoodLookupQuery("$HOST/cgi/search.pl?search_terms=${encode(term)}&search_simple=1&action=process&json=1&page=1&page_size=20&fields=$fields&lc=$lc$market", false)
 }
 
-/** OFF's documented Search-a-licious full-text API. One query for both domestic and foreign
- * items; language and original market metadata are used to rank, not exclude, records.
- * Quote the user input as literal words rather than interpreting Lucene field expressions. */
+/** OFF's documented Search-a-licious full-text API. Normalize into literal words rather than
+ * interpreting user-supplied Lucene syntax. Only the optional bounded fallback adds operators. */
+private fun modernFoodText(term: String, language: String): String {
+    val normalized = normalizeFoodText(term)
+    val words = normalized.split(" ")
+    val queryText = if (words.size == 2 && "курица" in words && "филе" in words) "куриное филе" else normalized
+    // Russian labels normally use a decimal comma.
+    return if (isRussianFoodQuery(term, language)) queryText.replace('.', ',') else queryText
+}
+
+private fun modernFoodQuery(text: String, term: String, language: String): FoodLookupQuery {
+    val fields = "$FIELDS,categories,countries"
+    val langs = if (isRussianFoodQuery(term, language)) "ru,en" else "en,ru"
+    fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+    return FoodLookupQuery("https://search.openfoodfacts.org/search?q=${encode(text)}&langs=${encode(langs)}&page_size=30&fields=${encode(fields)}&boost_phrase=true",
+        false, modernSearch = true)
+}
+
 public fun foodFullTextQuery(query: String, language: String): FoodLookupQuery? {
     val term = query.trim()
     val legacy = foodLookupQuery(term, language) ?: return null
     if (legacy.barcode) return legacy
-    val normalized = normalizeFoodText(term)
-    if (normalized.isBlank()) return null
-    val words = normalized.split(" ")
-    val queryText = if (words.size == 2 && "курица" in words && "филе" in words) "куриное филе" else normalized
-    // Normalization removes search expression syntax. Russian labels normally use a decimal
-    // comma; escaping a period is unnecessary and prevents correct percentage matches.
-    val literal = if (isRussianFoodQuery(term, language)) queryText.replace('.', ',') else queryText
-    val fields = "$FIELDS,categories,countries"
-    val langs = if (isRussianFoodQuery(term, language)) "ru,en" else "en,ru"
-    fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
-    return FoodLookupQuery("https://search.openfoodfacts.org/search?q=${encode(literal)}&langs=${encode(langs)}&page_size=30&fields=${encode(fields)}",
-        false, modernSearch = true)
+    val text = modernFoodText(term, language)
+    return text.takeIf(String::isNotBlank)?.let { modernFoodQuery(it, term, language) }
+}
+
+/** At most one fallback after an authoritative exact search with no relevant rows.
+ * The Lucene query is generated, not passed through: all terms stay required, numeric labels
+ * stay literal, and only meaningful alphabetic words use trailing wildcard or edit fuzziness. */
+public fun foodFuzzyTextQuery(query: String, language: String): FoodLookupQuery? {
+    val term = query.trim()
+    val primary = foodFullTextQuery(term, language) ?: return null
+    if (primary.barcode) return null
+    val words = modernFoodText(term, language).split(' ').filter(String::isNotBlank)
+    if (words.size !in 1..6 || words.any { it.length > 40 }) return null
+    val alternatives = words.map { word ->
+        if (word.length >= 3 && word.all(Char::isLetter)) {
+            val edits = if (word.length >= 7) 2 else 1
+            "($word OR $word* OR $word~$edits)"
+        } else word
+    }
+    if (alternatives == words) return null
+    return modernFoodQuery(alternatives.joinToString(" AND "), term, language)
 }
 
 public enum class FoodCatalogSource { OPEN_FOOD_FACTS, STEBI }
@@ -219,9 +245,10 @@ private fun CatalogFoodDraft.completeness(): Int = listOf(kcal, protein, fat, ca
 
 /** Generic reference rows are included only when they really match the typed name. */
 public fun searchReferenceFoods(foods: List<CatalogFoodDraft>, term: String): List<CatalogFoodDraft> {
-    val query = normalizeFoodText(term)
-    if (query.isBlank()) return emptyList()
-    return foods.filter { gradeFoodMatch(it.name, it.brand, query) > 0 }
+    val ranker = FoodSearchRanker(term)
+    return foods.mapNotNull { item ->
+        ranker.priority(item.name, item.brand, item.barcode).takeIf { it > 0 }?.let { item to it }
+    }.sortedByDescending { it.second }.map { it.first }
 }
 
 /**
@@ -249,21 +276,22 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
     val query = normalizeFoodText(term)
     val russian = isRussianFoodQuery(term, language)
     val requestedPreparation = foodPreparation(term)
-    val barcode = term.trim().takeIf(::isFoodLookupBarcode)?.let(::lookupBarcodeKey)
-    val filtered = if (barcode != null) candidates.filter { it.barcode?.let(::lookupBarcodeKey) == barcode } else candidates
-    val sorted = filtered.sortedWith(compareByDescending<CatalogFoodDraft> { gradeFoodMatch(it.name, it.brand, query) }
-        .thenByDescending { requestedPreparation != null && effectivePreparation(it) == requestedPreparation }
+    val ranker = FoodSearchRanker(term)
+    val sorted = candidates.distinct().mapNotNull { candidate ->
+        ranker.priority(candidate.name, candidate.brand, candidate.barcode).takeIf { it > 0 }?.let { candidate to it }
+    }.sortedWith(compareByDescending<Pair<CatalogFoodDraft, Int>> { it.second }
+        .thenByDescending { requestedPreparation != null && effectivePreparation(it.first) == requestedPreparation }
         .thenByDescending {
             // Unqualified ingredient search keeps raw and prepared references distinct.
             // Raw is the most useful first suggestion for the common breast/fillet ingredient.
             requestedPreparation == null && (query.contains("филе") || query.contains("грудк")) &&
-                effectivePreparation(it) == FoodPreparation.RAW
+                effectivePreparation(it.first) == FoodPreparation.RAW
         }
-        .thenByDescending { russian && it.marketRussia }
-        .thenByDescending { catalogQualityIssue(it) == null }
-        .thenByDescending { it.completeness() }
-        .thenByDescending { it.barcode != null }
-        .thenByDescending { it.source == FoodCatalogSource.OPEN_FOOD_FACTS })
+        .thenByDescending { russian && it.first.marketRussia }
+        .thenByDescending { catalogQualityIssue(it.first) == null }
+        .thenByDescending { it.first.completeness() }
+        .thenByDescending { it.first.barcode != null }
+        .thenByDescending { it.first.source == FoodCatalogSource.OPEN_FOOD_FACTS }).map { it.first }
     val result = mutableListOf<CatalogFoodDraft>()
     for (candidate in sorted) {
         val existing = result.indexOfFirst { item ->
@@ -278,8 +306,9 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
                 !differentPreparation && (sameRecord || sameNameAndFacts)
             }
         }
-        if (existing < 0) result.add(candidate)
-        else {
+        if (existing < 0) {
+            if (result.size < 30) result.add(candidate)
+        } else {
             val old = result[existing]
             val conflict = old.conflictingNutrition || candidate.conflictingNutrition || catalogFactsConflict(old, candidate)
             // Prefer a complete, plausible record for the same identity. Preserve disputes to
@@ -300,7 +329,7 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
                 servingGrams = consistentMass(old.servingGrams, candidate.servingGrams, preferred.servingGrams))
         }
     }
-    return result.take(30)
+    return result.sortedByDescending { ranker.priority(it.name, it.brand, it.barcode) }.take(30)
 }
 
 /** A provider quota: atomically reserve a request or report the earliest permissible wait.

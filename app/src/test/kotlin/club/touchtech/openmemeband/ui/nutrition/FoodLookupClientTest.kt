@@ -217,4 +217,60 @@ class FoodLookupClientTest {
         assertTrue(throttled.search("Курица филе", "ru") is FoodLookupResult.Matches)
         assertEquals(1, throttledCalls.count { it.contains("openfoodfacts") })
     }
+
+    @Test fun exactMissUsesOneFuzzyFallbackAndCachesRelevantHit() = runBlocking {
+        val calls = CopyOnWriteArrayList<String>()
+        val hit = JSONObject("""{"hits":[$product],"count":1,"timed_out":false}""")
+        val unrelatedHit = JSONObject("""{"hits":[$product],"count":1}""".replace("Кефир 2,5%", "Рис"))
+        val client = FoodLookupClient(modernTextSearch = true, fetchJson = { url ->
+            calls += url
+            when {
+                url.contains("stebi.me") -> ref()
+                url.contains("~1") || url.contains("%7E1") -> FoodHttpResponse(200, hit)
+                else -> FoodHttpResponse(200, unrelatedHit)
+            }
+        })
+        val result = client.search("кеифр", "ru") as FoodLookupResult.Matches
+        assertTrue(result.foods.any { it.barcode == code && it.name == "Кефир 2,5%" })
+        assertTrue(result.foods.none { it.name == "Рис" })
+        assertFalse(result.incomplete)
+        assertEquals(2, calls.count { it.contains("search.openfoodfacts.org") })
+        client.search("КЕИФР", "ru")
+        assertEquals(2, calls.count { it.contains("search.openfoodfacts.org") })
+    }
+
+    @Test fun noSecondSearchOnPartialOrUnavailableMainResult() = runBlocking {
+        for (response in listOf(
+            FoodHttpResponse(503, cooldown = 30_000),
+            FoodHttpResponse(429, cooldown = 30_000),
+            FoodHttpResponse(200, JSONObject("""{"hits":[],"count":0,"timed_out":true}""")),
+            FoodHttpResponse(500),
+        )) {
+            val offCalls = AtomicInteger()
+            val client = FoodLookupClient(modernTextSearch = true, fetchJson = { url ->
+                if (url.contains("stebi.me")) ref()
+                else { offCalls.incrementAndGet(); response }
+            })
+            client.search("кеифр", "ru")
+            assertEquals(1, offCalls.get())
+        }
+    }
+
+    @Test fun exactAndFuzzyShareQuotaAndShortQueriesRemainOffline() = runBlocking {
+        val offCalls = AtomicInteger()
+        val client = FoodLookupClient(modernTextSearch = true, now = { 0L }, offlineReference = ::bundledReferenceFoods, fetchJson = { url ->
+            if (url.contains("stebi.me")) ref()
+            else {
+                offCalls.incrementAndGet()
+                FoodHttpResponse(200, JSONObject("""{"hits":[],"count":0}"""))
+            }
+        })
+        assertTrue(client.cachedSearch("мо", "ru")!!.foods.any { it.name.startsWith("Молоко") })
+        assertTrue((client.search("мо", "ru") as FoodLookupResult.Matches).foods.any { it.name.startsWith("Молоко") })
+        assertEquals(0, offCalls.get())
+        for (name in listOf("abcdefghij", "qwertyuiop", "zxcvbnmas", "nonsenseword", "jhgfdsalk")) client.search(name, "en")
+        assertEquals(10, offCalls.get())
+        assertTrue(client.search("mnbvcxz", "en") is FoodLookupResult.Throttled)
+        assertEquals(10, offCalls.get())
+    }
 }

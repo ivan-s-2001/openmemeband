@@ -368,7 +368,12 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 recentIds = if (meal != null) recentIds else null,
                 favoriteIds = preferences.filterValues { it.favorite }.keys,
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
-                onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } })
+                onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } },
+                onKnownCatalogChoose = meal?.let { selected ->
+                    { product, draft ->
+                        push(NutritionPanel.Portion(product, selected, current.date, draft))
+                    }
+                })
         }
         is NutritionPanel.Stock -> NutritionPage(stringResource(R.string.nutrition_batches), ::back) {
             RowGroup {
@@ -546,11 +551,12 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     onOnlineChoose: ((CatalogFoodDraft) -> Unit)? = null, initialQuery: String = "", barcodeMode: Boolean = false,
     savedQuery: MutableState<String>? = null,
     recentIds: List<Long>? = null, favoriteIds: Set<Long>? = null,
-    onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null) {
+    onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null,
+    onKnownCatalogChoose: ((FoodProduct, CatalogFoodDraft) -> Unit)? = null) {
     val localQuery = remember(initialQuery) { mutableStateOf(initialQuery) }
     var query by (savedQuery ?: localQuery)
     var looking by remember { mutableStateOf(false) }
-    var online by remember { mutableStateOf<Pair<String, FoodLookupResult>?>(OpenFoodFactsLookup.cachedSearch(query.trim())?.let { query.trim() to it }) }
+    var online by remember { mutableStateOf<Pair<String, FoodLookupResult>?>(null) }
     var requestId by remember { mutableIntStateOf(0) }
     var lookupJob by remember { mutableStateOf<Job?>(null) }
     var retrySeconds by remember { mutableIntStateOf(0) }
@@ -578,7 +584,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         lookupJob?.cancel()
         looking = false
         retrySeconds = 0
-        online = OpenFoodFactsLookup.cachedSearch(value.trim())?.let { value.trim() to it }
+        online = null
     }
 
     fun submit(value: String = query) {
@@ -601,7 +607,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             return
         }
         looking = true
-        online = OpenFoodFactsLookup.cachedSearch(term)?.let { term to it }
+        online = online?.takeIf { it.first == term }
         lookupJob = scope.launch {
             try {
                 val answer = OpenFoodFactsLookup.search(term) { partial ->
@@ -753,33 +759,63 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     // Free typing filters saved products and cached/reference results immediately.
     // OFF's search API forbids search-as-you-type, including a delayed retry per typed prefix.
     val term = query.trim()
-    val localProducts = products.orEmpty()
-    val visible = when {
-        recentOnly && recentIds != null -> recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } }
-        favoritesOnly && favoriteIds != null -> localProducts.filter { it.id in favoriteIds }
-        else -> localProducts
+    // Cached matching is CPU work, not a network request. Keep typing responsive even
+    // with a full provider-result cache; stale results from cancelled terms cannot appear.
+    LaunchedEffect(term, recentOnly, favoritesOnly) {
+        if (term.isBlank() || recentOnly || favoritesOnly || submittedTerm == term) return@LaunchedEffect
+        val id = requestId
+        val cached = withContext(Dispatchers.Default) { OpenFoodFactsLookup.cachedSearch(term) }
+        if (requestId == id && query.trim() == term && submittedTerm != term && !looking)
+            online = cached?.let { term to it }
     }
-    val matches = rankSavedCatalogMatches(visible, term)
+    val localProducts = products.orEmpty()
+    val visible = remember(localProducts, recentOnly, favoritesOnly, recentIds, favoriteIds) {
+        when {
+            recentOnly && recentIds != null -> recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } }
+            favoritesOnly && favoriteIds != null -> localProducts.filter { it.id in favoriteIds }
+            else -> localProducts
+        }
+    }
+    val localSearch = remember(visible, term) { mutableStateOf<List<FoodProduct>?>(visible.takeIf { term.isBlank() }) }
+    LaunchedEffect(visible, term) {
+        if (term.isNotBlank()) localSearch.value = withContext(Dispatchers.Default) { rankSavedCatalogMatches(visible, term) }
+    }
+    val matches = localSearch.value.orEmpty()
     fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
-    val shownSaved = matches.take(50).mapTo(mutableSetOf(), ::savedKey)
     val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
     // SearchField owns the explicit submit icon and keyboard action. Do not duplicate it
     // with an unrelated full-width button among the results.
-    if (products == null && !looking && result == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
-    val remoteRows = (result as? FoodLookupResult.Matches)?.foods.orEmpty().mapNotNull { draft ->
-        val saved = matchingSavedCatalogProduct(localProducts, draft)
-        if (saved != null && !shownSaved.add(savedKey(saved))) null else draft to saved
+    if ((products == null || localSearch.value == null) && !looking && result == null)
+        Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
+    val rows = remember(result, matches, localProducts) {
+        val savedRows = matches.take(50)
+        val shownSaved = savedRows.mapTo(mutableSetOf(), ::savedKey)
+        val remote = (result as? FoodLookupResult.Matches)?.foods.orEmpty().map { draft ->
+            draft to matchingSavedCatalogProduct(localProducts, draft)
+        }
+        // Keep a saved identity once, but retain the matching provider label for relevance.
+        val remoteBySaved = remote.filter { it.second != null }.groupBy { savedKey(requireNotNull(it.second)) }
+        val local: List<Pair<CatalogFoodDraft?, FoodProduct?>> = savedRows.map {
+            remoteBySaved[savedKey(it)]?.firstOrNull()?.first to it
+        }
+        local + remote.filter { (_, saved) -> saved == null || shownSaved.add(savedKey(saved)) }
     }
-    // A single ranked native list, irrespective of how a product was found.
-    val rows: List<Pair<CatalogFoodDraft?, FoodProduct?>> = matches.take(50).map { null to it } + remoteRows
-    val ranked = if (term.isBlank() || recentOnly || favoritesOnly) rows else rows.sortedByDescending { (draft, saved) ->
-        catalogMatchPriority(term, saved?.name ?: requireNotNull(draft).name,
-            saved?.brand ?: draft?.brand, saved?.barcode ?: draft?.barcode)
+    // A single ranked native list, irrespective of how a product was found. An edited saved
+    // identity matched remotely retains that match's rank even if its display label changed.
+    val ranked = remember(term, rows, recentOnly, favoritesOnly) {
+        if (term.isBlank() || recentOnly || favoritesOnly) rows else rows.sortedByDescending { (draft, saved) ->
+            maxOf(saved?.let { catalogMatchPriority(term, it.name, it.brand, it.barcode) } ?: 0,
+                draft?.let { catalogMatchPriority(term, it.name, it.brand, it.barcode) } ?: 0)
+        }
     }
     if (ranked.isNotEmpty()) RowGroup {
         for ((draft, saved) in ranked) row {
             if (saved != null) {
-                SavedFoodResult(saved, onChoose, addingToMeal = recentIds != null)
+                SavedFoodResult(saved, { product ->
+                    if (draft != null && sameBarcode(product.barcode, draft.barcode) && onKnownCatalogChoose != null) {
+                        onKnownCatalogChoose(product, draft)
+                    } else onChoose(product)
+                }, addingToMeal = recentIds != null)
             } else if (draft != null && onOnlineChoose != null) {
                 val detail = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
                 else foodResultFacts(draft.kcal, draft.protein, draft.fat, draft.carbs)
@@ -792,18 +828,18 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         stringResource(R.string.nutrition_online_loading),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
-    if (recentOnly && matches.isEmpty()) {
+    if (recentOnly && matches.isEmpty() && localSearch.value != null) {
         Text(stringResource(if (term.isBlank()) R.string.nutrition_recent_empty else R.string.nutrition_recent_no_match),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (favoritesOnly && matches.isEmpty()) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking) Text(
-        stringResource(R.string.nutrition_search_hint),
+    if (favoritesOnly && matches.isEmpty() && localSearch.value != null) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && localSearch.value != null) Text(
+        stringResource(if (term.isNotBlank() && term.length < 3) R.string.nutrition_search_short_query else R.string.nutrition_search_hint),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
     if (onOnlineChoose != null && result != null && !looking && submittedTerm == term) {
-        val hasMatches = matches.isNotEmpty() || remoteRows.isNotEmpty()
+        val hasMatches = ranked.isNotEmpty()
         val message = when (result) {
             FoodLookupResult.InvalidBarcode -> stringResource(R.string.nutrition_invalid_product_barcode)
             is FoodLookupResult.Throttled -> stringResource(if (hasMatches) R.string.nutrition_lookup_partial else R.string.nutrition_lookup_rate_limit)

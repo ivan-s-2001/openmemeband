@@ -18,6 +18,8 @@ class NutritionPickerLogicTest {
         assertTrue(canSubmitFoodLookup("кефир", true, false, null, 0))
         assertTrue(canSubmitFoodLookup("4610093675007", true, false, null, 0))
         assertFalse(canSubmitFoodLookup("к", true, false, null, 0))
+        assertFalse(canSubmitFoodLookup("ке", true, false, null, 0))
+        assertTrue(canSubmitFoodLookup("кеф", true, false, null, 0))
         assertFalse(canSubmitFoodLookup("кефир", false, false, null, 0))
         assertFalse(canSubmitFoodLookup("кефир", true, true, "кефир", 0))
         assertFalse(canSubmitFoodLookup("кефир", true, false, "кефир", 5))

@@ -158,8 +158,7 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
         }
     }
     if (create) CreateExerciseSheet(busy, onDismiss = { create = false }) {
-        manual.act(GymAction.SaveExercise(it))
-        create = false
+        manual.act(GymAction.SaveExercise(it)) { create = false }
     }
 }
 

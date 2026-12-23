@@ -219,7 +219,7 @@ internal fun ProductMeasuresEditor(preferences: ProductPreferences, busy: Boolea
             measure = request.first
             value = measureEditorText(preferences, measure)
             expanded = true
-        }
+        } else if (apply != null) expanded = false
     }
     if (!expanded) {
         if (apply == null) PillButton(stringResource(R.string.nutrition_measure_edit), {
@@ -280,7 +280,7 @@ internal fun PortionAmountFields(
     NutritionField(if (allowUnits) stringResource(R.string.nutrition_amount_label) else stringResource(R.string.nutrition_grams),
         amount.text, decimal = true, trailing = if (allowUnits) {
             {
-                PortionUnitMenu(preferences, amount.measure, busy, choose = { onChange(amount.choose(it, preferences)) },
+                PortionUnitMenu(preferences, amount.measure, busy, choose = { request = null; onChange(amount.choose(it, preferences)) },
                     configure = { unit -> request = unit to ++requestCount })
             }
         } else null) { onChange(amount.edit(it)) }

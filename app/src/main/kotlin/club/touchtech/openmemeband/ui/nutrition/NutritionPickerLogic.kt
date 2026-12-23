@@ -6,7 +6,7 @@ internal fun recentScopeAfterQuery(hasRecents: Boolean, currentRecent: Boolean, 
 
 /** For an explicit search action only; the same term cannot create a retry or transport loop. */
 internal fun canSubmitFoodLookup(term: String, hasOnline: Boolean, looking: Boolean, submitted: String?, retrySeconds: Int): Boolean =
-    hasOnline && term.length >= 2 && !(submitted == term && (looking || retrySeconds > 0))
+    hasOnline && term.count(Char::isLetterOrDigit) >= 3 && !(submitted == term && (looking || retrySeconds > 0))
 
 internal fun foodRetrySeconds(waitMillis: Long?): Int =
     ((waitMillis ?: 0L).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong() * 1_000L) + 999L).div(1_000L).toInt()

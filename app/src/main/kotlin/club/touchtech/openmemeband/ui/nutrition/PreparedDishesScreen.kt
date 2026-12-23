@@ -508,7 +508,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     complete != null -> saveProduct(complete) { choose(index, it, draft) }
                     else -> { onlineDraft = draft; newProduct = true; clearError() }
                 }
-            }, initialQuery = slots[index].previousProductName ?: if (slots[index].extra) "" else slots[index].plannedName)
+            }, initialQuery = slots[index].previousProductName ?: if (slots[index].extra) "" else slots[index].plannedName,
+                onKnownCatalogChoose = { product, draft -> if (!busy) choose(index, product, draft) })
             PillButton(stringResource(R.string.nutrition_new_food), { newProduct = true; onlineDraft = null; clearError() },
                 Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy)
         }

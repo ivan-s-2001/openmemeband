@@ -247,7 +247,9 @@ private fun PlanPicker(
                         val product = draft.completeFood()
                         if (product != null) choose(PlannedMealFood.product(day, meal, product, 100.0), draft)
                         else incomplete = true
-                    }, recentIds = recentIds)
+                    }, recentIds = recentIds, onKnownCatalogChoose = { product, draft ->
+                        choose(PlannedMealFood.product(day, meal, product, 100.0), draft)
+                    })
             }
             PlannedFoodKind.RECIPE -> {
                 if (recipes == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)

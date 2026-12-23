@@ -17,11 +17,14 @@ public data class CatalogEnergyContext(
     public val possibleAlcohol: Boolean = false,
 )
 
+private val decimalComma = Regex("""(?<=\d),(?=\d)""")
+private val labelPeriod = Regex("""(?<!\d)\.|\.(?!\d)""")
+private val labelSeparator = Regex("""[^\p{L}\p{N}.%]+""")
+private val percentSpacing = Regex("""\s+%""")
+
 internal fun normalizeFoodText(value: String): String = decodeCatalogLabel(value).lowercase(Locale.ROOT).replace('ё', 'е')
-    .replace(Regex("""(?<=\d),(?=\d)"""), ".")
-    .replace(Regex("""(?<!\d)\.|\.(?!\d)"""), " ")
-    .replace(Regex("""[^\p{L}\p{N}.%]+"""), " ").trim()
-    .replace(Regex("""\s+%"""), "%")
+    .replace(decimalComma, ".").replace(labelPeriod, " ").replace(labelSeparator, " ").trim()
+    .replace(percentSpacing, "%")
 
 private val rawWords = Regex("""(?:^|\s)(?:raw|uncooked|сыр(?:ой|ая|ое|ые|ого|ую|ых|ым|ыми)|неприготовленн\p{L}*)(?=\s|$)""")
 private val cookedWords = Regex("""(?:^|\s)(?:cooked|boiled|fried|steamed|baked|roasted|grilled|на гриле|(?:(?:от)?варенн?|отварн|жаренн?|запеченн?|приготовленн)(?:ый|ая|ое|ые|ого|ую|ых|ым|ыми|ой|ом|ому))(?=\s|$)""")
@@ -90,79 +93,6 @@ public fun catalogQualityIssue(food: CatalogFoodDraft): CatalogQualityIssue? {
     return catalogQualityIssue(Nutrients(kcal, protein, fat, carbs), food.energyContext.copy(
         possibleAlcohol = food.energyContext.possibleAlcohol || alcoholLabel(food.name),
     ))
-}
-
-private fun tokens(value: String): List<String> = value.split(' ').filter(String::isNotBlank)
-
-// Conservative Russian inflection and a few ingredient synonyms. Do not stem numeric
-// tokens, percentages, brands or arbitrary short words. No edit-distance guessing.
-private fun ingredientToken(word: String): String = when {
-    word.matches(Regex("кур(?:ица|ицы|ице|ицу|ицей|иный|иная|иное|иные|иного|иной|иную|иных|иным|иными)")) -> "курица"
-    word.matches(Regex("грудк(?:а|и|е|у|ой|ам|ами|ах)")) -> "грудка"
-    word.matches(Regex("говядин(?:а|ы|е|у|ой)")) -> "говядина"
-    word.matches(Regex("свинин(?:а|ы|е|у|ой)")) -> "свинина"
-    word.matches(Regex("картофел(?:ь|я|ю|ем|е)")) -> "картофель"
-    word.matches(Regex("яблок(?:о|а|у|ом|е|и|ам|ами|ах)")) -> "яблоко"
-    else -> word
-}
-
-private fun ingredientTokens(text: String): List<String> = tokens(text).map(::ingredientToken)
-
-private fun ingredientMatches(query: List<String>, label: List<String>, maker: List<String>): Boolean {
-    val words = label + maker
-    val chickenBreast = ("курица" in query || "грудка" in query) && "курица" in label && "грудка" in label
-    return query.all { q ->
-        q in words || (q == "филе" && chickenBreast) ||
-            (q == "грудка" && "курица" in query && "курица" in label && "филе" in label && label.none { it.startsWith("бедр") })
-    }
-}
-
-/** Exact product names sort ahead of a brand-only match and prefix search. Word-prefix matching
- * supports partial typing without considering “ирис” to be a match for the ingredient “рис”. */
-internal fun gradeFoodMatch(name: String, brand: String?, query: String): Int {
-    val label = normalizeFoodText(name)
-    val maker = normalizeFoodText(brand.orEmpty())
-    val joined = "$label $maker".trim()
-    if (query.isBlank()) return 0
-    val words = tokens(joined)
-    return when {
-        label == query -> 8
-        joined == query -> 7
-        label.startsWith("$query ") -> 6
-        maker == query -> 5
-        label.startsWith(query) && ('%' !in query || label == query || label.startsWith("$query ")) -> 4
-        tokens(query).all { q -> words.any { it == q } } -> 3
-        // Numeric units and fat percentages must be exact, not prefixes (5 != 50%).
-        tokens(query).all { q -> words.any { it == q || ('%' !in q && it.startsWith(q)) } } -> 2
-        ingredientMatches(ingredientTokens(query), ingredientTokens(label), tokens(maker)) -> 2
-        else -> 0
-    }
-}
-
-/** Shared display rank for putting exact remote results ahead of unrelated local suggestions.
- * Keep equal ranks stable so confirmed local labels and recents retain precedence. */
-public fun catalogMatchPriority(term: String, name: String, brand: String?, barcode: String?): Int {
-    val trimmed = term.trim()
-    if (isFoodLookupBarcode(trimmed)) return if (barcode?.let(::lookupBarcodeKey) == lookupBarcodeKey(trimmed)) 10 else 0
-    return gradeFoodMatch(name, brand, normalizeFoodText(trimmed))
-}
-
-public fun rankSavedCatalogMatches(products: List<FoodProduct>, term: String): List<FoodProduct> {
-    val trimmed = term.trim()
-    if (trimmed.isEmpty()) return products
-    val query = normalizeFoodText(trimmed)
-    if (trimmed.all { it in '0'..'9' }) {
-        val barcode = trimmed.takeIf(::isFoodLookupBarcode)?.let(::lookupBarcodeKey)
-        fun barcodeMatches(product: FoodProduct): Boolean =
-            product.barcode?.let { code -> barcode?.let { lookupBarcodeKey(code) == it } ?: code.startsWith(trimmed) } == true
-        if (barcode != null || trimmed.length >= 8) return products.filter(::barcodeMatches)
-        return products.filter { barcodeMatches(it) || gradeFoodMatch(it.name, it.brand, query) > 0 }
-            .sortedByDescending(::barcodeMatches)
-    }
-    val desiredPreparation = foodPreparation(trimmed)
-    return products.filter { gradeFoodMatch(it.name, it.brand, query) > 0 }
-        .sortedWith(compareByDescending<FoodProduct> { gradeFoodMatch(it.name, it.brand, query) }
-            .thenByDescending { desiredPreparation != null && foodPreparation(it.name) == desiredPreparation })
 }
 
 private fun comparableFacts(food: CatalogFoodDraft): List<Double?> = listOf(food.kcal, food.protein, food.fat, food.carbs)
