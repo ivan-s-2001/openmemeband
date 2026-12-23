@@ -50,7 +50,7 @@
     <string name="family_auto_share_hint">Только новые рецепты и блюда.</string>
     <string name="family_selected">Выбрано</string>
     <string name="family_abandon_hint">Операция могла быть уже выполнена. Выход удалит ожидающий запрос, но не отменит возможное изменение у владельца. Перед выходом проверьте его блюда и остаток, при необходимости внесите запись в дневник вручную.</string>
-    <string name="family_publish_recipe_hint">Общий рецепт редактирует владелец. Изменённая копия его не заменит.</string>
+    <string name="family_publish_recipe_hint">Общий рецепт редактирует владелец. Изменённая копия его не заменит. Если владелец убрал рецепт из семьи, создайте новый для повторной публикации.</string>
     <string name="family_dish_recovery">Владелец не принял блюдо. Оно сохранено для восстановления.</string>
     <string name="family_dish_retry">Повторить</string>
     <string name="family_dish_save_local">Сохранить себе</string>

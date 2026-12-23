@@ -4,7 +4,6 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
-import club.touchtech.openmemeband.protocol.nutrition.catalogQualityIssue
 import club.touchtech.openmemeband.protocol.nutrition.foodLookupDraft
 import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
 import club.touchtech.openmemeband.protocol.nutrition.isPartialFoodLookupBarcode
@@ -66,7 +65,16 @@ internal class OfflinePackagedFoods(context: Context) {
                     GZIPInputStream(SequenceInputStream(streams)).use { zip ->
                         DigestInputStream(zip, digest).use { input ->
                             FileOutputStream(temporary).use { output ->
-                                check(input.copyTo(output) == bytes)
+                                val buffer = ByteArray(64 * 1024)
+                                var copied = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    copied += count
+                                    check(copied <= bytes)
+                                    output.write(buffer, 0, count)
+                                }
+                                check(copied == bytes)
                                 output.fd.sync()
                             }
                         }
@@ -108,14 +116,14 @@ internal class OfflinePackagedFoods(context: Context) {
                     .map { it.value }.take(12).toList()
                 if (words.isEmpty()) return emptyList()
                 val prefix = words.joinToString(" ") { "$it*" }
-                read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 160", arrayOf(prefix))
+                read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY (p.kcal IS NOT NULL AND p.protein IS NOT NULL AND p.fat IS NOT NULL AND p.carbs IS NOT NULL) DESC, p.market_ru DESC, length(p.name), p.id LIMIT 160", arrayOf(prefix))
                 // Exactly three letters can be misspelt by swapping adjacent letters, leaving
                 // no shared trigram. Use bounded exact FTS alternatives; final ranking is unchanged.
                 if (found.size < 60) {
                     for ((index, word) in words.withIndex().filter { it.value.length == 3 }.take(3)) {
                         for (alternative in shortFoodTypoAlternatives(word)) {
                             val corrected = words.mapIndexed { i, token -> if (i == index) alternative else "$token*" }.joinToString(" ")
-                            read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 40", arrayOf(corrected))
+                            read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY (p.kcal IS NOT NULL AND p.protein IS NOT NULL AND p.fat IS NOT NULL AND p.carbs IS NOT NULL) DESC, p.market_ru DESC, length(p.name), p.id LIMIT 40", arrayOf(corrected))
                         }
                     }
                 }
@@ -136,11 +144,15 @@ internal class OfflinePackagedFoods(context: Context) {
         fun text(column: String): String? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getString(it) }
         fun number(column: String): Double? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getDouble(it) }
         val fields = mapOf("code" to text("code"), "product_name" to text("name"), "brands" to text("brand"),
-            "quantity" to text("quantity"), "serving_size" to text("serving_size"))
+            "quantity" to text("quantity"), "serving_size" to text("serving_size"),
+            "product_quantity_unit" to text("product_unit"), "serving_quantity_unit" to text("serving_unit"),
+            "no_nutrition_data" to (number("no_nutrition") == 1.0))
         val nutrients = mapOf("energy-kcal_100g" to number("kcal"), "energy-kj_100g" to number("kj"),
             "proteins_100g" to number("protein"), "fat_100g" to number("fat"), "carbohydrates_100g" to number("carbs"),
-            "fiber_100g" to number("fiber"), "polyols_100g" to number("polyols"), "alcohol_100g" to number("alcohol"))
-        return foodLookupDraft(fields, nutrients, text("categories").orEmpty().split(","), language, listOf("en:russia"))
-            ?.takeIf { it.barcode != null && !it.possibleVolume && it.kcal != null && it.protein != null && it.fat != null && it.carbs != null && catalogQualityIssue(it) == null }
+            "fiber_100g" to number("fiber"), "polyols_100g" to number("polyols"), "alcohol_100g" to number("alcohol"),
+            "sugars_100g" to number("sugars"), "salt_100g" to number("salt"), "saturated-fat_100g" to number("saturated_fat"))
+        val markets = if (number("market_ru") == 1.0) listOf("en:russia") else emptyList()
+        return foodLookupDraft(fields, nutrients, text("categories").orEmpty().split(","), language, markets)
+            ?.takeIf { it.barcode != null }
     }
 }

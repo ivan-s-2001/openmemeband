@@ -52,4 +52,9 @@
     <string name="body_analysis_unsupported">Muscle, bone, visceral fat and metabolic age are not measured.</string>
     <string name="body_chart_first">First</string>
     <string name="body_chart_last">Latest</string>
+    <string name="body_future_title">Future-dated measurements: %1$d</string>
+    <string name="body_future_explain">Excluded from current weight and trends until the date is corrected.</string>
+    <string name="body_future_correct">Correct date</string>
+    <string name="body_history_more">More measurements</string>
+    <string name="body_chart_sampled">Chart shows a representative sample of real readings, preserving extremes.</string>
 </resources>

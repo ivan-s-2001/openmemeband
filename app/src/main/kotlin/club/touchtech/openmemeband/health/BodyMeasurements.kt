@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.health
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import java.time.Instant
 
 /** Additive schema: these are user records, not re-parsable band-derived data. */
 internal fun createBodyMeasurementTables(db: SQLiteDatabase) {
@@ -89,13 +90,18 @@ fun HealthStore.bodyMeasurements(
     limit: Int = 200,
     beforeExclusive: Long = Long.MAX_VALUE,
     beforeId: Long? = null,
+    includeFuture: Boolean = false,
+    fromInclusive: Long = 1L,
+    withFatOnly: Boolean = false,
 ): List<RecordedBodyMeasurement> {
-    val where = if (beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
+    val bound = bodyQueryBound(beforeExclusive, beforeId, Instant.now().epochSecond, includeFuture)
+    val where = if (bound.beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
     val count = limit.coerceIn(1, 2000).toString()
-    val args = if (beforeId == null) arrayOf(beforeExclusive.toString(), count)
-    else arrayOf(beforeExclusive.toString(), beforeExclusive.toString(), beforeId.toString(), count)
+    val args = if (bound.beforeId == null) arrayOf(bound.beforeExclusive.toString(), fromInclusive.toString(), count)
+    else arrayOf(bound.beforeExclusive.toString(), bound.beforeExclusive.toString(), bound.beforeId.toString(), fromInclusive.toString(), count)
     return readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
-        "FROM body_measurements WHERE $where ORDER BY ts DESC, id DESC LIMIT ?", args)
+        "FROM body_measurements WHERE ($where) AND ts >= ? " + (if (withFatOnly) "AND fat IS NOT NULL " else "") +
+        "ORDER BY ts DESC, id DESC LIMIT ?", args)
         .use { c ->
             buildList {
                 while (c.moveToNext()) add(RecordedBodyMeasurement(c.getLong(0),
@@ -105,6 +111,13 @@ fun HealthStore.bodyMeasurements(
             }
         }
 }
+
+/** Actual endpoint dates for a selected metric, used to allocate bounded chart buckets. */
+internal fun HealthStore.bodyChartBounds(from: Long, now: Long, withFatOnly: Boolean): Pair<Long, Long>? =
+    readableDatabase.rawQuery("SELECT MIN(ts), MAX(ts) FROM body_measurements WHERE ts >= ? AND ts <= ?" +
+        (if (withFatOnly) " AND fat IS NOT NULL" else ""), arrayOf(from.toString(), now.toString())).use { c ->
+        if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) to c.getLong(1) else null
+    }
 
 fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBloodPressure> =
     readableDatabase.rawQuery("SELECT id, ts, systolic, diastolic, pulse, user_slot, source, source_id " +
@@ -116,6 +129,15 @@ fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Lon
                         c.intOrNull(5), MeasurementSource.valueOf(c.getString(6)), c.getString(7))))
             }
         }
+
+/** Explicit date correction for an already stored future record. Keep source/provenance unchanged. */
+internal fun HealthStore.correctFutureBodyDate(id: Long, timestamp: Long, now: Long = Instant.now().epochSecond) {
+    require(timestamp in 1..now)
+    val changed = writableDatabase.update("body_measurements", ContentValues().apply { put("ts", timestamp) },
+        "id = ? AND ts > ?", arrayOf(id.toString(), now.toString()))
+    check(changed == 1) { "Measurement date was not corrected" }
+    notifyBodyChanged()
+}
 
 fun HealthStore.deleteBodyMeasurement(id: Long) {
     if (writableDatabase.delete("body_measurements", "id = ?", arrayOf(id.toString())) > 0) notifyBodyChanged()

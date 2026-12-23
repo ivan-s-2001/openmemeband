@@ -79,7 +79,45 @@ try:
     launch()
     call("read","OK read BEFORE")
     call("search","OK search typo")
-    print("ALL RESTORE AND OFFLINE SEARCH CHECKS PASSED",flush=True)
+    # Exercise the new V23 migration on an actual V22-equivalent exported DB and normal startup.
+    with tempfile.TemporaryDirectory() as d:
+        with zipfile.ZipFile(io.BytesIO(data)) as original:
+            path=pathlib.Path(d)/"health.db"
+            path.write_bytes(original.read("databases/health.db"))
+            if "databases/health.db-wal" in original.namelist():
+                pathlib.Path(str(path)+"-wal").write_bytes(original.read("databases/health.db-wal"))
+            con=sqlite3.connect(path)
+            con.execute("DROP TABLE health_plan_journal")
+            con.execute("PRAGMA user_version=22")
+            con.commit()
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+            con.close()
+            files={name: original.read(name) for name in original.namelist() if name not in
+                   ("openmemeband-backup.json","databases/health.db","databases/health.db-wal","databases/health.db-shm")}
+            files["databases/health.db"]=path.read_bytes()
+            out=io.BytesIO()
+            with zipfile.ZipFile(out,"w") as z:
+                z.writestr("openmemeband-backup.json",json.dumps({**manifest,"files":len(files),"databaseVersion":22}))
+                for name, value in files.items(): z.writestr(name,value)
+    put_file("v22.zip",out.getvalue())
+    call("seed","OK seed AFTER",name="AFTER")
+    call("stage","OK stage staged",file="v22.zip")
+    call("read","OK read AFTER version 23")
+    shell("am","force-stop",pkg)
+    shell("run-as",pkg,"sh","-c","'printf READY > no_backup/restore/.phase'")
+    launch()
+    call("read","OK read BEFORE version 23")
+    # The nutrition edition is the priority: stop after durable SQLite commit, then recover
+    # only DataStore on the normal app startup, keeping later SQLite observations untouched.
+    if args.edition=="nutrition":
+        call("journal_seed","OK journal pending")
+        shell("am","force-stop",pkg)
+        launch()
+        call("journal_read","OK journal recovered")
+        shell("am","force-stop",pkg)
+        launch()
+        call("journal_read","OK journal recovered")
+    print("ALL RESTORE, CATALOG AND PROFILE RECOVERY CHECKS PASSED",flush=True)
 finally:
     args.output.mkdir(exist_ok=True,parents=True)
     (args.output/"logcat.txt").write_bytes(run("logcat","-d",check=False).stdout)

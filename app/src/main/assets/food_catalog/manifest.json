@@ -1,13 +1,29 @@
 {
-  "format": 1,
-  "databaseBytes": 6705152,
-  "sha256": "0d000e0e98c1e72d86d2eabb270b0556d7442939f517486ab20c62c3149c872c",
-  "compressedBytes": 2063751,
+  "format": 2,
+  "databaseBytes": 32260096,
+  "sha256": "865374a88cfcf18f08d1cb9034bb8174e0382d4bb5b681e06a137a7d063a0660",
+  "compressedBytes": 10424978,
   "parts": [
     "part-00.bin",
     "part-01.bin",
     "part-02.bin",
-    "part-03.bin"
+    "part-03.bin",
+    "part-04.bin",
+    "part-05.bin",
+    "part-06.bin",
+    "part-07.bin",
+    "part-08.bin",
+    "part-09.bin",
+    "part-10.bin",
+    "part-11.bin",
+    "part-12.bin",
+    "part-13.bin",
+    "part-14.bin",
+    "part-15.bin",
+    "part-16.bin",
+    "part-17.bin",
+    "part-18.bin",
+    "part-19.bin"
   ],
   "source": "Open Food Facts",
   "sourceUrl": "https://world.openfoodfacts.org/data",
@@ -15,5 +31,15 @@
   "sourceVersionId": "VmpqOOUXlLofdNTQ4ihIqIpbOONPLfub",
   "databaseLicense": "ODbL-1.0",
   "contentsLicense": "Database Contents License 1.0",
-  "sourceSha256": "713700e3dad99eeb36ea993a37bc3ef1bff2f18bce684fcd965c7c4c7feeef2b"
+  "sourceSha256": "713700e3dad99eeb36ea993a37bc3ef1bff2f18bce684fcd965c7c4c7feeef2b",
+  "records": 57090,
+  "completeCore": 28380,
+  "marketRussia": 28784,
+  "optionalKnown": {
+    "sugars": 13101,
+    "salt": 11263,
+    "saturatedFat": 11528,
+    "fiber": 6839
+  },
+  "selection": "Russia-tagged or Russian GS1 registration prefix or Cyrillic name; max 80,000, prefer tagged and complete"
 }

@@ -16,11 +16,21 @@ class BodyMetricSeriesTest {
     @Test
     fun rollingRangeUsesActualCalendarDaysAndDoesNotInventValues() {
         val newest = LocalDate.of(2026, 12, 22)
+        val now = newest.atStartOfDay(zone).toEpochSecond()
         val readings = listOf(reading(newest, 90.0), reading(newest.minusDays(29), 91.0), reading(newest.minusDays(30), 92.0), reading(newest.minusDays(200), 100.0))
-        assertEquals(listOf(91.0, 90.0), bodyReadingsInRange(readings, BodyRange.MONTH, zone).map { it.weightKg })
-        assertEquals(3, bodyReadingsInRange(readings, BodyRange.QUARTER, zone).size)
-        assertEquals(4, bodyReadingsInRange(readings, BodyRange.ALL, zone).size)
+        assertEquals(listOf(91.0, 90.0), bodyReadingsInRange(readings, BodyRange.MONTH, zone, now).map { it.weightKg })
+        assertEquals(3, bodyReadingsInRange(readings, BodyRange.QUARTER, zone, now).size)
+        assertEquals(4, bodyReadingsInRange(readings, BodyRange.ALL, zone, now).size)
         assertTrue(bodyReadingsInRange(emptyList(), BodyRange.YEAR, zone).isEmpty())
+    }
+
+    @Test
+    fun futureRecordsNeverShiftTheChartRange() {
+        val today = LocalDate.of(2026, 12, 22)
+        val now = today.atStartOfDay(zone).toEpochSecond()
+        val rows = listOf(reading(today, 100.0), reading(today.plusDays(400), 70.0), reading(today.minusDays(2), 101.0))
+        assertEquals(listOf(101.0, 100.0), bodyReadingsInRange(rows, BodyRange.MONTH, zone, now).map { it.weightKg })
+        assertEquals(2, bodyReadingsInRange(rows, BodyRange.ALL, zone, now).size)
     }
 
     @Test

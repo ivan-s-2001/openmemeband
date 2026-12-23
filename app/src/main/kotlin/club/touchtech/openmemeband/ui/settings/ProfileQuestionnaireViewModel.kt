@@ -43,6 +43,7 @@ internal class ProfileQuestionnaireViewModel(application: Application) : Android
         failed = false
         loadJob = viewModelScope.launch {
             try {
+                hub.recoverHealthPlanForUi()
                 val state = hub.store.current()
                 val observed = hub.health.store.currentHealthProfile(state.profile)
                 val nutrition = withContext(Dispatchers.IO) { hub.health.store.nutritionSettings() }

@@ -12,6 +12,7 @@ import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecipePreparationDraftTest {
@@ -197,5 +198,15 @@ class RecipePreparationDraftTest {
         val drafts = listOf(SlotDraft("chicken", "500", estimate, false), SlotDraft("unfinished", ""))
         assertEquals(drafts, decodeSlotDrafts(encodeSlotDrafts(drafts)))
         assertNull(decodeSlotDrafts(listOf("invalid")))
+    }
+
+    @Test
+    fun finishedMassMustFitAllMacronutrientsNotJustEachSeparately() {
+        val food = FoodProduct(99, "Тест", FoodFacts(Nutrients(450.0, 40.0, 40.0, 10.0)))
+        val recipe = RecipeTemplate(99, "Тест", listOf(RecipeSlot("Тест", 100.0)))
+        val slot = initialPreparationSlots(recipe).single().select(food).confirm(100.0)
+        // Each nutrient individually fits 80 g, but total measured macro mass is 90 g.
+        assertNull(buildPreparedDraft(recipe, listOf(slot), "80"))
+        assertTrue(buildPreparedDraft(recipe, listOf(slot), "100") != null)
     }
 }

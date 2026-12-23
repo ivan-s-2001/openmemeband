@@ -106,7 +106,19 @@ class Navigator : ViewModel() {
 
     val top: Route? get() = stack.lastOrNull()
 
+    var manualMeasurementEditing by mutableStateOf(false)
+        private set
+
+    fun setManualMeasurementEditing(editing: Boolean) { manualMeasurementEditing = editing }
+
+    fun pushAutomaticScale(): Boolean {
+        if (manualMeasurementEditing) return false
+        push(Route.ScaleWeighing)
+        return true
+    }
+
     fun select(tab: Tab) {
+        manualMeasurementEditing = false
         stack.clear()
         this.tab = editionTab(tab, BuildConfig.NUTRITION_ONLY)
     }
@@ -139,7 +151,7 @@ class Navigator : ViewModel() {
     /** Returns false when there was nothing to pop (the system should handle Back). */
     fun back(): Boolean {
         if (stack.isEmpty()) return false
-        stack.removeAt(stack.lastIndex)
+        if (stack.removeAt(stack.lastIndex) in setOf(Route.BodyMeasurements, Route.BloodPressure)) manualMeasurementEditing = false
         return true
     }
 

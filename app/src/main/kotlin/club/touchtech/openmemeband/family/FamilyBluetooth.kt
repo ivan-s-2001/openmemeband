@@ -10,10 +10,7 @@ import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import java.io.Closeable
 import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 internal data class FamilyBluetoothPhone(val address: String, val name: String)
 
@@ -57,17 +54,4 @@ internal class FamilyBluetooth(context: Context) {
 
     fun open(address: String, group: UUID): BluetoothSocket? =
         available(address)?.createRfcommSocketToServiceRecord(group)
-
-    companion object {
-        private val timer = Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "family-bt-deadline").apply { isDaemon = true }
-        }
-
-        /** RFCOMM streams have no Socket.soTimeout. Close on deadline so cancellation/peer failure
-         * cannot hang the family worker indefinitely (including Bluetooth connect()). */
-        fun <T> bounded(socket: Closeable, millis: Long, work: () -> T): T {
-            val timeout = timer.schedule({ runCatching { socket.close() } }, millis, TimeUnit.MILLISECONDS)
-            return try { work() } finally { timeout.cancel(false) }
-        }
-    }
 }

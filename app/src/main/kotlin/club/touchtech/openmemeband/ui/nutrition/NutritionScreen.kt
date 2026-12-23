@@ -81,6 +81,7 @@ import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.catalogMatchPriority
 import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
+import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.matchingSavedCatalogProduct
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
@@ -879,7 +880,11 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     if (favoritesOnly && matches.isEmpty() && localSearch.value != null) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && localSearch.value != null) Text(
-        stringResource(if (term.isNotBlank() && term.length < 3) R.string.nutrition_search_short_query else R.string.nutrition_search_hint),
+        stringResource(when {
+            term.isNotBlank() && term.all { it in '0'..'9' } && !isFoodLookupBarcode(term) -> R.string.nutrition_barcode_continue
+            term.isNotBlank() && term.length < 3 -> R.string.nutrition_search_short_query
+            else -> R.string.nutrition_search_hint
+        }),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
     if (onOnlineChoose != null && result != null && !looking && submittedTerm == term) {

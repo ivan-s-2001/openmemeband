@@ -17,6 +17,7 @@ import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import java.time.LocalDate
 
@@ -232,6 +233,7 @@ internal fun SQLiteDatabase.preparedDish(id: Long): PreparedDish =
     }
 
 internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedDish {
+    require(draft.facts.per100.hasPlausibleNutritionMass()) { "Cooked mass cannot hold nutrients" }
     val db = writableDatabase
     val id: Long
     db.beginTransaction()
@@ -275,6 +277,7 @@ internal fun HealthStore.updatePreparedDish(basis: PreparedDishEditBasis, draft:
     db.beginTransaction()
     try {
         val current = db.preparedDish(id)
+        require(draft.facts == current.facts || draft.facts.per100.hasPlausibleNutritionMass()) { "Cooked mass cannot hold nutrients" }
         val actual = nutritionBatchIngredients(id)
         val plan = nutritionBatchPlan(id)
         check(basis.matches(current, actual, plan)) { "Prepared dish changed" }

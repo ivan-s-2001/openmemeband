@@ -54,7 +54,8 @@ internal fun ScaleWatchHost(navigator: Navigator, vm: ScaleWeighingViewModel = v
     val ready = if (weighing && registered != null && resumed) {
         scaleHasPermissions(context) && runCatching { PairedDevices.isBluetoothOn(context) }.getOrDefault(false)
     } else bluetoothReady
-    val enabled = resumed && !navigator.setupRoot && ready && !discovering && eligible && (automatic || weighing)
+    val enabled = resumed && !navigator.setupRoot && ready && !discovering && eligible &&
+        (weighing || (automatic && !navigator.manualMeasurementEditing))
     LaunchedEffect(registered, enabled) { vm.configure(registered, enabled) }
     DisposableEffect(vm) { onDispose { vm.stopForeground() } }
 
@@ -73,8 +74,7 @@ internal fun ScaleWatchHost(navigator: Navigator, vm: ScaleWeighingViewModel = v
         }
         shownId = null
         if (enabled && automatic && current?.stage in setOf(WeighingStage.WEIGHING, WeighingStage.COMPOSITION, WeighingStage.READY)) {
-            shownId = current?.id
-            navigator.push(Route.ScaleWeighing)
+            if (navigator.pushAutomaticScale()) shownId = current?.id
         }
     }
 }

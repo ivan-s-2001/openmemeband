@@ -1,4 +1,4 @@
-name: Nutrition safety emulator audit
+name: Nutrition max emulator audit
 on:
   push:
     branches: ['audit/nutrition-safety']

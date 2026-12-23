@@ -132,6 +132,17 @@ class FeatureSettings(private val context: Context) {
         }
     }
 
+    /** Atomic DataStore compare-and-merge. Unrelated or later edited fields are untouched. */
+    internal suspend fun applyHealthPlanJournal(journal: HealthPlanJournal): HealthPlanApply {
+        var result = HealthPlanApply.CONFLICT
+        update { old ->
+            val decision = decideHealthPlan(journal, old.profile, old.lifestyleGoals)
+            result = decision.result
+            if (result == HealthPlanApply.APPLIED) old.copy(profile = decision.profile, lifestyleGoals = decision.goals) else old
+        }
+        return result
+    }
+
     private fun read(p: Preferences) = FeatureState(
         notificationsOn = p[NOTIFICATIONS] == true,
         allowedApps = p[ALLOWED].orEmpty(),

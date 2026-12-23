@@ -4,6 +4,7 @@ import club.touchtech.openmemeband.features.BodyGoalDirection
 import club.touchtech.openmemeband.features.HealthLifestyleGoals
 import club.touchtech.openmemeband.features.LifestyleActivityLevel
 import club.touchtech.openmemeband.features.nutritionActivity
+import club.touchtech.openmemeband.features.weightTargetAllowed
 import club.touchtech.openmemeband.protocol.features.UserProfile
 import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
 import club.touchtech.openmemeband.protocol.nutrition.NutritionMacroStrategy
@@ -45,16 +46,10 @@ internal data class QuestionnaireDraft(
     val paceKg: Double? get() = decimal(pace, 0.01..1.0)
     val targetKg: Double? get() = decimal(target, 20.0..300.0)
 
-    fun validTarget(): Boolean {
-        val goal = targetKg ?: return false
-        val current = weightKg ?: return false
-        if (existingGoals.bodyDirection == direction && goal == existingGoals.targetWeightKg) return true
-        return when (direction) {
-            BodyGoalDirection.LOSE -> goal < current
-            BodyGoalDirection.GAIN -> goal > current
-            else -> false
-        }
-    }
+    fun validTarget(today: LocalDate = LocalDate.now()): Boolean =
+        weightTargetAllowed(direction, targetKg, ageYears(birth, today), heightCm, weightKg, existingGoals) &&
+            (direction == BodyGoalDirection.LOSE || direction == BodyGoalDirection.GAIN) &&
+            ageYears(birth, today)?.let { it in 20..120 } == true && heightCm != null && weightKg != null
 
     fun profileInput(today: LocalDate): NutritionProfileInput? {
         val age = ageYears(birth, today) ?: return null
@@ -88,11 +83,12 @@ internal data class QuestionnaireDraft(
         ProfileQuestion.HEIGHT -> heightCm != null
         ProfileQuestion.WEIGHT -> weightKg != null
         ProfileQuestion.ACTIVITY -> activity != null
-        ProfileQuestion.TARGET -> validTarget()
+        ProfileQuestion.TARGET -> validTarget(today)
         ProfileQuestion.PACE -> paceKg != null
         ProfileQuestion.STRATEGY -> true
         ProfileQuestion.REVIEW -> steps.filter { it !in setOf(ProfileQuestion.TARGET, ProfileQuestion.PACE, ProfileQuestion.REVIEW) }.all { valid(it, today) } &&
-            (direction == BodyGoalDirection.MAINTAIN || ((target.isBlank() || validTarget()) && (pace.isBlank() || paceKg != null)))
+            (direction == BodyGoalDirection.MAINTAIN || (ageYears(birth, today)?.let { it in 20..120 } == true &&
+                (target.isBlank() || validTarget(today)) && (pace.isBlank() || paceKg != null)))
     }
 
     fun changing(newDirection: BodyGoalDirection): QuestionnaireDraft =
