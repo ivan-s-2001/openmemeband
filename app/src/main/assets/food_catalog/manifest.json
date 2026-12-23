@@ -4,10 +4,10 @@
   "sha256": "0d000e0e98c1e72d86d2eabb270b0556d7442939f517486ab20c62c3149c872c",
   "compressedBytes": 2063751,
   "parts": [
-    "part-00.gz",
-    "part-01.gz",
-    "part-02.gz",
-    "part-03.gz"
+    "part-00.bin",
+    "part-01.bin",
+    "part-02.bin",
+    "part-03.bin"
   ],
   "source": "Open Food Facts",
   "sourceUrl": "https://world.openfoodfacts.org/data",

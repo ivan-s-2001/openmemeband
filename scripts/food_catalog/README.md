@@ -8,7 +8,7 @@ Database licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0
 
 1. Download the official CSV dump (about 1.58 GB compressed) from the above documented public download.
 2. Run `python scripts/food_catalog/build_seed.py /path/to/official.csv.gz`.
-3. Run `python scripts/food_catalog/pack_seed.py`; the compressed pieces collectively contain an ordinary single gzip stream of the independent database.
+3. Run `python scripts/food_catalog/pack_seed.py`; the compressed pieces collectively contain an ordinary single gzip stream of the independent database. Parts use the `.bin` extension to prevent Android Gradle from decompressing individual fragments during the asset merge.
 4. Run `python scripts/test_offline_food_catalog.py`.
 
 The extract requires explicit Russia country tag, nonempty real label, supported checksum-valid product code, and all four numeric nutrient values (kcal can be converted from OFF's declared kJ). Reject volume-labelled/liquid category rows rather than treating per-100ml as per-100g, incomplete macros, and clear energy/mass contradictions; no missing macros are assigned zero. A code checksum confirms only its syntax, not global uniqueness or freshness (some store-specific/internal codes may occur in OFF). Every product is still offered as a draft for label confirmation. Source records can be inaccurate or obsolete; this offline catalogue is not a trusted medical reference or live retail assortment.

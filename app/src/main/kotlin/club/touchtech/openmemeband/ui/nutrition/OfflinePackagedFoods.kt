@@ -47,7 +47,7 @@ internal class OfflinePackagedFoods(context: Context) {
                         override fun hasMoreElements() = index < parts.length()
                         override fun nextElement(): java.io.InputStream {
                             val name = parts.getString(index++)
-                            require(name.matches(Regex("part-[0-9]{2}\\.gz")))
+                            require(name.matches(Regex("part-[0-9]{2}\\.bin")))
                             return assets.open("food_catalog/$name")
                         }
                     }

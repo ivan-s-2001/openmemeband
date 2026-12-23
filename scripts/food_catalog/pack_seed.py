@@ -10,9 +10,10 @@ source = ASSETS / "off_ru_v1.sqlite"
 data = source.read_bytes()
 compressed = gzip.compress(data, compresslevel=9, mtime=0)
 parts = []
-for path in ASSETS.glob("part-*.gz"): path.unlink()
+for pattern in ("part-*.bin", "part-*.gz"):
+    for path in ASSETS.glob(pattern): path.unlink()
 for offset in range(0,len(compressed),512*1024):
-    name=f"part-{len(parts):02}.gz"
+    name=f"part-{len(parts):02}.bin"
     (ASSETS/name).write_bytes(compressed[offset:offset+512*1024])
     parts.append(name)
 manifest={
