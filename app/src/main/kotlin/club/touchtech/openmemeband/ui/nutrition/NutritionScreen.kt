@@ -80,6 +80,7 @@ import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.catalogMatchPriority
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.matchingSavedCatalogProduct
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
@@ -1064,7 +1065,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     val keepsIdentity = if (originalBarcode != null) sameBarcode(selectedBarcode, originalBarcode)
     else selectedBarcode == null && name.trim().equals(originalName?.trim(), ignoreCase = true) &&
         brand.trim().equals(originalBrand.orEmpty().trim(), ignoreCase = true)
-    val parsed = runCatching {
+    val parsedCandidate = runCatching {
         FoodProduct(current?.id ?: 0L, nutritionName(name), FoodFacts(Nutrients(
             requireNotNull(number(kcal)), requireNotNull(number(protein)),
             requireNotNull(number(fat)), requireNotNull(number(carbs)), optional(fiber), optional(sugars), optional(salt), optional(saturatedFat))), barcode.ifBlank { null },
@@ -1072,6 +1073,9 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             catalogSource = (current?.catalogSource ?: draft?.source?.name).takeIf { keepsIdentity },
             catalogSourceId = (current?.catalogSourceId ?: draft?.sourceId?.take(160)).takeIf { keepsIdentity })
     }.getOrNull()
+    val invalidMass = parsedCandidate != null && parsedCandidate.facts != current?.facts &&
+        !parsedCandidate.facts.per100.hasPlausibleNutritionMass()
+    val parsed = parsedCandidate?.takeUnless { invalidMass }
     NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss, actions = {
         if (current != null) NutritionShareAction(NutritionSharePayload.Product(current, preferences), enabled = !busy)
         FavoriteProductAction(editedPreferences.favorite, busy) {
@@ -1111,7 +1115,8 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
         ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
-        CatalogQualityNotice(draft, parsed?.facts?.per100)
+        if (invalidMass) Text(stringResource(R.string.nutrition_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
+        else CatalogQualityNotice(draft, parsed?.facts?.per100)
         val suggested = portionPreferences(ProductPreferences(), draft, emptyMap())
         ProductMeasuresEditor(editedPreferences, busy, suggestions = suggested) {
             preferencesEdited = true; editedPreferences = it

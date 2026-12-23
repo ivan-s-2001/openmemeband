@@ -7,4 +7,5 @@
     <string name="nutrition_catalog_mass_warning">Сумма белков, жиров и углеводов превышает 100 г. Сверьте данные с этикеткой на 100 г.</string>
     <string name="nutrition_catalog_energy_warning">Калории и БЖУ могут не совпадать. Сверьте значения с этикеткой.</string>
     <string name="nutrition_catalog_conflict_warning">Для продукта найдены разные значения. Укажите данные с вашей упаковки.</string>
+    <string name="nutrition_invalid_mass">Проверьте этикетку: сумма БЖУ не может превышать 100 г, сахар — углеводы, насыщенные жиры — общее количество жиров.</string>
 </resources>

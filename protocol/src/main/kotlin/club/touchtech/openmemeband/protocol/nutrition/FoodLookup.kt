@@ -236,6 +236,10 @@ public fun stebiFoodDraft(row: Map<String, Any?>): CatalogFoodDraft? {
 public fun isFoodLookupBarcode(term: String): Boolean =
     term.length in setOf(8, 12, 13, 14) && term.all { it in '0'..'9' }
 
+/** Incomplete numeric codes filter local data only, including 9–11 digit prefixes. */
+public fun isPartialFoodLookupBarcode(term: String): Boolean =
+    term.length in 3..13 && term.all { it in '0'..'9' } && !isFoodLookupBarcode(term)
+
 /** Market-restricted text queries are useful for Cyrillic names; Latin names on a Russian
  * phone still use the global catalogue. Do not spend two quota slots for every name. */
 public fun prefersRussianFoodMarket(term: String): Boolean =

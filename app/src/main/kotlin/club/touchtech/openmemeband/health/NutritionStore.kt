@@ -18,6 +18,7 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.RecipeIngredient
 import club.touchtech.openmemeband.protocol.nutrition.decodeCatalogLabel
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
@@ -127,6 +128,13 @@ internal fun HealthStore.nutritionFoods(): List<FoodProduct> {
 
 /** Transactional save: ingredient snapshots and the recipe's nutrition density stay in sync. */
 private fun writeNutritionFood(db: SQLiteDatabase, food: FoodProduct): FoodProduct {
+    if (food.recipe == null && !food.facts.per100.hasPlausibleNutritionMass()) {
+        // Preserve the ability to rename legacy labels without rewriting their historical facts.
+        val unchanged = food.id > 0 && db.rawQuery("SELECT * FROM nutrition_foods WHERE id = ?", arrayOf(food.id.toString())).use {
+            it.moveToNext() && it.facts() == food.facts
+        }
+        require(unchanged) { "Invalid macronutrient mass" }
+    }
     food.barcode?.let { supplied ->
         // Keep the actual label string, while preventing zero-prefixed GTIN duplicates.
         db.rawQuery("SELECT id, barcode FROM nutrition_foods WHERE barcode IS NOT NULL AND id != ?", arrayOf(food.id.toString())).use { c ->

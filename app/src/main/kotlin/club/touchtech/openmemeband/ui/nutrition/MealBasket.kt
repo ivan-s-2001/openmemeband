@@ -8,6 +8,7 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
 import java.time.LocalDate
@@ -48,6 +49,7 @@ internal fun MealBasketLine.withGrams(value: Double): MealBasketLine = when (thi
 internal fun quickMacroLine(name: String, grams: Double, totals: Nutrients, key: UUID = UUID.randomUUID()): MealBasketLine.Snapshot {
     validGrams(grams)
     val facts = FoodFacts(totals * (100.0 / grams))
+    require(facts.per100.hasPlausibleNutritionMass()) { "Invalid macronutrient mass" }
     return MealBasketLine.Snapshot(FoodEntry(0, LocalDate.ofEpochDay(0), Meal.BREAKFAST, null, nutritionName(name), facts, grams), key = key)
 }
 

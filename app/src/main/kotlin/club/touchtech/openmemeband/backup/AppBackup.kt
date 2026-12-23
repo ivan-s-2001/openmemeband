@@ -3,15 +3,27 @@ package club.touchtech.openmemeband.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Xml
+import android.widget.Toast
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import club.touchtech.openmemeband.BuildConfig
+import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.health.HealthStore
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import org.json.JSONTokener
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * Backs up the app's own data to one zip file, and restores it into this or another install (for
@@ -92,95 +104,128 @@ object AppBackup {
     }
 
     /** Checks the backup at [uri] and unpacks it to the staging folder; nothing changes until [confirmAndRestart]. */
+    @Synchronized
     fun stageRestore(context: Context, uri: Uri): RestoreResult {
-        val staging = staging(context).apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        var manifest: JSONObject? = null
-        var count = 0
+        val staging = staging(context)
+        val transaction = transaction(context)
+        // Never discard an interrupted confirmed transaction.
+        if (File(staging, ".phase").isFile) return RestoreResult.NotABackup
+        transaction.discard()
+        check(staging.mkdirs())
+        val fresh = File(staging, "new")
+        check(fresh.mkdir())
+        var accepted = false
         try {
+            val archive = File(staging, "archive.zip")
             val input = context.contentResolver.openInputStream(uri) ?: return RestoreResult.NotABackup
-            ZipInputStream(input.buffered()).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    val name = entry.name
-                    when {
-                        entry.isDirectory -> Unit
-                        name == MANIFEST -> manifest = runCatching { JSONObject(zip.readBytes().toString(Charsets.UTF_8)) }.getOrNull()
-                        // Only the known paths, so a crafted file can't write anywhere else.
-                        covered(name) -> {
-                            val target = File(staging, name)
-                            target.parentFile?.mkdirs()
-                            target.outputStream().use { zip.copyTo(it) }
-                            count++
+            input.use { RestoreArchive.copy(it, archive, RestoreArchive.MAX_ARCHIVE) }
+            val count = RestoreArchive.extract(archive, fresh, MANIFEST, ::covered)
+            check(archive.delete())
+            val manifestFile = File(fresh, MANIFEST)
+            val m = JSONObject(manifestFile.readText())
+            require(m.optString("app") == "OpenMemeBand" && m.optInt("format") == FORMAT && count > 0)
+            require(m.optString("edition", "full") == if (BuildConfig.NUTRITION_ONLY) "nutrition" else "full")
+            require(m.optInt("files", -1) == count)
+            val version = m.optInt("databaseVersion", -1)
+            if (version > HealthStore.SCHEMA_VERSION) return RestoreResult.TooNew
+            require(version >= 1)
+            val db = File(fresh, "databases/health.db")
+            HealthStore.validateBackup(context, db, version)
+            validateSettings(fresh)
+            check(manifestFile.delete())
+            RestoreArchive.seal(fresh, File(staging, ".verified"))
+            accepted = true
+            return RestoreResult.Staged(Summary(m.optLong("createdAt"), m.optString("versionName"), count))
+        } catch (e: Exception) {
+            LogBook.w("Restore: validation failed", e)
+            return RestoreResult.NotABackup
+        } finally {
+            if (!accepted) runCatching { transaction.discard() }
+        }
+    }
+
+    private fun validateSettings(fresh: File) {
+        for (path in PATHS.filter { it.endsWith(".json") || it.endsWith(".xml") || it.endsWith(".preferences_pb") }) {
+            val file = File(fresh, path)
+            if (!file.isFile) continue
+            require(file.length() <= 32L * 1024 * 1024)
+            when {
+                path.endsWith(".preferences_pb") -> {
+                    // Use the real DataStore parser on the extracted copy, not the live settings.
+                    val job = SupervisorJob()
+                    runBlocking {
+                        try {
+                            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO), produceFile = { file })
+                            withTimeout(15_000) { store.data.first() }
+                        } finally { job.cancelAndJoin() }
+                    }
+                }
+                path.endsWith(".json") -> JSONTokener(file.readText()).let { tokener ->
+                    val parsed = tokener.nextValue()
+                    require(parsed is JSONObject || parsed is org.json.JSONArray)
+                    require(tokener.nextClean() == 0.toChar())
+                }
+                path.endsWith(".xml") -> {
+                    val parser = Xml.newPullParser()
+                    parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+                    file.inputStream().use { stream ->
+                        parser.setInput(stream, "UTF-8")
+                        var event = parser.eventType
+                        var root = false
+                        while (event != XmlPullParser.END_DOCUMENT) {
+                            if (event == XmlPullParser.START_TAG && parser.depth == 1) {
+                                require(!root && parser.name == "map")
+                                root = true
+                            }
+                            event = parser.nextToken()
+                            require(event != XmlPullParser.DOCDECL)
                         }
+                        require(root)
                     }
                 }
             }
-        } catch (e: IOException) {
-            LogBook.w("Restore: unreadable file", e)
-            staging.deleteRecursively()
-            return RestoreResult.NotABackup
         }
-        val m = manifest
-        if (m == null || m.optString("app") != "OpenMemeBand" || m.optInt("format") != FORMAT || count == 0 ||
-            (m.optString("edition", "full") != if (BuildConfig.NUTRITION_ONLY) "nutrition" else "full")) {
-            staging.deleteRecursively()
-            return RestoreResult.NotABackup
-        }
-        if (m.optInt("databaseVersion") > HealthStore.SCHEMA_VERSION) {
-            staging.deleteRecursively()
-            return RestoreResult.TooNew
-        }
-        LogBook.i("Restore staged: $count files")
-        return RestoreResult.Staged(Summary(m.optLong("createdAt"), m.optString("versionName"), count))
     }
 
-    /** Puts a staged restore in place. Call first thing at startup, before any data is opened. */
+    /** Startup runs before consumers open SQLite or settings. Interrupted applications roll back. */
+    @Synchronized
     fun applyPending(context: Context) {
+        val transaction = transaction(context)
         val staging = staging(context)
-        if (!File(staging, READY).isFile) {
-            if (staging.exists()) staging.deleteRecursively()
+        if (!File(staging, ".phase").exists()) {
+            transaction.discard()
             return
         }
-        // Old snapshots cannot be accepted as the current family's authoritative stock or receipts.
-        check(context.getSharedPreferences("local_family", Context.MODE_PRIVATE).edit().clear().commit())
-        val base = context.dataDir
-        // Everything a backup covers is replaced, so data the backup didn't have doesn't linger.
-        for (path in PATHS) File(base, path.trimEnd('/')).deleteRecursively()
-        File(base, "databases/health.db-shm").delete()
-        File(base, "databases/health.db-journal").delete()
-        var moved = 0
-        staging.walkTopDown().filter { it.isFile && it.name != READY }.forEach { file ->
-            val path = file.relativeTo(staging).invariantSeparatorsPath
-            if (!covered(path)) return@forEach
-            val target = File(base, path)
-            target.parentFile?.mkdirs()
-            if (file.renameTo(target) || runCatching { file.copyTo(target, overwrite = true) }.isSuccess) moved++
+        // Pairing is deliberately reset only AFTER a committed replacement: older stock/receipts
+        // must never become authoritative in the current group, while failed restores keep pairing.
+        val outcome = transaction.apply(validateFresh = { RestoreArchive.verify(File(staging, "new"), File(staging, ".verified")) }) {
+            check(context.getSharedPreferences("local_family", Context.MODE_PRIVATE).edit().clear().commit())
         }
-        staging.deleteRecursively()
-        LogBook.i("Restore applied: $moved files")
+        if (outcome == RestoreTransaction.Outcome.ROLLED_BACK) {
+            LogBook.w("Restore rolled back; previous data preserved")
+            Toast.makeText(context, R.string.restore_rolled_back, Toast.LENGTH_LONG).show()
+        }
     }
 
-    /** Drops a staged restore the user decided against. */
+    @Synchronized
     fun cancelStaged(context: Context) {
-        staging(context).deleteRecursively()
+        if (!File(staging(context), ".phase").exists()) transaction(context).discard()
     }
 
-    /** The user confirmed: marks the staged restore for [applyPending] and restarts the app into it. */
+    @Synchronized
     fun confirmAndRestart(context: Context) {
         val staging = staging(context)
-        if (!staging.isDirectory) return
-        File(staging, READY).writeText("1")
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        if (!File(staging, ".verified").isFile || File(staging, ".phase").exists()) return
+        transaction(context).ready()
         context.startActivity(Intent.makeRestartActivityTask(launch.component))
         Runtime.getRuntime().exit(0)
     }
 
-    private const val READY = ".ready"
-
     private fun staging(context: Context) = File(context.noBackupFilesDir, "restore")
+
+    private fun transaction(context: Context) = RestoreTransaction(context.dataDir, staging(context),
+        PATHS.map { it.trimEnd('/') } + listOf("databases/health.db-shm", "databases/health.db-journal"))
 
     private fun covered(path: String): Boolean {
         if (".." in path || path.startsWith("/") || "\\" in path) return false

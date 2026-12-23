@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.bundledReferenceFoods
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -133,7 +134,7 @@ class FoodLookupClientTest {
                 else -> FoodHttpResponse(404, JSONObject("""{"status":0,"code":"$code"}"""))
             }
         })
-        assertTrue(client.search("461009", "ru") == FoodLookupResult.InvalidBarcode)
+        assertEquals(FoodLookupResult.Matches(emptyList()), client.search("461009", "ru"))
         assertEquals(0, calls.get())
         assertTrue(client.search(code, "ru") is FoodLookupResult.Unavailable)
         assertEquals(1, calls.get())
@@ -299,5 +300,15 @@ class FoodLookupClientTest {
         online = false
         val offline = client.search("молочный завод", "ru") as FoodLookupResult.Matches
         assertTrue(offline.foods.any { it.barcode == seed.barcode })
+    }
+
+    @Test fun incompleteCodesRetainOfflineMatchesWithoutTransport() = runBlocking {
+        val seed = CatalogFoodDraft("Творог", code, "Дубки", 121.0, 17.0, 5.0, 2.0, false)
+        val client = FoodLookupClient(offlinePackaged = { _, _ -> listOf(seed) }, fetchJson = {
+            error("Incomplete numeric input must never contact a provider")
+        })
+        for (prefix in listOf("461009", "4610093675")) {
+            assertEquals(seed, (client.search(prefix, "ru") as FoodLookupResult.Matches).foods.single())
+        }
     }
 }

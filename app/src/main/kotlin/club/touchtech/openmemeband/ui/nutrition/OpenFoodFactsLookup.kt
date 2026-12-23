@@ -17,6 +17,7 @@ import club.touchtech.openmemeband.protocol.nutrition.foodLookupDraft
 import club.touchtech.openmemeband.protocol.nutrition.foodLookupQuery
 import club.touchtech.openmemeband.protocol.nutrition.foodRetryAfterMillis
 import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
+import club.touchtech.openmemeband.protocol.nutrition.isPartialFoodLookupBarcode
 import club.touchtech.openmemeband.protocol.nutrition.isRussianFoodQuery
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.mergeFoodCatalogs
@@ -136,7 +137,8 @@ internal class FoodLookupClient(
     suspend fun search(term: String, language: String = Locale.getDefault().language,
         onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult {
         val global = foodLookupQuery(term, language) ?: run {
-            if (term.trim().isNotEmpty() && term.trim().all { it in '0'..'9' }) return FoodLookupResult.InvalidBarcode
+            if (term.trim().isNotEmpty() && term.trim().all { it in '0'..'9' } &&
+                !isPartialFoodLookupBarcode(term.trim())) return FoodLookupResult.InvalidBarcode
             return withContext(Dispatchers.IO) { FoodLookupResult.Matches(cachedSearch(term, language)?.foods.orEmpty()) }
         }
         val locale = if (isRussianFoodQuery(term, language)) "ru" else "en"

@@ -17,6 +17,8 @@ class NutritionPickerLogicTest {
     fun explicitSearchDoesNotRestartSamePendingOrCoolingDownTerm() {
         assertTrue(canSubmitFoodLookup("кефир", true, false, null, 0))
         assertTrue(canSubmitFoodLookup("4610093675007", true, false, null, 0))
+        assertFalse(canSubmitFoodLookup("461009", true, false, null, 0))
+        assertFalse(canSubmitFoodLookup("4610093675", true, false, null, 0))
         assertFalse(canSubmitFoodLookup("к", true, false, null, 0))
         assertFalse(canSubmitFoodLookup("ке", true, false, null, 0))
         assertTrue(canSubmitFoodLookup("кеф", true, false, null, 0))

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="restore_rolled_back">Не удалось восстановить копию. Ваши прежние данные сохранены.</string><string name="restore_confirm_body_nutrition">Данные здоровья, QR-коды, записи цикла и настройки будут заменены после проверки. После успешного восстановления подключите семейные телефоны заново.</string></resources>

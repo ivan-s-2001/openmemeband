@@ -135,4 +135,30 @@ class CatalogQualityTest {
         assertNull(exactRecipeReference(listOf(generic, generic.copy(conflictingNutrition = true)), generic.name))
         assertNull(exactRecipeReference(listOf(generic, generic.copy(preparation = FoodPreparation.COOKED)), generic.name))
     }
+
+    @Test
+    fun impossibleNewLabelsAndExtraConflictsAreDistinguishedFromUnknowns() {
+        assertFalse(Nutrients(500.0, 90.0, 90.0, 90.0).hasPlausibleNutritionMass())
+        assertFalse(Nutrients(121.0, 17.0, 5.0, 2.0, sugars = 20.0).hasPlausibleNutritionMass())
+        assertFalse(Nutrients(121.0, 17.0, 5.0, 2.0, saturatedFat = 12.0).hasPlausibleNutritionMass())
+        assertTrue(Nutrients(121.0, 17.0, 5.0, 2.0, sugars = 2.1).hasPlausibleNutritionMass())
+        // Old snapshots still load, even if a new entry would be impossible.
+        assertEquals(270.0, FoodFacts(Nutrients(500.0, 90.0, 90.0, 90.0)).per100.let { it.protein + it.fat + it.carbs })
+        val salted = dairy.copy(salt = 0.1)
+        val conflicting = dairy.copy(salt = 4.0)
+        assertTrue(mergeFoodCatalogs(dairy.barcode!!, "ru", listOf(salted, conflicting)).single().conflictingNutrition)
+        assertFalse(mergeFoodCatalogs(dairy.barcode!!, "ru", listOf(salted, dairy)).single().conflictingNutrition)
+        assertEquals(CatalogQualityIssue.MACRO_MASS, catalogQualityIssue(dairy.copy(saturatedFat = 12.0)))
+        assertNull(exactRecipeReference(listOf(dairy.copy(barcode = null, brand = null, sugars = 20.0)), dairy.name))
+    }
+
+    @Test
+    fun shortOfflineTypoAlternativesHaveExactRankerSupport() {
+        assertTrue("сыр" in shortFoodTypoAlternatives("сры"))
+        assertTrue(shortFoodTypoAlternatives("5%").isEmpty())
+        assertTrue(shortFoodTypoAlternatives("сырок").isEmpty())
+        assertTrue(catalogMatchPriority("сры", "Сыр", null, null) > 0)
+        assertEquals(0, catalogMatchPriority("сры", "Ирис", null, null))
+        assertTrue(catalogMatchPriority("4610093675", dairy.name, dairy.brand, dairy.barcode) > 0)
+    }
 }

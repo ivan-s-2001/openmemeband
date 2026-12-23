@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.update
  * Everything synced off the band, kept only on this phone. Raw files are kept so a better parser
  * can redo the tables later; the tables are derived and can be rebuilt from them.
  */
-class HealthStore private constructor(context: Context) : SQLiteOpenHelper(context, "health.db", null, VERSION) {
+class HealthStore private constructor(context: Context, databaseName: String = "health.db") : SQLiteOpenHelper(context, databaseName, null, VERSION) {
     private val _changes = MutableStateFlow(0L)
     private val _bodyChanges = MutableStateFlow(0L)
     val bodyChanges: StateFlow<Long> = _bodyChanges.asStateFlow()
@@ -1047,6 +1047,54 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
 
         /** The database schema this build reads; a backup from a newer one can't be restored. */
         const val SCHEMA_VERSION = VERSION
+
+        /** Open only a disposable extracted database, never the active singleton. SQLiteOpenHelper
+         * executes the exact same historical migration chain as a normal application update. */
+        internal fun validateBackup(context: Context, database: File, declaredVersion: Int) {
+            require(database.isFile && database.length() >= 100)
+            fun integrity(db: SQLiteDatabase) {
+                db.rawQuery("PRAGMA integrity_check", null).use { c ->
+                    check(c.moveToFirst() && c.getString(0) == "ok" && !c.moveToNext()) { "Corrupt backup database" }
+                }
+            }
+            fun tables(db: SQLiteDatabase): Map<String, Set<String>> {
+                val names = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", null).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0)) }
+                }
+                return names.associateWith { name ->
+                    require(name.matches(Regex("[A-Za-z0-9_]+")))
+                    db.rawQuery("PRAGMA table_info(\"$name\")", null).use { c ->
+                        buildSet { while (c.moveToNext()) add(c.getString(1)) }
+                    }
+                }
+            }
+            SQLiteDatabase.openDatabase(database.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { original ->
+                require(original.version == declaredVersion && original.version in 1..VERSION)
+                integrity(original)
+                require(setOf("raw_files", "minutes", "summaries", "manual", "sleep", "workouts").all { it in tables(original) })
+            }
+            val reference = File(database.parentFile, ".schema-reference.db")
+            try {
+                val expected = HealthStore(context, reference.absolutePath).use { helper -> tables(helper.writableDatabase) }
+                HealthStore(context, database.absolutePath).use { helper ->
+                    val migrated = helper.writableDatabase
+                    check(migrated.version == VERSION)
+                    integrity(migrated)
+                    val actual = tables(migrated)
+                    check(expected.all { (name, columns) -> actual[name]?.containsAll(columns) == true }) { "Backup schema is incomplete" }
+                    migrated.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> check(c.moveToFirst() && c.getInt(0) == 0) }
+                }
+                // Do not install a WAL that could be replayed over a different database.
+                check(!File(database.path + "-wal").exists() || File(database.path + "-wal").length() == 0L)
+                for (suffix in listOf("-wal", "-shm", "-journal")) {
+                    val f = File(database.path + suffix)
+                    check(!f.exists() || f.delete())
+                }
+            } finally {
+                for (suffix in listOf("", "-wal", "-shm", "-journal")) File(reference.path + suffix).delete()
+            }
+        }
+
         private const val WORKOUT_COLUMNS = "start, end_ts, tz, sport, file_subtype, duration_s, distance_m, kcal, avg_hr, max_hr, " +
             "min_hr, steps, avg_pace_s, avg_cadence, ascent_m, descent_m, load, effect, phone_gps, vo2_max, vo2_max_level, " +
             "recovery_hours, anaerobic_effect, aerobic_level, anaerobic_level, load_level, vitality_gain"

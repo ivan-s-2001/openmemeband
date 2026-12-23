@@ -7,8 +7,10 @@ import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.catalogQualityIssue
 import club.touchtech.openmemeband.protocol.nutrition.foodLookupDraft
 import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
+import club.touchtech.openmemeband.protocol.nutrition.isPartialFoodLookupBarcode
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.mergeFoodCatalogs
+import club.touchtech.openmemeband.protocol.nutrition.shortFoodTypoAlternatives
 import java.io.File
 import java.io.FileOutputStream
 import java.io.SequenceInputStream
@@ -36,7 +38,16 @@ internal class OfflinePackagedFoods(context: Context) {
             require(bytes in 1..100_000_000L)
             val directory = File(app.noBackupFilesDir, "off_catalog").apply { mkdirs() }
             val file = File(directory, "$sha.sqlite")
-            if (!file.isFile || file.length() != bytes) {
+            // Only once when this process opens a catalog. Detect same-size corruption too.
+            val intact = file.isFile && file.length() == bytes && runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                DigestInputStream(file.inputStream().buffered(), digest).use { input ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (input.read(buffer) != -1) Unit
+                }
+                digest.digest().joinToString("") { "%02x".format(it) } == sha
+            }.getOrDefault(false)
+            if (!intact) {
                 val temporary = File(directory, "$sha.tmp")
                 try {
                     val parts = manifest.getJSONArray("parts")
@@ -61,7 +72,7 @@ internal class OfflinePackagedFoods(context: Context) {
                         }
                     }
                     check(digest.digest().joinToString("") { "%02x".format(it) } == sha)
-                    check(temporary.renameTo(file))
+                    java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 } finally {
                     temporary.delete()
                 }
@@ -90,7 +101,7 @@ internal class OfflinePackagedFoods(context: Context) {
             if (isFoodLookupBarcode(query)) {
                 read("SELECT p.* FROM products p WHERE gtin = ?", arrayOf(lookupBarcodeKey(query)))
             } else if (query.all(Char::isDigit)) {
-                if (query.length < 8) read("SELECT p.* FROM products p WHERE code >= ? AND code < ? ORDER BY code LIMIT 100",
+                if (isPartialFoodLookupBarcode(query)) read("SELECT p.* FROM products p WHERE code >= ? AND code < ? ORDER BY code LIMIT 100",
                     arrayOf(query, query + ":"))
             } else {
                 val words = Regex("[\\p{L}\\p{N}]+").findAll(query.lowercase(Locale.ROOT).replace('ё', 'е'))
@@ -98,6 +109,16 @@ internal class OfflinePackagedFoods(context: Context) {
                 if (words.isEmpty()) return emptyList()
                 val prefix = words.joinToString(" ") { "$it*" }
                 read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 160", arrayOf(prefix))
+                // Exactly three letters can be misspelt by swapping adjacent letters, leaving
+                // no shared trigram. Use bounded exact FTS alternatives; final ranking is unchanged.
+                if (found.size < 60) {
+                    for ((index, word) in words.withIndex().filter { it.value.length == 3 }.take(3)) {
+                        for (alternative in shortFoodTypoAlternatives(word)) {
+                            val corrected = words.mapIndexed { i, token -> if (i == index) alternative else "$token*" }.joinToString(" ")
+                            read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 40", arrayOf(corrected))
+                        }
+                    }
+                }
                 // Include candidates even when the exact prefix returns a few unrelated labels.
                 if (found.size < 60) {
                     val grams = words.filter { it.length >= 3 && it.all(Char::isLetter) }.flatMap { it.windowed(3) }.distinct().take(40)

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="restore_rolled_back">Restore failed. Your previous data was kept.</string><string name="restore_confirm_body_nutrition">Health data, QR codes, cycle and settings will be replaced after verification. Reconnect family phones after a successful restore.</string></resources>
