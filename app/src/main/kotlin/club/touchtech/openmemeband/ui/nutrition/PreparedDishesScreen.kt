@@ -443,6 +443,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
         save = { encodePreparation(it) }, restore = { decodePreparation(it) },
     )) { mutableStateOf(initialPreparationSlots(template)) }
     var cooked by rememberSaveable(template.id) { mutableStateOf("") }
+    var dishName by rememberSaveable(template.id) { mutableStateOf(template.name) }
     var weighing by rememberSaveable(template.id) { mutableStateOf(false) }
     var previous by remember(template.id) { mutableStateOf<PreviousPreparation?>(null) }
     LaunchedEffect(template.id) {
@@ -457,7 +458,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     var scaling by remember { mutableStateOf(false) }
     var factor by rememberSaveable(template.id) { mutableStateOf("1") }
     val modified = slots.any { it.product != null || it.omitted || it.extra } ||
-        slots.map { it.plannedGrams } != template.slots.map { it.plannedGrams } || cooked.isNotBlank()
+        slots.map { it.plannedGrams } != template.slots.map { it.plannedGrams } || cooked.isNotBlank() || dishName != template.name
     fun useLast(candidate: List<ActualSlot>) {
         slots = candidate
         cooked = ""
@@ -508,7 +509,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     complete != null -> saveProduct(complete) { choose(index, it, draft) }
                     else -> { onlineDraft = draft; newProduct = true; clearError() }
                 }
-            }, initialQuery = slots[index].previousProductName ?: if (slots[index].extra) "" else slots[index].plannedName,
+            }, initialQuery = if (slots[index].product != null || slots[index].extra) ""
+            else slots[index].previousProductName ?: slots[index].plannedName,
                 onKnownCatalogChoose = { product, draft -> if (!busy) choose(index, product, draft) })
             PillButton(stringResource(R.string.nutrition_new_food), { newProduct = true; onlineDraft = null; clearError() },
                 Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_add, enabled = !busy)
@@ -540,9 +542,11 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
         }) {
             if (product != null) RowGroup {
                 row {
-                    NavRow(product.name, product.brand, icon = R.drawable.ic_restaurant, onClick = {
-                        editing = null; picking = i; clearError()
-                    })
+                    NavRow(stringResource(R.string.nutrition_replace_product),
+                        listOfNotNull(product.name, product.brand).distinct().joinToString(" · "),
+                        icon = R.drawable.ic_restaurant, onClick = {
+                            editing = null; picking = i; clearError()
+                        })
                 }
             }
             slot.plannedGrams?.let { planned ->
@@ -571,7 +575,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     val ingredients = included.mapNotNull { it.ingredient() }
     val complete = included.isNotEmpty() && ingredients.size == included.size
     val total = if (complete) ingredients.fold(Nutrients.ZERO) { acc, item -> acc + item.nutrients } else null
-    val draft = buildPreparedDraft(template, slots, cooked)
+    val validDishName = runCatching { nutritionName(dishName) }.isSuccess
+    val draft = buildPreparedDraft(template, slots, cooked, dishName)
     val extraLabel = stringResource(R.string.nutrition_extra_ingredient)
     if (weighing) {
         NutritionPage(stringResource(R.string.nutrition_yield_title), {
@@ -593,8 +598,13 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     familyState.rejectedDish == null && familyState.connection == FamilyConnection.CONNECTED, style = PillStyle.TONAL)
             }
         }) {
-            if (familySubmitted) Text(stringResource(R.string.family_pending), color = c.textSecondary, style = Omb.text.rowSub)
+            if (familySubmitted) Text(stringResource(if (familyState.legacyDishNames && dishName.trim() != template.name)
+                R.string.family_dish_name_update_peer else R.string.family_pending), color = c.textSecondary, style = Omb.text.rowSub)
             else if (familyError) Text(stringResource(R.string.family_operation_error), color = c.error, style = Omb.text.rowSub)
+            if (familySubmitted || busy) RowGroup {
+                row { ListRow(stringResource(R.string.nutrition_batch_name), dishName.trim()) }
+            } else NutritionField(stringResource(R.string.nutrition_batch_name), dishName, onChange = { dishName = it })
+            if (!validDishName) Text(stringResource(R.string.nutrition_batch_name_required), style = Omb.text.rowSub, color = c.error)
             RowGroup {
                 row { ListRow(stringResource(R.string.nutrition_weight_raw), trailing = { MassValue(ingredients.sumOf { it.grams }) }) }
                 row { ListRow(stringResource(R.string.nutrition_batch_total), total?.let { amountLine(it) }) }
@@ -604,7 +614,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             } else NutritionField(stringResource(R.string.nutrition_cooked_weight), cooked, decimal = true, onChange = { cooked = it })
             Text(stringResource(R.string.nutrition_yield_hint), style = Omb.text.rowSub, color = c.textSecondary)
             if (draft != null) NutritionPortionCard(draft.facts.per100, stringResource(R.string.nutrition_per100))
-            else if (cooked.isNotBlank()) Text(stringResource(R.string.nutrition_batch_invalid_yield), color = c.error, style = Omb.text.rowSub)
+            else if (validDishName && cooked.isNotBlank()) Text(stringResource(R.string.nutrition_batch_invalid_yield), color = c.error, style = Omb.text.rowSub)
         }
         return
     }
@@ -747,7 +757,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
     val verifiedUsage = usage?.takeIf { it.diaryUnits >= 0 && it.otherUnits >= 0 && it.diaryUnits + it.otherUnits == used }
     val share = remember(batch, ingredients, plan) {
         if (!ingredients.isNullOrEmpty() && plan != null)
-            runCatching { PreparedDishDraft(batch.recipeId, batch.name, ingredients, batch.cookedGrams, plan) }.getOrNull()
+            runCatching { PreparedDishDraft(batch.recipeId, batch.name, ingredients, batch.cookedGrams, plan, recipeName = batch.recipeName) }.getOrNull()
         else null
     }
     NutritionPage(batch.name, dismiss, subtitle = batchDate(batch), actions = {

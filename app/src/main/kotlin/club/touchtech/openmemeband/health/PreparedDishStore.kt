@@ -165,10 +165,13 @@ private fun ContentValues.batchFacts(facts: FoodFacts) {
     put("kcal", facts.per100.kcal); put("protein", facts.per100.protein); put("fat", facts.per100.fat); put("carbs", facts.per100.carbs)
 }
 
-private const val BATCH_COLUMNS = "id, recipe_id, name, created_at, raw_grams, cooked_units, remaining_units, kcal, protein, fat, carbs"
+// Keep the batch's own immutable title; the linked recipe title is only used for display/export.
+// Archived recipes remain available while their recorded batches exist. No schema migration.
+private const val BATCH_COLUMNS = "id, recipe_id, name, created_at, raw_grams, cooked_units, remaining_units, kcal, protein, fat, carbs, " +
+    "COALESCE((SELECT t.name FROM nutrition_recipe_templates t WHERE t.id=nutrition_batches.recipe_id), nutrition_batches.name)"
 
 private fun Cursor.dish(): PreparedDish =
-    PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7))
+    PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7), recipeName = getString(11))
 
 internal fun HealthStore.nutritionBatches(): List<PreparedDish> =
     readableDatabase.rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE archived=0 ORDER BY created_at DESC, id DESC", null).use { c ->

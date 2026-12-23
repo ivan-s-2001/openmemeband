@@ -29,6 +29,14 @@ internal sealed interface NutritionSharePayload {
     data class MealContents(val meal: Meal, val portions: List<FoodEntry>) : NutritionSharePayload
 }
 
+/** A cooked batch can have its own display title; matching is by source template and plan. */
+internal fun PreparedDishDraft.sharedRecipeSlots(): List<RecipeSlot> =
+    if (plan.isNotEmpty()) plan.map { RecipeSlot(it.name, it.plannedGrams) }
+    else ingredients.map { RecipeSlot(it.plannedName, it.grams) }
+
+internal fun RecipeTemplate.matchesSharedDish(draft: PreparedDishDraft): Boolean =
+    name == draft.recipeName && slots.map { it.copy(estimate = null) } == draft.sharedRecipeSlots()
+
 /** Versioned, self-contained link. Bounded input and inflated size, no network lookup. */
 internal object NutritionShareCodec {
     const val PREFIX = "openmemeband://nutrition/v1/"
@@ -61,8 +69,10 @@ internal object NutritionShareCodec {
                 }
                 is NutritionSharePayload.Dish -> {
                     val draft = payload.draft
-                    out.writeByte(3)
+                    val separateName = draft.recipeName != draft.name
+                    out.writeByte(if (separateName) 6 else 3)
                     out.writeUTF(draft.name)
+                    if (separateName) out.writeUTF(draft.recipeName)
                     out.writeDouble(draft.cookedGrams)
                     out.count(draft.ingredients.size)
                     for (ingredient in draft.ingredients) {
@@ -120,8 +130,9 @@ internal object NutritionShareCodec {
                     }
                     NutritionSharePayload.Recipe(RecipeTemplate(0, name, slots, if (type == 5) input.readUTF() else ""))
                 }
-                3 -> {
+                3, 6 -> {
                     val name = input.readUTF()
+                    val recipeName = if (type == 6) input.readUTF() else name
                     val cooked = input.readDouble()
                     val ingredients = List(input.count()) {
                         val planned = input.readUTF()
@@ -134,7 +145,7 @@ internal object NutritionShareCodec {
                         val index = input.readInt().also { require(it >= -1) }.takeIf { it >= 0 }
                         BatchPlanSlot(label, grams, index)
                     }
-                    NutritionSharePayload.Dish(PreparedDishDraft(1, name, ingredients, cooked, plan))
+                    NutritionSharePayload.Dish(PreparedDishDraft(1, name, ingredients, cooked, plan, recipeName = recipeName))
                 }
                 4 -> {
                     val meal = Meal.valueOf(input.readUTF())

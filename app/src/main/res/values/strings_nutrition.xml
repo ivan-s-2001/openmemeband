@@ -29,6 +29,9 @@
     <string name="nutrition_delete_confirm">Remove this entry from the diary?</string>
     <string name="nutrition_delete">Delete</string>
     <string name="nutrition_product">Product</string>
+    <string name="nutrition_batch_name">Dish name</string>
+    <string name="nutrition_batch_name_required">Enter a dish name</string>
+    <string name="nutrition_replace_product">Replace product</string>
     <string name="nutrition_name">Name</string>
     <string name="nutrition_barcode">Barcode (optional)</string>
     <string name="nutrition_per100">Nutrition per 100 g</string>

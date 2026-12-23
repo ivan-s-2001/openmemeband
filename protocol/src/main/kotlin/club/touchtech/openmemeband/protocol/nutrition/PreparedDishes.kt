@@ -79,10 +79,12 @@ public data class PreparedDishDraft(
     public val ingredients: List<BatchIngredient>,
     public val cookedGrams: Double,
     public val plan: List<BatchPlanSlot> = emptyList(),
+    public val recipeName: String = name,
 ) {
     init {
         require(recipeId > 0)
         nutritionName(name)
+        nutritionName(recipeName)
         require(ingredients.isNotEmpty())
         BatchMass.units(cookedGrams)
         val mapped = plan.mapNotNull { it.actualIndex }
@@ -106,10 +108,12 @@ public data class PreparedDish(
     public val remainingUnits: Long,
     public val rawGrams: Double,
     public val facts: FoodFacts,
+    public val recipeName: String = name,
 ) {
     init {
         require(id > 0 && recipeId > 0)
         nutritionName(name)
+        nutritionName(recipeName)
         BatchMass.adjust(cookedUnits, remainingUnits, 0, 0)
         require(rawGrams.isFinite() && rawGrams > 0)
     }

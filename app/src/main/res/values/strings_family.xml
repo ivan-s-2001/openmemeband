@@ -96,4 +96,5 @@
     <string name="family_bluetooth_empty">Pair the phones in Android Bluetooth settings.</string>
     <string name="family_bluetooth_system">Android Bluetooth settings</string>
     <string name="family_bluetooth_refresh">Refresh paired phones</string>
+    <string name="family_dish_name_update_peer">Update the other phone to sync dishes with a separate name.</string>
 </resources>

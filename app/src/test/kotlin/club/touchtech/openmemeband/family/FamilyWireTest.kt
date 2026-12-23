@@ -59,6 +59,27 @@ class FamilyWireTest {
         assertEquals(0L, immutableRecipe.id)
     }
 
+    @Test fun distinctDishNameIsDeferredForOlderOwnersButStockOperationsRemainCompatible() {
+        val ingredient = BatchIngredient("Крупа", 787, "Гречка", FoodFacts(Nutrients(340.0, 12.0, 3.0, 68.0)), 100.0)
+        val draft = PreparedDishDraft(384, "Варёная гречка", listOf(ingredient), 300.0,
+            listOf(BatchPlanSlot("Крупа", 100.0, 0)), recipeName = "Варёная крупа")
+        val request = FamilyRequest.PublishDish(UUID.randomUUID(), NutritionShareCodec.encode(NutritionSharePayload.Dish(draft)))
+        assertTrue(request.requiresDishNames)
+        assertEquals(7, FamilyWire.encode(request).first().toInt())
+        assertEquals(request, FamilyWire.request(FamilyWire.encode(request)))
+        val legacyChallenge = ByteArray(32).also { "OMB-NOTE".toByteArray().copyInto(it) }
+        assertTrue(FamilyWire.supportsNotes(legacyChallenge))
+        assertTrue(!FamilyWire.supportsDishNames(legacyChallenge))
+        assertTrue(FamilyWire.supportsDishNames(FamilyWire.notesChallenge()))
+        assertEquals(FamilyRequest.Snapshot to true, request.forDishNamesCapability(false))
+        assertEquals(request to false, request.forDishNamesCapability(true))
+        val old = FamilyRequest.PublishDish(UUID.randomUUID(), NutritionShareCodec.encode(NutritionSharePayload.Dish(draft.copy(recipeName = draft.name))))
+        assertEquals(3, FamilyWire.encode(old).first().toInt())
+        assertEquals(old to false, old.forDishNamesCapability(false))
+        val consume = FamilyRequest.Consume(UUID.randomUUID(), UUID.randomUUID(), 1000)
+        assertEquals(consume to false, consume.forDishNamesCapability(false))
+    }
+
     @Test fun publishDishCarriesActualIngredientsAndYieldButNoLocalIds() {
         val ingredient = BatchIngredient("Яйца", 787, "Яйца С1", FoodFacts(Nutrients(140.0, 10.0, 8.0, 1.0)), 250.0)
         val draft = PreparedDishDraft(384, "Омлет", listOf(ingredient), 200.0, listOf(BatchPlanSlot("Яйца", 250.0, 0)))

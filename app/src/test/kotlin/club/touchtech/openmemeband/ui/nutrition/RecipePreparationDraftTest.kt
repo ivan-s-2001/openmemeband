@@ -37,6 +37,28 @@ class RecipePreparationDraftTest {
         assertNull(buildPreparedDraft(template, listOf(chicken, skipped, extra.copy(confirmed = false)), "520"))
     }
 
+    @Test fun genericRecipeCanMakeIndependentlyNamedDishesWithoutChangingItsPlan() {
+        val generic = RecipeTemplate(42, "Варёная крупа", listOf(RecipeSlot("Крупа", 100.0)))
+        val actual = initialPreparationSlots(generic).single().select(rice).confirm(110.0)
+        val first = requireNotNull(buildPreparedDraft(generic, listOf(actual), "300", " Варёный рис "))
+        assertEquals("Варёный рис", first.name)
+        assertEquals("Варёная крупа", first.recipeName)
+        assertEquals(generic.id, first.recipeId)
+        assertEquals("Крупа", first.plan.single().name)
+        assertEquals(100.0, first.plan.single().plannedGrams, 0.000001)
+        assertEquals(385.0, first.total.kcal, 0.000001)
+        val replacement = actual.select(breast)
+        assertNull(buildPreparedDraft(generic, listOf(replacement), "200", "Другое блюдо"))
+        val second = requireNotNull(buildPreparedDraft(generic, listOf(replacement.confirm(110.0)), "200", "Другое блюдо"))
+        assertEquals("Другое блюдо", second.name)
+        assertEquals(first.recipeName, second.recipeName)
+        assertEquals(first.plan, second.plan)
+        assertEquals("Rice", first.ingredients.single().productName)
+        assertEquals("Chicken breast", second.ingredients.single().productName)
+        assertNull(buildPreparedDraft(generic, listOf(actual), "300", "   "))
+        assertNull(buildPreparedDraft(generic, listOf(actual), "300", "я".repeat(121)))
+    }
+
     @Test fun duplicateNamesMapBySlotIdentityNotText() {
         val duplicated = template.copy(slots = listOf(RecipeSlot("chicken", 100.0), RecipeSlot("chicken", 200.0)))
         val first = slot("chicken", 100.0).copy(omitted = true)

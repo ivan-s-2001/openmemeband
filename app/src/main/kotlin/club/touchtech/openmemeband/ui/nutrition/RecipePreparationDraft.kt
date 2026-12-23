@@ -9,6 +9,7 @@ import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -46,14 +47,19 @@ internal fun parseBatchMass(text: String): Double? = text.replace(',', '.').toDo
 }
 
 /** Use the confirmed real foods only. The original slot mapping remains immutable after cooking. */
-internal fun buildPreparedDraft(template: RecipeTemplate, slots: List<ActualSlot>, cooked: String): PreparedDishDraft? = runCatching {
+internal fun buildPreparedDraft(
+    template: RecipeTemplate,
+    slots: List<ActualSlot>,
+    cooked: String,
+    dishName: String = template.name,
+): PreparedDishDraft? = runCatching {
     val included = slots.filterNot { it.omitted }
     val ingredients = included.map { requireNotNull(it.ingredient()) }
     val indexByKey = included.mapIndexed { index, slot -> slot.key to index }.toMap()
     val plan = slots.filterNot { it.extra }.map {
         BatchPlanSlot(it.plannedName, requireNotNull(it.plannedGrams), indexByKey[it.key])
     }
-    PreparedDishDraft(template.id, template.name, ingredients, requireNotNull(parseBatchMass(cooked)), plan)
+    PreparedDishDraft(template.id, nutritionName(dishName), ingredients, requireNotNull(parseBatchMass(cooked)), plan, recipeName = template.name)
 }.getOrNull()
 
 /** A past batch is read-only inspiration, never a new stock reservation or a saved yield. */

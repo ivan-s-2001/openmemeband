@@ -29,6 +29,9 @@
     <string name="nutrition_delete_confirm">Удалить запись из дневника?</string>
     <string name="nutrition_delete">Удалить</string>
     <string name="nutrition_product">Продукт</string>
+    <string name="nutrition_batch_name">Название блюда</string>
+    <string name="nutrition_batch_name_required">Введите название блюда</string>
+    <string name="nutrition_replace_product">Заменить продукт</string>
     <string name="nutrition_name">Название</string>
     <string name="nutrition_barcode">Штрихкод (необязательно)</string>
     <string name="nutrition_per100">КБЖУ на 100 г</string>

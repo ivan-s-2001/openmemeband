@@ -96,4 +96,5 @@
     <string name="family_bluetooth_empty">Сопрягите телефоны в настройках Bluetooth Android.</string>
     <string name="family_bluetooth_system">Настройки Bluetooth</string>
     <string name="family_bluetooth_refresh">Обновить список</string>
+    <string name="family_dish_name_update_peer">Обновите приложение на другом телефоне, чтобы синхронизировать блюда с отдельным названием.</string>
 </resources>

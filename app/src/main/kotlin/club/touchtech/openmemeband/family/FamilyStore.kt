@@ -16,9 +16,9 @@ import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
-import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.ui.nutrition.NutritionShareCodec
 import club.touchtech.openmemeband.ui.nutrition.NutritionSharePayload
+import club.touchtech.openmemeband.ui.nutrition.matchesSharedDish
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
@@ -316,12 +316,9 @@ internal class FamilyStore(private val store: HealthStore) {
                         request.operation in db.objects(group, "recipe").values) false
                     else {
                         val draft = (NutritionShareCodec.decode(request.encoded) as NutritionSharePayload.Dish).draft
-                        val slots = if (draft.plan.isNotEmpty()) draft.plan.map { RecipeSlot(it.name, it.plannedGrams) }
-                        else draft.ingredients.map { RecipeSlot(it.plannedName, it.grams) }
                         val sharedRecipes = db.objects(group, "recipe")
                         val existing = store.nutritionRecipeTemplates().filter {
-                            it.id in sharedRecipes &&
-                                it.name == draft.name && it.slots.map { slot -> slot.copy(estimate = null) } == slots
+                            it.id in sharedRecipes && it.matchesSharedDish(draft)
                         }.singleOrNull()
                         // Do not accidentally publish an existing PRIVATE template just because the plan matches.
                         val batch = store.importSharedDish(draft, draft.cookedGrams, existing?.id, reuseMatchingRecipe = false)
@@ -365,11 +362,16 @@ internal class FamilyStore(private val store: HealthStore) {
             catalogSource = "family_local", catalogSourceId = request.operation.toString()), diary.targets)
     }
 
-    fun pending(invite: FamilyInvite, includeProducts: Boolean = true, includeNotes: Boolean = true): FamilyQueued? =
+    fun pending(invite: FamilyInvite, includeProducts: Boolean = true, includeNotes: Boolean = true, includeDishNames: Boolean = true): FamilyQueued? =
         db().rawQuery("SELECT * FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'" +
             (if (includeProducts) "" else " AND substr(request,1,1)!=X'05'") +
-            (if (includeNotes) "" else " AND substr(request,1,1)!=X'06'") + " ORDER BY seq LIMIT 1",
+            (if (includeNotes) "" else " AND substr(request,1,1)!=X'06'") +
+            (if (includeDishNames) "" else " AND substr(request,1,1)!=X'07'") + " ORDER BY seq LIMIT 1",
             arrayOf(invite.group.toString(), invite.peer.toString())).use { c -> if (c.moveToFirst()) c.queuedFamilyOp() else null }
+
+    fun hasPendingNamedDish(invite: FamilyInvite): Boolean =
+        db().rawQuery("SELECT 1 FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING' AND substr(request,1,1)=X'07' LIMIT 1",
+            arrayOf(invite.group.toString(), invite.peer.toString())).use { it.moveToFirst() }
 
     fun pendingCount(invite: FamilyInvite): Int =
         db().rawQuery("SELECT COUNT(*) FROM family_ops WHERE group_id=? AND peer=? AND state='PENDING'",

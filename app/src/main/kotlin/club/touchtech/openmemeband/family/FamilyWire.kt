@@ -66,14 +66,20 @@ internal sealed interface FamilyRequest {
     data class PublishProduct(val operation: UUID, val product: FamilyProduct) : FamilyRequest
     data class PublishRecipe(val operation: UUID, val recipeId: UUID, val recipe: RecipeTemplate) : FamilyRequest
     data class PublishDish(val operation: UUID, val encoded: String) : FamilyRequest {
+        val requiresDishNames: Boolean
         init {
             val payload = NutritionShareCodec.decode(encoded) as? NutritionSharePayload.Dish ?: error("Not a cooked dish")
             require(payload.draft.ingredients.size <= FamilyWire.MAX_INGREDIENTS && payload.draft.plan.size <= FamilyWire.MAX_INGREDIENTS)
+            requiresDishNames = payload.draft.name != payload.draft.recipeName
         }
     }
 }
 internal fun FamilyRequest.forNotesCapability(supported: Boolean): Pair<FamilyRequest, Boolean> =
     if (!supported && this is FamilyRequest.PublishRecipe && recipe.notes.isNotEmpty())
+        FamilyRequest.Snapshot to true else this to false
+
+internal fun FamilyRequest.forDishNamesCapability(supported: Boolean): Pair<FamilyRequest, Boolean> =
+    if (!supported && this is FamilyRequest.PublishDish && requiresDishNames)
         FamilyRequest.Snapshot to true else this to false
 
 internal fun FamilyRequest.operationId(): UUID = when (this) {
@@ -97,7 +103,13 @@ internal object FamilyWire {
     const val VERSION = 1
     private val random = SecureRandom()
     private val NOTES_MARKER = "OMB-NOTE".toByteArray(Charsets.US_ASCII)
-    fun notesChallenge(): ByteArray = randomBytes(32).also { NOTES_MARKER.copyInto(it) }
+    private val DISH_MARKER = "DISHNAME".toByteArray(Charsets.US_ASCII)
+    fun notesChallenge(): ByteArray = randomBytes(32).also {
+        NOTES_MARKER.copyInto(it)
+        DISH_MARKER.copyInto(it, NOTES_MARKER.size)
+    }
+    fun supportsDishNames(challenge: ByteArray): Boolean = supportsNotes(challenge) &&
+        challenge.copyOfRange(NOTES_MARKER.size, NOTES_MARKER.size + DISH_MARKER.size).contentEquals(DISH_MARKER)
     fun supportsNotes(challenge: ByteArray): Boolean =
         challenge.size == 32 && challenge.copyOfRange(0, NOTES_MARKER.size).contentEquals(NOTES_MARKER)
     fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
@@ -156,7 +168,7 @@ internal object FamilyWire {
                 val notes = request.recipe.notes.isNotEmpty()
                 writeByte(if (notes) 6 else 2); uuid(request.operation); uuid(request.recipeId); recipe(request.recipe, notes)
             }
-            is FamilyRequest.PublishDish -> { writeByte(3); uuid(request.operation); writeUTF(request.encoded) }
+            is FamilyRequest.PublishDish -> { writeByte(if (request.requiresDishNames) 7 else 3); uuid(request.operation); writeUTF(request.encoded) }
             is FamilyRequest.Return -> { writeByte(4); uuid(request.operation); uuid(request.original); writeLong(request.units) }
             is FamilyRequest.PublishProduct -> { writeByte(5); uuid(request.operation); product(request.product) }
         }
@@ -168,7 +180,7 @@ internal object FamilyWire {
             1 -> FamilyRequest.Consume(uuid(), uuid(), readLong())
             2 -> FamilyRequest.PublishRecipe(uuid(), uuid(), recipe())
             6 -> FamilyRequest.PublishRecipe(uuid(), uuid(), recipe(notes = true))
-            3 -> FamilyRequest.PublishDish(uuid(), readUTF())
+            3, 7 -> FamilyRequest.PublishDish(uuid(), readUTF())
             4 -> FamilyRequest.Return(uuid(), uuid(), readLong())
             5 -> FamilyRequest.PublishProduct(uuid(), product())
             else -> error("Unknown operation")
@@ -179,7 +191,7 @@ internal object FamilyWire {
      * old owners reject the extension before mutation, and the same original operation can be retried. */
     data class SyncRequest(val request: FamilyRequest, val knownRevision: Long?, val products: Boolean = false, val notes: Boolean = false)
     data class SyncResponse(val response: FamilyResponse, val revision: FamilyRevision?,
-        val notesSupported: Boolean? = null, val deferredRecipe: Boolean = false)
+        val notesSupported: Boolean? = null, val deferredRecipe: Boolean = false, val dishNamesSupported: Boolean? = null)
 
     fun encodeSync(request: FamilyRequest, knownRevision: Long, products: Boolean = false, notes: Boolean = false): ByteArray = output {
         require(knownRevision >= -1)

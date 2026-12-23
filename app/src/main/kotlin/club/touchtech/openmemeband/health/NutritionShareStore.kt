@@ -4,9 +4,10 @@ import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
-import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
+import club.touchtech.openmemeband.ui.nutrition.matchesSharedDish
+import club.touchtech.openmemeband.ui.nutrition.sharedRecipeSlots
 
 /** Do not overwrite any local product. An existing barcode must match the imported snapshot. */
 internal fun HealthStore.importSharedProduct(product: FoodProduct): FoodProduct {
@@ -55,17 +56,16 @@ internal fun HealthStore.importSharedDish(draft: PreparedDishDraft, availableGra
     val db = writableDatabase
     db.beginTransaction()
     try {
-        val slots = if (draft.plan.isNotEmpty()) draft.plan.map { RecipeSlot(it.name, it.plannedGrams) }
-        else draft.ingredients.map { RecipeSlot(it.plannedName, it.grams) }
+        val slots = draft.sharedRecipeSlots()
         // An existing actual recipe can carry better estimates; match the immutable quantities,
         // never overwrite a local recipe that has since been edited.
         val templates = nutritionRecipeTemplates()
         val recipeMatches: (RecipeTemplate) -> Boolean = {
-            it.name == draft.name && it.slots.map { slot -> slot.name to slot.plannedGrams } == slots.map { slot -> slot.name to slot.plannedGrams }
+            it.matchesSharedDish(draft)
         }
         val template = existingRecipeId?.let { id -> templates.first { it.id == id && recipeMatches(it) } }
             ?: (if (reuseMatchingRecipe) templates.firstOrNull(recipeMatches) else null)
-            ?: saveRecipeTemplate(RecipeTemplate(0, draft.name, slots))
+            ?: saveRecipeTemplate(RecipeTemplate(0, draft.recipeName, slots))
         val known = nutritionFoods().filter { it.recipe == null }.toMutableList()
         val actual = draft.ingredients.map { ingredient ->
             val exact = known.firstOrNull {

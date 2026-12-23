@@ -177,6 +177,9 @@ internal fun FamilyPage() {
                 item { Text(stringResource(R.string.family_guest_hint), style = Omb.text.body, color = Omb.colors.textSecondary) }
             }
             if (state.legacyProducts) item { Text(stringResource(R.string.family_products_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            if (state.legacyDishNames && state.pendingNamedDish) item {
+                Text(stringResource(R.string.family_dish_name_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
             if (!state.legacyProducts && state.legacyRecipeNotes && state.pending) item {
                 Text(stringResource(R.string.family_recipe_notes_update_peer), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }

@@ -45,6 +45,26 @@ class NutritionShareCodecTest {
         assertEquals(1L, result.ingredients.single().productId)
     }
 
+    @Test fun namedDishSharesBothTitlesAndUsesLegacyWireWhenTitlesMatch() {
+        val ingredient = BatchIngredient("Крупа", 67, "Рис", facts, 100.0)
+        val draft = PreparedDishDraft(78, "Варёный рис", listOf(ingredient), 300.0,
+            listOf(BatchPlanSlot("Крупа", 100.0, 0)), recipeName = "Варёная крупа")
+        val result = (roundtrip(NutritionSharePayload.Dish(draft)) as NutritionSharePayload.Dish).draft
+        assertEquals(draft.name, result.name)
+        assertEquals(draft.recipeName, result.recipeName)
+        assertEquals(draft.facts, result.facts)
+        assertEquals(draft.plan, result.plan)
+        val template = RecipeTemplate(17, "Варёная крупа", listOf(RecipeSlot("Крупа", 100.0, RecipeEstimate("Крупа", facts))))
+        assertEquals(true, template.matchesSharedDish(result))
+        assertEquals(false, template.copy(name = result.name).matchesSharedDish(result))
+        assertEquals(false, template.copy(slots = listOf(RecipeSlot("Крупа", 120.0))).matchesSharedDish(result))
+        assertEquals(listOf(RecipeSlot("Крупа", 100.0)), result.sharedRecipeSlots())
+        val same = draft.copy(recipeName = draft.name)
+        val legacy = (roundtrip(NutritionSharePayload.Dish(same)) as NutritionSharePayload.Dish).draft
+        assertEquals(same.name, legacy.name)
+        assertEquals(same.name, legacy.recipeName)
+    }
+
     @Test fun mealPreservesPortionsButNotSenderDateOrInventory() {
         val entry = FoodEntry(55, LocalDate.of(2026, 12, 21), Meal.LUNCH, 9L, "Блюдо", facts, 125.0, 78L, "Бренд")
         val result = roundtrip(NutritionSharePayload.MealContents(Meal.LUNCH, listOf(entry))) as NutritionSharePayload.MealContents
