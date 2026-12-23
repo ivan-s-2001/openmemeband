@@ -487,6 +487,7 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
         val density = LocalDensity.current
         val measure = rememberTextMeasurer()
         val labelWidth = with(density) { (((maxWidth - 8.dp) / tabs.size) - 8.dp).coerceAtLeast(0.dp).roundToPx() }
+        val compactBar = density.fontScale >= 1.3f && maxWidth / tabs.size <= 84.dp
         Row(
             Modifier
                 .fillMaxWidth()
@@ -509,7 +510,7 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     Tab.PROFILE -> R.string.nav_compact_profile
                 })
                 val style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold)
-                val abbreviated = (density.fontScale >= 1.3f && maxWidth / tabs.size <= 84.dp) ||
+                val abbreviated = compactBar ||
                     measure.measure(AnnotatedString(fullLabel), style = style, softWrap = false, maxLines = 1).size.width > labelWidth
                 val shownLabel = if (abbreviated) shortLabel else fullLabel
                 Column(
