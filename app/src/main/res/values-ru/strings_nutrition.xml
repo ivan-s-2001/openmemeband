@@ -220,8 +220,8 @@
     <string name="future_meal_remove_confirm">Убрать «%1$s» из плана?</string>
     <string name="nutrition_product_barcode_duplicate">Штрихкод уже есть у продукта «%1$s». Выберите его из списка или измените штрихкод.</string>
     <string name="nutrition_multi_add">Добавить несколько продуктов</string>
-    <string name="nutrition_multi_short">Несколько</string>
-    <string name="nutrition_quick_short">КБЖУ</string>
+    <string name="nutrition_multi_short">Несколько продуктов</string>
+    <string name="nutrition_quick_short">Ввести КБЖУ</string>
     <string name="nutrition_templates_short">Шаблоны</string>
     <string name="nutrition_quick_macro">Быстрая запись КБЖУ</string>
     <string name="nutrition_quick_macro_default">Быстрая запись</string>

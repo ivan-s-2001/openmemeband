@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -137,27 +138,34 @@ fun TabHeader(title: String, subtitle: String? = null, subtitleIcon: Int? = R.dr
 /** A 64 dp top bar with a back arrow, title (and optional subtitle) and trailing actions. */
 @Composable
 fun OmbTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (onBack != null) {
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
-                contentAlignment = Alignment.Center,
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stackActions = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.45f
+        Column {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.nav_back), tint = Omb.colors.text)
+                if (onBack != null) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.nav_back), tint = Omb.colors.text)
+                    }
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                }
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(title, style = Omb.text.barTitle, color = Omb.colors.text, modifier = Modifier.semantics { heading() })
+                    if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                }
+                if (!stackActions) actions()
+                Spacer(Modifier.width(8.dp))
             }
-        } else {
-            Spacer(Modifier.width(8.dp))
+            if (stackActions) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(title, style = Omb.text.barTitle, color = Omb.colors.text, modifier = Modifier.semantics { heading() })
-            if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        }
-        actions()
-        Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -171,7 +179,7 @@ fun PushedScreen(
     state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         OmbTopBar(title, onBack, subtitle, actions)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -440,7 +448,7 @@ fun PillButton(
     }
     Row(
         modifier
-            .heightIn(min = if (large) 52.dp else 44.dp)
+            .heightIn(min = if (large) 52.dp else 48.dp)
             .clip(CircleShape)
             .background(bg.copy(alpha = if (enabled) bg.alpha else bg.alpha * 0.4f))
             .then(if (style == PillStyle.OUTLINED) Modifier.border(BorderStroke(1.5.dp, fg), CircleShape) else Modifier)

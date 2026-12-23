@@ -220,8 +220,8 @@
     <string name="future_meal_remove_confirm">Remove %1$s from the plan?</string>
     <string name="nutrition_product_barcode_duplicate">Barcode already belongs to “%1$s”. Use the saved product or change the barcode.</string>
     <string name="nutrition_multi_add">Add several products</string>
-    <string name="nutrition_multi_short">Several</string>
-    <string name="nutrition_quick_short">Macros</string>
+    <string name="nutrition_multi_short">Multiple foods</string>
+    <string name="nutrition_quick_short">Enter macros</string>
     <string name="nutrition_templates_short">Templates</string>
     <string name="nutrition_quick_macro">Quick nutrition entry</string>
     <string name="nutrition_quick_macro_default">Quick entry</string>

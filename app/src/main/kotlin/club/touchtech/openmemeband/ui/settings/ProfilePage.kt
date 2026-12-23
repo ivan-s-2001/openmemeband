@@ -134,11 +134,11 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
                     Text(stringResource(R.string.profile_setup_hint), style = Omb.text.body, color = c.onPrimaryContainer)
                     if (bodyWeight != null) ProfileHeroMeasure(stringResource(R.string.lifestyle_current_weight), weightLabel(bodyWeight), c.onPrimaryContainer, Modifier.fillMaxWidth())
                 } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ProfileHeroMeasure(stringResource(if (health.latestBody != null) R.string.lifestyle_current_weight else R.string.lifestyle_baseline_weight),
-                            weightLabel(bodyWeight), c.onPrimaryContainer, Modifier.weight(1f))
-                        ProfileHeroMeasure(stringResource(R.string.settings_profile_height),
-                            stringResource(R.string.settings_cm, p.heightCm), c.onPrimaryContainer, Modifier.weight(1f))
+                    club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(
+                        stringResource(if (health.latestBody != null) R.string.lifestyle_current_weight else R.string.lifestyle_baseline_weight) to weightLabel(bodyWeight),
+                        stringResource(R.string.settings_profile_height) to stringResource(R.string.settings_cm, p.heightCm),
+                    ), minWidth = 124.dp, gap = 12.dp) { (label, value), modifier ->
+                        ProfileHeroMeasure(label, value, c.onPrimaryContainer, modifier)
                     }
                 }
                 PillButton(stringResource(if (p == null || (asTab && (goals.bodyDirection == null || goals.activityLevel == null)))

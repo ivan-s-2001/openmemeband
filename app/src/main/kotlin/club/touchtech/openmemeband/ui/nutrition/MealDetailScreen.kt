@@ -58,9 +58,6 @@ internal fun MealDetailPage(
         } else {
             NutritionPortionCard(total, title = stringResource(R.string.nutrition_meal_total_summary),
                 subtitle = if (!enabled) stringResource(R.string.nutrition_meal_unplanned) else null, energyGoal = goal, showExtras = false)
-            if (entries.isNotEmpty()) ExtraNutrientCoverageCard(entries)
-            if (enabled || entries.isNotEmpty()) PillButton(stringResource(R.string.nutrition_copy_meal), onCopy, Modifier.fillMaxWidth(),
-                style = PillStyle.TONAL, icon = R.drawable.ic_content_copy)
             if (entries.isEmpty()) NutritionStateCard(R.drawable.ic_restaurant, stringResource(R.string.nutrition_empty_meal))
             else RowGroup {
                 for (entry in entries) row {
@@ -71,6 +68,9 @@ internal fun MealDetailPage(
                         trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = c.textSecondary) })
                 }
             }
+            if (entries.isNotEmpty()) ExtraNutrientCoverageCard(entries)
+            if (enabled || entries.isNotEmpty()) PillButton(stringResource(R.string.nutrition_copy_meal), onCopy, Modifier.fillMaxWidth(),
+                style = PillStyle.TONAL, icon = R.drawable.ic_content_copy, container = c.surfaceContainer)
         }
     }
 }

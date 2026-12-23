@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.ui.theme.Omb
 
@@ -32,12 +34,23 @@ internal fun ActionPage(
     footer: @Composable ColumnScope.() -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
-        OmbTopBar(title, back, subtitle, actions)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-        Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
+        // Leave the form scrollable even on a short landscape screen with the keyboard open.
+        // On normal screens the commit action remains stationary at the bottom.
+        val scrollFooter = maxHeight < 360.dp || (LocalDensity.current.fontScale >= 1.6f && maxHeight < 500.dp)
+        Column(Modifier.fillMaxSize()) {
+            OmbTopBar(title, back, subtitle, actions)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                content()
+                if (scrollFooter) item {
+                    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars),
+                        verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
+                }
+            }
+            if (!scrollFooter) Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
+        }
     }
 }

@@ -171,7 +171,7 @@ private data class DailyMacro(val label: String, val amount: Double?, val target
 
 @Composable
 private fun SummaryAction(@DrawableRes icon: Int, label: String, foreground: Color, open: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = open)
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = open)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, Modifier.size(20.dp), tint = foreground)
     }

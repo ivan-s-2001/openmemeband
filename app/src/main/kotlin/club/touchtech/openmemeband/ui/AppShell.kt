@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -484,9 +483,11 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
     ) {
         tabs.forEach { (tab, @StringRes label, @DrawableRes icon) ->
             val on = tab == selected
+            val tabLabel = stringResource(label)
             Column(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Tab) { onSelect(tab) }
                     .semantics { this.selected = on },
@@ -500,12 +501,10 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     Icon(painterResource(icon), null, Modifier.size(22.dp), tint = if (on) Omb.colors.onPrimaryContainer else Omb.colors.textSecondary)
                 }
                 Text(
-                    stringResource(label),
+                    tabLabel,
                     style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold),
                     color = if (on) Omb.colors.text else Omb.colors.textSecondary,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

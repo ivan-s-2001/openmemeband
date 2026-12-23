@@ -5,14 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -189,18 +185,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         navigator.push(Route.NutritionFlow)
     }
 
-    val swipe = Modifier.pointerInput(vm) {
-        var dragged = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { dragged = 0f },
-            onDragCancel = { dragged = 0f },
-            onDragEnd = {
-                if (dragged > 48.dp.toPx()) vm.shift(-1)
-                else if (dragged < -48.dp.toPx()) vm.shift(1)
-                dragged = 0f
-            },
-        ) { _, delta -> dragged += delta }
-    }
     val content: LazyListScope.() -> Unit = {
         item(key = "header") {
             Column {
@@ -243,31 +227,23 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 onShopping = { begin(NutritionPanel.Shopping) },
             )
         }
-        item(key = "water") {
-            key(date) {
-                NutritionWaterTile(water, targets.waterMl, busy, failed, vm::clearError,
-                    onChange = { amount, done -> vm.adjustWater(date, amount, done) },
-                    onCorrect = { expected, total, done -> vm.correctWater(date, expected, total, done) },
-                    onGoal = if (date == LocalDate.now()) {
-                        { navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
-                    } else null)
-            }
-        }
         if (failed) item { ErrorLine(true) }
         item(key = "diary_header") {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.2f
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.nutrition_diary_tab)) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val openProducts = { begin(NutritionPanel.Pick(null, date)) }
-                    if (compact) IconButton(onClick = openProducts) {
-                        Icon(painterResource(R.drawable.ic_search), stringResource(R.string.nutrition_library), tint = Omb.colors.primary)
-                    } else PillButton(stringResource(R.string.nutrition_library), openProducts,
-                        style = PillStyle.TONAL, icon = R.drawable.ic_search)
-                    NutritionImportAction { navigator.push(Route.NutritionImport) }
-                    IconButton(onClick = { begin(NutritionPanel.MealSettings) }) {
-                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.nutrition_meal_plan_title), tint = Omb.colors.primary)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.nutrition_diary_tab)) }
+                        if (!compact) PillButton(stringResource(R.string.nutrition_library), openProducts,
+                            style = PillStyle.TONAL, icon = R.drawable.ic_search)
+                        NutritionImportAction { navigator.push(Route.NutritionImport) }
+                        IconButton(onClick = { begin(NutritionPanel.MealSettings) }) {
+                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.nutrition_meal_plan_title), tint = Omb.colors.primary)
+                        }
                     }
+                    if (compact) PillButton(stringResource(R.string.nutrition_library), openProducts,
+                        Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_search)
                 }
             }
         }
@@ -280,11 +256,21 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     flow.push(NutritionPanel.Pick(it, date))
                 })
         }
+        item(key = "water") {
+            key(date) {
+                NutritionWaterTile(water, targets.waterMl, busy, failed, vm::clearError,
+                    onChange = { amount, done -> vm.adjustWater(date, amount, done) },
+                    onCorrect = { expected, total, done -> vm.correctWater(date, expected, total, done) },
+                    onGoal = if (date == LocalDate.now()) {
+                        { navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
+                    } else null)
+            }
+        }
         if (!diary?.entries.isNullOrEmpty()) item(key = "nutrition_extra_coverage") { ExtraNutrientCoverageCard(diary?.entries.orEmpty()) }
         item(key = "diary_complete") { NutritionDayCompletionControl(date) }
     }
-    if (asTab) TabScreen(modifier = swipe, content = content)
-    else Box(swipe) { PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content) }
+    if (asTab) TabScreen(content = content)
+    else PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content)
 }
 
 /** Real pushed navigation for the unified food picker and detailed food work. */
@@ -384,14 +370,6 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             },
         ) {
             val meal = current.meal
-            if (meal != null && current.query.value.isBlank()) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                PillButton(stringResource(R.string.nutrition_multi_short), { push(NutritionPanel.Basket(meal, current.date)) },
-                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
-                PillButton(stringResource(R.string.nutrition_quick_short), { push(NutritionPanel.QuickMacro(meal, current.date)) },
-                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
-                PillButton(stringResource(R.string.nutrition_templates_short), { push(NutritionPanel.Templates(meal, current.date)) },
-                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
-            }
             ProductList(products, onChoose = {
                 if (meal == null) push(NutritionPanel.Product(null, current.date, it))
                 else push(NutritionPanel.Portion(it, meal, current.date))
@@ -405,6 +383,18 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 }
             }, barcodeMode = current.barcode, savedQuery = current.query,
                 recentIds = if (meal != null) recentIds else null,
+                extraActions = if (meal == null) null else {
+                    {
+                        club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(
+                            R.string.nutrition_multi_short to { push(NutritionPanel.Basket(meal, current.date)) },
+                            R.string.nutrition_quick_short to { push(NutritionPanel.QuickMacro(meal, current.date)) },
+                            R.string.nutrition_templates_short to { push(NutritionPanel.Templates(meal, current.date)) },
+                        ), maxColumns = 3, minWidth = 94.dp, gap = 6.dp) { (label, action), modifier ->
+                            PillButton(stringResource(label), action, modifier, style = PillStyle.TONAL,
+                                container = Omb.colors.surfaceContainer)
+                        }
+                    }
+                },
                 favoriteIds = preferences.filterValues { it.favorite }.keys,
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
                 onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } },
@@ -597,7 +587,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     savedQuery: MutableState<String>? = null,
     recentIds: List<Long>? = null, favoriteIds: Set<Long>? = null,
     onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null,
-    onKnownCatalogChoose: ((FoodProduct, CatalogFoodDraft) -> Unit)? = null) {
+    onKnownCatalogChoose: ((FoodProduct, CatalogFoodDraft) -> Unit)? = null,
+    extraActions: (@Composable () -> Unit)? = null) {
     val localQuery = remember(initialQuery) { mutableStateOf(initialQuery) }
     var query by (savedQuery ?: localQuery)
     var looking by remember { mutableStateOf(false) }
@@ -641,6 +632,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             stickOnRecent = false
         }
         submittedTerm = term
+        focusManager.clearFocus()
+        keyboard?.hide()
         scannerOpen = false
         lookupJob?.cancel()
         val id = ++requestId
@@ -758,7 +751,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             onSearch = { submit() }, modifier = Modifier.weight(1f),
             keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
             clearLabel = stringResource(R.string.nutrition_clear_search),
-            submitLabel = stringResource(R.string.nutrition_online_search),
+            submitLabel = null,
             submitEnabled = canSubmitFoodLookup(query.trim(), onOnlineChoose != null, looking, submittedTerm, retrySeconds),
             inputTransformation = foodTextInput(if (barcodeMode) 32 else 120, digitsOnly = barcodeMode),
         )
@@ -766,15 +759,21 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             IconButton(onClick = ::choosePhoto, enabled = !readingImage && !scannerOpen) {
                 Icon(painterResource(R.drawable.ic_image), stringResource(R.string.nutrition_barcode_image), tint = Omb.colors.primary)
             }
-        } else if (onBatches == null || onRecipes == null) {
+        } else if (onBatches == null || onRecipes == null || query.isNotBlank()) {
             IconButton(onClick = ::openScanner, enabled = !readingImage && !scannerOpen) {
                 Icon(painterResource(R.drawable.ic_barcode), stringResource(R.string.nutrition_scan_camera), tint = Omb.colors.primary)
             }
         }
     }
-    if (!scannerOpen && onBatches != null && onRecipes != null) {
+    if (!scannerOpen && query.isNotBlank() && onOnlineChoose != null &&
+        canSubmitFoodLookup(query.trim(), true, looking, submittedTerm, retrySeconds) && submittedTerm != query.trim()) {
+        PillButton(stringResource(R.string.nutrition_search_more), { submit() }, Modifier.fillMaxWidth(),
+            style = PillStyle.TONAL, icon = R.drawable.ic_search, container = Omb.colors.surfaceContainer)
+    }
+    if (!scannerOpen && !barcodeMode && query.isBlank() && onBatches != null && onRecipes != null) {
         AddFoodMethods(::openScanner, onBatches, onRecipes)
     }
+    if (!scannerOpen && query.isBlank()) extraActions?.invoke()
     if (barcodeMode && !scannerOpen) {
         PillButton(stringResource(R.string.nutrition_scan_camera), ::openScanner, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_barcode, style = PillStyle.TONAL, enabled = !readingImage)
@@ -806,10 +805,16 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     val term = query.trim()
     // Cached matching is CPU work, not a network request. Keep typing responsive even
     // with a full provider-result cache; stale results from cancelled terms cannot appear.
-    LaunchedEffect(term, recentOnly, favoritesOnly) {
-        if (term.isBlank() || recentOnly || favoritesOnly || submittedTerm == term) return@LaunchedEffect
+    var localCatalogPending by remember(term, recentOnly, favoritesOnly) { mutableStateOf(term.isNotBlank() && !recentOnly && !favoritesOnly && submittedTerm != term) }
+    LaunchedEffect(term, recentOnly, favoritesOnly, submittedTerm) {
+        if (term.isBlank() || recentOnly || favoritesOnly || submittedTerm == term) {
+            localCatalogPending = false
+            return@LaunchedEffect
+        }
         val id = requestId
-        val cached = withContext(Dispatchers.Default) { OpenFoodFactsLookup.cachedSearch(term) }
+        delay(180)
+        val cached = OpenFoodFactsLookup.cachedSearch(term)
+        localCatalogPending = false
         if (requestId == id && query.trim() == term && submittedTerm != term && !looking)
             online = cached?.let { term to it }
     }
@@ -828,9 +833,9 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     val matches = localSearch.value.orEmpty()
     fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
     val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
-    // SearchField owns the explicit submit icon and keyboard action. Do not duplicate it
-    // with an unrelated full-width button among the results.
-    if ((products == null || localSearch.value == null) && !looking && result == null)
+    // The discoverable search button and keyboard action use the same explicit submit.
+    // The local snapshot and cached matches never contact the network while typing.
+    if ((products == null || localSearch.value == null || localCatalogPending) && !looking && result == null)
         Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
     val rows = remember(result, matches, localProducts) {
         val savedRows = matches.take(50)
@@ -879,7 +884,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     if (favoritesOnly && matches.isEmpty() && localSearch.value != null) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && localSearch.value != null) Text(
+    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && !localCatalogPending && localSearch.value != null) Text(
         stringResource(when {
             term.isNotBlank() && term.all { it in '0'..'9' } && !isFoodLookupBarcode(term) -> R.string.nutrition_barcode_continue
             term.isNotBlank() && term.length < 3 -> R.string.nutrition_search_short_query
@@ -1060,6 +1065,11 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     var sugars by rememberSaveable { mutableStateOf((current?.facts?.per100?.sugars ?: draft?.sugars)?.let(::input).orEmpty()) }
     var salt by rememberSaveable { mutableStateOf((current?.facts?.per100?.salt ?: draft?.salt)?.let(::input).orEmpty()) }
     var saturatedFat by rememberSaveable { mutableStateOf((current?.facts?.per100?.saturatedFat ?: draft?.saturatedFat)?.let(::input).orEmpty()) }
+    val initialFields = rememberSaveable(current?.id, draft?.sourceId) {
+        arrayListOf(name, barcode, brand, kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat)
+    }
+    val currentFields = listOf(name, barcode, brand, kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat)
+    var discard by rememberSaveable { mutableStateOf(false) }
     fun optional(value: String): Double? = if (value.isBlank()) null else requireNotNull(number(value))
     val originalBarcode = current?.barcode ?: draft?.barcode
     val originalName = current?.name ?: draft?.name
@@ -1081,13 +1091,22 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     val invalidMass = parsedCandidate != null && parsedCandidate.facts != current?.facts &&
         !parsedCandidate.facts.per100.hasPlausibleNutritionMass()
     val parsed = parsedCandidate?.takeUnless { invalidMass }
-    NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss, actions = {
-        if (current != null) NutritionShareAction(NutritionSharePayload.Product(current, preferences), enabled = !busy)
+    NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), {
+        if (!busy) {
+            if (currentFields != initialFields || preferencesEdited) discard = true else dismiss()
+        }
+    }, actions = {
+        if (current != null && currentFields == initialFields && !preferencesEdited) NutritionShareAction(NutritionSharePayload.Product(current, preferences), enabled = !busy)
         FavoriteProductAction(editedPreferences.favorite, busy) {
             preferencesEdited = true; editedPreferences = editedPreferences.copy(favorite = !editedPreferences.favorite)
         }
     }, footer = {
         ErrorLine(failed)
+        if (!busy && parsed == null && !failed) Text(stringResource(when {
+            name.isBlank() -> R.string.nutrition_product_need_name
+            listOf(kcal, protein, fat, carbs).any(String::isBlank) -> R.string.nutrition_product_need_core
+            else -> R.string.nutrition_product_check_values
+        }), style = Omb.text.meta, color = Omb.colors.textSecondary)
         PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let { save(it, editedPreferences.takeIf { preferencesEdited || (current?.id ?: 0L) == 0L }) } },
             Modifier.fillMaxWidth(), enabled = parsed != null && duplicate == null && !busy, large = true)
     }) {
@@ -1115,10 +1134,29 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             values.salt?.let { salt = input(it) }
             values.saturatedFat?.let { saturatedFat = input(it) }
         }
-        NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
-        NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
-        NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
-        NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        val nutrientFields = listOf(
+            ProductNutrientInput(R.string.nutrition_energy, kcal, 1000.0) { kcal = it },
+            ProductNutrientInput(R.string.nutrition_protein, protein, 100.0) { protein = it },
+            ProductNutrientInput(R.string.nutrition_fat, fat, 100.0) { fat = it },
+            ProductNutrientInput(R.string.nutrition_carbs, carbs, 100.0) { carbs = it },
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 132f, LocalDensity.current.fontScale, 8f, 2)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                nutrientFields.chunked(columns).forEach { fields ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        fields.forEach { field ->
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                NutritionField(stringResource(field.label), field.value, decimal = true, onChange = field.update)
+                                if (field.value.isNotBlank() && number(field.value)?.let { it in 0.0..field.maximum } != true)
+                                    Text(stringResource(R.string.nutrition_product_range, fmt(field.maximum, 0)),
+                                        style = Omb.text.meta, color = Omb.colors.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
         if (invalidMass) Text(stringResource(R.string.nutrition_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
         else CatalogQualityNotice(draft, parsed?.facts?.per100)
@@ -1130,7 +1168,10 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         if (current != null) FamilyShareProduct(current, parsed)
     }
+    if (discard) DiscardDraftDialog({ discard = false }, dismiss)
 }
+
+private data class ProductNutrientInput(val label: Int, val value: String, val maximum: Double, val update: (String) -> Unit)
 
 /** One shared goal calculator and editor, embedded in the weight/nutrition plan. */
 @Composable

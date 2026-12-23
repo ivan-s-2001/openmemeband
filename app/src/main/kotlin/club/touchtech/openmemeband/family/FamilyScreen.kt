@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +59,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 private fun status(state: FamilyUi): String = stringResource(when {
+    state.conflicts.isNotEmpty() || state.productConflicts.isNotEmpty() || state.rejectedDish != null -> R.string.nutrition_profile_family_attention
     state.pending -> R.string.family_pending
     state.connection == FamilyConnection.CONNECTED && state.viaBluetooth -> R.string.family_bluetooth_connected
     state.connection == FamilyConnection.CONNECTED -> R.string.family_connected
@@ -70,6 +73,7 @@ internal fun FamilyPage() {
     val manager = remember { FamilyManager.get(context) }
     val state by manager.state.collectAsStateWithLifecycle()
     val nav = nav
+    val foodFlow: club.touchtech.openmemeband.ui.nutrition.NutritionFlowViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val scope = rememberCoroutineScope()
     var invitation by remember { mutableStateOf<FamilyInvite?>(null) }
     var joining by remember { mutableStateOf(false) }
@@ -127,6 +131,20 @@ internal fun FamilyPage() {
                             state.backgroundEnabled -> R.string.family_background_waiting
                             else -> R.string.family_foreground
                         }))
+                    }
+                    if (state.conflicts.isNotEmpty() || state.rejectedDish != null) row {
+                        ListRow(stringResource(R.string.nutrition_batches), stringResource(R.string.nutrition_profile_family_attention),
+                            onClick = {
+                                foodFlow.open(club.touchtech.openmemeband.ui.nutrition.NutritionPanel.Stock(java.time.LocalDate.now()))
+                                nav.push(club.touchtech.openmemeband.ui.nav.Route.NutritionFlow)
+                            }, trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
+                    }
+                    if (state.productConflicts.isNotEmpty()) row {
+                        ListRow(stringResource(R.string.nutrition_library), stringResource(R.string.nutrition_profile_family_attention),
+                            onClick = {
+                                foodFlow.open(club.touchtech.openmemeband.ui.nutrition.NutritionPanel.Pick(null, java.time.LocalDate.now()))
+                                nav.push(club.touchtech.openmemeband.ui.nav.Route.NutritionFlow)
+                            }, trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
                     }
                     row {
                         SwitchListRow(stringResource(R.string.family_background_title), stringResource(R.string.family_background_hint),

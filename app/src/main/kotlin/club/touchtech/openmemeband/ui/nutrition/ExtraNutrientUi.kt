@@ -3,12 +3,14 @@ package club.touchtech.openmemeband.ui.nutrition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
@@ -28,7 +30,9 @@ internal fun ExtraNutrientFields(fiber: String, sugars: String, salt: String, sa
     RowGroup {
         row {
             ListRow(stringResource(R.string.nutrition_extras), subtitle = stringResource(R.string.nutrition_extras_optional),
-                onClick = { expanded = !expanded })
+                onClick = { expanded = !expanded }, trailing = {
+                    Icon(painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null, tint = Omb.colors.textSecondary)
+                })
         }
     }
     if (expanded) {
@@ -64,7 +68,9 @@ internal fun ExtraNutrientCoverageCard(coverage: ExtraNutrientCoverage, period: 
     RowGroup {
         row {
             ListRow(stringResource(if (period) R.string.nutrition_extras_period else R.string.nutrition_extras),
-                subtitle = if (period) stringResource(R.string.nutrition_extras_recorded) else null, onClick = { expanded = !expanded })
+                subtitle = if (period) stringResource(R.string.nutrition_extras_recorded) else null, onClick = { expanded = !expanded }, trailing = {
+                    Icon(painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null, tint = Omb.colors.textSecondary)
+                })
         }
         if (expanded) {
             for ((label, value) in listOf(R.string.nutrition_extra_fiber to coverage.fiber, R.string.nutrition_extra_sugars to coverage.sugars,

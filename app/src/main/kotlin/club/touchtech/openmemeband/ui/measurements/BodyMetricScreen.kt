@@ -76,19 +76,6 @@ internal fun LazyListScope.bodyMetricContent(
     val now = Instant.now().epochSecond
     val currentRecords = records.filter { it.value.timestamp <= now }
     val futureRecords = records.filter { it.value.timestamp > now }
-    if (latest != null) {
-        item(key = "weight_range") {
-            Segmented(
-                options = listOf(
-                    BodyRange.MONTH to stringResource(R.string.body_metric_30d),
-                    BodyRange.QUARTER to stringResource(R.string.body_metric_90d),
-                    BodyRange.YEAR to stringResource(R.string.body_metric_year),
-                    BodyRange.ALL to stringResource(R.string.body_metric_all),
-                ),
-                selected = range, onSelect = onRange, modifier = Modifier.fillMaxWidth(), equalWidth = true,
-            )
-        }
-    }
     item(key = "weight_hero") {
         if (latest != null) {
             WeightHero(latest, onAdd)
@@ -105,6 +92,19 @@ internal fun LazyListScope.bodyMetricContent(
         }
         if (failed && latest != null) Text(stringResource(R.string.lifestyle_error),
             modifier = Modifier.padding(vertical = 8.dp), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    }
+    if (latest != null) {
+        item(key = "weight_range") {
+            Segmented(
+                options = listOf(
+                    BodyRange.MONTH to stringResource(R.string.body_metric_30d),
+                    BodyRange.QUARTER to stringResource(R.string.body_metric_90d),
+                    BodyRange.YEAR to stringResource(R.string.body_metric_year),
+                    BodyRange.ALL to stringResource(R.string.body_metric_all),
+                ),
+                selected = range, onSelect = onRange, modifier = Modifier.fillMaxWidth(), equalWidth = true,
+            )
+        }
     }
     if (latest != null) {
         item(key = "weight_trend") {

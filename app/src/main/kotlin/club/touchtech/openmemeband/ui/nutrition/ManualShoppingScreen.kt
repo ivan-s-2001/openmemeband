@@ -1,6 +1,9 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -15,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.health.HealthStore
@@ -70,12 +74,18 @@ internal fun ManualShoppingScreen(onBack: () -> Unit) {
 
     val draft = ManualShoppingItem.fromInput(0, name, amount)
     NutritionPage(stringResource(R.string.manual_shopping_title), { if (!busy) onBack() }) {
-        NutritionField(stringResource(R.string.manual_shopping_name), name, onChange = { if (!busy) name = it })
-        NutritionField(stringResource(R.string.manual_shopping_amount), amount, onChange = { if (!busy) amount = it })
-        PillButton(stringResource(R.string.manual_shopping_add), {
-            draft?.let { note -> mutate({ store.saveManualShopping(note) }) { name = ""; amount = "" } }
-        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = draft != null && !busy)
-        ErrorLine(failed)
+        RowGroup {
+            row {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NutritionField(stringResource(R.string.manual_shopping_name), name, container = Omb.colors.surface, onChange = { if (!busy) name = it })
+                    NutritionField(stringResource(R.string.manual_shopping_amount), amount, container = Omb.colors.surface, onChange = { if (!busy) amount = it })
+                    PillButton(stringResource(R.string.manual_shopping_add), {
+                        draft?.let { note -> mutate({ store.saveManualShopping(note) }) { name = ""; amount = "" } }
+                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = draft != null && !busy)
+                    ErrorLine(failed)
+                }
+            }
+        }
         val loaded = items
         if (loaded == null) {
             Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -95,7 +105,7 @@ internal fun ManualShoppingScreen(onBack: () -> Unit) {
                                         checkedColor = Omb.colors.primary, uncheckedColor = Omb.colors.textSecondary,
                                         checkmarkColor = Omb.colors.onPrimary))
                             },
-                            trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
+                            trailing = { Icon(painterResource(R.drawable.ic_edit), null, tint = Omb.colors.textSecondary) })
                     }
                 }
             }

@@ -2,6 +2,7 @@ package club.touchtech.openmemeband.ui.today
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -292,8 +294,22 @@ internal fun DayStripRow(
 ) {
     val c = Omb.colors
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        val cell = minOf(46.dp, maxWidth / days.size.coerceAtLeast(1))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val density = LocalDensity.current
+        val minimum = (48 * density.fontScale.coerceAtLeast(1f)).dp
+        val cell = maxOf(minimum, minOf(56.dp, maxWidth / days.size.coerceAtLeast(1)))
+        val width = maxOf(maxWidth, cell * days.size)
+        val scroll = rememberScrollState()
+        LaunchedEffect(days, selected, width) {
+            val index = days.indexOf(selected)
+            if (index >= 0 && width > maxWidth) {
+                val left = with(density) { (cell * index).roundToPx() }
+                val right = with(density) { (cell * (index + 1)).roundToPx() }
+                val viewport = with(density) { maxWidth.roundToPx() }
+                if (right > scroll.value + viewport) scroll.scrollTo((right - viewport).coerceAtMost(scroll.maxValue))
+                else if (left < scroll.value) scroll.scrollTo(left)
+            }
+        }
+        Row(Modifier.horizontalScroll(scroll).width(width), horizontalArrangement = Arrangement.SpaceBetween) {
             days.forEach { date ->
                 val on = date == selected
                 val label = description(date)
