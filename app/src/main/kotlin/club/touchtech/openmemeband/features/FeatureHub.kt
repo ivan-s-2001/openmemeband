@@ -11,9 +11,9 @@ import club.touchtech.openmemeband.data.BandManager
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.health.HealthHub
+import club.touchtech.openmemeband.health.commitHealthPlan
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.recordBodyMeasurement
-import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.features.DeviceSettings
 import club.touchtech.openmemeband.protocol.features.Incoming
@@ -25,6 +25,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +125,10 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
      * The wire payload is a projection; a measured weight never overwrites the local baseline.
      * Suppress repeated identical writes during the same authenticated connection. */
     private suspend fun sendProfile(): Boolean = profileSyncMutex.withLock {
+        // Never send a mixed profile after an interrupted plan save.
+        try {
+            if (recoverHealthPlan(store, health.store) != null) return@withLock false
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { LogBook.w("Health plan recovery deferred", e); return@withLock false }
         val snapshot = store.current()
         if (!snapshot.sendGoalsToBand) {
             _profileSyncStatus.value = ProfileSyncStatus.OFF
@@ -162,8 +167,9 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
      * Hold the projection gate until both local stores are up to date; no intermediate
      * Bluetooth write with old demographics and new weight. */
     suspend fun saveHealthProfile(profile: UserProfile) = profileSyncMutex.withLock {
+        recoverHealthPlan(store, health.store)
         val existing = store.current().profile
-        val current = health.store.currentHealthProfile(existing)
+        val current = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing) }
         current.manualWeightChange(profile.weightKg.toDouble(), Instant.now().epochSecond)?.let { measurement ->
             withContext(Dispatchers.IO) { health.store.recordBodyMeasurement(measurement) }
         }
@@ -175,6 +181,7 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
     /** A lightweight weight-screen edit changes only the canonical goal, never the personal profile. */
     internal suspend fun saveWeightGoal(direction: BodyGoalDirection?, targetKg: Double?, paceKgPerWeek: Double?,
         motivation: Boolean) = profileSyncMutex.withLock {
+        recoverHealthPlan(store, health.store)
         val existing = store.current()
         val observed = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing.profile) }
         val latest = observed.latestBody
@@ -188,37 +195,39 @@ class FeatureHub(private val context: Context, private val manager: BandManager)
         }
     }
 
-    /** One explicit questionnaire save, not a series of intermediate profile edits.
-     * A confirmed scale observation must still be the current one; a manual weight is recorded only when changed.
-     * If saving the second local store fails, retrying is idempotent for the manual weight.
-     */
+    /** Recover before a questionnaire reads its editable snapshot. */
+    internal suspend fun recoverHealthPlanForUi(): String? = profileSyncMutex.withLock {
+        recoverHealthPlan(store, health.store)
+    }
+
+    /** SQLite weight, today's nutrition and durable recovery intent commit atomically.
+     * The pending intent applies only DataStore fields via compare-and-merge. */
     internal suspend fun saveHealthPlan(profile: UserProfile, weightKg: Double, manualWeight: Boolean,
         goals: HealthLifestyleGoals, nutrition: NutritionSettings, effective: NutritionTargets) = profileSyncMutex.withLock {
+        // A new explicit save may replace a conflicting previous intent, but only after
+        // recovery has determined that applying it would overwrite newer profile values.
+        val conflict = recoverHealthPlan(store, health.store)
         val existingState = store.current()
         val existing = existingState.profile
-        val age = Period.between(profile.birthday, LocalDate.now()).years
+        val today = LocalDate.now()
+        val age = Period.between(profile.birthday, today).years
         if (goals.bodyDirection == BodyGoalDirection.LOSE || goals.bodyDirection == BodyGoalDirection.GAIN) {
             require(age in 20..120)
             require(goals.targetWeightKg == null || weightTargetAllowed(goals.bodyDirection, goals.targetWeightKg,
                 age, profile.heightCm, weightKg, existingState.lifestyleGoals))
         }
         val current = withContext(Dispatchers.IO) { health.store.currentHealthProfile(existing) }
-        if (manualWeight) {
-            current.manualWeightChange(weightKg, Instant.now().epochSecond)?.let { measurement ->
-                withContext(Dispatchers.IO) { health.store.recordBodyMeasurement(measurement) }
-            }
-        } else {
+        val now = Instant.now().epochSecond
+        val measurement = if (manualWeight) current.manualWeightChange(weightKg, now) else {
             require(current.currentWeightKg?.let { kotlin.math.abs(it - weightKg) < 0.05 } == true)
+            null
         }
-        store.update { state ->
-            val saved = state.profile
-            val personal = saved?.copy(heightCm = profile.heightCm, birthday = profile.birthday, sex = profile.sex) ?: profile
-            val now = Instant.now().epochSecond
-            state.copy(profile = personal,
-                lifestyleGoals = state.lifestyleGoals.reviseWeightGoal(goals.bodyDirection, goals.targetWeightKg,
-                    goals.paceKgPerWeek, now, WeightGoalBaseline(weightKg, now)).copy(activityLevel = goals.activityLevel))
-        }
-        withContext(Dispatchers.IO) { health.store.saveNutritionSettings(nutrition, effective) }
+        val personal = existing?.copy(heightCm = profile.heightCm, birthday = profile.birthday, sex = profile.sex) ?: profile
+        val revised = existingState.lifestyleGoals.reviseWeightGoal(goals.bodyDirection, goals.targetWeightKg,
+            goals.paceKgPerWeek, now, WeightGoalBaseline(weightKg, now)).copy(activityLevel = goals.activityLevel)
+        val journal = HealthPlanJournal(UUID.randomUUID().toString(), existing, existingState.lifestyleGoals, personal, revised)
+        withContext(Dispatchers.IO) { health.store.commitHealthPlan(journal, conflict, measurement, nutrition, effective, today) }
+        check(recoverHealthPlan(store, health.store) == null) { "A newer profile edit requires review" }
     }
 
     fun start() {

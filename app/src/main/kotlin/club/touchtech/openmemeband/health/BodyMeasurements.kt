@@ -91,14 +91,17 @@ fun HealthStore.bodyMeasurements(
     beforeExclusive: Long = Long.MAX_VALUE,
     beforeId: Long? = null,
     includeFuture: Boolean = false,
+    fromInclusive: Long = 1L,
+    withFatOnly: Boolean = false,
 ): List<RecordedBodyMeasurement> {
     val bound = bodyQueryBound(beforeExclusive, beforeId, Instant.now().epochSecond, includeFuture)
     val where = if (bound.beforeId == null) "ts < ?" else "(ts < ? OR (ts = ? AND id < ?))"
     val count = limit.coerceIn(1, 2000).toString()
-    val args = if (bound.beforeId == null) arrayOf(bound.beforeExclusive.toString(), count)
-    else arrayOf(bound.beforeExclusive.toString(), bound.beforeExclusive.toString(), bound.beforeId.toString(), count)
+    val args = if (bound.beforeId == null) arrayOf(bound.beforeExclusive.toString(), fromInclusive.toString(), count)
+    else arrayOf(bound.beforeExclusive.toString(), bound.beforeExclusive.toString(), bound.beforeId.toString(), fromInclusive.toString(), count)
     return readableDatabase.rawQuery("SELECT id, ts, weight, fat, impedance, source, source_id, fat_algorithm, fat_height, fat_age, fat_sex " +
-        "FROM body_measurements WHERE $where ORDER BY ts DESC, id DESC LIMIT ?", args)
+        "FROM body_measurements WHERE ($where) AND ts >= ? " + (if (withFatOnly) "AND fat IS NOT NULL " else "") +
+        "ORDER BY ts DESC, id DESC LIMIT ?", args)
         .use { c ->
             buildList {
                 while (c.moveToNext()) add(RecordedBodyMeasurement(c.getLong(0),
@@ -108,6 +111,13 @@ fun HealthStore.bodyMeasurements(
             }
         }
 }
+
+/** Actual endpoint dates for a selected metric, used to allocate bounded chart buckets. */
+internal fun HealthStore.bodyChartBounds(from: Long, now: Long, withFatOnly: Boolean): Pair<Long, Long>? =
+    readableDatabase.rawQuery("SELECT MIN(ts), MAX(ts) FROM body_measurements WHERE ts >= ? AND ts <= ?" +
+        (if (withFatOnly) " AND fat IS NOT NULL" else ""), arrayOf(from.toString(), now.toString())).use { c ->
+        if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) to c.getLong(1) else null
+    }
 
 fun HealthStore.bloodPressureMeasurements(limit: Int = 200, beforeExclusive: Long = Long.MAX_VALUE): List<RecordedBloodPressure> =
     readableDatabase.rawQuery("SELECT id, ts, systolic, diastolic, pulse, user_slot, source, source_id " +

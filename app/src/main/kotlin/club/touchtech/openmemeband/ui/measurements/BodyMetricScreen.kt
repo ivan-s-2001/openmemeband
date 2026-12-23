@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.HealthLifestyleGoals
+import club.touchtech.openmemeband.features.WeightGoalProgress
 import club.touchtech.openmemeband.health.BodyMeasurement
 import club.touchtech.openmemeband.health.RecordedBodyMeasurement
 import club.touchtech.openmemeband.ui.components.ChartScrub
@@ -54,6 +55,12 @@ internal fun LazyListScope.bodyMetricContent(
     records: List<RecordedBodyMeasurement>,
     loaded: Boolean,
     failed: Boolean,
+    latest: BodyMeasurement?,
+    composition: BodyMeasurement?,
+    goalProgress: WeightGoalProgress?,
+    chart: BodyChartSnapshot?,
+    moreHistory: Boolean,
+    onMoreHistory: () -> Unit,
     range: BodyRange,
     onRange: (BodyRange) -> Unit,
     metric: BodyMetric,
@@ -69,7 +76,6 @@ internal fun LazyListScope.bodyMetricContent(
     val now = Instant.now().epochSecond
     val currentRecords = records.filter { it.value.timestamp <= now }
     val futureRecords = records.filter { it.value.timestamp > now }
-    val latest = currentRecords.firstOrNull()?.value
     if (latest != null) {
         item(key = "weight_range") {
             Segmented(
@@ -102,15 +108,15 @@ internal fun LazyListScope.bodyMetricContent(
     }
     if (latest != null) {
         item(key = "weight_trend") {
-            val readings = remember(currentRecords, range) { bodyReadingsInRange(currentRecords.map { it.value }, range, ZoneId.systemDefault(), now) }
-            BodyTrend(readings, metric, onMetric)
+            BodyTrend(chart, metric, onMetric)
         }
     }
-    item(key = "weight_goal") { WeightGoalCard(goals, currentRecords, age, height, onGoal) }
+    item(key = "weight_goal") {
+        if (goalProgress != null) WeightGoalCard(goals, goalProgress, age, height, onGoal)
+    }
     if (latest != null) {
         item(key = "weight_bmi") { BodyReferenceCard(latest, age, height, sex) }
         item(key = "weight_composition") {
-            val composition = currentRecords.firstOrNull { it.value.bodyFatPercent != null }?.value
             BodyCompositionCard(latest, composition)
         }
     }
@@ -150,6 +156,9 @@ internal fun LazyListScope.bodyMetricContent(
                 )
             }
         }
+    }
+    if (moreHistory) item(key = "weight_history_more") {
+        PillButton(stringResource(R.string.body_history_more), onMoreHistory, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
     }
 }
 
@@ -230,8 +239,8 @@ private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasur
 }
 
 @Composable
-private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMetric: (BodyMetric) -> Unit) {
-    val points = remember(readings, metric) { bodyMetricPoints(readings, metric) }
+private fun BodyTrend(chart: BodyChartSnapshot?, metric: BodyMetric, onMetric: (BodyMetric) -> Unit) {
+    val points = chart?.points.orEmpty()
     val c = Omb.colors
     DetailCard {
         CardHeader(stringResource(R.string.body_metric_trend))
@@ -240,7 +249,11 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
             BodyMetric.FAT_MASS to stringResource(R.string.body_metric_fat_kg),
             BodyMetric.FAT_PERCENT to stringResource(R.string.body_metric_fat_pct),
         ), metric, onMetric, modifier = Modifier.fillMaxWidth(), equalWidth = true)
-        if (points.isEmpty()) {
+        if (chart == null) {
+            Text(stringResource(R.string.body_metric_loading), style = Omb.text.rowSub, color = c.textSecondary)
+        } else if (chart.failed) {
+            Text(stringResource(R.string.lifestyle_error), style = Omb.text.rowSub, color = c.textSecondary)
+        } else if (points.isEmpty()) {
             Text(stringResource(R.string.body_metric_no_values), style = Omb.text.body, color = c.textSecondary)
         } else {
             val first = points.first()
@@ -252,9 +265,10 @@ private fun BodyTrend(readings: List<BodyMeasurement>, metric: BodyMetric, onMet
             if (first.reading.timestamp < last.reading.timestamp) {
                 BodyStatPair(stringResource(R.string.body_metric_change),
                     stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
-                    stringResource(R.string.body_metric_readings), points.size.toString())
+                    stringResource(R.string.body_metric_readings), chart.count.toString())
             }
-            if (points.size == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
+            if (chart.count > points.size) Text(stringResource(R.string.body_chart_sampled), style = Omb.text.meta, color = c.textSecondary)
+            if (chart.count == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
             if (metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
                 Text(stringResource(R.string.body_metric_fat_chart_note), style = Omb.text.meta, color = c.textSecondary)
             }

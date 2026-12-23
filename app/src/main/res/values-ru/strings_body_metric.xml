@@ -55,4 +55,6 @@
     <string name="body_future_title">Измерения с будущей датой: %1$d</string>
     <string name="body_future_explain">Не учитываются в текущем весе и динамике до исправления даты.</string>
     <string name="body_future_correct">Исправить дату</string>
+    <string name="body_history_more">Ещё измерения</string>
+    <string name="body_chart_sampled">На графике выборка реальных измерений с сохранением крайних значений.</string>
 </resources>

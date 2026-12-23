@@ -305,6 +305,7 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
                 }
             }
         }
+        item { HealthPlanPendingNotice() }
         item { NutritionTargetsSection(nutrition) }
         item { EnergyObservationCard(ageYears(s.profile?.birthday, LocalDate.now())) }
     }

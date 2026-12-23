@@ -512,17 +512,22 @@ internal fun HealthStore.saveNutritionSettings(settings: NutritionSettings, effe
     val db = writableDatabase
     db.beginTransaction()
     try {
-        db.insertWithOnConflict("nutrition_targets", null, ContentValues().apply {
-            put("id", 1); putTargets(settings.manual); put("mode", settings.mode.name); put("strategy", settings.strategy.name)
-        }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
-        // A change is effective today, never retroactive on previous dates.
-        db.snapshotMealPlan(LocalDate.now())
-        db.insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
-            put("day", LocalDate.now().toString()); putTargets(effective)
-        }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
+        db.writeNutritionSettings(settings, effective, LocalDate.now())
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
+}
+
+/** Called only inside the local SQLite transaction for this day. */
+internal fun SQLiteDatabase.writeNutritionSettings(settings: NutritionSettings, effective: NutritionTargets, day: LocalDate) {
+    insertWithOnConflict("nutrition_targets", null, ContentValues().apply {
+        put("id", 1); putTargets(settings.manual); put("mode", settings.mode.name); put("strategy", settings.strategy.name)
+    }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
+    snapshotMealPlan(day)
+    // Commit-day snapshot only. Recovery never replays this write.
+    insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
+        put("day", day.toString()); putTargets(effective)
+    }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
 }
 
 internal fun SQLiteDatabase.snapshotNutritionTargets(date: LocalDate, targets: NutritionTargets) {
