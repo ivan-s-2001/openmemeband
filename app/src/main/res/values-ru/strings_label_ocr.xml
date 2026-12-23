@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_label_scan">Сканировать КБЖУ</string>
+    <string name="nutrition_label_camera_hint">Наведите камеру на таблицу КБЖУ. Держите этикетку ровно.</string>
+    <string name="nutrition_label_camera_error">Не удалось прочитать этикетку. Повторите или введите данные вручную.</string>
+    <string name="nutrition_label_reading">Распознаём…</string>
+    <string name="nutrition_label_read">Распознать</string>
+    <string name="nutrition_label_private">Работает без интернета. Снимок не сохраняется и не отправляется.</string>
+    <string name="nutrition_label_cancel">Отмена</string>
+    <string name="nutrition_label_verify">Сверьте значения с этикеткой и выберите, на какой вес они указаны. Энергия в ккал.</string>
+    <string name="nutrition_label_multiple">Несколько столбцов. Введите значения только из одного столбца.</string>
+    <string name="nutrition_label_per100g">На 100 г</string>
+    <string name="nutrition_label_serving">На порцию</string>
+    <string name="nutrition_label_serving_grams">Вес порции, г</string>
+    <string name="nutrition_label_invalid">Проверьте значения и вес порции.</string>
+    <string name="nutrition_label_apply_hint">Заполненные значения заменят поля продукта. Сохраните продукт после проверки.</string>
+    <string name="nutrition_label_apply">Применить значения</string>
+    <string name="nutrition_label_raw">Распознанный текст</string>
+    <string name="nutrition_label_retake">Повторить сканирование</string>
+    <string name="nutrition_label_kcal_value">%1$s ккал</string>
+    <string name="nutrition_label_protein_value">Б %1$s г</string>
+    <string name="nutrition_label_fat_value">Ж %1$s г</string>
+    <string name="nutrition_label_carbs_value">У %1$s г</string>
+</resources>

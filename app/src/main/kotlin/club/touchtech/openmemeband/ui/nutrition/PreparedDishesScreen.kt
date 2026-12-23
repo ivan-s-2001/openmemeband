@@ -389,7 +389,7 @@ private fun RecipeNotes(notes: String, collapsible: Boolean = false) {
 }
 
 @Composable
-private fun DiscardDraftDialog(keep: () -> Unit, discard: () -> Unit) {
+internal fun DiscardDraftDialog(keep: () -> Unit, discard: () -> Unit) {
     OmbDialog(onDismiss = keep, title = { Text(stringResource(R.string.nutrition_discard_title)) },
         confirmButton = { PillButton(stringResource(R.string.nutrition_discard_action), discard, style = PillStyle.TEXT) },
         dismissButton = { PillButton(stringResource(R.string.nutrition_continue_editing), keep) },

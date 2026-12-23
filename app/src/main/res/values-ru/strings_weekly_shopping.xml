@@ -1,0 +1,17 @@
+<resources>
+    <string name="weekly_shopping_title">Список покупок</string>
+    <string name="weekly_shopping_positions">Позиций: %1$d</string>
+    <string name="weekly_shopping_hint">На 7 дней по вашему плану и текущим рецептам. Личный список: не учитывает продукты дома, не меняет дневник и не синхронизируется с семьёй.</string>
+    <string name="weekly_shopping_empty">Добавьте продукты или рецепты в план, чтобы составить список.</string>
+    <string name="weekly_shopping_needed">Купить</string>
+    <string name="weekly_shopping_purchased">Куплено</string>
+    <string name="weekly_shopping_ingredient">Ингредиент рецепта</string>
+    <string name="weekly_shopping_partial">Купить %1$s · куплено %2$s</string>
+    <string name="weekly_shopping_prepared">Готовые блюда</string>
+    <string name="weekly_shopping_prepared_hint">Текущий локальный остаток учитывается один раз на все запланированные порции. Нехватка указана в весе готового блюда, не сырья. Порции не резервируются.</string>
+    <string name="weekly_shopping_stock">Есть %1$s</string>
+    <string name="weekly_shopping_shortage">Приготовить ещё %1$s</string>
+    <string name="weekly_shopping_missing_recipes">Проверить рецепты</string>
+    <string name="weekly_shopping_recipe_unavailable">Рецепт недоступен (в плане %1$s%%)</string>
+    <string name="weekly_shopping_tiny_grams">&lt;0,001 г</string>
+</resources>

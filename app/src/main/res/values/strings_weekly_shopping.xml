@@ -1,0 +1,17 @@
+<resources>
+    <string name="weekly_shopping_title">Shopping list</string>
+    <string name="weekly_shopping_positions">Items: %1$d</string>
+    <string name="weekly_shopping_hint">For the next 7 days, based on your plan and current recipes. This private checklist does not track pantry stock, change your diary or sync with family.</string>
+    <string name="weekly_shopping_empty">Add food or recipes to your plan to build a shopping list.</string>
+    <string name="weekly_shopping_needed">To buy</string>
+    <string name="weekly_shopping_purchased">Bought</string>
+    <string name="weekly_shopping_ingredient">Recipe ingredient</string>
+    <string name="weekly_shopping_partial">To buy %1$s · bought %2$s</string>
+    <string name="weekly_shopping_prepared">Prepared dishes</string>
+    <string name="weekly_shopping_prepared_hint">Current local stock is counted once for all planned portions. Shortages are cooked weight, not raw ingredients. Stock is not reserved.</string>
+    <string name="weekly_shopping_stock">Available %1$s</string>
+    <string name="weekly_shopping_shortage">Need to prepare %1$s</string>
+    <string name="weekly_shopping_missing_recipes">Recipes to check</string>
+    <string name="weekly_shopping_recipe_unavailable">Recipe unavailable (%1$s%% planned)</string>
+    <string name="weekly_shopping_tiny_grams">&lt;0.001 g</string>
+</resources>

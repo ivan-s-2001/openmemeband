@@ -19,10 +19,12 @@ import club.touchtech.openmemeband.health.correctNutritionWater
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.currentMealPlan
+import club.touchtech.openmemeband.health.deleteMealTemplate
 import club.touchtech.openmemeband.health.deletePreparedDish
 import club.touchtech.openmemeband.health.deleteRecipeTemplate
 import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.health.lastNutritionPortions
+import club.touchtech.openmemeband.health.logMealBasket
 import club.touchtech.openmemeband.health.logNutritionFood
 import club.touchtech.openmemeband.health.logPreparedDish
 import club.touchtech.openmemeband.health.moveNutritionEntry
@@ -34,6 +36,7 @@ import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayMarks
 import club.touchtech.openmemeband.health.nutritionDayTargets
 import club.touchtech.openmemeband.health.nutritionFoods
+import club.touchtech.openmemeband.health.nutritionMealTemplates
 import club.touchtech.openmemeband.health.nutritionProductPreferences
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.nutritionSettings
@@ -41,8 +44,10 @@ import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.health.recentNutritionProductIds
 import club.touchtech.openmemeband.health.recordedMealPlan
 import club.touchtech.openmemeband.health.removeNutritionEntry
+import club.touchtech.openmemeband.health.renameMealTemplate
 import club.touchtech.openmemeband.health.saveAndLogNutritionFood
 import club.touchtech.openmemeband.health.saveMealPlan
+import club.touchtech.openmemeband.health.saveMealTemplateFromDiary
 import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionProductPreferences
 import club.touchtech.openmemeband.health.saveNutritionSettings
@@ -189,6 +194,21 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun clearError() { _failed.value = false }
 
     fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food).also { if (food.id == 0L) family.autoShareProduct(it) } }, done)
+    internal val mealTemplates: StateFlow<List<MealTemplate>?> = store.changes.map { store.nutritionMealTemplates() }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    internal fun addBasket(operation: java.util.UUID, lines: List<MealBasketLine>, day: LocalDate, meal: Meal, done: () -> Unit) =
+        mutate({ store.logMealBasket(operation, lines, day, meal, effectiveTargets.value).forEach { runCatching { family.autoShareProduct(it) } } }) { done() }
+
+    internal fun saveMealTemplate(name: String, day: LocalDate, meal: Meal, done: () -> Unit) =
+        mutate({ store.saveMealTemplateFromDiary(name, day, meal) }) { done() }
+
+    internal fun renameMealTemplate(id: Long, name: String, done: () -> Unit) =
+        mutate({ store.renameMealTemplate(id, name) }) { done() }
+
+    internal fun removeMealTemplate(id: Long, done: () -> Unit) =
+        mutate({ store.deleteMealTemplate(id) }) { done() }
+
     fun log(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
         mutate({
             require(food.recipe == null) { "Prepare a recipe before logging it" }

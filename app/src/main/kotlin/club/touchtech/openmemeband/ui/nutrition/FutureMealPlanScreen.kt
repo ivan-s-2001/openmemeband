@@ -27,6 +27,7 @@ import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.confirmFutureBatch
 import club.touchtech.openmemeband.health.confirmFutureProduct
 import club.touchtech.openmemeband.health.futureMealPlan
+import club.touchtech.openmemeband.health.futureMealWeek
 import club.touchtech.openmemeband.health.removeFutureMeal
 import club.touchtech.openmemeband.health.saveFutureMeal
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
@@ -39,6 +40,8 @@ import club.touchtech.openmemeband.protocol.nutrition.PlannedMealFood
 import club.touchtech.openmemeband.protocol.nutrition.PlannedNutritionSummary
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.protocol.nutrition.planningWeek
+import club.touchtech.openmemeband.protocol.nutrition.weeklyShopping
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
@@ -50,6 +53,8 @@ import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.DayStripRow
+import club.touchtech.openmemeband.ui.today.dateRange
 import club.touchtech.openmemeband.ui.today.dayName
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -61,6 +66,7 @@ import kotlinx.coroutines.withContext
 
 private sealed interface FuturePlannerPage {
     data object Overview : FuturePlannerPage
+    data object Shopping : FuturePlannerPage
     data class Pick(val meal: Meal) : FuturePlannerPage
     data class Edit(val item: PlannedMealFood, val new: Boolean, val draft: CatalogFoodDraft? = null) : FuturePlannerPage
     data class PickActual(val item: PlannedMealFood) : FuturePlannerPage
@@ -78,7 +84,7 @@ internal fun FutureMealPlanScreen(
     val store = remember(context) { HealthStore.get(context) }
     val today = LocalDate.now()
     val tomorrow = today.plusDays(1)
-    val dates = remember(initialDate, today) { listOf(initialDate.takeIf { it < today }, today, tomorrow).filterNotNull().distinct() }
+    val dates = remember(today) { planningWeek(today) }
     // When today's diary is selected the action starts as a tomorrow planner; prior dates
     // are available for real confirmations without changing the existing diary date selector.
     var selected by remember(initialDate) { mutableStateOf(if (initialDate < today) initialDate else tomorrow) }
@@ -95,8 +101,20 @@ internal fun FutureMealPlanScreen(
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val planDate = selected
-    val itemsFlow = remember(store, planDate) { store.changes.map { store.futureMealPlan(planDate) }.flowOn(Dispatchers.IO) }
-    val items by itemsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val weekFlow = remember(store, today) { store.changes.map { store.futureMealWeek(today) }.flowOn(Dispatchers.IO) }
+    val weekItems by weekFlow.collectAsStateWithLifecycle(initialValue = null)
+    val pastFlow = remember(store, planDate, today) {
+        store.changes.map {
+            if (planDate < today) store.futureMealPlan(planDate) else null
+        }.flowOn(Dispatchers.IO)
+    }
+    val pastItems by pastFlow.collectAsStateWithLifecycle(initialValue = null)
+    val items = if (planDate < today) pastItems?.takeIf { list -> list.all { it.day == planDate } }
+    else weekItems?.takeIf { list -> list.all { it.day in dates } }?.filter { it.day == planDate }
+    val shopping = remember(today, weekItems, recipes, batches) {
+        if (weekItems == null || recipes == null || batches == null) null
+        else weeklyShopping(today, weekItems.orEmpty(), recipes, batches)
+    }
 
     fun move(next: FuturePlannerPage) {
         if (!busy) {
@@ -109,6 +127,7 @@ internal fun FutureMealPlanScreen(
         if (busy) return
         when (val current = page) {
             FuturePlannerPage.Overview -> onBack()
+            FuturePlannerPage.Shopping -> move(FuturePlannerPage.Overview)
             is FuturePlannerPage.Edit -> move(if (current.new) FuturePlannerPage.Pick(current.item.meal) else FuturePlannerPage.Overview)
             is FuturePlannerPage.Confirm -> move(if (current.batch != null) FuturePlannerPage.PickActual(current.item) else FuturePlannerPage.Edit(current.item, false))
             is FuturePlannerPage.PickActual -> move(FuturePlannerPage.Edit(current.item, false))
@@ -138,14 +157,25 @@ internal fun FutureMealPlanScreen(
                 Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 return@NutritionPage
             }
-            Segmented(dates.map { day ->
-                day to when (day) {
-                    today -> stringResource(R.string.future_meal_today)
-                    tomorrow -> stringResource(R.string.future_meal_tomorrow)
-                    else -> dayName(day)
+            if (initialDate < today) {
+                PillButton(dayName(initialDate), { selected = initialDate },
+                    style = if (selected == initialDate) PillStyle.FILLED else PillStyle.TONAL)
+            }
+            Text(dateRange(dates.first(), dates.last()), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            DayStripRow(dates, selected, { selected = it }, description = { day -> dayName(day) }, dots = { day, on ->
+                val mark = weekItems?.any { it.day == day } == true
+                listOf(if (mark) { if (on) Omb.colors.onPrimary else Omb.colors.primary } else if (on) Omb.colors.onPrimary.copy(alpha = .30f) else Omb.colors.primary.copy(alpha = .20f))
+            })
+            RowGroup {
+                row {
+                    NavRow(stringResource(R.string.weekly_shopping_title),
+                        shopping?.let { stringResource(R.string.weekly_shopping_positions, it.needs.size) },
+                        icon = R.drawable.ic_check, iconContainer = Omb.colors.roseContainer, iconContent = Omb.colors.onRoseContainer,
+                        onClick = { move(FuturePlannerPage.Shopping) })
                 }
-            }, selected, { selected = it }, Modifier.fillMaxWidth(), equalWidth = true)
+            }
             Text(stringResource(R.string.future_meal_private_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            SectionTitle(dayName(selected))
             val loaded = items?.takeIf { list -> list.all { it.day == selected } }
             if (loaded == null) {
                 Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
@@ -178,6 +208,7 @@ internal fun FutureMealPlanScreen(
                 }
             }
         }
+        FuturePlannerPage.Shopping -> WeeklyShoppingScreen(today, shopping, ::back)
         is FuturePlannerPage.Pick -> PlanPicker(current.meal, selected, products, recentIds, recipes, batches, ::back) { item, draft ->
             move(FuturePlannerPage.Edit(item, true, draft))
         }

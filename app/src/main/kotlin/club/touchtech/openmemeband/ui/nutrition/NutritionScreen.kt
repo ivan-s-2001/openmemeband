@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -124,6 +125,9 @@ internal sealed interface NutritionPanel {
     data class CopyMeal(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class TransferEntry(val entry: FoodEntry) : NutritionPanel
     data object MealSettings : NutritionPanel
+    data class Basket(val meal: Meal, val date: LocalDate, val session: MealBasketSession = MealBasketSession()) : NutritionPanel
+    data class QuickMacro(val meal: Meal, val date: LocalDate, val operation: java.util.UUID = java.util.UUID.randomUUID()) : NutritionPanel
+    data class Templates(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
     data class Stock(val date: LocalDate) : NutritionPanel
     data class PickBatch(val meal: Meal, val date: LocalDate) : NutritionPanel
@@ -351,6 +355,22 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             vm.selectDate(day)
             afterMeal(meal, day)
         }
+        is NutritionPanel.Basket -> MealBasketPage(current.session, current.date, current.meal, products, storedProducts, activeBatches,
+            recentIds, lastPortions, preferences, busy, failed, ::back, vm::clearError) { operation, entries ->
+            vm.addBasket(operation, entries, current.date, current.meal) { afterMeal(current.meal, current.date) }
+        }
+        is NutritionPanel.QuickMacro -> QuickMacroPage(current.meal, busy, failed, ::back) { line ->
+            vm.addBasket(current.operation, listOf(line), current.date, current.meal) { afterMeal(current.meal, current.date) }
+        }
+        is NutritionPanel.Templates -> {
+            val saved by vm.mealTemplates.collectAsStateWithLifecycle()
+            val dayFlow = remember(current.date) { vm.mealDay(current.date) }
+            val dayData by dayFlow.collectAsStateWithLifecycle(initialValue = null)
+            MealTemplatesPage(saved, dayData?.diary?.meal(current.meal).orEmpty().isNotEmpty(), current.meal, busy, failed, ::back,
+                add = { push(NutritionPanel.Basket(current.meal, current.date, MealBasketSession(it.basket(), fromTemplate = true))) },
+                save = { name, done -> vm.saveMealTemplate(name, current.date, current.meal, done) },
+                rename = vm::renameMealTemplate, remove = vm::removeMealTemplate)
+        }
         is NutritionPanel.Pick -> NutritionPage(
             current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
             subtitle = current.meal?.let { club.touchtech.openmemeband.ui.today.dayName(current.date) },
@@ -361,6 +381,14 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             },
         ) {
             val meal = current.meal
+            if (meal != null && current.query.value.isBlank()) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                PillButton(stringResource(R.string.nutrition_multi_short), { push(NutritionPanel.Basket(meal, current.date)) },
+                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
+                PillButton(stringResource(R.string.nutrition_quick_short), { push(NutritionPanel.QuickMacro(meal, current.date)) },
+                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
+                PillButton(stringResource(R.string.nutrition_templates_short), { push(NutritionPanel.Templates(meal, current.date)) },
+                    Modifier.weight(1f).fillMaxHeight(), style = PillStyle.TONAL)
+            }
             ProductList(products, onChoose = {
                 if (meal == null) push(NutritionPanel.Product(null, current.date, it))
                 else push(NutritionPanel.Portion(it, meal, current.date))
@@ -916,7 +944,7 @@ private fun FoodResultRow(name: String, brand: String?, barcode: String?, facts:
 }
 
 @Composable
-private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, initialMeal: Meal, busy: Boolean,
+internal fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, initialMeal: Meal, busy: Boolean,
     failed: Boolean, onDismiss: () -> Unit, onSave: (Double, Meal) -> Unit, onRemove: (() -> Unit)? = null,
     maxUnits: Long? = null, returnsToBatch: Boolean = false,
     productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false,
@@ -1066,6 +1094,13 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
         NutritionField(stringResource(R.string.nutrition_brand), brand, onChange = { brand = it.take(120) })
         ProductBarcodeField(barcode, busy, duplicate, onChange = { barcode = it })
         SectionTitle(stringResource(R.string.nutrition_per100))
+        ProductLabelOcr(enabled = !busy) { values ->
+            // Confirmed values only; unrecognized/blank fields keep existing manual input.
+            values.kcal?.let { kcal = input(it) }
+            values.protein?.let { protein = input(it) }
+            values.fat?.let { fat = input(it) }
+            values.carbs?.let { carbs = input(it) }
+        }
         NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
         NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })

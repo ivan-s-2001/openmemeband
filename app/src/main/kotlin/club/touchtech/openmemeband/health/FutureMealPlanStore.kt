@@ -9,6 +9,7 @@ import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.PlannedFoodKind
 import club.touchtech.openmemeband.protocol.nutrition.PlannedMealFood
+import club.touchtech.openmemeband.protocol.nutrition.planningWeek
 import java.time.LocalDate
 
 /** Completely private planning data. Included in health.db backups, never in the family journal or stock. */
@@ -34,6 +35,12 @@ internal fun HealthStore.futureMealPlan(day: LocalDate): List<PlannedMealFood> =
         buildList { while (c.moveToNext()) add(c.futureMeal()) }
     }
 
+internal fun HealthStore.futureMealWeek(today: LocalDate): List<PlannedMealFood> =
+    readableDatabase.rawQuery("SELECT $PLAN_COLUMNS FROM nutrition_future_plan WHERE day >= ? AND day <= ? ORDER BY day, id",
+        arrayOf(today.toString(), planningWeek(today).last().toString())).use { c ->
+        buildList { while (c.moveToNext()) add(c.futureMeal()) }
+    }
+
 private fun SQLiteDatabase.futureMeal(id: Long): PlannedMealFood =
     rawQuery("SELECT $PLAN_COLUMNS FROM nutrition_future_plan WHERE id = ?", arrayOf(id.toString())).use {
         check(it.moveToFirst()) { "Planned item no longer exists" }
@@ -42,7 +49,7 @@ private fun SQLiteDatabase.futureMeal(id: Long): PlannedMealFood =
 
 internal fun HealthStore.saveFutureMeal(item: PlannedMealFood) {
     val now = LocalDate.now()
-    require(item.day <= now.plusDays(1))
+    require(item.day <= planningWeek(now).last())
     val db = writableDatabase
     db.beginTransaction()
     try {

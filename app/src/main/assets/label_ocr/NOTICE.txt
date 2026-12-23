@@ -1,0 +1,16 @@
+Offline OCR uses Tesseract4Android 4.9.0, Copyright 2019 Adaptech s.r.o., Robert Pösel and contributors.
+https://github.com/adaptech-cz/Tesseract4Android/tree/4.9.0
+Apache License, Version 2.0; see LICENSE. Tesseract4Android includes software
+based on tess-two and Tesseract Tools for Android, with notices in upstream
+Java and JNI source files.
+
+Models: Tesseract OCR tessdata_fast eng.traineddata and rus.traineddata.
+Source revision 87416418657359cb625c412a48b6e1d6d41c29bd.
+https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd
+Unmodified models, Apache-2.0, license reproduced in this directory.
+
+Native dependencies supplied by the wrapper:
+Tesseract (Apache-2.0), https://github.com/tesseract-ocr/tesseract
+Leptonica (BSD-2-Clause), https://github.com/DanBloomberg/leptonica
+Independent JPEG Group libjpeg 9f (IJG license), https://www.ijg.org/
+libpng (libpng license), https://github.com/pnggroup/libpng

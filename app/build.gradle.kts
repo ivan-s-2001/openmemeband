@@ -1,3 +1,7 @@
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +10,41 @@ plugins {
 // Single source tree, two installable apps. No flags supplied keeps the existing full app.
 val nutritionOnly = providers.gradleProperty("ombNutritionOnly").map { it == "true" }.orElse(false).get()
 if (nutritionOnly) layout.buildDirectory.set(layout.projectDirectory.dir("build/nutrition"))
+
+// Exact upstream weights are resolved at build time (not on the phone), verified, and bundled.
+// The app's runtime never makes a network request for OCR.
+val labelOcrRevision = "87416418657359cb625c412a48b6e1d6d41c29bd"
+val labelOcrChecksums = mapOf(
+    "eng.traineddata" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "rus.traineddata" to "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225",
+)
+val labelOcrAssets = layout.buildDirectory.dir("generated/labelOcr")
+val prepareLabelOcr = tasks.register("prepareLabelOcr") {
+    inputs.property("revision", labelOcrRevision)
+    inputs.property("checksums", labelOcrChecksums)
+    outputs.dir(labelOcrAssets)
+    doLast {
+        val folder = labelOcrAssets.get().dir("label_ocr/tessdata").asFile
+        check(folder.mkdirs() || folder.isDirectory)
+        fun digest(file: File) = MessageDigest.getInstance("SHA-256")
+            .digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        labelOcrChecksums.forEach { (name, sha) ->
+            val model = folder.resolve(name)
+            if (!model.isFile || digest(model) != sha) {
+                val temp = folder.resolve("$name.tmp")
+                try {
+                    val connection = URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$labelOcrRevision/$name").toURL().openConnection()
+                    connection.connectTimeout = 30_000
+                    connection.readTimeout = 90_000
+                    connection.getInputStream().use { source -> temp.outputStream().use { source.copyTo(it) } }
+                    check(digest(temp) == sha) { "OCR model checksum mismatch: $name" }
+                    check(temp.renameTo(model)) { "Failed to install OCR model: $name" }
+                } finally { temp.delete() }
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(prepareLabelOcr) }
 
 android {
     namespace = "club.touchtech.openmemeband"
@@ -78,6 +117,7 @@ android {
         // CI puts the signed band apps here (bandapps/omb-nav.rpk) before assembling; local builds
         // without them just don't offer the bundled install.
         getByName("main") {
+            assets.directories.add(labelOcrAssets.get().asFile.absolutePath)
             if (nutritionOnly) {
                 manifest.srcFile("src/nutrition/AndroidManifest.xml")
             } else {
@@ -111,4 +151,6 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
+    // Apache-2.0 Tesseract wrapper; local OCR, no backend or key.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 }

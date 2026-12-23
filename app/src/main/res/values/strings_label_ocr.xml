@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_label_scan">Scan nutrition label</string>
+    <string name="nutrition_label_camera_hint">Frame the nutrition table, keep it still and in focus.</string>
+    <string name="nutrition_label_camera_error">Could not read the label. Try again or enter values manually.</string>
+    <string name="nutrition_label_reading">Reading…</string>
+    <string name="nutrition_label_read">Read label</string>
+    <string name="nutrition_label_private">Works offline. The image is not saved or sent anywhere.</string>
+    <string name="nutrition_label_cancel">Cancel</string>
+    <string name="nutrition_label_verify">Check the values and select the basis shown on the label. Energy is in kcal.</string>
+    <string name="nutrition_label_multiple">Several columns detected. Enter values from one column only.</string>
+    <string name="nutrition_label_per100g">Per 100 g</string>
+    <string name="nutrition_label_serving">Per serving</string>
+    <string name="nutrition_label_serving_grams">Serving weight, g</string>
+    <string name="nutrition_label_invalid">Check the numbers and the serving weight.</string>
+    <string name="nutrition_label_apply_hint">Only filled values will replace the product fields. You still need to save the product.</string>
+    <string name="nutrition_label_apply">Apply values</string>
+    <string name="nutrition_label_raw">Recognized text</string>
+    <string name="nutrition_label_retake">Scan again</string>
+    <string name="nutrition_label_kcal_value">%1$s kcal</string>
+    <string name="nutrition_label_protein_value">P %1$s g</string>
+    <string name="nutrition_label_fat_value">F %1$s g</string>
+    <string name="nutrition_label_carbs_value">C %1$s g</string>
+</resources>

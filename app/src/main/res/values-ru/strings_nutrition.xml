@@ -219,4 +219,26 @@
     <string name="nutrition_ingredient_skip_short">Пропустить</string>
     <string name="future_meal_remove_confirm">Убрать «%1$s» из плана?</string>
     <string name="nutrition_product_barcode_duplicate">Штрихкод уже есть у продукта «%1$s». Выберите его из списка или измените штрихкод.</string>
+    <string name="nutrition_multi_add">Добавить несколько продуктов</string>
+    <string name="nutrition_multi_short">Несколько</string>
+    <string name="nutrition_quick_short">КБЖУ</string>
+    <string name="nutrition_templates_short">Шаблоны</string>
+    <string name="nutrition_quick_macro">Быстрая запись КБЖУ</string>
+    <string name="nutrition_quick_macro_default">Быстрая запись</string>
+    <string name="nutrition_quick_macro_mass">Вес порции, г</string>
+    <string name="nutrition_quick_macro_totals">КБЖУ всей порции</string>
+    <string name="nutrition_quick_macro_invalid">Проверьте вес и КБЖУ.</string>
+    <string name="nutrition_quick_macro_hint">Порция добавится в дневник без создания продукта.</string>
+    <string name="nutrition_basket_review">Выбранные продукты</string>
+    <string name="nutrition_basket_review_count">Проверить · %1$d</string>
+    <string name="nutrition_basket_record_count">Записать · %1$d</string>
+    <string name="nutrition_basket_limit">До 128 позиций за раз.</string>
+    <string name="nutrition_basket_changed">Блюдо или остаток изменились. Удалите позицию или выберите заново.</string>
+    <string name="nutrition_meal_templates">Шаблоны приёмов пищи</string>
+    <string name="nutrition_template_save_current">Сохранить приём как шаблон</string>
+    <string name="nutrition_template_empty">Шаблонов пока нет</string>
+    <string name="nutrition_template_summary">Позиций: %1$d · %2$s ккал</string>
+    <string name="nutrition_template_rename">Переименовать шаблон</string>
+    <string name="nutrition_template_name_conflict">Выберите другое название.</string>
+    <string name="nutrition_template_detached_hint">Шаблон копирует записи КБЖУ, не списывая остатки готовых блюд.</string>
 </resources>

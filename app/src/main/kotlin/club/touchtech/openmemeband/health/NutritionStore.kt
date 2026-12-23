@@ -21,6 +21,8 @@ import club.touchtech.openmemeband.protocol.nutrition.decodeCatalogLabel
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
+import club.touchtech.openmemeband.ui.nutrition.MealBasketLine
+import club.touchtech.openmemeband.ui.nutrition.validateBasket
 import java.time.LocalDate
 
 /** Additive tables in the existing health.db: included in the app's local database backup. */
@@ -264,6 +266,59 @@ internal fun HealthStore.logNutritionFood(entry: FoodEntry, targets: NutritionTa
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
+}
+
+/** One transaction: catalog additions, diary rows, inventory deductions and retry marker. */
+internal fun HealthStore.logMealBasket(operation: java.util.UUID, lines: List<MealBasketLine>, day: LocalDate, meal: Meal,
+    targets: NutritionTargets): List<FoodProduct> {
+    validateBasket(lines, day)
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest("$day|$meal|$lines".toByteArray()).joinToString("") { "%02x".format(it) }
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val previous = db.rawQuery("SELECT digest FROM nutrition_meal_basket_ops WHERE operation=?", arrayOf(operation.toString())).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+        if (previous != null) {
+            require(previous == digest) { "Already recorded a different meal" }
+            db.setTransactionSuccessful()
+            return emptyList()
+        }
+        require(meal in (recordedMealPlan(day) ?: MealPlan.DEFAULT).weights)
+        if (day == LocalDate.now()) db.snapshotNutritionTargets(day, targets)
+        val known = nutritionFoods().filter { it.recipe == null }.toMutableList()
+        val added = mutableListOf<FoodProduct>()
+        for (line in lines) when (line) {
+            is MealBasketLine.Product -> {
+                val food = line.food
+                val saved = if (line.saveToCatalog) {
+                    val existing = known.firstOrNull { local ->
+                        food.barcode?.let { code -> local.barcode?.let(::lookupBarcodeKey) == lookupBarcodeKey(code) }
+                            ?: (local.barcode == null && local.name == food.name && local.brand == food.brand && local.facts == food.facts)
+                    }
+                    if (existing != null) {
+                        require(existing.name == food.name && existing.brand == food.brand && existing.facts == food.facts)
+                        existing
+                    } else writeNutritionFood(db, food).also { known.add(it); added.add(it) }
+                } else food
+                db.insertNutritionEntry(saved.entry(day, meal, line.grams))
+            }
+            is MealBasketLine.Batch -> {
+                val batch = db.preparedDish(line.expected.id)
+                check(line.matches(batch)) { "Prepared dish changed" }
+                val units = BatchMass.units(line.grams)
+                db.changeBatchStock(batch.id, 0, units)
+                val entryId = db.insertNutritionEntry(line.entry(day, meal))
+                db.insertOrThrow("nutrition_batch_entries", null, ContentValues().apply {
+                    put("entry_id", entryId); put("batch_id", batch.id); put("units", units)
+                })
+            }
+            is MealBasketLine.Snapshot -> db.insertNutritionEntry(line.entry(day, meal))
+        }
+        db.insertOrThrow("nutrition_meal_basket_ops", null, ContentValues().apply { put("operation", operation.toString()); put("digest", digest) })
+        db.setTransactionSuccessful()
+        return added
+    } finally { db.endTransaction(); notifyChanged() }
 }
 
 /** Import a selected meal atomically as detached snapshots, without touching either inventory. */
