@@ -110,7 +110,13 @@ internal data class MuscleSummary(val totalStrengthSets: Int, val unknownSets: I
 
 /** Count completed, valid strength entries only, once per entry; a set may hit several groups. */
 internal fun muscleSummary(entries: List<GymEntry>): MuscleSummary {
-    val strength = entries.distinctBy { it.id }.filter { it.kind != GymSetKind.WARMUP && (it.value.reps != null || (it.value.seconds != null && attribution(it.exercise()) != null)) }
+    val strength = entries.distinctBy { it.id }.filter {
+        val exercise = it.exercise()
+        it.kind != GymSetKind.WARMUP &&
+            exercise.category != GymCategory.CARDIO &&
+            exercise.category != GymCategory.MOBILITY &&
+            (it.value.reps != null || (it.value.seconds != null && attribution(exercise) != null))
+    }
     val attributed = strength.map { attribution(it.exercise()) }
     val counts = TrainingMuscle.entries.map { muscle ->
         MuscleSetCount(muscle, attributed.count { it?.primary?.contains(muscle) == true },
@@ -124,3 +130,13 @@ internal fun muscleSummary(entries: List<GymEntry>): MuscleSummary {
 internal fun attribution(exercise: GymExercise): MuscleAttribution? =
     if (exercise.primaryMuscles.isNotEmpty() || exercise.secondaryMuscles.isNotEmpty()) MuscleAttribution(exercise.primaryMuscles, exercise.secondaryMuscles)
     else if (exercise.customName == null) exerciseMuscles(exercise.id) else null
+
+internal data class MuscleHistoryPoint(val date: java.time.LocalDate, val primary: Int, val secondary: Int)
+
+/** A day is shown only when actual attributed sets exist; no fabricated zero-valued measurements. */
+internal fun muscleHistory(sessions: List<GymSession>, muscle: TrainingMuscle, zone: java.time.ZoneId): List<MuscleHistoryPoint> =
+    sessions.distinctBy { it.id }.groupBy { java.time.Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate() }
+        .mapNotNull { (date, day) ->
+            val count = muscleSummary(day.flatMap { it.entries }).groups.firstOrNull { it.muscle == muscle } ?: return@mapNotNull null
+            MuscleHistoryPoint(date, count.primary, count.secondary)
+        }.sortedBy { it.date }

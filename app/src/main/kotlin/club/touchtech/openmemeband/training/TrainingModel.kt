@@ -118,7 +118,7 @@ object GymCatalog {
         val muscles = exerciseMuscles(exercise.id)
         exercise.copy(primaryMuscles = muscles?.primary.orEmpty(), secondaryMuscles = muscles?.secondary.orEmpty(),
             equipment = equipmentFor(exercise.id))
-    }
+    } + expandedGymExercises
     private val byId = exercises.associateBy { it.id }
     fun get(id: String): GymExercise = requireNotNull(byId[id] ?: CustomGymExercise.decode(id))
 }

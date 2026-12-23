@@ -41,7 +41,11 @@ internal fun gymSearchScore(query: String, id: String, name: String): Int? {
     if (q == normalized) return 100
     if (normalized.startsWith(q)) return 90
     if (q in normalized) return 80
-    val words = gymSearchText(name + " " + id + " " + usefulAliases[id].orEmpty()).split(" ").filter { it.isNotBlank() }
+    val aliases = gymExpansionAliases[id].orEmpty().map(::gymSearchText)
+    if (q in aliases) return 98
+    if (aliases.any { it.startsWith(q) }) return 88
+    if (aliases.any { q in it }) return 78
+    val words = gymSearchText(name + " " + id + " " + usefulAliases[id].orEmpty() + " " + aliases.joinToString(" ")).split(" ").filter { it.isNotBlank() }
     val terms = q.split(" ")
     var score = 0
     for (term in terms) {

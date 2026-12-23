@@ -1,25 +1,33 @@
 package club.touchtech.openmemeband.ui.workouts
 
-import club.touchtech.openmemeband.training.MuscleSetCount
-import club.touchtech.openmemeband.training.MuscleSummary
 import club.touchtech.openmemeband.training.TrainingMuscle
+import java.io.File
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MuscleMapGeometryTest {
     @Test
-    fun allGroupsRepresentedInBoundedSchematic() {
-        val regions = MuscleMapSide.entries.flatMap(MuscleMapGeometry::regions)
-        assertEquals(TrainingMuscle.entries.toSet(), regions.map { it.muscle }.toSet())
-        assertTrue(regions.all { it.points.size >= 3 && it.points.all { p -> p.x in 0f..100f && p.y in 0f..200f } })
+    fun profileSelectsCorrectDiagramWithoutAssumingSex() {
+        assertEquals("male", anatomyFigure(1))
+        assertEquals("female", anatomyFigure(2))
+        assertEquals("neutral", anatomyFigure(null))
+        assertEquals("neutral", anatomyFigure(0))
     }
 
     @Test
-    fun roleUsesActualCountRatherThanIntensity() {
-        val summary = MuscleSummary(4, 0, listOf(MuscleSetCount(TrainingMuscle.CHEST, 1, 2), MuscleSetCount(TrainingMuscle.TRICEPS, 0, 3)))
-        assertEquals(MuscleMapRole.PRIMARY, muscleMapRole(summary, TrainingMuscle.CHEST))
-        assertEquals(MuscleMapRole.SECONDARY, muscleMapRole(summary, TrainingMuscle.TRICEPS))
-        assertEquals(MuscleMapRole.NONE, muscleMapRole(summary, TrainingMuscle.CORE))
+    fun allGroupsRepresentedByLicensedPathsForEachFigure() {
+        val assets = listOf(File("src/main/assets/muscle_anatomy"), File("app/src/main/assets/muscle_anatomy")).first { it.isDirectory }
+        for (figure in listOf("male", "female", "neutral")) {
+            val regions = listOf("front", "back").flatMap { side ->
+                val records = JSONArray(File(assets, "$figure-$side.json").readText())
+                (0 until records.length()).map { records.getJSONObject(it) }
+            }
+            assertTrue(regions.all { it.getString("d").startsWith("M") && it.getString("d").length > 20 })
+            assertEquals(TrainingMuscle.entries.toSet(), regions.mapNotNull { anatomyMuscle(it.getString("group")) }.toSet())
+        }
+        assertNull(anatomyMuscle("BODY"))
     }
 }

@@ -5,4 +5,12 @@
     <string name="gym_video_close">Закрыть видео</string>
     <string name="gym_video_error">Видео недоступно. Можно попробовать ещё раз.</string>
     <string name="gym_video_source">Видео: %1$s / wger</string>
+    <string name="gym_media_video">Видео упражнения</string>
+    <string name="gym_media_play">Воспроизвести</string>
+    <string name="gym_media_pause">Пауза</string>
+    <string name="gym_media_retry">Повторить загрузку</string>
+    <string name="gym_media_fallback">Видео не загрузилось. Показана иллюстрация движения.</string>
+    <string name="gym_media_cancel_loading">Отменить загрузку</string>
+    <string name="gym_media_illustration">Иллюстрация</string>
+    <string name="gym_media_video_short">Видео</string>
 </resources>

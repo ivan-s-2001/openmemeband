@@ -58,7 +58,7 @@ internal object GymExerciseArtwork {
             "hammer_curl", "preacher_curl", "cable_curl", "overhead_triceps_extension", "skull_crusher", "close_grip_bench_press" -> 10
             "triceps_kickback", "plank", "side_plank", "leg_raise", "hanging_knee_raise", "russian_twist" -> 11
             "cable_crunch", "dead_bug", "bird_dog", "mountain_climber" -> 12
-            else -> null
+            else -> gymExpansionPackIndex(id)
         }
 
     fun hasPreview(id: String): Boolean = packIndex(id) != null

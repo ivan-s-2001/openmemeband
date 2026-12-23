@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import unittest
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,11 +30,26 @@ class ExerciseArtworkTest(unittest.TestCase):
             filename = v["url"].rsplit("/", 1)[1]
             self.assertIn(f'"{v["exerciseId"]}" to GymTechniqueVideo({v["wgerId"]}, "{filename}"', code)
 
+    def test_expanded_catalogue_labels(self):
+        names = CODE.with_name("GymExpansionNames.kt").read_text()
+        expanded = CATALOG.with_name("GymCatalogExpansion.kt").read_text()
+        ids = set(re.findall(r'GymExercise\("([a-z_]+)"', expanded))
+        self.assertGreaterEqual(len(ids), 200)
+        mapped = set(re.findall(r'"([a-z_]+)" to R.string.gym_exp_', names))
+        self.assertEqual(ids, mapped)
+        localized = {}
+        for folder in ("values", "values-ru"):
+            path = ROOT / "app/src/main/res" / folder / "strings_gym_expansion.xml"
+            localized[folder] = {node.attrib["name"].removeprefix("gym_exp_"): node.text for node in ElementTree.parse(path).getroot()}
+            self.assertEqual(ids, set(localized[folder]))
+            self.assertEqual(len(ids), len(set(localized[folder].values())))
+        self.assertTrue(all(re.search("[А-Яа-яЁё]", name) for name in localized["values-ru"].values()))
+
     def test_artwork_provenance(self):
         manifest = json.loads((ASSETS / "provenance.json").read_text())
         self.assertEqual("CC BY-SA 4.0", manifest["license"])
         self.assertEqual(40, len(manifest["commit"]))
-        catalog_ids = set(re.findall(r'(?:load|cardio|GymExercise)\("([a-z_]+)"', CATALOG.read_text()))
+        catalog_ids = set(re.findall(r'(?:load|cardio|GymExercise)\("([a-z_]+)"', CATALOG.read_text() + CATALOG.with_name("GymCatalogExpansion.kt").read_text()))
         ids = set()
         expected = {}
         for exercise in manifest["entries"]:
@@ -53,7 +69,8 @@ class ExerciseArtworkTest(unittest.TestCase):
                     self.assertEqual(b"RIFF", raw[:4])
                     self.assertEqual(b"WEBP", raw[8:12])
                 expected.setdefault(pack, set()).add(frame["file"])
-        self.assertEqual(76, len(ids))
+        self.assertGreaterEqual(len(ids), 200)
+        self.assertEqual(len(ids), len({e["slug"] for e in manifest["entries"]}))
         self.assertEqual(set(expected), {p.name for p in ASSETS.glob("*.zip")})
         for name, filenames in expected.items():
             with ZipFile(ASSETS / name) as archive:
@@ -61,7 +78,7 @@ class ExerciseArtworkTest(unittest.TestCase):
                 self.assertEqual(len(filenames), len(archive.namelist()))
 
         index = {}
-        for line in CODE.read_text().splitlines():
+        for line in (CODE.read_text() + "\n" + CODE.with_name("GymExpansionNames.kt").read_text()).splitlines():
             match = re.fullmatch(r'\s*("[a-z_]+"(?:, "[a-z_]+")*) -> (\d+)', line)
             if match:
                 for identifier in re.findall(r'"([a-z_]+)"', match.group(1)):

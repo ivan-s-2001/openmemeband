@@ -1,19 +1,25 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import android.net.Uri
-import android.widget.MediaController
 import android.widget.VideoView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,10 +28,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import club.touchtech.openmemeband.R
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.DetailCard
+import kotlinx.coroutines.delay
 
 internal data class GymTechniqueVideo(val wgerId: Int, val file: String, val seconds: Int, val author: String) {
     val url: String get() = "https://wger.de/media/exercise-video/$wgerId/$file"
@@ -80,69 +90,90 @@ internal object GymTechniqueVideos {
     fun get(id: String): GymTechniqueVideo? = entries[id]
 }
 
-/** Streams only when explicitly selected; no network call from catalogue/search thumbnails. */
+/** Single stable technique area. A video opens only here, never in another screen. */
 @Composable
-internal fun GymExerciseVideo(exerciseId: String) {
-    val video = GymTechniqueVideos.get(exerciseId) ?: return
+internal fun GymExerciseMedia(exerciseId: String) {
+    val video = GymTechniqueVideos.get(exerciseId)
+    val artwork = GymExerciseArtwork.hasPreview(exerciseId)
+    if (video == null && !artwork) return
+    var useVideo by remember(exerciseId) { mutableStateOf(video != null) }
+    var requested by remember(exerciseId) { mutableStateOf(false) }
     var playing by remember(exerciseId) { mutableStateOf(false) }
     var failed by remember(exerciseId) { mutableStateOf(false) }
     var loaded by remember(exerciseId) { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val uri = LocalUriHandler.current
     LaunchedEffect(lifecycle) {
-        if (!lifecycle.isAtLeast(Lifecycle.State.STARTED)) playing = false
+        if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) playing = false
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (playing && !failed) {
-            AndroidView(
-                factory = { context ->
-                    VideoView(context).apply {
-                        val videoView = this
-                        val controls = MediaController(context)
-                        controls.setAnchorView(videoView)
-                        setMediaController(controls)
-                        setOnPreparedListener { player ->
-                            player.setVolume(0f, 0f)
-                            loaded = true
-                            videoView.start()
+    LaunchedEffect(requested, loaded) {
+        if (useVideo && video != null && requested && !loaded) {
+            delay(15000)
+            requested = false
+            playing = false
+            failed = true
+        }
+    }
+    DetailCard {
+        if (video != null && artwork) Segmented(
+            listOf(false to stringResource(R.string.gym_media_illustration), true to stringResource(R.string.gym_media_video_short)),
+            useVideo, { next ->
+                playing = false; requested = false; loaded = false; failed = false; useVideo = next
+            }, Modifier.fillMaxWidth(), equalWidth = true,
+        )
+        Box(Modifier.fillMaxWidth().height(220.dp).clip(OmbShapes.inner).background(Omb.colors.surfaceContainer),
+            contentAlignment = Alignment.Center) {
+            if (useVideo && video != null && requested) {
+                AndroidView(
+                    factory = { context ->
+                        VideoView(context).apply {
+                            setOnPreparedListener { player ->
+                                player.setVolume(0f, 0f)
+                                loaded = true
+                            }
+                            setOnCompletionListener { playing = false; seekTo(0) }
+                            setOnErrorListener { _, _, _ ->
+                                failed = true; requested = false; playing = false; loaded = false; true
+                            }
+                            setVideoURI(Uri.parse(video.url))
                         }
-                        setOnErrorListener { _, _, _ ->
-                            failed = true
-                            playing = false
-                            true
-                        }
-                        setVideoURI(Uri.parse(video.url))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                onReset = null,
-                onRelease = { it.stopPlayback() },
-                update = {},
-            )
-            if (!loaded) Text(stringResource(R.string.gym_video_loading), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            PillButton(stringResource(R.string.gym_video_close), { playing = false }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
-        } else {
-            if (failed) Text(stringResource(R.string.gym_video_error), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            PillButton(
-                stringResource(R.string.gym_video_watch, video.seconds),
-                { failed = false; loaded = false; playing = true },
-                Modifier.fillMaxWidth(),
-                style = PillStyle.TONAL,
-            )
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    onReset = null,
+                    onRelease = { it.stopPlayback() },
+                    update = { view ->
+                        if (loaded && playing && !view.isPlaying) view.start()
+                        else if (!playing && view.isPlaying) view.pause()
+                    },
+                )
+            } else if (artwork) {
+                GymExercisePreview(exerciseId, Modifier.fillMaxSize(), animated = playing && !useVideo)
+                if (failed) Text(stringResource(R.string.gym_media_fallback), modifier = Modifier.align(Alignment.BottomCenter).background(Omb.colors.surfaceContainer).padding(8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
+            } else {
+                Text(stringResource(if (failed) R.string.gym_video_error else R.string.gym_media_video), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
+            }
         }
         PillButton(
-            stringResource(R.string.gym_video_source, video.author),
-            { uri.openUri("https://wger.de/en/exercise/${video.wgerId}/view") },
-            Modifier.fillMaxWidth(),
-            style = PillStyle.TEXT,
+            stringResource(when {
+                useVideo && video != null && requested && !loaded -> R.string.gym_media_cancel_loading
+                playing -> R.string.gym_media_pause
+                failed -> R.string.gym_media_retry
+                else -> R.string.gym_media_play
+            }),
+            {
+                if (requested && !loaded) { requested = false; playing = false } else if (playing) playing = false
+                else { failed = false; requested = useVideo && video != null; playing = true }
+            }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
         )
-        if (!GymExerciseArtwork.hasPreview(exerciseId)) {
-            PillButton(
-                "CC BY-SA 4.0",
-                { uri.openUri("https://creativecommons.org/licenses/by-sa/4.0/") },
-                Modifier.fillMaxWidth(),
-                style = PillStyle.TEXT,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (artwork) Text(stringResource(R.string.gym_artwork_credit), modifier = Modifier.weight(1f).clickable {
+                uri.openUri("https://github.com/bryllim/workout-guide/blob/aac599224bb9780305239607ef98540b7e0ce389/ATTRIBUTION.md")
+            }.padding(vertical = 8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
+            if (video != null) Text(stringResource(R.string.gym_video_source, video.author), modifier = Modifier.weight(1f).clickable {
+                uri.openUri("https://wger.de/en/exercise/${video.wgerId}/view")
+            }.padding(vertical = 8.dp), style = Omb.text.meta, color = Omb.colors.textSecondary)
         }
+        Text(if (artwork) stringResource(R.string.gym_artwork_license) else "CC BY-SA 4.0", modifier = Modifier.clickable { uri.openUri("https://creativecommons.org/licenses/by-sa/4.0/") }.padding(vertical = 8.dp),
+            style = Omb.text.meta, color = Omb.colors.textSecondary)
     }
 }

@@ -5,4 +5,12 @@
     <string name="gym_video_close">Close video</string>
     <string name="gym_video_error">Video unavailable. You can try again.</string>
     <string name="gym_video_source">Video: %1$s / wger</string>
+    <string name="gym_media_video">Exercise video</string>
+    <string name="gym_media_play">Play</string>
+    <string name="gym_media_pause">Pause</string>
+    <string name="gym_media_retry">Retry video</string>
+    <string name="gym_media_fallback">Video unavailable. The movement illustration is shown.</string>
+    <string name="gym_media_cancel_loading">Cancel loading</string>
+    <string name="gym_media_illustration">Illustration</string>
+    <string name="gym_media_video_short">Video</string>
 </resources>

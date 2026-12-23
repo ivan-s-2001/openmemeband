@@ -60,7 +60,7 @@ import club.touchtech.openmemeband.ui.today.DetailCard
 import java.math.BigDecimal
 
 @Composable
-internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames.getValue(exercise.id))
+internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id))
 
 @Composable
 internal fun groupLabel(group: GymGroup): String = stringResource(when (group) {

@@ -493,10 +493,16 @@ fun TrainingHistoryScreen(manual: ManualTrainingViewModel = viewModel()) {
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(30) }
+    var muscleFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val zone = java.time.ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val first = if (period == 0) Long.MIN_VALUE else today.minusDays((period - 1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
     val history = state?.history.orEmpty().filter { it.startMillis >= first }.sortedByDescending { it.startMillis }
+    val selectedMuscle = club.touchtech.openmemeband.training.TrainingMuscle.entries.firstOrNull { it.name == muscleFilter }
+        ?.takeIf { muscle -> club.touchtech.openmemeband.training.muscleSummary(history.flatMap { it.entries }).groups.any { it.muscle == muscle } }
+    val visibleHistory = if (selectedMuscle == null) history else history.filter { session ->
+        club.touchtech.openmemeband.training.muscleSummary(session.entries).groups.any { it.muscle == selectedMuscle }
+    }
     PushedScreen(stringResource(R.string.gym_history_title), onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         item {
@@ -511,9 +517,9 @@ fun TrainingHistoryScreen(manual: ManualTrainingViewModel = viewModel()) {
                 7 -> R.string.gym_history_week
                 30 -> R.string.gym_history_month
                 else -> R.string.gym_ownership_all
-            }))
+            }), selected = selectedMuscle, select = { muscleFilter = it?.name }, sessions = history)
         }
-        history.groupBy { java.time.Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate() }.forEach { (date, sessions) ->
+        visibleHistory.groupBy { java.time.Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate() }.forEach { (date, sessions) ->
             item(key = "history:$date") { SectionTitle(scheduleDate(date)) }
             sessions.forEach { session -> item(key = session.id) { ManualTrainingHistoryCard(session) } }
         }

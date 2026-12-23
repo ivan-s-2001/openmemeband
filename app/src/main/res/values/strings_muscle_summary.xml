@@ -20,5 +20,8 @@
     <string name="muscle_core">Core</string>
     <string name="muscle_map_front">Front</string>
     <string name="muscle_map_back">Back</string>
-    <string name="muscle_map_note">Schematic: dark — main, light — assisting muscle groups.</string>
+    <string name="muscle_map_note">Darker color: more main working sets; lighter: assisting groups.</string>
+    <string name="muscle_history_all_groups">All muscle groups</string>
+    <string name="muscle_history_chart">Sets by training day</string>
+    <string name="muscle_map_tap">Tap a highlighted muscle to filter history.</string>
 </resources>

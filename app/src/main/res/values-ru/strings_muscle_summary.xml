@@ -20,5 +20,8 @@
     <string name="muscle_core">Мышцы корпуса</string>
     <string name="muscle_map_front">Спереди</string>
     <string name="muscle_map_back">Сзади</string>
-    <string name="muscle_map_note">Схема: тёмные — основные мышцы, светлые — вспомогательные.</string>
+    <string name="muscle_map_note">Насыщенность — число рабочих подходов; светлее — вспомогательные мышцы.</string>
+    <string name="muscle_history_all_groups">Все группы мышц</string>
+    <string name="muscle_history_chart">Подходы по дням тренировок</string>
+    <string name="muscle_map_tap">Нажмите на группу, чтобы отфильтровать историю.</string>
 </resources>

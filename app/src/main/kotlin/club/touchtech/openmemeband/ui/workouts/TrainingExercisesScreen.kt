@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +46,6 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.DetailCard
 
 @Composable
 internal fun gymMuscleLabel(muscle: GymMuscle): String = stringResource(when (muscle) {
@@ -371,13 +369,7 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
     PushedScreen(title, onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (exercise != null) {
-            if (GymExerciseArtwork.hasPreview(exercise.originId ?: exercise.id)) item {
-                DetailCard {
-                    GymExercisePreview(exercise.originId ?: exercise.id, Modifier.fillMaxWidth().height(160.dp), animated = true)
-                    GymExerciseArtworkCredit(exercise.originId ?: exercise.id)
-                }
-            }
-            item { GymExerciseVideo(exercise.originId ?: exercise.id) }
+            item { GymExerciseMedia(exercise.originId ?: exercise.id) }
             if (exercise.canonicalName != null && exercise.customName != null) item { Text(stringResource(R.string.gym_original_name, exercise.customName), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             item {
                 Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
