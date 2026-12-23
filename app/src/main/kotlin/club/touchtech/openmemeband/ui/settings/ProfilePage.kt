@@ -197,7 +197,7 @@ private fun ProfileAssessmentLink(reference: AdultWeightReference?, open: () -> 
         row {
             SettingsNavRow(stringResource(R.string.assessment_title),
                 reference?.let { stringResource(R.string.assessment_bmi_value, assessmentNumber(it.bmi)) }
-                    ?: stringResource(if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight else R.string.assessment_intro_short),
+                    ?: stringResource(R.string.profile_fill),
                 R.drawable.ic_monitor_heart, c.primaryContainer, c.onPrimaryContainer, onClick = open)
         }
     }

@@ -58,7 +58,7 @@ internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: 
     onShopping: () -> Unit) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
-        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 94f, LocalDensity.current.fontScale, 4f, 3) < 3) {
+        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 84f, LocalDensity.current.fontScale, 4f, 3) < 3) {
             Column {
                 ListRow(stringResource(R.string.nutrition_recipes), recipes?.toString(), onClick = onRecipes,
                     leading = { IconTile(R.drawable.ic_event_note, c.roseContainer, c.onRoseContainer) })
@@ -99,7 +99,8 @@ private fun KitchenAction(@DrawableRes icon: Int, title: String, count: Int?, co
 
 /** Neutral diary group with one energy form and three equal-height macro forms. */
 @Composable
-internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, onTargets: () -> Unit, onInsights: () -> Unit) {
+internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, onTargets: () -> Unit, onInsights: () -> Unit,
+    setupProfile: Boolean = false) {
     val c = Omb.colors
     val goal = targets.kcal
     val fg = c.onPrimaryContainer
@@ -110,7 +111,7 @@ internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, on
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_diary_summary), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
             SummaryAction(R.drawable.ic_nav_trends, stringResource(R.string.nutrition_insight_title), c.textSecondary, onInsights)
-            SummaryAction(R.drawable.ic_edit, stringResource(R.string.nutrition_goals), c.textSecondary, onTargets)
+            if (!setupProfile) SummaryAction(R.drawable.ic_edit, stringResource(R.string.nutrition_goals), c.textSecondary, onTargets)
         }
         Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.primaryContainer).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -142,6 +143,8 @@ internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, on
             }
         }
         DailyMacroCards(total, targets)
+        if (setupProfile) PillButton(stringResource(R.string.profile_wizard_start), onTargets, Modifier.fillMaxWidth(),
+            icon = R.drawable.ic_accessibility, style = PillStyle.TONAL, container = c.surface, content = c.primary)
     }
 }
 
@@ -358,7 +361,7 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
 internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
-        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 94f, LocalDensity.current.fontScale, 4f, 3) < 3) {
+        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 84f, LocalDensity.current.fontScale, 4f, 3) < 3) {
             Column {
                 MethodRow(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), c.primaryContainer, c.onPrimaryContainer, onBarcode)
                 MethodRow(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab), c.sunContainer, c.onSunContainer, onBatch)
