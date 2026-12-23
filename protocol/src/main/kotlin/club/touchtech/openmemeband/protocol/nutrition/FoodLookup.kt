@@ -297,9 +297,9 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
             requestedPreparation == null && (query.contains("филе") || query.contains("грудк")) &&
                 effectivePreparation(it.first) == FoodPreparation.RAW
         }
-        .thenByDescending { russian && it.first.marketRussia }
         .thenByDescending { catalogQualityIssue(it.first) == null }
         .thenByDescending { it.first.completeness() }
+        .thenByDescending { russian && it.first.marketRussia }
         .thenByDescending { it.first.barcode != null }
         .thenByDescending { it.first.source == FoodCatalogSource.OPEN_FOOD_FACTS }).map { it.first }
     val result = mutableListOf<CatalogFoodDraft>()

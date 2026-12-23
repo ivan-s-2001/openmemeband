@@ -12,6 +12,7 @@ import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -55,6 +56,7 @@ internal fun buildPreparedDraft(
     slots: List<ActualSlot>,
     cooked: String,
     dishName: String = template.name,
+    legacyFacts: FoodFacts? = null,
 ): PreparedDishDraft? = runCatching {
     val included = slots.filterNot { it.omitted }
     val ingredients = included.map { requireNotNull(it.ingredient()) }
@@ -62,7 +64,9 @@ internal fun buildPreparedDraft(
     val plan = slots.filterNot { it.extra }.map {
         BatchPlanSlot(it.plannedName, requireNotNull(it.plannedGrams), indexByKey[it.key])
     }
-    PreparedDishDraft(template.id, nutritionName(dishName), ingredients, requireNotNull(parseBatchMass(cooked)), plan, recipeName = template.name)
+    PreparedDishDraft(template.id, nutritionName(dishName), ingredients, requireNotNull(parseBatchMass(cooked)), plan, recipeName = template.name).also {
+        require(it.facts == legacyFacts || it.facts.per100.hasPlausibleNutritionMass())
+    }
 }.getOrNull()
 
 /** Re-edit from immutable batch snapshots, not the current catalogue or recipe. Removed planned
@@ -86,7 +90,7 @@ internal fun PreparedDishEditBasis.editorTemplate(): RecipeTemplate = RecipeTemp
 internal fun buildEditedDraft(basis: PreparedDishEditBasis, slots: List<ActualSlot>, cooked: String, dishName: String,
     liveBatch: PreparedDish = basis.batch): PreparedDishDraft? =
     runCatching {
-        val draft = requireNotNull(buildPreparedDraft(basis.editorTemplate(), slots, cooked, dishName))
+        val draft = requireNotNull(buildPreparedDraft(basis.editorTemplate(), slots, cooked, dishName, legacyFacts = basis.batch.facts))
         basis.validate(draft)
         require(basis.matches(liveBatch, basis.ingredients, basis.plan))
         BatchMass.editedRemaining(liveBatch.cookedUnits, liveBatch.remainingUnits, BatchMass.units(draft.cookedGrams))

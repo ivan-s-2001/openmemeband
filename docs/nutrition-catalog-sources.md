@@ -1,6 +1,6 @@
 # Nutrition catalogue sources
 
-The lookup is federated at query time; only owner-confirmed food entries should be stored in the user's private nutrition library. Keep source IDs and brand separately, do not persist a combined third-party catalogue or redistribute one. Reference values are estimates and not manufacturer-specific. No login, third-party account or shared key is necessary.
+The lookup is federated at query time; only owner-confirmed food entries should be stored in the user's private nutrition library. Keep source IDs and brand separately, do not persist a combined third-party catalogue. The independent, attributed OFF offline seed is distributed separately under ODbL and is never imported wholesale into the private user database. Reference values are estimates and not manufacturer-specific. No login, third-party account or shared key is necessary.
 
 ## Implemented and verified
 
@@ -8,6 +8,9 @@ The lookup is federated at query time; only owner-confirmed food entries should 
 - [stebi.me](https://stebi.me) – published [Russian open JSON](https://stebi.me/ru/atviri-duomenys/kalorijos.json) and English equivalent, [CC BY 4.0 and documentation](https://stebi.me/ru/atviri-duomenys). 196 generic-food rows on the verification date, explicitly per 100 g. This is supplementary reference coverage, not a packaged Russian brand catalogue. The language-only JSON distribution is fetched on demand and held temporarily in RAM (six-hour freshness, up to 24 hours as an explicitly partial fallback), never saved wholesale. Name filtering is local. No search terms are sent to stebi.me.
 
 Observed live responses on 2026-12-22: the Russia-filtered OFF text search returned 152 results for «кефир», 28 for «гречка», and two for «дубки» (including packaged meat). Counts change. Stebi JSON contained Russian names, kcal/P/F/C for «Куриная грудка (сырая)», «Варёная гречка», «Кефир 2,5 %», etc. Verify package label and units before saving. Unknown/mL-only values are not represented as per-gram zeroes. Same normalized barcode is a single product; name-only dedup requires name, brand, and compatible complete facts rather than fusing conflicting numeric fields.
+
+## Independent offline catalog (v2)
+The bundled seed is generated reproducibly from the pinned official OFF TSV.gz snapshot (23 December 2026), including Russia-tagged records plus Russian GS1 registration prefixes and Cyrillic labels. Neither a GS1 prefix nor Cyrillic text proves current stock in a store. Valid checksum GTIN and real product names are required. Complete label facts rank before incomplete facts at equal relevance; named products with missing/volume-only/contradictory nutrition remain discoverable for manual label completion. Missing nutrient amounts remain unknown. Salt, sugars, saturated fat and fiber are retained only when explicitly available and internally consistent. This snapshot retains 57,090 distinct valid GTINs (28,380 with complete core nutrition; 28,784 explicitly tagged Russia). Explicit sugars: 13,101 labels, salt: 11,263, saturated fat: 11,528, fiber: 6,839. The compressed independent asset is about 10.4 MB, raw SQLite about 32.3 MB. See the bundled manifest for precise provenance. Personal edits, diary history and family data remain separate.
 
 ## Not integrated (actual constraints)
 

@@ -17,6 +17,7 @@ import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
+import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.ui.nutrition.NutritionShareCodec
 import club.touchtech.openmemeband.ui.nutrition.NutritionSharePayload
 import club.touchtech.openmemeband.ui.nutrition.matchesSharedDish
@@ -316,11 +317,11 @@ internal class FamilyStore(private val store: HealthStore) {
                     }
                 }
                 is FamilyRequest.PublishDish -> {
+                    val draft = (NutritionShareCodec.decode(request.encoded) as NutritionSharePayload.Dish).draft
                     val sharedBatches = db.objects(group, "batch")
-                    if (sharedBatches.size >= FamilyWire.MAX_OBJECTS || request.operation in sharedBatches.values ||
+                    if (!draft.facts.per100.hasPlausibleNutritionMass() || sharedBatches.size >= FamilyWire.MAX_OBJECTS || request.operation in sharedBatches.values ||
                         request.operation in db.objects(group, "recipe").values) false
                     else {
-                        val draft = (NutritionShareCodec.decode(request.encoded) as NutritionSharePayload.Dish).draft
                         val sharedRecipes = db.objects(group, "recipe")
                         val existing = store.nutritionRecipeTemplates().filter {
                             it.id in sharedRecipes && it.matchesSharedDish(draft)
