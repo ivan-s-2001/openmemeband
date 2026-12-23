@@ -30,4 +30,6 @@
     <string name="nutrition_water_add_amount">Добавить %1$d мл</string>
     <string name="nutrition_water_total_field">Всего выпито, мл</string>
     <string name="nutrition_water_changed">Объём изменился. Откройте исправление заново.</string>
+    <string name="nutrition_water_expand">Раскрыть воду</string>
+    <string name="nutrition_water_collapse">Свернуть воду</string>
 </resources>

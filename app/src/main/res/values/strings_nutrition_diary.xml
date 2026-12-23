@@ -30,4 +30,6 @@
     <string name="nutrition_water_add_amount">Add %1$d ml</string>
     <string name="nutrition_water_total_field">Total consumed, ml</string>
     <string name="nutrition_water_changed">The recorded amount changed. Close and reopen to correct it.</string>
+    <string name="nutrition_water_expand">Show water controls</string>
+    <string name="nutrition_water_collapse">Hide water controls</string>
 </resources>
