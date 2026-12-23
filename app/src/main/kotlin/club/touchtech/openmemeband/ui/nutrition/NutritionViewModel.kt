@@ -15,6 +15,7 @@ import club.touchtech.openmemeband.health.adjustNutritionWater
 import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.copyNutritionEntries
 import club.touchtech.openmemeband.health.copyNutritionMeal
+import club.touchtech.openmemeband.health.correctNutritionWater
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.currentMealPlan
@@ -78,6 +79,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal data class NutritionDayOverview(val diary: NutritionDay, val waterMl: Int, val targets: NutritionTargets, val plan: MealPlan, val hasPlan: Boolean)
+
 internal data class MealDayData(val diary: NutritionDay, val plan: MealPlan, val targets: NutritionTargets, val hasPlan: Boolean)
 
 data class NutritionProfileContext(
@@ -96,8 +99,6 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     private val family = FamilyManager.get(application)
     private val _date = MutableStateFlow(LocalDate.now())
     val date = _date.asStateFlow()
-    val diary: StateFlow<NutritionDay?> = combine(date, store.changes) { day, _ -> store.nutritionDay(day) }
-        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     internal val calendarMarks = combine(date.map { nutritionWeekEnd(it, LocalDate.now()) }.distinctUntilChanged(), store.changes) { end, _ ->
         NutritionCalendarMarks(end, store.nutritionDayMarks(end.minusDays(6), end))
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -152,17 +153,16 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     val effectiveTargets: StateFlow<NutritionTargets> = combine(settings, profile) { config, context -> context.effective(config) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionTargets())
 
-    val targets: StateFlow<NutritionTargets> = combine(date, store.changes, effectiveTargets) { day, _, current ->
-        if (day == LocalDate.now()) current else store.nutritionDayTargets(day) ?: NutritionTargets()
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NutritionTargets())
+    /** All data displayed on one diary date is tagged together; never show yesterday's water or goal on today's calendar. */
+    internal val dailyOverview: StateFlow<NutritionDayOverview?> = combine(date, store.changes, effectiveTargets) { day, _, current ->
+        val plan = store.recordedMealPlan(day)
+        NutritionDayOverview(store.nutritionDay(day), store.nutritionWater(day),
+            if (day == LocalDate.now()) current else store.nutritionDayTargets(day) ?: NutritionTargets(),
+            plan ?: MealPlan.DEFAULT, plan != null)
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val mealPlan: StateFlow<MealPlan> = store.changes.map { store.currentMealPlan() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MealPlan.DEFAULT)
-
-    internal val dayMealPlan: StateFlow<Triple<LocalDate, MealPlan, Boolean>?> = combine(date, store.changes) { day, _ ->
-        val recorded = store.recordedMealPlan(day)
-        Triple(day, recorded ?: MealPlan.DEFAULT, recorded != null)
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     internal fun mealDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
         val recorded = store.recordedMealPlan(day)
@@ -172,9 +172,6 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     }.flowOn(Dispatchers.IO)
 
     internal fun saveMealPlan(plan: MealPlan, done: () -> Unit) = mutate({ store.saveMealPlan(plan) }) { done() }
-
-    val water: StateFlow<Int?> = combine(date, store.changes) { day, _ -> store.nutritionWater(day) }
-        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _busy = MutableStateFlow(false)
     val busy = _busy.asStateFlow()
@@ -236,9 +233,12 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun remove(entry: FoodEntry, done: () -> Unit) =
         mutate({ store.removeNutritionEntry(entry.id) }) { done() }
 
-    fun adjustWater(deltaMl: Int, done: () -> Unit = {}) {
-        val day = date.value
+    fun adjustWater(day: LocalDate, deltaMl: Int, done: () -> Unit = {}) {
         mutate({ store.adjustNutritionWater(day, deltaMl, effectiveTargets.value) }) { done() }
+    }
+
+    fun correctWater(day: LocalDate, expected: Int, total: Int, done: () -> Unit = {}) {
+        mutate({ store.correctNutritionWater(day, expected, total, effectiveTargets.value) }) { done() }
     }
 
     fun saveSettings(settings: NutritionSettings, done: () -> Unit) =

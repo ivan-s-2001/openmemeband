@@ -13,4 +13,21 @@
     <string name="nutrition_water_current">Logged: %1$d ml</string>
     <string name="nutrition_water_amount">Amount, ml</string>
     <string name="nutrition_water_remove">Remove water</string>
+    <string name="nutrition_energy_above_label">Above goal</string>
+    <string name="nutrition_energy_left_label">Remaining</string>
+    <string name="nutrition_energy_eaten_goal">Eaten %1$s of %2$s kcal</string>
+    <string name="nutrition_macro_of_goal">of %1$s g</string>
+    <string name="nutrition_water_correct">Correct water total</string>
+    <string name="nutrition_water_left">%1$d ml to go</string>
+    <string name="nutrition_water_goal_met">Goal reached</string>
+    <string name="nutrition_water_goal_exceeded">Goal reached · +%1$d ml</string>
+    <string name="nutrition_water_set_goal">Set water goal</string>
+    <string name="nutrition_water_no_goal">No goal for this day</string>
+    <string name="nutrition_water_quick">+%1$d ml</string>
+    <string name="nutrition_water_other">Other amount</string>
+    <string name="nutrition_water_add_title">Add water</string>
+    <string name="nutrition_water_after">Total after adding: %1$d ml</string>
+    <string name="nutrition_water_add_amount">Add %1$d ml</string>
+    <string name="nutrition_water_total_field">Total consumed, ml</string>
+    <string name="nutrition_water_changed">The recorded amount changed. Close and reopen to correct it.</string>
 </resources>

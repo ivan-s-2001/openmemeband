@@ -13,4 +13,21 @@
     <string name="nutrition_water_current">Записано: %1$d мл</string>
     <string name="nutrition_water_amount">Объём, мл</string>
     <string name="nutrition_water_remove">Убрать воду</string>
+    <string name="nutrition_energy_above_label">Сверх цели</string>
+    <string name="nutrition_energy_left_label">Осталось</string>
+    <string name="nutrition_energy_eaten_goal">Съедено %1$s из %2$s ккал</string>
+    <string name="nutrition_macro_of_goal">из %1$s г</string>
+    <string name="nutrition_water_correct">Исправить объём воды</string>
+    <string name="nutrition_water_left">Осталось %1$d мл</string>
+    <string name="nutrition_water_goal_met">Цель достигнута</string>
+    <string name="nutrition_water_goal_exceeded">Цель достигнута · +%1$d мл</string>
+    <string name="nutrition_water_set_goal">Задать цель</string>
+    <string name="nutrition_water_no_goal">Нет цели на этот день</string>
+    <string name="nutrition_water_quick">+%1$d мл</string>
+    <string name="nutrition_water_other">Другой объём</string>
+    <string name="nutrition_water_add_title">Добавить воду</string>
+    <string name="nutrition_water_after">Будет %1$d мл</string>
+    <string name="nutrition_water_add_amount">Добавить %1$d мл</string>
+    <string name="nutrition_water_total_field">Всего выпито, мл</string>
+    <string name="nutrition_water_changed">Объём изменился. Откройте исправление заново.</string>
 </resources>

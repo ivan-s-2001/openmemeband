@@ -31,4 +31,15 @@ class NutritionDiaryMathTest {
         assertNull(nutritionProgress(Double.NaN, 100.0))
         assertNull(nutritionProgress(50.0, Double.POSITIVE_INFINITY))
     }
+
+    @Test fun remainingBudgetIsExactForDisplayedNumbersAndSupportsOverGoal() {
+        assertEquals(745, diaryRemaining(0.0, 745.0))
+        assertEquals(20, diaryRemaining(725.0, 745.0))
+        assertEquals(0, diaryRemaining(745.0, 745.0))
+        assertEquals(-111, diaryRemaining(856.0, 745.0))
+        assertEquals(-1, diaryRemaining(745.6, 745.0))
+        assertNull(diaryRemaining(null, 745.0))
+        assertNull(diaryRemaining(856.0, null))
+        assertNull(diaryRemaining(Double.POSITIVE_INFINITY, 745.0))
+    }
 }

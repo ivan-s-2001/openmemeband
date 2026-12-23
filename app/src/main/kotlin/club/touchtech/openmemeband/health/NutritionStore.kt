@@ -456,11 +456,17 @@ internal fun HealthStore.nutritionWater(date: LocalDate): Int =
         if (c.moveToFirst()) c.getInt(0) else 0
     }
 
-internal fun HealthStore.adjustNutritionWater(date: LocalDate, deltaMl: Int, targets: NutritionTargets) {
+internal fun HealthStore.adjustNutritionWater(date: LocalDate, deltaMl: Int, targets: NutritionTargets) =
+    updateNutritionWater(date, targets) { current -> waterTotalAfterChange(current, deltaMl) }
+
+internal fun HealthStore.correctNutritionWater(date: LocalDate, expected: Int, total: Int, targets: NutritionTargets) =
+    updateNutritionWater(date, targets) { current -> waterTotalAfterCorrection(current, expected, total) }
+
+private fun HealthStore.updateNutritionWater(date: LocalDate, targets: NutritionTargets, change: (Int) -> Int?) {
     val db = writableDatabase
     db.beginTransaction()
     try {
-        val total = requireNotNull(waterTotalAfterChange(nutritionWater(date), deltaMl))
+        val total = requireNotNull(change(nutritionWater(date)))
         if (date == LocalDate.now()) db.snapshotNutritionTargets(date, targets)
         db.insertWithOnConflict("nutrition_water", null, ContentValues().apply {
             put("day", date.toString()); put("ml", total)

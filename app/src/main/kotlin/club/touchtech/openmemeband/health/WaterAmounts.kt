@@ -8,3 +8,7 @@ internal fun waterTotalAfterChange(current: Int, delta: Int): Int? {
     val total = current.toLong() + delta
     return total.takeIf { it in 0L..MAX_WATER_ML.toLong() }?.toInt()
 }
+
+/** Absolute correction with an optimistic check against the amount the user actually edited. */
+internal fun waterTotalAfterCorrection(current: Int, expected: Int, total: Int): Int? =
+    total.takeIf { current == expected && current in 0..MAX_WATER_ML && it in 0..MAX_WATER_ML && it != current }

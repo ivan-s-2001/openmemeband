@@ -17,4 +17,13 @@ class WaterAmountsTest {
         assertNull(waterTotalAfterChange(0, 0))
         assertNull(waterTotalAfterChange(10, Int.MAX_VALUE))
     }
+
+    @Test fun correctionIsAnAbsoluteTotalAndRejectsStaleEdits() {
+        assertEquals(117, waterTotalAfterCorrection(333, 333, 117))
+        assertEquals(0, waterTotalAfterCorrection(333, 333, 0))
+        assertNull(waterTotalAfterCorrection(583, 333, 117))
+        assertNull(waterTotalAfterCorrection(333, 333, -1))
+        assertNull(waterTotalAfterCorrection(333, 333, MAX_WATER_ML + 1))
+        assertNull(waterTotalAfterCorrection(333, 333, 333))
+    }
 }

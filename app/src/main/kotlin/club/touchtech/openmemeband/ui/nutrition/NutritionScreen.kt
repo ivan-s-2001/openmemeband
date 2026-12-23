@@ -153,8 +153,8 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         }
     }
     val date by vm.date.collectAsStateWithLifecycle()
-    val stored by vm.diary.collectAsStateWithLifecycle()
-    val planDay by vm.dayMealPlan.collectAsStateWithLifecycle()
+    val stored by vm.dailyOverview.collectAsStateWithLifecycle()
+    val overview = stored?.takeIf { it.diary.date == date }
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
@@ -165,14 +165,14 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val sharedRecipes = if (familyGuest) familyState.snapshot.recipes.size else 0
     val sharedBatches = if (familyGuest) familyState.snapshot.batches.count { it.remaining > 0 } else 0
     val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
-    val targets by vm.targets.collectAsStateWithLifecycle()
+    val targets = overview?.targets ?: NutritionTargets()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nutritionSettings by vm.settings.collectAsStateWithLifecycle()
     val incompleteProfile = profile.input == null || (nutritionSettings.mode == NutritionGoalMode.ESTIMATED && (profile.direction == null || profile.activity == null))
-    val water by vm.water.collectAsStateWithLifecycle()
+    val water = overview?.waterMl
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
-    val diary = stored?.takeIf { it.date == date }
+    val diary = overview?.diary
 
     fun begin(panel: NutritionPanel) {
         vm.clearError()
@@ -235,7 +235,14 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
             )
         }
         item(key = "water") {
-            NutritionWaterTile(water, targets.waterMl, busy, failed, vm::clearError, vm::adjustWater)
+            key(date) {
+                NutritionWaterTile(water, targets.waterMl, busy, failed, vm::clearError,
+                    onChange = { amount, done -> vm.adjustWater(date, amount, done) },
+                    onCorrect = { expected, total, done -> vm.correctWater(date, expected, total, done) },
+                    onGoal = if (date == LocalDate.now()) {
+                        { navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
+                    } else null)
+            }
         }
         if (failed) item { ErrorLine(true) }
         item(key = "diary_header") {
@@ -256,9 +263,8 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
             }
         }
         item(key = "meals") {
-            val storedPlan = planDay?.takeIf { it.first == date }
-            val plan = storedPlan?.second ?: MealPlan.DEFAULT
-            NutritionJournal(diary, plan, targets.kcal.takeIf { storedPlan?.third == true },
+            val plan = overview?.plan ?: MealPlan.DEFAULT
+            NutritionJournal(diary, plan, targets.kcal.takeIf { overview?.hasPlan == true },
                 onOpen = { begin(NutritionPanel.MealDetail(it, date)) },
                 onAdd = {
                     begin(NutritionPanel.MealDetail(it, date))
@@ -285,9 +291,9 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val batches by vm.batches.collectAsStateWithLifecycle()
     val familyTargets by vm.effectiveTargets.collectAsStateWithLifecycle()
     val currentPlan by vm.mealPlan.collectAsStateWithLifecycle()
-    val planDay by vm.dayMealPlan.collectAsStateWithLifecycle()
+    val planDay by vm.dailyOverview.collectAsStateWithLifecycle()
     val selectedDate by vm.date.collectAsStateWithLifecycle()
-    val activePlan = planDay?.takeIf { it.first == selectedDate }?.second
+    val activePlan = planDay?.takeIf { it.diary.date == selectedDate }?.plan
         ?: if (selectedDate == LocalDate.now()) currentPlan else MealPlan.DEFAULT
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
