@@ -505,7 +505,9 @@ try:
         find("Discard this unfinished workout?", "Удалить незавершённую тренировку?", "Удалить черновик тренировки?", scroll=3)
         save_step("training_discard_confirmation")
         tap("Discard draft", "Удалить черновик", scroll=3)
-        back()
+        # Discard navigates directly to the workouts root. An extra Back leaves the app.
+        find("Free workout", "Свободная тренировка", scroll=3)
+        save_step("training_discard_returns_to_root")
         nutrition()
         # Complete a synthetic adult maintenance profile. The earlier journey already logged
         # 80.5 kg; verify the wizard reuses that reading instead of creating a second history.
