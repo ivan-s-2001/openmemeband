@@ -49,6 +49,19 @@ class GymTrainingCodecTest {
         assertEquals(session, readSession(JSONObject(session.json().toString())))
     }
 
+    @Test fun flexibleGroupCursorAndSkippedSlotPersistOnProcessDeath() {
+        val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "crunch"), 3,
+            mapOf("squat" to GymValue(10, 5000), "crunch" to GymValue(12)), roundEnds = mapOf("crunch" to 2),
+            roundStarts = mapOf("crunch" to 2), freeFlow = true)
+        val first = GymSlot("b", 1, "squat")
+        val selected = GymSlot("b", 2, "crunch")
+        val draft = GymDraft("d", 100, listOf(block), "b", selectedSlot = selected, skippedSlots = setOf(first))
+        val recovered = readDraft(JSONObject(draft.json().toString()))
+        assertEquals(draft, recovered)
+        assertEquals(selected, recovered.slot)
+        assertEquals(setOf(first), recovered.skippedSlots)
+    }
+
     @Test fun definitionRoundTripAndLegacyIdOnlyRow() {
         val legacy = "custom:legacy-1:CHEST:LOAD:VGVzdA"
         val decoded = readExercise(JSONObject().put("id", legacy))

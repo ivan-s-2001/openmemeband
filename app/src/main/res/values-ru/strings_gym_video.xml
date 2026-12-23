@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_video_watch">Смотреть видео · %1$d сек</string>
+    <string name="gym_video_loading">Загрузка видео…</string>
+    <string name="gym_video_close">Закрыть видео</string>
+    <string name="gym_video_error">Видео недоступно. Можно попробовать ещё раз.</string>
+    <string name="gym_video_source">Видео: %1$s / wger</string>
+</resources>

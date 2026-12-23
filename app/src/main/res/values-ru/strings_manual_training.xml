@@ -314,4 +314,20 @@
     <string name="gym_group_limit">В тренировке не более 50 групп.</string>
     <string name="gym_rounds_short">Кругов: %1$d</string>
     <string name="gym_duration_label">Длительность</string>
+    <string name="gym_muscle_unknown">Не указано</string>
+    <string name="gym_exercise_free_name">Название упражнения</string>
+    <string name="gym_optional_matches">Совпадения</string>
+    <string name="gym_recent_exercises">Недавние</string>
+    <string name="gym_previous_value">Прошлый: %1$s</string>
+    <string name="gym_combine">Объединить</string>
+    <string name="gym_skip_set">Пропустить подход</string>
+    <string name="gym_add_to_group">Добавить в суперсет</string>
+    <string name="gym_review_unresolved">Уточнить упражнение</string>
+    <string name="gym_keep_original">Оставить как записано</string>
+    <string name="gym_catalog">Каталог упражнений</string>
+    <string name="gym_use_previous">Повторить прошлый</string>
+    <string name="gym_edit_history">Редактировать тренировку</string>
+    <string name="gym_review_explanation">Уточните упражнение или оставьте своё. Подходы и исходное название сохранятся.</string>
+    <string name="gym_original_name">Записано: %1$s</string>
+    <string name="gym_program_history">История программы</string>
 </resources>

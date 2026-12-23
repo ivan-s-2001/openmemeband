@@ -2,23 +2,15 @@ package club.touchtech.openmemeband.health
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
-import club.touchtech.openmemeband.training.CustomGymExercise
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymAppointment
-import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymDraft
-import club.touchtech.openmemeband.training.GymEntry
-import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymProgram
-import club.touchtech.openmemeband.training.GymSession
-import club.touchtech.openmemeband.training.GymSlot
 import club.touchtech.openmemeband.training.GymState
-import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.TrainingInterval
 import club.touchtech.openmemeband.training.applyAction
 import club.touchtech.openmemeband.training.uniqueWorkoutDays
 import java.time.LocalDate
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Called by HealthStore on fresh creation and schema 6 upgrade.
@@ -57,7 +49,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.NormalizeExercise || action is GymAction.QuickAdd || action is GymAction.AddToBlock || action is GymAction.SaveSession || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
                 db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
                 }
@@ -70,7 +62,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
                     if (draft == null) db.delete(TABLE, "id = ?", arrayOf(DRAFT_ID))
                     else db.put(DRAFT_ID, draft.startMillis, now, draft.json())
                 }
-                result.history.filterNot { session -> current.history.any { it.id == session.id } }.forEach { session ->
+                result.history.filterNot { session -> current.history.any { it == session } }.forEach { session ->
                     db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())
                 }
                 if (result.programs != current.programs || result.appointments != current.appointments) db.writeLibrary(result)

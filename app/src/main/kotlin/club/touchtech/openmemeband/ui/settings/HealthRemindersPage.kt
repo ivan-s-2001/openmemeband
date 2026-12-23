@@ -214,6 +214,10 @@ internal fun HealthRemindersPage() {
                         }
                     }
                 }
+                row { SettingsSwitchRow(stringResource(R.string.reminder_training_review), stringResource(R.string.reminder_training_review_hint), value.trainingReview) { save(value.copy(trainingReview = it)) } }
+                if (value.trainingReview) row {
+                    ReminderTimeRow(stringResource(R.string.reminder_time), value.trainingReviewTime, value) { save(value.copy(trainingReviewTime = it)) }
+                }
             }
         }
         if (!BuildConfig.NUTRITION_ONLY) {

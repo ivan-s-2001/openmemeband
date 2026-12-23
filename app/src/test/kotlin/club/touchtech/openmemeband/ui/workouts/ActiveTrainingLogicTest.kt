@@ -18,7 +18,7 @@ class ActiveTrainingLogicTest {
         var s = GymState().act(GymAction.Start).act(GymAction.AddSingles(listOf("squat", "crunch"), 1))
         val first = s.draft!!.slot!!
         val refs = s.draft!!.exerciseRefs()
-        assertEquals(ExerciseMainAction.START, exerciseMainAction(s.draft!!, refs[0], 100000))
+        assertEquals(ExerciseMainAction.LOG, exerciseMainAction(s.draft!!, refs[0], 100000))
         assertEquals(SetRowState.CURRENT, s.draft!!.rows(refs[0]).single().state)
         assertEquals(SetRowState.NEXT, s.draft!!.rows(refs[1]).single().state)
         s = s.act(GymAction.StartSet(first, GymValue(12, 10000), GymSetKind.WORKING), 101)

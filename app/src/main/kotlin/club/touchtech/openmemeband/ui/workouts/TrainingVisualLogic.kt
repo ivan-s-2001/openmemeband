@@ -6,7 +6,7 @@ import club.touchtech.openmemeband.training.GymSlot
 
 /** Planned numbers are never rendered as accomplishments. */
 internal fun plannedVisualRows(block: GymBlock, id: String): List<WorkoutSetRow> =
-    (1..(block.plannedRounds ?: 0)).map { round ->
+    (block.firstRound(id)..(block.finalRound(id) ?: 0)).map { round ->
         WorkoutSetRow(GymSlot(block.id, round, id), null, block.targetFor(round, id), block.kindFor(round, id), SetRowState.NEXT)
     }
 
@@ -19,7 +19,7 @@ internal fun plannedMuscleSummary(blocks: List<GymBlock>): club.touchtech.openme
     val attributions = blocks.flatMap { block ->
         block.exerciseIds.flatMap { id ->
             val attribution = club.touchtech.openmemeband.training.attribution(block.exercise(id))
-            (1..(block.plannedRounds ?: 0)).filter { round ->
+            (block.firstRound(id)..(block.finalRound(id) ?: 0)).filter { round ->
                 block.kindFor(round, id) != club.touchtech.openmemeband.training.GymSetKind.WARMUP &&
                     (block.exercise(id).measure != club.touchtech.openmemeband.training.GymMeasure.DURATION || attribution != null)
             }.map { attribution }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -242,8 +241,13 @@ fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONL
         if (state?.draft != null) hadDraft = true
         else if (hadDraft && state != null && !busy && (n.top == Route.ManualWorkout || n.top is Route.ManualWorkoutExercise)) n.back()
     }
+    var showOverview by rememberSaveable { mutableStateOf(false) }
+    val draft = state?.draft
+    val current = draft?.let { d -> d.selectedBlock?.let { d.nextPending(it) } }
     if (exerciseRoute != null) ActiveExerciseScreen(exerciseRoute, state, busy, failed, bpm, manual, back = { n.back() })
+    else if (!showOverview && current != null) ActiveExerciseScreen(Route.ManualWorkoutExercise(current.blockId, current.exerciseId), state, busy, failed, bpm, manual, back = { showOverview = true })
     else ActiveWorkoutOverview(state, busy, failed, bpm, manual, back = { n.back() }, open = { blockId, exerciseId ->
+        showOverview = true
         n.push(Route.ManualWorkoutExercise(blockId, exerciseId))
     })
 }

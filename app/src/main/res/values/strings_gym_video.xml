@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_video_watch">Watch video · %1$d sec</string>
+    <string name="gym_video_loading">Loading video…</string>
+    <string name="gym_video_close">Close video</string>
+    <string name="gym_video_error">Video unavailable. You can try again.</string>
+    <string name="gym_video_source">Video: %1$s / wger</string>
+</resources>

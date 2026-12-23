@@ -76,6 +76,8 @@ internal fun FilledField(
     inputTransformation: InputTransformation? = null,
     multiline: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    fieldModifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
 ) {
     val c = Omb.colors
     var focused by remember { mutableStateOf(false) }
@@ -88,8 +90,8 @@ internal fun FilledField(
             inputTransformation = inputTransformation,
             textStyle = Omb.text.body.copy(fontSize = 17.sp, fontWeight = Omb.text.rowTitle.fontWeight, color = c.text),
             cursorBrush = SolidColor(c.primary),
-            keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = if (multiline) ImeAction.Default else ImeAction.Done),
-            modifier = Modifier
+            keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = if (multiline) ImeAction.Default else imeAction),
+            modifier = fieldModifier
                 .fillMaxWidth()
                 .padding(top = 2.dp)
                 .semantics { contentDescription = label }

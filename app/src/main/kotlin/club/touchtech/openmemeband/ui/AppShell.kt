@@ -280,6 +280,10 @@ fun AppShell(startOnSetup: Boolean) {
                 club.touchtech.openmemeband.reminders.ReminderDestination.NUTRITION -> navigator.openNutrition(java.time.LocalDate.now())
                 club.touchtech.openmemeband.reminders.ReminderDestination.ACTIVITY -> if (!BuildConfig.NUTRITION_ONLY) navigator.select(Tab.TODAY)
                 club.touchtech.openmemeband.reminders.ReminderDestination.TRAINING -> navigator.select(Tab.WORKOUTS)
+                club.touchtech.openmemeband.reminders.ReminderDestination.TRAINING_REVIEW -> {
+                    navigator.select(Tab.WORKOUTS)
+                    navigator.push(Route.TrainingHistory)
+                }
                 club.touchtech.openmemeband.reminders.ReminderDestination.PRESSURE -> if (!BuildConfig.NUTRITION_ONLY) {
                     navigator.select(Tab.TODAY)
                     navigator.push(Route.BloodPressure)

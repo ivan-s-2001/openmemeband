@@ -25,6 +25,7 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.bloodPressureMeasurements
 import club.touchtech.openmemeband.health.bodyMeasurements
 import club.touchtech.openmemeband.health.currentMealPlan
+import club.touchtech.openmemeband.health.hasTrainingReviewDue
 import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayCompletion
 import club.touchtech.openmemeband.health.nutritionDayTargets
@@ -114,7 +115,12 @@ private fun ReminderFacts.extend(
             (summary?.steps != null && summary.updatedAt?.let { it in recent until end } == true)
     }
     val training = if (config.training || config.motivation) db.trainingCounts(week, end, zone, includeDevice = full) else emptyMap()
-    val draft = if (config.training) db.readableDatabase.rawQuery(
+    val minute = now.hour * 60 + now.minute
+    val inReviewWindow = config.trainingReview &&
+        minute - config.trainingReviewTime in 0..74 &&
+        !quietAt(config.trainingReviewTime, config.quietStart, config.quietEnd) &&
+        !quietAt(minute, config.quietStart, config.quietEnd)
+    val draft = if (config.training || inReviewWindow) db.readableDatabase.rawQuery(
         "SELECT EXISTS(SELECT 1 FROM manual_training_records WHERE id = 'draft')", null,
     ).use { it.moveToFirst() && it.getInt(0) != 0 } else false
     val pressure = if (full && config.pressure) db.bloodPressureMeasurements(1, end).firstOrNull()
@@ -122,15 +128,19 @@ private fun ReminderFacts.extend(
     val nights = if (full && config.bedtime) db.sleeps(week - 86_400, end).mapNotNull { sleep ->
         val date = Instant.ofEpochSecond(sleep.end).atZone(zone).toLocalDate()
         date.takeIf {
-            !sleep.nap && sleep.end <= end && sleep.end > sleep.start &&
-                date >= day.minusDays(6) && date <= day &&
+            !sleep.nap &&
+                sleep.end <= end &&
+                sleep.end > sleep.start &&
+                date >= day.minusDays(6) &&
+                date <= day &&
                 listOfNotNull(sleep.deepMin, sleep.lightMin, sleep.remMin).sum() > 0
         }
     }.distinct().size else 0
     val diaryDays = if (config.motivation) (0L..6L).count { db.nutritionDayCompletion(day.minusDays(it)).confirmed } else 0
     return copy(stepsToday = steps, stepGoal = goal, stepsFresh = fresh,
         trainedToday = (training[day] ?: 0) > 0, trainingInProgress = draft, lastPressure = pressure,
-        observedNights = nights, completeDiaryDays = diaryDays, trainingDays = training.values.count { it > 0 })
+        observedNights = nights, completeDiaryDays = diaryDays, trainingDays = training.values.count { it > 0 },
+        trainingReviewDue = inReviewWindow && !draft && db.hasTrainingReviewDue(start * 1000, end * 1000))
 }
 
 internal object HealthReminders {
@@ -166,6 +176,7 @@ internal object HealthReminders {
                 ReminderKind.DIARY -> settings.diary
                 ReminderKind.STEPS -> settings.steps
                 ReminderKind.TRAINING -> settings.training
+                ReminderKind.TRAINING_REVIEW -> settings.trainingReview
                 ReminderKind.PRESSURE -> settings.pressure
                 ReminderKind.BEDTIME -> settings.bedtime
                 ReminderKind.POSITIVE_DIARY, ReminderKind.POSITIVE_TRAINING, ReminderKind.POSITIVE_STEPS -> settings.motivation
@@ -208,6 +219,7 @@ internal object HealthReminders {
         ReminderKind.WEIGHT -> ReminderDestination.WEIGHT
         ReminderKind.STEPS, ReminderKind.POSITIVE_STEPS -> ReminderDestination.ACTIVITY
         ReminderKind.TRAINING, ReminderKind.POSITIVE_TRAINING -> ReminderDestination.TRAINING
+        ReminderKind.TRAINING_REVIEW -> ReminderDestination.TRAINING_REVIEW
         ReminderKind.PRESSURE -> ReminderDestination.PRESSURE
         ReminderKind.BEDTIME -> ReminderDestination.SLEEP
         else -> ReminderDestination.NUTRITION
@@ -218,6 +230,7 @@ internal object HealthReminders {
         ReminderDestination.WEIGHT -> R.string.reminder_weight
         ReminderDestination.ACTIVITY -> R.string.reminder_steps
         ReminderDestination.TRAINING -> R.string.reminder_training
+        ReminderDestination.TRAINING_REVIEW -> R.string.reminder_training_review
         ReminderDestination.PRESSURE -> R.string.reminder_pressure
         ReminderDestination.SLEEP -> R.string.reminder_bedtime
     }
@@ -228,6 +241,7 @@ internal object HealthReminders {
         ReminderKind.DIARY -> context.getString(R.string.reminder_diary_notification)
         ReminderKind.STEPS -> context.getString(R.string.reminder_steps_notification)
         ReminderKind.TRAINING -> context.getString(R.string.reminder_training_notification)
+        ReminderKind.TRAINING_REVIEW -> context.getString(R.string.reminder_training_review_notification)
         ReminderKind.PRESSURE -> context.getString(R.string.reminder_pressure_notification)
         ReminderKind.BEDTIME -> context.getString(R.string.reminder_bedtime_notification)
         ReminderKind.POSITIVE_DIARY -> context.getString(R.string.reminder_positive_diary)

@@ -314,4 +314,20 @@
     <string name="gym_group_limit">Maximum 50 groups per workout.</string>
     <string name="gym_rounds_short">Rounds: %1$d</string>
     <string name="gym_duration_label">Duration</string>
+    <string name="gym_muscle_unknown">Not specified</string>
+    <string name="gym_exercise_free_name">Exercise name</string>
+    <string name="gym_optional_matches">Suggestions</string>
+    <string name="gym_recent_exercises">Recent</string>
+    <string name="gym_previous_value">Previous: %1$s</string>
+    <string name="gym_combine">Combine</string>
+    <string name="gym_skip_set">Skip set</string>
+    <string name="gym_add_to_group">Add to superset</string>
+    <string name="gym_review_unresolved">Clarify exercise</string>
+    <string name="gym_keep_original">Keep as written</string>
+    <string name="gym_catalog">Exercise catalog</string>
+    <string name="gym_use_previous">Repeat previous</string>
+    <string name="gym_edit_history">Edit workout</string>
+    <string name="gym_review_explanation">Link to a known exercise or keep your original name. Recorded sets stay unchanged.</string>
+    <string name="gym_original_name">Originally recorded: %1$s</string>
+    <string name="gym_program_history">Program history</string>
 </resources>

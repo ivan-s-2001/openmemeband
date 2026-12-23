@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.DetailCard
 
 @Composable
 internal fun gymMuscleLabel(muscle: GymMuscle): String = stringResource(when (muscle) {
@@ -56,6 +58,7 @@ internal fun gymMuscleLabel(muscle: GymMuscle): String = stringResource(when (mu
     GymMuscle.ARMS -> R.string.gym_muscle_arms
     GymMuscle.CORE -> R.string.gym_muscle_core
     GymMuscle.CARDIO -> R.string.gym_muscle_cardio
+    GymMuscle.UNKNOWN -> R.string.gym_muscle_unknown
 })
 
 @Composable
@@ -178,8 +181,10 @@ internal fun ExerciseGroupFilter(group: GymMuscle?, specific: TrainingMuscle?, m
 /** Reuse the same query constraints inside the library and the exercise picker. */
 internal fun filteredExercise(exercise: GymExercise, group: GymMuscle?, specific: TrainingMuscle?, measure: GymMeasure?,
     ownership: ExerciseOwnership, category: GymCategory?, equipment: GymEquipment?): Boolean =
-    (category == null || category == exercise.category) && (equipment == null || equipment in exercise.equipment) &&
-        (group == null || group == exercise.muscle) && (measure == null || measure == exercise.measure) &&
+    (category == null || category == exercise.category) &&
+        (equipment == null || equipment in exercise.equipment) &&
+        (group == null || group == exercise.muscle) &&
+        (measure == null || measure == exercise.measure) &&
         (ownership == ExerciseOwnership.ALL || (ownership == ExerciseOwnership.CUSTOM) == (exercise.source == GymSource.USER)) &&
         (specific == null || attribution(exercise)?.let { specific in it.primary || specific in it.secondary } == true)
 
@@ -366,6 +371,14 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
     PushedScreen(title, onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (exercise != null) {
+            if (GymExerciseArtwork.hasPreview(exercise.originId ?: exercise.id)) item {
+                DetailCard {
+                    GymExercisePreview(exercise.originId ?: exercise.id, Modifier.fillMaxWidth().height(160.dp), animated = true)
+                    GymExerciseArtworkCredit(exercise.originId ?: exercise.id)
+                }
+            }
+            item { GymExerciseVideo(exercise.originId ?: exercise.id) }
+            if (exercise.canonicalName != null && exercise.customName != null) item { Text(stringResource(R.string.gym_original_name, exercise.customName), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             item {
                 Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }

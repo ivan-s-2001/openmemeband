@@ -11,7 +11,7 @@ data class GymProgram(val id: String, val name: String, val blocks: List<GymBloc
         require(blocks.size in 1..50 && blocks.map { it.id }.distinct().size == blocks.size)
         require(blocks.all { it.plannedRounds != null && it.targets.keys == it.exerciseIds.toSet() })
     }
-    val setCount get() = blocks.sumOf { it.plannedRounds!! * it.exerciseIds.size }
+    val setCount get() = blocks.sumOf { b -> b.exerciseIds.sumOf { id -> (b.finalRound(id)!! - b.firstRound(id) + 1) } }
 }
 
 /** A date holds a snapshot of the program, so later edits do not change a planned session. */
@@ -44,7 +44,7 @@ object CustomGymExercise {
 }
 
 internal fun GymDraft.completed(block: GymBlock): Boolean =
-    block.plannedRounds?.let { rounds -> entries.count { it.slot.blockId == block.id } >= rounds * block.exerciseIds.size } ?: false
+    block.plannedRounds != null && nextPending(block) == null
 
 internal fun GymDraft.nextBlock(afterId: String): GymBlock? {
     val index = blocks.indexOfFirst { it.id == afterId }

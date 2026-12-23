@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_artwork_pose">Фазы движения</string>
+    <string name="gym_artwork_credit">Иллюстрации: Bryl Lim / Everkinetic</string>
+    <string name="gym_artwork_license">CC BY-SA 4.0 · адаптация и изменение размера</string>
+</resources>

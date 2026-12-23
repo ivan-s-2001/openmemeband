@@ -167,4 +167,20 @@ class ReminderPolicyTest {
         val batch = evaluateReminders(time(19, 15), settings, empty, ReminderHistory(), true)
         assertEquals(listOf(ReminderKind.DINNER, ReminderKind.TRAINING), batch.due)
     }
+
+    @Test fun trainingReviewOnlyAfterActualCompletedSessionAndOnceToday() {
+        val settings = ReminderSettings(trainingReview = true)
+        val due = time(20, 30)
+        val facts = empty.copy(trainingReviewDue = true)
+        assertTrue(evaluateReminders(due, settings, empty, ReminderHistory(), true).due.isEmpty())
+        assertTrue(evaluateReminders(due, settings, facts.copy(trainingInProgress = true), ReminderHistory(), true).due.isEmpty())
+        assertTrue(evaluateReminders(due, settings, facts, ReminderHistory(), false).due.isEmpty())
+        assertTrue(evaluateReminders(due.minusMinutes(1), settings, facts, ReminderHistory(), true).due.isEmpty())
+        assertTrue(evaluateReminders(due, settings.copy(quietStart = 20 * 60), facts, ReminderHistory(), true).due.isEmpty())
+        val first = evaluateReminders(due, settings, facts, ReminderHistory(), true)
+        assertEquals(listOf(ReminderKind.TRAINING_REVIEW), first.due)
+        assertTrue(evaluateReminders(due.plusMinutes(45), settings, facts, first.history, true).due.isEmpty())
+        assertTrue(evaluateReminders(due.plusDays(1), settings, empty, first.history, true).due.isEmpty())
+        assertTrue(evaluateReminders(due.plusMinutes(75), settings, facts, ReminderHistory(), true).due.isEmpty())
+    }
 }

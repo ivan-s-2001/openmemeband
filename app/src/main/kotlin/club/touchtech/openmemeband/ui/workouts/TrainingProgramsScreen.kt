@@ -2,12 +2,10 @@ package club.touchtech.openmemeband.ui.workouts
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -33,12 +31,9 @@ import club.touchtech.openmemeband.health.readBlock
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymAppointment
 import club.touchtech.openmemeband.training.GymBlock
-import club.touchtech.openmemeband.training.GymCatalog
 import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymProgram
-import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymState
-import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -56,7 +51,6 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.CardHeader
 import club.touchtech.openmemeband.ui.today.DetailCard
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -80,6 +74,10 @@ internal fun programSummary(program: GymProgram): String =
 internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, edit: () -> Unit,
     start: () -> Unit, schedule: () -> Unit) {
     var details by remember { mutableStateOf(false) }
+    val n = nav
+    val history = state.history.filter { session ->
+        session.programId == program.id || (session.programId == null && state.appointments.any { it.id == session.appointmentId && it.program.id == program.id })
+    }.sortedByDescending { it.startMillis }
     RowGroup {
         row { NavRow(program.name, programSummary(program), onClick = { details = true }) }
     }
@@ -101,6 +99,19 @@ internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, ed
                 }
             }
             item { PlannedMuscleCard(program.blocks) }
+            item { SectionTitle(stringResource(R.string.gym_program_history)) }
+            if (history.isEmpty()) item { Text(stringResource(R.string.gym_exercise_history_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            history.forEach { session ->
+                item(key = "history-${session.id}") {
+                    RowGroup {
+                        row {
+                            NavRow(dayName(session.startMillis / 1000), gymClock(session.durationSeconds)) {
+                                details = false; n.push(Route.TrainingSession(session.id))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -224,13 +235,11 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
             DeleteButton(stringResource(R.string.gym_remove_program), { removing = true }, Modifier.fillMaxWidth(), enabled = !busy)
         }
     }
-    if (picking) PickExercises(state.exercises, state.recent(), onDismiss = { picking = false }, onCreate = createExercise, maxSingles = 50 - blocks.size) { group, ids ->
+    if (picking) QuickExerciseSheet(state, busy, onDismiss = { picking = false }) { exercise, fresh, value ->
+        if (fresh) createExercise(exercise)
+        blocks = blocks + GymBlock(UUID.randomUUID().toString(), GymGroup.SINGLE, listOf(exercise.id), 1,
+            mapOf(exercise.id to value), 90, exerciseDefinitions = mapOf(exercise.id to exercise))
         picking = false
-        fun newBlock(g: GymGroup, exercises: List<String>) = GymBlock(UUID.randomUUID().toString(), g, exercises,
-            if (exercises.all { state.exercise(it).measure == club.touchtech.openmemeband.training.GymMeasure.DURATION }) 1 else 3,
-            exercises.associateWith { state.previous(it) }, 90, exerciseDefinitions = exercises.associateWith { state.exercise(it) })
-        if (group == GymGroup.SINGLE) blocks = blocks + ids.map { newBlock(GymGroup.SINGLE, listOf(it)) }
-        else blocks = blocks + newBlock(group, ids)
     }
     blockMenu?.let { block ->
         val index = blocks.indexOfFirst { it.id == block.id }
@@ -341,7 +350,8 @@ private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (Gy
                     val plannedValues = if (individual) values() else emptyList()
                     val plannedKinds = if (individual) types() else List(validRounds) { kinds }
                     save(block.copy(plannedRounds = validRounds, targets = plannedValues.firstOrNull() ?: targets, plannedRestSeconds = validRest,
-                        roundTargets = plannedValues, roundKinds = plannedKinds))
+                        roundTargets = plannedValues, roundKinds = plannedKinds, roundEnds = block.roundEnds.mapValues { (_, end) -> end.coerceAtMost(validRounds) }.filterValues { it >= 1 },
+                        roundStarts = block.roundStarts.mapValues { (id, start) -> start.coerceAtMost((block.roundEnds[id] ?: validRounds).coerceAtMost(validRounds)) }))
                 }
             }, Modifier.fillMaxWidth(), large = true, enabled = validRounds != null && validRest != null)
         } else {

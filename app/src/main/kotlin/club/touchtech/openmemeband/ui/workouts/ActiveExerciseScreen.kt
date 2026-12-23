@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -64,7 +65,7 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
     fun browse(ref: ExerciseRef) { blockId = ref.blockId; exerciseId = ref.exerciseId }
     val ref = ExerciseRef(blockId, exerciseId).takeIf { it in refs } ?: refs.firstOrNull() ?: return
     val block = draft.blocks.first { it.id == ref.blockId }
-    val exercise = block.exercise(ref.exerciseId)
+    val exercise = runCatching { activeState.exercise(ref.exerciseId) }.getOrNull()?.takeIf { it.measure == block.exercise(ref.exerciseId).measure } ?: block.exercise(ref.exerciseId)
     val index = refs.indexOf(ref)
     val now = workoutNow(draft)
     val current = draft.slot?.takeIf { draft.selectedBlock?.let { !draft.completed(it) } == true }
@@ -92,6 +93,9 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
     var choosingKind by rememberSaveable { mutableStateOf(false) }
     var setMenu by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSetRow?>(null) }
+    var addingToGroup by rememberSaveable { mutableStateOf(false) }
+    var addingStandalone by rememberSaveable { mutableStateOf(false) }
+    var editingName by rememberSaveable { mutableStateOf(false) }
     val actionTitle = stringResource(when (main) {
         ExerciseMainAction.RESUME -> R.string.gym_resume
         ExerciseMainAction.GO_CURRENT -> R.string.gym_go_current
@@ -129,10 +133,10 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
                 ExerciseMainAction.RESUME -> manual.act(GymAction.TogglePause)
                 ExerciseMainAction.GO_CURRENT -> current?.ref()?.let(::browse)
                 ExerciseMainAction.SKIP_REST -> manual.act(GymAction.SkipRest)
-                ExerciseMainAction.SELECT -> manual.act(GymAction.SelectBlock(block.id))
+                ExerciseMainAction.SELECT -> draft.nextPendingFor(block, ref.exerciseId)?.let { manual.act(GymAction.SelectSlot(it)) }
                 ExerciseMainAction.START -> current?.let { manual.act(GymAction.StartSet(it, value, kind)) { seconds = null } }
                 ExerciseMainAction.LOG -> current?.let {
-                    manual.act(GymAction.Record(it, value, kind)) {
+                    manual.act(GymAction.Record(it, value, kind, allowDuringRest = true)) {
                         manual.state.value?.draft?.slot?.ref()?.let(::browse)
                     }
                 }
@@ -140,14 +144,35 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
             }
         }, Modifier.fillMaxWidth(), large = true,
             enabled = !busy && (main !in listOf(ExerciseMainAction.START, ExerciseMainAction.LOG) || valid))
+        if (resting > 0) PillButton(stringResource(R.string.gym_skip_rest), { manual.act(GymAction.SkipRest) }, Modifier.fillMaxWidth(),
+            style = PillStyle.TEXT, enabled = !busy)
+        if (gymCanAdd(draft)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PillButton(stringResource(R.string.gym_add_exercises), { addingStandalone = true }, style = PillStyle.TONAL, enabled = !busy)
+            PillButton(stringResource(R.string.gym_to_workout), back, style = PillStyle.TONAL)
+        }
     }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
+        if (block.exerciseIds.size > 1) {
+            item { SectionTitle(stringResource(R.string.gym_superset)) }
+            block.exerciseIds.takeWhile { it != ref.exerciseId }.forEach { id ->
+                item(key = "before-$id") { CompactWorkoutPartner(block, id, draft) { browse(ExerciseRef(block.id, id)) } }
+            }
+        }
         item {
             DetailCard {
-                Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (GymExerciseArtwork.hasPreview(exercise.originId ?: exercise.id)) GymExercisePreview(exercise.originId ?: exercise.id, Modifier.size(48.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(gymName(exercise), style = Omb.text.cardTitle, color = Omb.colors.text)
+                        Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    }
+                    if (exercise.customName != null) IconButton(onClick = { editingName = true }, enabled = !busy) {
+                        Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.gym_edit_exercise), tint = Omb.colors.textSecondary)
+                    }
+                }
                 val rows = draft.rows(ref)
                 val done = rows.count { it.actual != null }
-                val planned = block.plannedRounds
+                val planned = if (block.freeFlow) null else block.finalRound(ref.exerciseId)?.let { it - block.firstRound(ref.exerciseId) + 1 }
                 val c = Omb.colors
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,8 +182,6 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
                     if (bpm != null && bpm > 0) Text(stringResource(R.string.workouts_value_bpm, bpm), style = Omb.text.rowTitle, color = c.primary)
                 }
                 if (planned != null && planned > 0) club.touchtech.openmemeband.ui.today.Track(done.toFloat() / planned, c.surface, c.primary, 8.dp)
-                val actual = draft.entries.filter { it.slot.ref() == ref }
-                if (actual.isNotEmpty()) WorkoutMetrics(actual)
             }
         }
         item { SectionTitle(stringResource(R.string.gym_sets_title)) }
@@ -182,10 +205,25 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
                                             GymMeasure.DURATION -> NumberField(stringResource(R.string.gym_seconds), duration, { seconds = it }, Modifier.fillMaxWidth(), enabled)
                                             else -> {
                                                 if (exercise.measure != GymMeasure.REPS) NumberField(stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                                                    mass, { mass = it }, Modifier.weight(1f), enabled, decimal = true)
+                                                    mass, { mass = it }, Modifier.weight(1f), enabled, decimal = true, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
                                                 NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f), enabled)
                                             }
                                         }
+                                    }
+                                }
+                                if (current != null && !draft.isPerforming && draft.pausedAt == null) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (exercise.measure == GymMeasure.DURATION) PillButton(stringResource(R.string.gym_start_set),
+                                            { manual.act(GymAction.StartSet(current, value, kind)) { seconds = null } }, style = PillStyle.TONAL, enabled = !busy && valid && resting == 0)
+                                        PillButton(stringResource(R.string.gym_skip_set), {
+                                            manual.act(GymAction.SkipSlot(current)) {
+                                                manual.state.value?.draft?.slot?.ref()?.let(::browse)
+                                            }
+                                        }, style = PillStyle.TEXT, enabled = !busy)
+                                        val prev = activeState.previous(exercise.id)
+                                        if (prev != value) PillButton(stringResource(R.string.gym_use_previous), {
+                                            reps = prev.reps?.toString().orEmpty(); mass = prev.grams?.let(::kg).orEmpty(); seconds = prev.seconds?.toString()
+                                        }, style = PillStyle.TONAL, enabled = !busy)
                                     }
                                 }
                                 if (draft.isPerforming) PillButton(stringResource(R.string.gym_cancel_set),
@@ -195,6 +233,35 @@ internal fun ActiveExerciseScreen(route: Route.ManualWorkoutExercise, state: Gym
                     }
                 }
             }
+        }
+        if (block.exerciseIds.size > 1) {
+            block.exerciseIds.dropWhile { it != ref.exerciseId }.drop(1).forEach { id ->
+                item(key = "after-$id") { CompactWorkoutPartner(block, id, draft) { browse(ExerciseRef(block.id, id)) } }
+            }
+        }
+        if (gymCanAdd(draft) && block.plannedRounds != null && block.exerciseIds.size < 50) item {
+            PillButton(stringResource(R.string.gym_add_to_group), { addingToGroup = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
+        }
+    }
+    if (addingStandalone) QuickExerciseSheet(activeState, busy, onDismiss = { addingStandalone = false }) { added, _, target ->
+        manual.act(GymAction.QuickAdd(added, initial = target)) {
+            addingStandalone = false
+            manual.state.value?.draft?.slot?.ref()?.let(::browse)
+        }
+    }
+    if (addingToGroup) QuickExerciseSheet(activeState, busy, onDismiss = { addingToGroup = false }, excludedIds = block.exerciseIds.toSet()) { added, _, target ->
+        manual.act(GymAction.QuickAdd(added, block.id, target)) {
+            addingToGroup = false
+            manual.state.value?.draft?.slot?.ref()?.let(::browse)
+        }
+    }
+    if (editingName && exercise.customName != null) {
+        var label by rememberSaveable(exercise.id) { mutableStateOf(exercise.customName) }
+        OmbSheet(onDismiss = { editingName = false }) {
+            club.touchtech.openmemeband.ui.lists.FilledField(stringResource(R.string.gym_exercise_free_name), label.orEmpty(), { label = it.take(100).filterNot(Char::isISOControl) }, focusUnderlineOnly = true)
+            PillButton(stringResource(R.string.gym_save), {
+                manual.act(GymAction.SaveExercise(exercise.copy(customName = label!!.trim()))) { editingName = false }
+            }, Modifier.fillMaxWidth(), enabled = !busy && !label.isNullOrBlank())
         }
     }
     if (setMenu) {
@@ -266,5 +333,17 @@ private fun WorkoutSetSummary(set: WorkoutSetRow, enabled: Boolean, edit: () -> 
         Text(title, Modifier.weight(1f), style = Omb.text.rowTitle, color = if (set.actual != null) c.text else c.textSecondary)
         Icon(painterResource(if (set.actual != null) R.drawable.ic_check_circle else R.drawable.ic_chevron_right),
             null, tint = if (set.actual != null) c.primary else c.textSecondary)
+    }
+}
+
+@Composable
+private fun CompactWorkoutPartner(block: club.touchtech.openmemeband.training.GymBlock, id: String,
+    draft: club.touchtech.openmemeband.training.GymDraft, onClick: () -> Unit) {
+    val rows = draft.rows(ExerciseRef(block.id, id))
+    RowGroup {
+        row {
+            ListRow(gymName(block.exercise(id)), "${rows.count { it.actual != null }}/${rows.size}", onClick = onClick,
+                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
+        }
     }
 }

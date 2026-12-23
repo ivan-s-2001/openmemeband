@@ -58,4 +58,7 @@
     <string name="reminder_positive_diary">You completed your diary several times this week.</string>
     <string name="reminder_positive_training">You logged workouts on at least two days this week.</string>
     <string name="reminder_positive_steps">You reached your own step goal today. Enjoy the small win.</string>
+    <string name="reminder_training_review">Review exercises</string>
+    <string name="reminder_training_review_hint">Remind me after a recorded workout with unclassified exercises.</string>
+    <string name="reminder_training_review_notification">You recorded a workout. Let’s clarify the exercises.</string>
 </resources>

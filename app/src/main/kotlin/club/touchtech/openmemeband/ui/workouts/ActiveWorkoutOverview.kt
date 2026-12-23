@@ -1,11 +1,8 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -88,12 +84,17 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     val draft = state?.draft
     val now = workoutNow(draft)
     var adding by rememberSaveable { mutableStateOf(false) }
+    var catalog by rememberSaveable { mutableStateOf(false) }
     var grouping by rememberSaveable { mutableStateOf(false) }
     var finish by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     var restSettings by rememberSaveable { mutableStateOf(false) }
     val current = draft?.slot?.takeIf { draft.selectedBlock?.let { !draft.completed(it) } == true }
     val title = draft?.programName ?: stringResource(R.string.gym_title)
+    var prompted by rememberSaveable(draft?.id) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(draft?.id, draft?.blocks?.isEmpty()) {
+        if (draft != null && draft.blocks.isEmpty() && !prompted) { prompted = true; adding = true }
+    }
     ActionPage(title, back, actions = {
         if (draft != null) IconButton(onClick = { manual.act(GymAction.TogglePause) }, enabled = !busy) {
             Icon(painterResource(if (draft.pausedAt == null) R.drawable.ic_pause else R.drawable.ic_play_arrow),
@@ -103,7 +104,7 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
         if (draft == null) PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null)
         else {
             if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), {
-                if (draft.blocks.any { it.plannedRounds != null && !draft.completed(it) }) finish = true
+                if (draft.blocks.any { it.plannedRounds != null && !it.freeFlow && !draft.completed(it) }) finish = true
                 else manual.act(GymAction.Finish)
             }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
             if (current != null) PillButton(stringResource(R.string.gym_open_set), { open(current.blockId, current.exerciseId) },
@@ -123,9 +124,9 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                         }
                         if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
                     }
-                    val planned = draft.blocks.sumOf { (it.plannedRounds ?: 0) * it.exerciseIds.size }
+                    val planned = draft.blocks.sumOf { b -> b.exerciseIds.sumOf { id -> b.finalRound(id)?.let { it - b.firstRound(id) + 1 } ?: 0 } }
                     val complete = draft.blocks.filter { it.plannedRounds != null }.sumOf { group ->
-                        draft.entries.count { it.slot.blockId == group.id }.coerceAtMost(checkNotNull(group.plannedRounds) * group.exerciseIds.size)
+                        draft.entries.count { it.slot.blockId == group.id }.coerceAtMost(group.exerciseIds.sumOf { id -> checkNotNull(group.finalRound(id)) - group.firstRound(id) + 1 })
                     }
                     val extra = if (planned > 0) listOf(stringResource(R.string.gym_plan_progress_label) to "$complete/$planned")
                     else listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString())
@@ -147,7 +148,10 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                 }
             }
             if (draft.blocks.isEmpty()) item {
-                DetailCard { Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary) }
+                DetailCard {
+                    Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary)
+                    PillButton(stringResource(R.string.gym_catalog), { catalog = true }, style = PillStyle.TONAL)
+                }
             }
             draft.blocks.forEachIndexed { index, block ->
                 item(key = block.id) {
@@ -159,9 +163,17 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
             item { DeleteButton(stringResource(R.string.gym_discard), { discard = true }, Modifier.fillMaxWidth(), enabled = !busy) }
         }
     }
-    if (adding && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { adding = false },
+    if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
+        manual.act(GymAction.QuickAdd(exercise, initial = value)) {
+            adding = false
+            manual.state.value?.draft?.slot?.let { open(it.blockId, it.exerciseId) }
+        }
+    }
+    if (catalog && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { catalog = false },
         onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
-        manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1) else GymAction.AddBlock(group, ids, 1)) { adding = false }
+        manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1) else GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null)) {
+            catalog = false; manual.state.value?.draft?.slot?.let { open(it.blockId, it.exerciseId) }
+        }
     }
     if (grouping && draft != null) WorkoutGroupEditor(draft.blocks, draft.entries.map { it.slot.blockId }.toSet(), busy, onDismiss = { grouping = false }) { selected, group ->
         manual.act(GymAction.Regroup(selected, group)) { grouping = false }

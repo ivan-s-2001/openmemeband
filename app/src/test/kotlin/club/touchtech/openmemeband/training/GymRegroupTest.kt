@@ -34,7 +34,9 @@ class GymRegroupTest {
         val same = listOf(block("a", "squat"), block("b", "squat"))
         assertFalse(canRegroup(same, same.occurrences().toSet(), GymGroup.SUPERSET))
         val uneven = listOf(block("a", "squat"), block("b", "crunch", 3))
-        assertEquals(uneven, regroupBlocks(uneven, uneven.occurrences().toSet(), GymGroup.SUPERSET) { "never" })
+        val group = regroupBlocks(uneven, uneven.occurrences().toSet(), GymGroup.SUPERSET) { "combined" }.single()
+        assertEquals(2, group.finalRound("squat"))
+        assertEquals(3, group.finalRound("crunch"))
     }
 
     @Test fun circuitAllowsMoreThanSixAndReportsExactRejectedReason() {
@@ -46,7 +48,7 @@ class GymRegroupTest {
         val duplicates = listOf(block("a", "squat"), block("b", "squat"))
         assertEquals(RegroupIssue.DUPLICATE, regroupIssue(duplicates, duplicates.occurrences().toSet(), GymGroup.CIRCUIT))
         val uneven = listOf(block("a", "squat"), block("b", "crunch", 3))
-        assertEquals(RegroupIssue.ROUNDS, regroupIssue(uneven, uneven.occurrences().toSet(), GymGroup.CIRCUIT))
+        assertEquals(null, regroupIssue(uneven, uneven.occurrences().toSet(), GymGroup.CIRCUIT))
     }
 
     @Test fun liveGroupingNeverChangesRecordedFactsAndTypedRoundAdds() {

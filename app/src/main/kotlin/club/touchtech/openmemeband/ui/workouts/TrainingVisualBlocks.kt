@@ -51,7 +51,7 @@ internal fun TrainingGroupVisual(block: GymBlock, firstNumber: Int, rowsFor: (St
                 { IconButton(onClick = action) { Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = c.textSecondary) } }
             })
         }
-        val count = block.plannedRounds?.times(block.exerciseIds.size)
+        val count = block.plannedRounds?.let { block.exerciseIds.sumOf { id -> (block.finalRound(id) ?: it) - block.firstRound(id) + 1 } }
         if (showProgress && count != null && count > 0) {
             val done = entries.sumOf { entry -> entry.third.count { it.actual != null } }.coerceAtMost(count)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

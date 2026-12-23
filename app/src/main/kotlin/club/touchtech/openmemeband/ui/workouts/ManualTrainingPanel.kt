@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,16 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.training.GymAction
-import club.touchtech.openmemeband.training.GymCatalog
 import club.touchtech.openmemeband.training.GymCategory
 import club.touchtech.openmemeband.training.GymEquipment
 import club.touchtech.openmemeband.training.GymExercise
@@ -46,20 +40,14 @@ import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymSetKind
-import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.TrainingMuscle
-import club.touchtech.openmemeband.training.completed
-import club.touchtech.openmemeband.training.gymTotals
+import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.ActionPage
-import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
-import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
-import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -70,17 +58,14 @@ import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DetailCard
 import java.math.BigDecimal
-import kotlinx.coroutines.delay
 
 @Composable
-internal fun gymName(exercise: GymExercise): String = exercise.customName ?: stringResource(gymNames.getValue(exercise.id))
+internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames.getValue(exercise.id))
 
 @Composable
 internal fun groupLabel(group: GymGroup): String = stringResource(when (group) {
     GymGroup.SINGLE -> R.string.gym_single
-    GymGroup.SUPERSET -> R.string.gym_superset
-    GymGroup.TRISET -> R.string.gym_triset
-    GymGroup.CIRCUIT -> R.string.gym_circuit
+    GymGroup.SUPERSET, GymGroup.TRISET, GymGroup.CIRCUIT -> R.string.gym_superset
 })
 
 internal fun kg(grams: Int) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
@@ -147,10 +132,10 @@ internal fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?,
 }
 
 @Composable
-internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false) {
+internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false, imeAction: ImeAction = ImeAction.Done) {
     if (enabled) FilledField(label, value, { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
         modifier = modifier, keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, focusUnderlineOnly = true,
-        container = Omb.colors.surface)
+        container = Omb.colors.surface, imeAction = imeAction)
     else Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         Text(value, style = Omb.text.rowTitle, color = Omb.colors.text)
@@ -185,7 +170,7 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
     }
     val choices = (recent.mapNotNull { id -> catalog.firstOrNull { it.id == id } } + catalog).distinctBy { it.id }
         .filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }.map { it to gymName(it) }
-        .filter { (_, name) -> name.contains(query.trim(), ignoreCase = true) }
+        .mapNotNull { (exercise, name) -> gymSearchScore(query, exercise.id, name)?.let { Triple(exercise, name, it) } }.sortedByDescending { it.third }.map { it.first to it.second }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, actions = {
             if (onCreate != null) IconButton(onClick = { creating = true }) {
@@ -196,11 +181,8 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
                 Text(stringResource(R.string.gym_selected_count, selected.size), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 PillButton(stringResource(R.string.gym_add_selected), { onPick(GymGroup.SINGLE, selected) }, Modifier.fillMaxWidth(), large = true,
                     enabled = selected.size <= maxSingles)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(GymGroup.SUPERSET, GymGroup.TRISET, GymGroup.CIRCUIT).filter { selected.size in it.minimum..it.maximum }.forEach { group ->
-                        PillButton(groupLabel(group), { onPick(group, selected) }, style = PillStyle.TONAL)
-                    }
-                }
+                if (selected.size in 2..GymGroup.CIRCUIT.maximum) PillButton(stringResource(R.string.gym_combine),
+                    { onPick(GymGroup.CIRCUIT, selected) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
             }
         }) {
             item { SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search)) }
@@ -218,7 +200,7 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
                                 val id = exercise.id
                                 ListRow(name, muscleSubtitle(exercise), enabled = id in selected || selected.size < maxOf(maxSingles, GymGroup.CIRCUIT.maximum), onClick = {
                                     selected = if (id in selected) selected - id else selected + id
-                                }, trailing = {
+                                }, leading = { if (GymExerciseArtwork.hasPreview(exercise.id)) GymExercisePreview(exercise.id, Modifier.size(48.dp)) }, trailing = {
                                     if (id in selected) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
                                 })
                             }

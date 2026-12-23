@@ -30,7 +30,7 @@ import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.training.metricsFor
 import club.touchtech.openmemeband.training.repeatBlocks
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
-import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -145,11 +145,27 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
     val failed by manual.failed.collectAsStateWithLifecycle()
     val session = state?.history?.firstOrNull { it.id == sessionId }
     var saveProgram by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var normalizing by remember { mutableStateOf<club.touchtech.openmemeband.training.GymExercise?>(null) }
+    val unresolved = state?.customExercises.orEmpty().filter { ex ->
+        ex.muscle == club.touchtech.openmemeband.training.GymMuscle.UNKNOWN &&
+            !ex.reviewed &&
+            !ex.archived &&
+            session?.entries?.any { entry -> entry.slot.exerciseId == ex.id } == true
+    }
     val programBlocks = remember(session) { session?.let { repeatBlocks(it) { UUID.randomUUID().toString() } }.orEmpty() }
     PushedScreen(stringResource(R.string.gym_history_item), onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (session != null) {
             item { TrainingSessionSummary(session) }
+            if (unresolved.isNotEmpty()) item {
+                RowGroup {
+                    unresolved.forEach { exercise ->
+                        row { NavRow(gymName(exercise), stringResource(R.string.gym_review_unresolved), icon = R.drawable.ic_edit) { normalizing = exercise } }
+                    }
+                }
+            }
+            item { PillButton(stringResource(R.string.gym_edit_history), { editing = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_edit, enabled = !busy) }
             item { SectionTitle(stringResource(R.string.gym_blocks_title)) }
             session.blocks.forEachIndexed { index, block ->
                 if (session.entries.any { it.slot.blockId == block.id }) item(key = block.id) {
@@ -168,6 +184,14 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
                 PillButton(stringResource(R.string.gym_save_as_program), { saveProgram = true }, Modifier.fillMaxWidth(),
                     style = PillStyle.TONAL, enabled = !busy)
             }
+        }
+    }
+    if (editing && session != null && state != null) TrainingHistoryEdit(session, requireNotNull(state), busy, onDismiss = { editing = false }) { edited ->
+        manual.act(GymAction.SaveSession(edited)) { editing = false }
+    }
+    normalizing?.let { exercise ->
+        if (state != null) NormalizeExerciseSheet(exercise, requireNotNull(state), busy, close = { normalizing = null }) { updated ->
+            manual.act(GymAction.NormalizeExercise(updated)) { normalizing = null }
         }
     }
     if (saveProgram && session != null) SaveRepeatedProgram(session, state, programBlocks, busy, onDismiss = { saveProgram = false }) {

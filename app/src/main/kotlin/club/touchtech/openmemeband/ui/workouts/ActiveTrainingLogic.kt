@@ -16,18 +16,14 @@ internal fun GymDraft.exerciseRefs(): List<ExerciseRef> = blocks.flatMap { block
     block.exerciseIds.map { ExerciseRef(block.id, it) }
 }
 internal fun GymSlot.ref() = ExerciseRef(blockId, exerciseId)
-internal fun GymDraft.nextFor(block: GymBlock): GymSlot? {
-    if (completed(block)) return null
-    val count = entries.count { it.slot.blockId == block.id }
-    return GymSlot(block.id, count / block.exerciseIds.size + 1, block.exerciseIds[count % block.exerciseIds.size])
-}
+internal fun GymDraft.nextFor(block: GymBlock): GymSlot? = nextPending(block)
 
 internal fun GymDraft.rows(ref: ExerciseRef): List<WorkoutSetRow> {
     val block = blocks.firstOrNull { it.id == ref.blockId && ref.exerciseId in it.exerciseIds } ?: return emptyList()
     val actuals = entries.filter { it.slot.ref() == ref }.associateBy { it.slot.round }
     val actualRounds = actuals.keys.maxOrNull() ?: 0
-    val rows = maxOf(actualRounds, block.plannedRounds ?: (nextFor(block)?.round ?: 1))
-    return (1..rows).map { round ->
+    val rows = maxOf(actualRounds, block.finalRound(ref.exerciseId) ?: (nextPendingFor(block, ref.exerciseId)?.round ?: 1))
+    return (block.firstRound(ref.exerciseId)..rows).map { round ->
         val key = GymSlot(block.id, round, ref.exerciseId)
         val actual = actuals[round]
         WorkoutSetRow(key, actual, block.targetFor(round, ref.exerciseId), actual?.kind ?: block.kindFor(round, ref.exerciseId), when {
@@ -45,8 +41,7 @@ internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long)
     val block = draft.blocks.firstOrNull { it.id == browse.blockId } ?: return ExerciseMainAction.BACK
     val current = draft.slot?.takeIf { draft.selectedBlock?.let { active -> !draft.completed(active) } == true }
     if (draft.isPerforming) return if (current?.ref() == browse) ExerciseMainAction.LOG else ExerciseMainAction.GO_CURRENT
-    if (draft.remainingRest(now) > 0) return ExerciseMainAction.SKIP_REST
-    if (current?.ref() == browse) return ExerciseMainAction.START
-    if (draft.nextFor(block)?.ref() == browse) return ExerciseMainAction.SELECT
+    if (current?.ref() == browse) return ExerciseMainAction.LOG
+    if (draft.nextPendingFor(block, browse.exerciseId) != null) return ExerciseMainAction.SELECT
     return if (current != null) ExerciseMainAction.GO_CURRENT else ExerciseMainAction.BACK
 }

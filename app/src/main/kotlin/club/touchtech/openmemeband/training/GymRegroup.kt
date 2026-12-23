@@ -29,7 +29,7 @@ internal fun regroupIssue(blocks: List<GymBlock>, selected: Set<GymOccurrence>, 
     }
     if (group == GymGroup.SINGLE || ordered.size !in group.minimum..group.maximum) return RegroupIssue.SELECTION
     if (ordered.map { it.exerciseId }.distinct().size != ordered.size) return RegroupIssue.DUPLICATE
-    if (owners.map { it.plannedRounds }.distinct().size != 1) return RegroupIssue.ROUNDS
+    if (owners.any { it.plannedRounds == null } && owners.any { it.plannedRounds != null }) return RegroupIssue.ROUNDS
     return if (base + 1 > 50) RegroupIssue.LIMIT else null
 }
 
@@ -42,7 +42,7 @@ internal fun regroupBlocks(blocks: List<GymBlock>, selected: Set<GymOccurrence>,
     val ownerById = blocks.associateBy { it.id }
     fun make(refs: List<GymOccurrence>, kind: GymGroup, id: String): GymBlock {
         val owners = refs.associateWith { ownerById.getValue(it.blockId) }
-        val rounds = owners.values.first().plannedRounds
+        val rounds = owners.values.mapNotNull { it.plannedRounds }.maxOrNull()
         val ids = refs.map { it.exerciseId }
         val definitions = refs.associate { it.exerciseId to owners.getValue(it).exercise(it.exerciseId) }
         fun targets(round: Int) = refs.associate { ref ->
@@ -52,7 +52,9 @@ internal fun regroupBlocks(blocks: List<GymBlock>, selected: Set<GymOccurrence>,
         return GymBlock(id, kind, ids, rounds, if (rounds == null) emptyMap() else targets(1),
             owners.values.first().plannedRestSeconds,
             rounds?.let { count -> List(count) { targets(it + 1) } }.orEmpty(),
-            rounds?.let { count -> List(count) { kinds(it + 1) } }.orEmpty(), definitions)
+            rounds?.let { count -> List(count) { kinds(it + 1) } }.orEmpty(), definitions,
+            if (rounds == null) emptyMap() else refs.associate { it.exerciseId to checkNotNull(owners.getValue(it).finalRound(it.exerciseId)) },
+            if (rounds == null) emptyMap() else refs.associate { it.exerciseId to owners.getValue(it).firstRound(it.exerciseId) }, owners.values.all { it.freeFlow })
     }
     val first = ordered.first().blockId
     val result = mutableListOf<GymBlock>()
@@ -76,6 +78,6 @@ internal fun removeOccurrence(blocks: List<GymBlock>, ref: GymOccurrence): List<
     if (ids.isEmpty()) return blocks.filterNot { it.id == ref.blockId }
     val replacement = block.copy(group = groupForCount(ids.size), exerciseIds = ids,
         targets = block.targets - ref.exerciseId, roundTargets = block.roundTargets.map { it - ref.exerciseId },
-        roundKinds = block.roundKinds.map { it - ref.exerciseId }, exerciseDefinitions = block.exerciseDefinitions - ref.exerciseId)
+        roundKinds = block.roundKinds.map { it - ref.exerciseId }, exerciseDefinitions = block.exerciseDefinitions - ref.exerciseId, roundEnds = block.roundEnds - ref.exerciseId, roundStarts = block.roundStarts - ref.exerciseId)
     return blocks.map { if (it.id == block.id) replacement else it }
 }

@@ -39,7 +39,7 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 internal fun WorkoutGroupEditor(blocks: List<GymBlock>, locked: Set<String> = emptySet(), busy: Boolean = false,
     onDismiss: () -> Unit, onChange: (Set<GymOccurrence>, GymGroup?) -> Unit) {
     var selected by remember { mutableStateOf(setOf<GymOccurrence>()) }
-    val choices = listOf(GymGroup.SUPERSET, GymGroup.TRISET, GymGroup.CIRCUIT).filter { canRegroup(blocks, selected, it) }
+    val choices = listOf(GymGroup.CIRCUIT).filter { !canRegroup(blocks, selected, null) && canRegroup(blocks, selected, it) }
     val ungroup = canRegroup(blocks, selected, null)
     val noAction = selected.isNotEmpty() && choices.isEmpty() && !ungroup
     val ungroupIssue = regroupIssue(blocks, selected, null)
@@ -51,7 +51,7 @@ internal fun WorkoutGroupEditor(blocks: List<GymBlock>, locked: Set<String> = em
                 if (ungroup) PillButton(stringResource(R.string.gym_ungroup), { onChange(selected, null) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     choices.forEach { group ->
-                        PillButton(groupLabel(group), { onChange(selected, group) }, style = if (choices.size == 1) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
+                        PillButton(stringResource(R.string.gym_combine), { onChange(selected, group) }, style = if (choices.size == 1) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
                     }
                 }
                 if (noAction) Text(stringResource(when (issue) {

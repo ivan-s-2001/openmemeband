@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
 // Keep the initial ordinals stable for previously issued Android notification IDs.
 internal enum class ReminderKind {
     BREAKFAST, LUNCH, DINNER, SNACK, SNACK_2, SNACK_3, WATER, WEIGHT, DIARY,
-    STEPS, TRAINING, PRESSURE, BEDTIME, POSITIVE_DIARY, POSITIVE_TRAINING, POSITIVE_STEPS,
+    STEPS, TRAINING, PRESSURE, BEDTIME, POSITIVE_DIARY, POSITIVE_TRAINING, POSITIVE_STEPS, TRAINING_REVIEW,
 }
 
 internal val defaultMealTimes = mapOf(
@@ -42,8 +42,10 @@ internal data class ReminderSettings(
     val pressureDays: Int = 7,
     val bedtimeTime: Int = 21 * 60,
     val motivationTime: Int = 18 * 60,
+    val trainingReview: Boolean = false,
+    val trainingReviewTime: Int = 20 * 60 + 30,
 ) {
-    val enabled: Boolean get() = meals || water || weight || diary || steps || training || pressure || bedtime || motivation
+    val enabled: Boolean get() = meals || water || weight || diary || steps || training || pressure || bedtime || motivation || trainingReview
 }
 
 internal data class ReminderFacts(
@@ -63,6 +65,7 @@ internal data class ReminderFacts(
     val observedNights: Int = 0,
     val completeDiaryDays: Int = 0,
     val trainingDays: Int = 0,
+    val trainingReviewDue: Boolean = false,
 )
 
 internal data class ReminderHistory(
@@ -107,7 +110,8 @@ internal fun evaluateReminders(
     // interrupting the user in adjacent worker wakes. Deferred slots remain eligible in their window.
     val cooldown = history.lastAlert?.let { ChronoUnit.MINUTES.between(it, now) in -30..29 } == true
     fun at(slot: Int): Boolean =
-        slot in 0..1439 && minute - slot in 0..74 &&
+        slot in 0..1439 &&
+            minute - slot in 0..74 &&
             !quietAt(slot, settings.quietStart, settings.quietEnd) &&
             !quietAt(minute, settings.quietStart, settings.quietEnd)
 
@@ -141,7 +145,8 @@ internal fun evaluateReminders(
             if (key !in processed) {
                 val previous = if (waterDate == day) waterMl else 0
                 val increased = facts.waterMl > previous
-                process(ReminderKind.WATER, slot, increased || facts.diaryComplete ||
+                process(ReminderKind.WATER, slot, increased ||
+                    facts.diaryComplete ||
                     facts.waterGoalMl?.let { facts.waterMl >= it } == true, distinctSlot = true)
                 if (key in processed) {
                     waterDate = day
@@ -178,6 +183,10 @@ internal fun evaluateReminders(
     // No fabricated sleep estimate: at least two recorded nights are necessary, and the owner
     // chooses their reminder time. The text is a neutral invitation to wind down.
     if (settings.bedtime && facts.observedNights >= 2) process(ReminderKind.BEDTIME, settings.bedtimeTime, false)
+
+    if (settings.trainingReview && facts.trainingReviewDue && !facts.trainingInProgress) {
+        process(ReminderKind.TRAINING_REVIEW, settings.trainingReviewTime, false)
+    }
 
     // Positive feedback is optional, at most once in seven days, and tied to actual observations.
     // No calorie adherence judgments, weight-loss praise, streak-loss warnings or pressure.
