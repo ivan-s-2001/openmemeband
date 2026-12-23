@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -147,7 +148,7 @@ fun OmbTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, ac
         val longestWord = title.split(Regex("\\s+")).maxOfOrNull {
             measure.measure(AnnotatedString(it), style = Omb.text.barTitle, softWrap = false, maxLines = 1).size.width
         } ?: 0
-        val stackActions = maxWidth < 320.dp || density.fontScale >= 1.45f || longestWord > titleRoom
+        val stackActions = maxWidth < 320.dp || (density.fontScale >= 1.45f && maxWidth < 440.dp) || longestWord > titleRoom
         Column {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -187,18 +188,21 @@ fun PushedScreen(
     state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
-        OmbTopBar(title, onBack, subtitle, actions)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = {
-                content()
-                item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
-            },
-        )
+    BoxWithConstraints(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
+        val keyboardCrowdsContent = maxHeight < 220.dp && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        Column(Modifier.fillMaxSize()) {
+            if (!keyboardCrowdsContent) OmbTopBar(title, onBack, subtitle, actions)
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                state = state,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = {
+                    content()
+                    item { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) }
+                },
+            )
+        }
     }
 }
 

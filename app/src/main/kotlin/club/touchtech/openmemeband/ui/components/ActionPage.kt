@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -37,9 +38,13 @@ internal fun ActionPage(
     BoxWithConstraints(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         // Leave the form scrollable even on a short landscape screen with the keyboard open.
         // On normal screens the commit action remains stationary at the bottom.
-        val scrollFooter = maxHeight < 360.dp || (LocalDensity.current.fontScale >= 1.6f && maxHeight < 500.dp)
+        val density = LocalDensity.current
+        val keyboardCrowdsContent = maxHeight < 220.dp && WindowInsets.ime.getBottom(density) > 0
+        val scrollFooter = maxHeight < 360.dp || (density.fontScale >= 1.45f && maxHeight < 650.dp)
         Column(Modifier.fillMaxSize()) {
-            OmbTopBar(title, back, subtitle, actions)
+            // The input must remain visible above a landscape keyboard. The title returns
+            // as soon as the keyboard closes; keep the same form/list instance.
+            if (!keyboardCrowdsContent) OmbTopBar(title, back, subtitle, actions)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
