@@ -22,6 +22,7 @@ class OpenMemeBandApp : Application() {
     override fun onCreate() {
         super.onCreate()
         LogBook.init(this)
+        club.touchtech.openmemeband.ui.nutrition.OpenFoodFactsLookup.initialize(this)
         // Before anything opens the database or reads settings.
         AppBackup.applyPending(this)
         val reminders = ReminderStore(this).settings()

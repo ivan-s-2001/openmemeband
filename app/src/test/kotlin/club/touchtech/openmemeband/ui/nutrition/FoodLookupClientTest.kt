@@ -273,4 +273,31 @@ class FoodLookupClientTest {
         assertTrue(client.search("mnbvcxz", "en") is FoodLookupResult.Throttled)
         assertEquals(10, offCalls.get())
     }
+
+    @Test fun offlinePackagedSearchRemainsAlongsideLiveAndWorksWithoutNetwork() = runBlocking {
+        val seed = club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft(
+            "Кефир 3,2%", "4600000000000", "Молочный завод", 60.0, 3.0, 3.2, 4.0, false,
+            marketRussia = true,
+        )
+        var online = true
+        val calls = mutableListOf<String>()
+        val client = FoodLookupClient(offlinePackaged = { _, _ -> listOf(seed) }, fetchJson = { url ->
+            calls.add(url)
+            if (!online) throw IOException("offline")
+            if (url.contains("stebi.me")) ref()
+            else if (url.contains("/product/")) FoodHttpResponse(404, JSONObject("""{"status":0}"""))
+            else FoodHttpResponse(200, rows())
+        })
+        assertEquals(seed, client.cachedSearch("кефир", "ru")!!.foods.single())
+        assertTrue(calls.isEmpty())
+        val result = client.search("кефир", "ru") as FoodLookupResult.Matches
+        assertTrue(result.foods.any { it.barcode == seed.barcode })
+        assertTrue(result.foods.any { it.barcode == code })
+        assertTrue(calls.any { it.contains("stebi.me") })
+        val exact = client.search(seed.barcode!!, "ru") as FoodLookupResult.Matches
+        assertTrue(exact.foods.any { it.barcode == seed.barcode })
+        online = false
+        val offline = client.search("молочный завод", "ru") as FoodLookupResult.Matches
+        assertTrue(offline.foods.any { it.barcode == seed.barcode })
+    }
 }

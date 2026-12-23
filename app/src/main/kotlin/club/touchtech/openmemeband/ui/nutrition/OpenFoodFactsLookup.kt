@@ -97,6 +97,7 @@ internal class FoodLookupClient(
     private val now: () -> Long = { System.nanoTime() / 1_000_000L },
     private val offlineReference: (String) -> List<CatalogFoodDraft> = { emptyList() },
     private val modernTextSearch: Boolean = false,
+    private val offlinePackaged: (String, String) -> List<CatalogFoodDraft> = { _, _ -> emptyList() },
 ) {
     private val offSearchRate = FoodLookupRequestWindow(maximum = 10)
     private val offBarcodeRate = FoodLookupRequestWindow(maximum = 15)
@@ -115,7 +116,10 @@ internal class FoodLookupClient(
 
     /** Previous exact searches plus matching known products provide local/instant results.
      * A stale match cannot suppress an explicit fresh search or become an authoritative miss. */
-    fun cachedSearch(term: String, language: String = Locale.getDefault().language): FoodLookupResult.Matches? {
+    fun cachedSearch(term: String, language: String = Locale.getDefault().language): FoodLookupResult.Matches? =
+        cachedSearch(term, language, offlinePackaged(term, language))
+
+    private fun cachedSearch(term: String, language: String, offline: List<CatalogFoodDraft>): FoodLookupResult.Matches? {
         val trimmed = term.trim()
         if (trimmed.isEmpty() || trimmed.length > 120 || trimmed.any(Char::isISOControl)) return null
         val locale = if (isRussianFoodQuery(trimmed, language)) "ru" else "en"
@@ -123,7 +127,7 @@ internal class FoodLookupClient(
         val known = endpointCache.positiveValues(now()).flatMap { it.foods }
         val reference = if (barcode) emptyList() else
             referenceCache[locale]?.takeIf { now() < it.staleUntil }?.rows ?: offlineReference(locale)
-        val merged = mergeFoodCatalogs(trimmed, locale, known + reference)
+        val merged = mergeFoodCatalogs(trimmed, locale, known + reference + offline)
         return merged.takeIf { it.isNotEmpty() }?.let { FoodLookupResult.Matches(it, incomplete = true) }
     }
 
@@ -133,14 +137,15 @@ internal class FoodLookupClient(
         onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult {
         val global = foodLookupQuery(term, language) ?: run {
             if (term.trim().isNotEmpty() && term.trim().all { it in '0'..'9' }) return FoodLookupResult.InvalidBarcode
-            return withContext(Dispatchers.Default) { FoodLookupResult.Matches(cachedSearch(term, language)?.foods.orEmpty()) }
+            return withContext(Dispatchers.IO) { FoodLookupResult.Matches(cachedSearch(term, language)?.foods.orEmpty()) }
         }
         val locale = if (isRussianFoodQuery(term, language)) "ru" else "en"
-        val known = withContext(Dispatchers.Default) { cachedSearch(term, locale) }
+        val offline = withContext(Dispatchers.IO) { offlinePackaged(term, locale) }
+        val known = withContext(Dispatchers.Default) { cachedSearch(term, locale, offline) }
         if (global.barcode) {
             known?.let(onPartial)
             val result = fetchOff(term, global, locale)
-            return withContext(Dispatchers.Default) { retainKnownOnFailure(term, locale, result, known) }
+            return withContext(Dispatchers.Default) { retainKnownOnFailure(term, locale, result, known, offline) }
         }
         return supervisorScope {
             val partialLock = Mutex()
@@ -182,7 +187,7 @@ internal class FoodLookupClient(
                 }
             }
             val combined = combineFoodLookupResults(packaged.await(), reference.await())
-            withContext(Dispatchers.Default) { retainKnownOnFailure(term, locale, combined, known) }
+            withContext(Dispatchers.Default) { retainKnownOnFailure(term, locale, combined, known, offline) }
         }
     }
 
@@ -247,8 +252,10 @@ internal class FoodLookupClient(
             // One successful-but-unhelpful exact result may spend one additional search
             // slot on a generated prefix/typo query. No fallback on timeout, partial
             // documents, 429/503 or when a relevant exact result already exists.
-            if (activeQuery.modernSearch && result is FoodLookupResult.Matches &&
-                !result.incomplete && result.foods.isEmpty()) {
+            if (activeQuery.modernSearch &&
+                result is FoodLookupResult.Matches &&
+                !result.incomplete &&
+                result.foods.isEmpty()) {
                 val fallback = foodFuzzyTextQuery(term, language)
                 if (fallback != null) {
                     val remaining = rate.reserve(now())
@@ -335,8 +342,14 @@ internal class FoodLookupClient(
 
 /** Single shared client in both editions. */
 internal object OpenFoodFactsLookup {
-    private val client = FoodLookupClient(offlineReference = ::bundledReferenceFoods, modernTextSearch = true)
-    fun cachedSearch(term: String, language: String = Locale.getDefault().language) = client.cachedSearch(term, language)
+    @Volatile private var seed: OfflinePackagedFoods? = null
+
+    fun initialize(context: android.content.Context) { seed = OfflinePackagedFoods(context) }
+
+    private val client = FoodLookupClient(offlineReference = ::bundledReferenceFoods, modernTextSearch = true,
+        offlinePackaged = { term, language -> seed?.search(term, language).orEmpty() })
+    suspend fun cachedSearch(term: String, language: String = Locale.getDefault().language) =
+        withContext(Dispatchers.IO) { client.cachedSearch(term, language) }
     suspend fun search(term: String, language: String = Locale.getDefault().language,
         onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult = client.search(term, language, onPartial)
 
@@ -365,14 +378,14 @@ internal fun combineFoodLookupResults(left: FoodLookupResult, right: FoodLookupR
 }
 
 private fun retainKnownOnFailure(term: String, language: String, result: FoodLookupResult,
-    known: FoodLookupResult.Matches?): FoodLookupResult {
+    known: FoodLookupResult.Matches?, offline: List<CatalogFoodDraft> = emptyList()): FoodLookupResult {
     val failed = result !is FoodLookupResult.Matches || result.incomplete
     val fresh = (result as? FoodLookupResult.Matches)?.foods.orEmpty()
     val freshGenericIds = fresh.filter { it.barcode == null && it.sourceId != null }.map { it.source to it.sourceId }.toSet()
     val fallback = if (failed) known?.foods.orEmpty().filterNot {
         it.barcode == null && it.sourceId != null && (it.source to it.sourceId) in freshGenericIds
     } else emptyList()
-    val rows = mergeFoodCatalogs(term, language, fresh + fallback)
+    val rows = mergeFoodCatalogs(term, language, fresh + fallback + offline)
     return when {
         rows.isNotEmpty() -> FoodLookupResult.Matches(rows, failed, result.retryWait())
         result is FoodLookupResult.Matches -> result.copy(foods = rows)
@@ -482,7 +495,8 @@ internal fun decodeFoodLookup(root: JSONObject, barcode: Boolean, language: Stri
 }
 
 internal fun decodeStebiLookup(root: JSONObject): List<CatalogFoodDraft> {
-    if (root.optString("source") != "stebi.me" || root.optString("unit") != "per 100 g" ||
+    if (root.optString("source") != "stebi.me" ||
+        root.optString("unit") != "per 100 g" ||
         root.optString("license") != "CC BY 4.0") return emptyList()
     val array = root.optJSONArray("rows") ?: return emptyList()
     return (0 until minOf(array.length(), 2_000)).mapNotNull { index -> array.optJSONObject(index)?.fields()?.let(::stebiFoodDraft) }

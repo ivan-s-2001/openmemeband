@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "databaseBytes": 6705152,
+  "sha256": "0d000e0e98c1e72d86d2eabb270b0556d7442939f517486ab20c62c3149c872c",
+  "compressedBytes": 2063751,
+  "parts": [
+    "part-00.gz",
+    "part-01.gz",
+    "part-02.gz",
+    "part-03.gz"
+  ],
+  "source": "Open Food Facts",
+  "sourceUrl": "https://world.openfoodfacts.org/data",
+  "sourceSnapshot": "2026-12-23T10:06:37Z",
+  "sourceVersionId": "VmpqOOUXlLofdNTQ4ihIqIpbOONPLfub",
+  "databaseLicense": "ODbL-1.0",
+  "contentsLicense": "Database Contents License 1.0",
+  "sourceSha256": "713700e3dad99eeb36ea993a37bc3ef1bff2f18bce684fcd965c7c4c7feeef2b"
+}

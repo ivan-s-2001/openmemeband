@@ -1,0 +1,125 @@
+package club.touchtech.openmemeband.ui.nutrition
+
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
+import club.touchtech.openmemeband.protocol.nutrition.catalogQualityIssue
+import club.touchtech.openmemeband.protocol.nutrition.foodLookupDraft
+import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
+import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
+import club.touchtech.openmemeband.protocol.nutrition.mergeFoodCatalogs
+import java.io.File
+import java.io.FileOutputStream
+import java.io.SequenceInputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.zip.GZIPInputStream
+import org.json.JSONObject
+
+/** The independent ODbL snapshot is never imported into the user's editable/synced food DB.
+ * Lazy extraction happens on the first offline lookup, not on application startup. */
+internal class OfflinePackagedFoods(context: Context) {
+    private val app = context.applicationContext
+
+    @Volatile private var opened: SQLiteDatabase? = null
+    private val openLock = Any()
+
+    private fun database(): SQLiteDatabase = opened ?: synchronized(openLock) {
+        opened ?: run {
+            val assets = app.assets
+            val manifest = JSONObject(assets.open("food_catalog/manifest.json").bufferedReader().use { it.readText() })
+            val sha = manifest.getString("sha256")
+            require(sha.matches(Regex("[a-f0-9]{64}")))
+            val bytes = manifest.getLong("databaseBytes")
+            require(bytes in 1..100_000_000L)
+            val directory = File(app.noBackupFilesDir, "off_catalog").apply { mkdirs() }
+            val file = File(directory, "$sha.sqlite")
+            if (!file.isFile || file.length() != bytes) {
+                val temporary = File(directory, "$sha.tmp")
+                try {
+                    val parts = manifest.getJSONArray("parts")
+                    require(parts.length() in 1..100)
+                    // SequenceInputStream opens at most one compressed segment at a time.
+                    val streams = object : java.util.Enumeration<java.io.InputStream> {
+                        private var index = 0
+                        override fun hasMoreElements() = index < parts.length()
+                        override fun nextElement(): java.io.InputStream {
+                            val name = parts.getString(index++)
+                            require(name.matches(Regex("part-[0-9]{2}\\.gz")))
+                            return assets.open("food_catalog/$name")
+                        }
+                    }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    GZIPInputStream(SequenceInputStream(streams)).use { zip ->
+                        DigestInputStream(zip, digest).use { input ->
+                            FileOutputStream(temporary).use { output ->
+                                check(input.copyTo(output) == bytes)
+                                output.fd.sync()
+                            }
+                        }
+                    }
+                    check(digest.digest().joinToString("") { "%02x".format(it) } == sha)
+                    check(temporary.renameTo(file))
+                } finally {
+                    temporary.delete()
+                }
+            }
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).also { db ->
+                // Keep only this app version's independent snapshot. User data is elsewhere.
+                directory.listFiles()?.filter { it != file && it.name.matches(Regex("[a-f0-9]{64}\\.sqlite")) }?.forEach { it.delete() }
+                opened = db
+            }
+        }
+    }
+
+    /** FTS prefix candidate query, backed by an indexed trigram fallback for typos/interior
+     * fragments. The existing common ranker is the only authority for final label/barcode matches. */
+    fun search(term: String, language: String): List<CatalogFoodDraft> {
+        val query = term.trim()
+        if (query.length !in 3..120) return emptyList()
+        return runCatching {
+            val db = database()
+            val found = LinkedHashMap<String, CatalogFoodDraft>()
+            fun read(sql: String, args: Array<String>) {
+                db.rawQuery(sql, args).use { cursor ->
+                    while (cursor.moveToNext()) cursor.draft(language)?.let { draft -> found.putIfAbsent(lookupBarcodeKey(requireNotNull(draft.barcode)), draft) }
+                }
+            }
+            if (isFoodLookupBarcode(query)) {
+                read("SELECT p.* FROM products p WHERE gtin = ?", arrayOf(lookupBarcodeKey(query)))
+            } else if (query.all(Char::isDigit)) {
+                if (query.length < 8) read("SELECT p.* FROM products p WHERE code >= ? AND code < ? ORDER BY code LIMIT 100",
+                    arrayOf(query, query + ":"))
+            } else {
+                val words = Regex("[\\p{L}\\p{N}]+").findAll(query.lowercase(Locale.ROOT).replace('ё', 'е'))
+                    .map { it.value }.take(12).toList()
+                if (words.isEmpty()) return emptyList()
+                val prefix = words.joinToString(" ") { "$it*" }
+                read("SELECT p.* FROM search s JOIN products p ON p.id=s.docid WHERE s.label MATCH ? ORDER BY length(p.name), p.id LIMIT 160", arrayOf(prefix))
+                // Include candidates even when the exact prefix returns a few unrelated labels.
+                if (found.size < 60) {
+                    val grams = words.filter { it.length >= 3 && it.all(Char::isLetter) }.flatMap { it.windowed(3) }.distinct().take(40)
+                    if (grams.isNotEmpty()) {
+                        val placeholders = List(grams.size) { "?" }.joinToString(",")
+                        read("SELECT p.* FROM (SELECT id, count(*) hits FROM gram WHERE token IN ($placeholders) GROUP BY id ORDER BY hits DESC, id LIMIT 200) g JOIN products p ON p.id=g.id", grams.toTypedArray())
+                    }
+                }
+            }
+            mergeFoodCatalogs(query, language, found.values.toList())
+        }.getOrDefault(emptyList())
+    }
+
+    private fun Cursor.draft(language: String): CatalogFoodDraft? {
+        fun text(column: String): String? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getString(it) }
+        fun number(column: String): Double? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getDouble(it) }
+        val fields = mapOf("code" to text("code"), "product_name" to text("name"), "brands" to text("brand"),
+            "quantity" to text("quantity"), "serving_size" to text("serving_size"))
+        val nutrients = mapOf("energy-kcal_100g" to number("kcal"), "energy-kj_100g" to number("kj"),
+            "proteins_100g" to number("protein"), "fat_100g" to number("fat"), "carbohydrates_100g" to number("carbs"),
+            "fiber_100g" to number("fiber"), "polyols_100g" to number("polyols"), "alcohol_100g" to number("alcohol"))
+        return foodLookupDraft(fields, nutrients, text("categories").orEmpty().split(","), language, listOf("en:russia"))
+            ?.takeIf { it.barcode != null && !it.possibleVolume && it.kcal != null && it.protein != null && it.fat != null && it.carbs != null && catalogQualityIssue(it) == null }
+    }
+}

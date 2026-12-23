@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nutrition_catalog_credits_title">Данные о продуктах и лицензии</string>
-    <string name="nutrition_catalog_credits">Данные о продуктах предоставлены Open Food Facts (Open Database License 1.0; Database Contents License) и stebi.me (CC BY 4.0). Справочные значения — средние на 100 г, а не этикетка конкретного производителя. Перед сохранением проверьте упаковку.</string>
+    <string name="nutrition_catalog_credits">Данные о продуктах, включая локальный каталог, предоставлены Open Food Facts (Open Database License 1.0; Database Contents License) и stebi.me (CC BY 4.0). Справочные значения — средние на 100 г, а не этикетка конкретного производителя. Перед сохранением проверьте упаковку.</string>
 </resources>
