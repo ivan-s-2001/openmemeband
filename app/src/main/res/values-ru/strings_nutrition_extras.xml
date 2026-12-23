@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_extras">Дополнительно</string>
+    <string name="nutrition_extras_optional">Необязательно, если указано на этикетке</string>
+    <string name="nutrition_extra_fiber">Клетчатка, г</string>
+    <string name="nutrition_extra_sugars">Сахара, г</string>
+    <string name="nutrition_extra_salt">Соль, г</string>
+    <string name="nutrition_extra_saturated">Насыщенные жиры, г</string>
+    <string name="nutrition_extra_partial">Неполные данные</string>
+    <string name="nutrition_extra_unknown">Нет данных</string>
+    <string name="nutrition_extra_coverage">%1$s · неполные данные (%2$d из %3$d)</string>
+    <string name="nutrition_extras_period">Дополнительно за период</string>
+    <string name="nutrition_extras_recorded">Только по записанным продуктам</string>
+    <string name="nutrition_extras_share_switch">Включить дополнительные данные</string>
+    <string name="nutrition_extras_share_hint">Нужна новая версия приложения. Для старой отключите этот пункт.</string>
+    <string name="nutrition_extras_family_hint">Семья синхронизирует только КБЖУ. Дополнительные данные остаются локально; их можно передать по QR.</string>
+</resources>

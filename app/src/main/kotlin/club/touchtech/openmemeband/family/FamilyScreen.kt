@@ -300,7 +300,7 @@ private fun JoinSheet(onDismiss: () -> Unit, onJoin: (String) -> Boolean) {
 }
 
 @Composable
-internal fun FamilyShareAction(kind: String, localId: Long, recipe: RecipeTemplate? = null) {
+internal fun FamilyShareAction(kind: String, localId: Long, recipe: RecipeTemplate? = null, hasExtras: Boolean = recipe?.slots?.any { it.estimate?.facts?.per100?.hasExtras == true } == true) {
     val context = LocalContext.current
     val manager = remember { FamilyManager.get(context) }
     val state by manager.state.collectAsStateWithLifecycle()
@@ -336,6 +336,7 @@ internal fun FamilyShareAction(kind: String, localId: Long, recipe: RecipeTempla
         Text(stringResource(R.string.family_publish_recipe_hint), color = Omb.colors.textSecondary, style = Omb.text.rowSub)
         FamilyFeedback(state)
     }
+    if (hasExtras) Text(stringResource(R.string.nutrition_extras_family_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     if (failed) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
 }
 
@@ -596,5 +597,6 @@ internal fun FamilyShareProduct(food: club.touchtech.openmemeband.protocol.nutri
             }
         }
     }
+    if (food.facts.per100.hasExtras || parsed?.facts?.per100?.hasExtras == true) Text(stringResource(R.string.nutrition_extras_family_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     if (error) Text(stringResource(R.string.family_operation_error), color = Omb.colors.error)
 }

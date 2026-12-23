@@ -3,8 +3,9 @@ package club.touchtech.openmemeband.ui.nutrition
 import kotlin.math.round
 
 internal enum class LabelBasis { PER_100_GRAMS, PER_SERVING, UNSPECIFIED, MULTIPLE }
-internal data class LabelValues(val kcal: Double? = null, val protein: Double? = null, val fat: Double? = null, val carbs: Double? = null) {
-    val hasValue: Boolean get() = listOf(kcal, protein, fat, carbs).any { it != null }
+internal data class LabelValues(val kcal: Double? = null, val protein: Double? = null, val fat: Double? = null, val carbs: Double? = null,
+    val fiber: Double? = null, val sugars: Double? = null, val salt: Double? = null, val saturatedFat: Double? = null) {
+    val hasValue: Boolean get() = listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).any { it != null }
     fun per100(basis: LabelBasis, servingGrams: Double?): LabelValues? {
         val scale = when (basis) {
             LabelBasis.PER_100_GRAMS -> 1.0
@@ -12,9 +13,9 @@ internal data class LabelValues(val kcal: Double? = null, val protein: Double? =
             else -> return null
         }
         fun scaled(value: Double?, limit: Double): Double? = value?.let { round(it * scale * 100.0) / 100.0 }?.takeIf { it in 0.0..limit }
-        if (listOf(kcal, protein, fat, carbs).any { it != null && (!it.isFinite() || it < 0.0) }) return null
-        val normalized = LabelValues(scaled(kcal, 1000.0), scaled(protein, 100.0), scaled(fat, 100.0), scaled(carbs, 100.0))
-        if (listOf(kcal, protein, fat, carbs).zip(listOf(normalized.kcal, normalized.protein, normalized.fat, normalized.carbs)).any { (old, new) -> old != null && new == null }) return null
+        if (listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).any { it != null && (!it.isFinite() || it < 0.0) }) return null
+        val normalized = LabelValues(scaled(kcal, 1000.0), scaled(protein, 100.0), scaled(fat, 100.0), scaled(carbs, 100.0), scaled(fiber, 100.0), scaled(sugars, 100.0), scaled(salt, 100.0), scaled(saturatedFat, 100.0))
+        if (listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).zip(listOf(normalized.kcal, normalized.protein, normalized.fat, normalized.carbs, normalized.fiber, normalized.sugars, normalized.salt, normalized.saturatedFat)).any { (old, new) -> old != null && new == null }) return null
         return normalized.takeIf { it.hasValue && listOfNotNull(it.protein, it.fat, it.carbs).sum() <= 100.5 }
     }
 }
@@ -87,5 +88,13 @@ internal fun parseNutritionLabel(text: String): LabelReading {
         }
     }
     fun value(key: LabelKey): Double? = candidates[key]?.distinct()?.singleOrNull()
-    return LabelReading(basis, servingGrams, LabelValues(value(LabelKey.ENERGY), value(LabelKey.PROTEIN), value(LabelKey.FAT), value(LabelKey.CARBS)))
+    fun explicitExtra(labels: String): Double? {
+        // Only a named, explicit gram measurement on its own row. Never use sodium or added sugars.
+        val pattern = Regex("(?m)^\\s*(?:из них\\s+|of which\\s+)?(?:$labels)\\s*[:–-]?\\s*($NUMBER_PART)\\s*(?:г|g)(?:\\s+\\d+(?:[.,]\\d+)?\\s*%)?\\s*$")
+        return pattern.findAll(lower).mapNotNull { it.groupValues[1].number() }.distinct().toList().singleOrNull()
+    }
+    return LabelReading(basis, servingGrams, LabelValues(value(LabelKey.ENERGY), value(LabelKey.PROTEIN), value(LabelKey.FAT), value(LabelKey.CARBS),
+        explicitExtra("клетчатка|пищевые волокна|(?:dietary )?fib(?:er|re)"),
+        explicitExtra("сахара|сахар|(?:total )?sugars"),
+        explicitExtra("соль|salt"), explicitExtra("насыщенные жиры|насыщенные жирные кислоты|saturated fat")))
 }

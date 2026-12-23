@@ -90,9 +90,10 @@ internal fun ContentValues.putCatalog(brand: String?, source: String?, sourceId:
 private fun Cursor.number(column: String): Double = getDouble(getColumnIndexOrThrow(column))
 private fun Cursor.text(column: String): String = getString(getColumnIndexOrThrow(column))
 private fun Cursor.nullableNumber(column: String): Double? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getDouble(it) }
-private fun Cursor.facts(): FoodFacts = FoodFacts(Nutrients(number("kcal"), number("protein"), number("fat"), number("carbs")))
+private fun Cursor.facts(): FoodFacts = FoodFacts(withNutritionExtras(Nutrients(number("kcal"), number("protein"), number("fat"), number("carbs"))))
 private fun ContentValues.putFacts(facts: FoodFacts) {
     put("kcal", facts.per100.kcal); put("protein", facts.per100.protein); put("fat", facts.per100.fat); put("carbs", facts.per100.carbs)
+    putNutritionExtras(facts.per100)
 }
 
 internal fun HealthStore.nutritionFoods(): List<FoodProduct> {

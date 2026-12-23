@@ -159,22 +159,25 @@ internal fun scalePreparation(slots: List<ActualSlot>, factorText: String): List
 }.getOrNull()
 
 /** Primitive saveables survive activity recreation without a second nutrition record. */
-internal fun encodePreparation(slots: List<ActualSlot>): List<String> = slots.flatMap { slot ->
+internal fun encodePreparation(slots: List<ActualSlot>): List<String> = listOf("extras-v2") + slots.flatMap { slot ->
     val food = slot.product
     listOf(slot.plannedName, slot.grams, slot.omitted.toString(), slot.extra.toString(), slot.key.toString(),
         slot.plannedGrams?.toString().orEmpty(), slot.confirmed.toString(), slot.previousProductName.orEmpty(),
         food?.id?.toString().orEmpty(), food?.name.orEmpty(), food?.facts?.per100?.kcal?.toString().orEmpty(),
         food?.facts?.per100?.protein?.toString().orEmpty(), food?.facts?.per100?.fat?.toString().orEmpty(),
         food?.facts?.per100?.carbs?.toString().orEmpty(), food?.barcode.orEmpty(), food?.brand.orEmpty(),
-        food?.catalogSource.orEmpty(), food?.catalogSourceId.orEmpty())
+        food?.catalogSource.orEmpty(), food?.catalogSourceId.orEmpty(), food?.facts?.per100?.fiber?.toString().orEmpty(), food?.facts?.per100?.sugars?.toString().orEmpty(), food?.facts?.per100?.salt?.toString().orEmpty(), food?.facts?.per100?.saturatedFat?.toString().orEmpty())
 }
 
 internal fun decodePreparation(values: List<String>): List<ActualSlot>? = runCatching {
-    require(values.isNotEmpty() && values.size % 18 == 0)
-    values.chunked(18).map { v ->
+    val extended = values.firstOrNull() == "extras-v2"
+    val fields = if (extended) values.drop(1) else values
+    val width = if (extended) 22 else 18
+    require(fields.isNotEmpty() && fields.size % width == 0)
+    fields.chunked(width).map { v ->
         val food = v[8].takeIf { it.isNotEmpty() }?.let {
             FoodProduct(it.toLong(), v[9], FoodFacts(Nutrients(v[10].toDouble(), v[11].toDouble(),
-                v[12].toDouble(), v[13].toDouble())), v[14].ifBlank { null }, brand = v[15].ifBlank { null },
+                v[12].toDouble(), v[13].toDouble(), v.getOrNull(18)?.toDoubleOrNull(), v.getOrNull(19)?.toDoubleOrNull(), v.getOrNull(20)?.toDoubleOrNull(), v.getOrNull(21)?.toDoubleOrNull())), v[14].ifBlank { null }, brand = v[15].ifBlank { null },
                 catalogSource = v[16].ifBlank { null }, catalogSourceId = v[17].ifBlank { null })
         }
         ActualSlot(v[0], food, v[1], v[2].toBooleanStrict(), v[3].toBooleanStrict(), UUID.fromString(v[4]),
@@ -190,19 +193,22 @@ internal data class SlotDraft(
     val key: UUID = UUID.randomUUID(),
 )
 
-internal fun encodeSlotDrafts(slots: List<SlotDraft>): List<String> = slots.flatMap { slot ->
+internal fun encodeSlotDrafts(slots: List<SlotDraft>): List<String> = listOf("extras-v2") + slots.flatMap { slot ->
     val estimate = slot.estimate
     listOf(slot.name, slot.grams, slot.autoEstimate.toString(), slot.key.toString(),
         estimate?.label.orEmpty(), estimate?.facts?.per100?.kcal?.toString().orEmpty(),
         estimate?.facts?.per100?.protein?.toString().orEmpty(), estimate?.facts?.per100?.fat?.toString().orEmpty(),
-        estimate?.facts?.per100?.carbs?.toString().orEmpty(), estimate?.source.orEmpty(), estimate?.sourceId.orEmpty())
+        estimate?.facts?.per100?.carbs?.toString().orEmpty(), estimate?.source.orEmpty(), estimate?.sourceId.orEmpty(), estimate?.facts?.per100?.fiber?.toString().orEmpty(), estimate?.facts?.per100?.sugars?.toString().orEmpty(), estimate?.facts?.per100?.salt?.toString().orEmpty(), estimate?.facts?.per100?.saturatedFat?.toString().orEmpty())
 }
 
 internal fun decodeSlotDrafts(values: List<String>): List<SlotDraft>? = runCatching {
-    require(values.isNotEmpty() && values.size % 11 == 0)
-    values.chunked(11).map { v ->
+    val extended = values.firstOrNull() == "extras-v2"
+    val fields = if (extended) values.drop(1) else values
+    val width = if (extended) 15 else 11
+    require(fields.isNotEmpty() && fields.size % width == 0)
+    fields.chunked(width).map { v ->
         val estimate = v[4].takeIf { it.isNotEmpty() }?.let {
-            RecipeEstimate(it, FoodFacts(Nutrients(v[5].toDouble(), v[6].toDouble(), v[7].toDouble(), v[8].toDouble())),
+            RecipeEstimate(it, FoodFacts(Nutrients(v[5].toDouble(), v[6].toDouble(), v[7].toDouble(), v[8].toDouble(), v.getOrNull(11)?.toDoubleOrNull(), v.getOrNull(12)?.toDoubleOrNull(), v.getOrNull(13)?.toDoubleOrNull(), v.getOrNull(14)?.toDoubleOrNull())),
                 v[9].ifBlank { null }, v[10].ifBlank { null })
         }
         SlotDraft(v[0], v[1], estimate, v[2].toBooleanStrict(), UUID.fromString(v[3]))

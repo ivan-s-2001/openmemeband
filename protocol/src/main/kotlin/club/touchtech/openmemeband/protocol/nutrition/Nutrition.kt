@@ -3,25 +3,63 @@ package club.touchtech.openmemeband.protocol.nutrition
 import java.time.LocalDate
 
 /** Nutrition amounts are unrounded; only the UI rounds them for display. */
-public data class Nutrients(public val kcal: Double, public val protein: Double, public val fat: Double, public val carbs: Double) {
-    init { require(listOf(kcal, protein, fat, carbs).all { it.isFinite() && it >= 0.0 }) }
+public data class Nutrients(
+    public val kcal: Double, public val protein: Double, public val fat: Double, public val carbs: Double,
+    public val fiber: Double? = null, public val sugars: Double? = null, public val salt: Double? = null, public val saturatedFat: Double? = null,
+) {
+    init { require(listOf(kcal, protein, fat, carbs).plus(listOfNotNull(fiber, sugars, salt, saturatedFat)).all { it.isFinite() && it >= 0.0 }) }
 
     public operator fun plus(other: Nutrients): Nutrients =
-        Nutrients(kcal + other.kcal, protein + other.protein, fat + other.fat, carbs + other.carbs)
+        Nutrients(kcal + other.kcal, protein + other.protein, fat + other.fat, carbs + other.carbs,
+            sumKnown(fiber, other.fiber), sumKnown(sugars, other.sugars), sumKnown(salt, other.salt), sumKnown(saturatedFat, other.saturatedFat))
 
     public operator fun times(factor: Double): Nutrients =
-        Nutrients(kcal * factor, protein * factor, fat * factor, carbs * factor)
+        Nutrients(kcal * factor, protein * factor, fat * factor, carbs * factor,
+            fiber?.times(factor), sugars?.times(factor), salt?.times(factor), saturatedFat?.times(factor))
+
+    public val hasExtras: Boolean get() = listOf(fiber, sugars, salt, saturatedFat).any { it != null }
+
+    // V18 meal-basket receipts hash the line's string representation. Retain the old exact
+    // representation for old/unknown-only data so an already accepted operation stays idempotent.
+    override fun toString(): String = "Nutrients(kcal=$kcal, protein=$protein, fat=$fat, carbs=$carbs" +
+        (if (hasExtras) ", fiber=$fiber, sugars=$sugars, salt=$salt, saturatedFat=$saturatedFat)" else ")")
 
     public companion object {
-        public val ZERO: Nutrients = Nutrients(0.0, 0.0, 0.0, 0.0)
+        // Identity, not a food with unknown label fields.
+        public val ZERO: Nutrients = Nutrients(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
+}
+private fun sumKnown(a: Double?, b: Double?): Double? = if (a == null || b == null) null else a + b
+
+/** Compare only identical core facts; never replace a known extra with null or a conflicting value. */
+public fun Nutrients.mergeCompatibleExtras(other: Nutrients): Nutrients? {
+    if (copy(fiber = null, sugars = null, salt = null, saturatedFat = null) !=
+        other.copy(fiber = null, sugars = null, salt = null, saturatedFat = null)) return null
+    if (listOf(fiber, sugars, salt, saturatedFat).zip(listOf(other.fiber, other.sugars, other.salt, other.saturatedFat))
+            .any { (a, b) -> a != null && b != null && a != b }) return null
+    return copy(fiber = fiber ?: other.fiber, sugars = sugars ?: other.sugars, salt = salt ?: other.salt, saturatedFat = saturatedFat ?: other.saturatedFat)
+}
+
+/** Known subtotal with independent entry coverage. Never claim a full total when a label is missing. */
+public data class NutrientCoverage(public val knownGrams: Double?, public val knownEntries: Int, public val totalEntries: Int)
+public data class ExtraNutrientCoverage(
+    public val fiber: NutrientCoverage, public val sugars: NutrientCoverage,
+    public val salt: NutrientCoverage, public val saturatedFat: NutrientCoverage,
+)
+public fun extraNutrientCoverage(entries: List<FoodEntry>): ExtraNutrientCoverage {
+    val portions = entries.map(FoodEntry::nutrients)
+    fun coverage(get: (Nutrients) -> Double?): NutrientCoverage {
+        val known = portions.mapNotNull(get)
+        return NutrientCoverage(known.takeIf { it.isNotEmpty() }?.sum(), known.size, entries.size)
+    }
+    return ExtraNutrientCoverage(coverage(Nutrients::fiber), coverage(Nutrients::sugars), coverage(Nutrients::salt), coverage(Nutrients::saturatedFat))
 }
 
 /** Label values are supplied per 100 g, including the package's own energy value. */
 public data class FoodFacts(public val per100: Nutrients) {
     init {
         require(per100.kcal <= 1_000.0)
-        require(listOf(per100.protein, per100.fat, per100.carbs).all { it <= 100.0 })
+        require(listOf(per100.protein, per100.fat, per100.carbs).plus(listOfNotNull(per100.fiber, per100.sugars, per100.salt, per100.saturatedFat)).all { it <= 100.0 })
     }
 
     public fun portion(grams: Double): Nutrients = per100 * (validGrams(grams) / 100.0)

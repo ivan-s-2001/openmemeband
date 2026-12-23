@@ -279,8 +279,22 @@ internal object FamilyWire {
         FamilyResponse(receipt, FamilySnapshot(recipes, batches), valid)
     }
 
-    fun encodeProduct(value: FamilyProduct): ByteArray = output { product(value) }
-    fun decodeProduct(bytes: ByteArray): FamilyProduct = input(bytes) { product() }
+    // Local storage only. Network product() is intentionally still the legacy layout.
+    fun encodeProduct(value: FamilyProduct): ByteArray = output {
+        product(value)
+        with(value.food.facts.per100) {
+            if (hasExtras) listOf(fiber, sugars, salt, saturatedFat).forEach { writeBoolean(it != null); it?.let(::writeDouble) }
+        }
+    }
+    fun decodeProduct(bytes: ByteArray): FamilyProduct = input(bytes) {
+        val product = product()
+        if (available() == 0) product else {
+            fun optionalDouble() = if (readBoolean()) readDouble() else null
+            product.copy(food = product.food.copy(facts = FoodFacts(product.food.facts.per100.copy(
+                fiber = optionalDouble(), sugars = optionalDouble(), salt = optionalDouble(), saturatedFat = optionalDouble(),
+            ))))
+        }
+    }
 
     private fun DataOutputStream.product(value: FamilyProduct) {
         uuid(value.id)

@@ -57,9 +57,13 @@ private fun LabelOcrReview(raw: String, onRetry: () -> Unit, onApply: (LabelValu
     var protein by remember { mutableStateOf(parsed.values.protein?.let(::input).orEmpty()) }
     var fat by remember { mutableStateOf(parsed.values.fat?.let(::input).orEmpty()) }
     var carbs by remember { mutableStateOf(parsed.values.carbs?.let(::input).orEmpty()) }
+    var fiber by remember { mutableStateOf(parsed.values.fiber?.let(::input).orEmpty()) }
+    var sugars by remember { mutableStateOf(parsed.values.sugars?.let(::input).orEmpty()) }
+    var salt by remember { mutableStateOf(parsed.values.salt?.let(::input).orEmpty()) }
+    var saturatedFat by remember { mutableStateOf(parsed.values.saturatedFat?.let(::input).orEmpty()) }
     var showRaw by remember { mutableStateOf(!parsed.values.hasValue) }
-    val invalid = listOf(kcal, protein, fat, carbs).any { it.isNotBlank() && number(it) == null }
-    val values = LabelValues(number(kcal), number(protein), number(fat), number(carbs))
+    val invalid = listOf(kcal, protein, fat, carbs, fiber, sugars, salt, saturatedFat).any { it.isNotBlank() && number(it) == null }
+    val values = LabelValues(number(kcal), number(protein), number(fat), number(carbs), number(fiber), number(sugars), number(salt), number(saturatedFat))
     val normalized = if (invalid) null else values.per100(basis, number(grams))
 
     Text(stringResource(R.string.nutrition_label_verify), style = Omb.text.body, color = Omb.colors.textSecondary)
@@ -73,6 +77,7 @@ private fun LabelOcrReview(raw: String, onRetry: () -> Unit, onApply: (LabelValu
     NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
     NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
     NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+    ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
     if (normalized == null && values.hasValue && basis in setOf(LabelBasis.PER_100_GRAMS, LabelBasis.PER_SERVING)) {
         Text(stringResource(R.string.nutrition_label_invalid), style = Omb.text.rowSub, color = Omb.colors.error)
     }

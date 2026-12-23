@@ -97,7 +97,12 @@ public data class CatalogFoodDraft(
     /** Explicit label mass only, never inferred from volume, count or food name. */
     public val packageGrams: Double? = null,
     public val servingGrams: Double? = null,
-)
+    public val sugars: Double? = null,
+    public val salt: Double? = null,
+    public val saturatedFat: Double? = null,
+) {
+    public val fiber: Double? get() = energyContext.fiberGrams
+}
 
 /** Provider labels are plain text, not HTML. Decode only character entities (not markup).
  * A bounded second pass fixes common double-escaped API labels without repeatedly interpreting text. */
@@ -169,6 +174,7 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
     return CatalogFoodDraft(rawName.take(120), barcode, brand, kcal, nutrient("proteins_100g", 100.0),
         nutrient("fat_100g", 100.0), nutrient("carbohydrates_100g", 100.0), volume,
         packageGrams = packageMass, servingGrams = servingMass,
+        sugars = nutrient("sugars_100g", 100.0), salt = nutrient("salt_100g", 100.0), saturatedFat = nutrient("saturated-fat_100g", 100.0),
         marketRussia = countries.any { it == "en:russia" },
         preparation = foodPreparation(rawName, categories),
         energyContext = CatalogEnergyContext(
@@ -267,7 +273,7 @@ public fun exactRecipeReference(foods: List<CatalogFoodDraft>, term: String): Re
 
 public fun CatalogFoodDraft.asRecipeEstimate(): RecipeEstimate? {
     if (possibleVolume || catalogQualityIssue(this) != null || kcal == null || protein == null || fat == null || carbs == null) return null
-    return runCatching { RecipeEstimate(name, FoodFacts(Nutrients(requireNotNull(kcal), requireNotNull(protein), requireNotNull(fat), requireNotNull(carbs))), source.name, sourceId) }.getOrNull()
+    return runCatching { RecipeEstimate(name, FoodFacts(Nutrients(requireNotNull(kcal), requireNotNull(protein), requireNotNull(fat), requireNotNull(carbs), fiber, sugars, salt, saturatedFat)), source.name, sourceId) }.getOrNull()
 }
 
 /** Merge by verified identity first, or conservatively by matching label, preparation and facts.

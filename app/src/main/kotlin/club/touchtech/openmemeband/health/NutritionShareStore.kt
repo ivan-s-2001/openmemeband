@@ -1,11 +1,13 @@
 package club.touchtech.openmemeband.health
 
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
+import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
+import club.touchtech.openmemeband.protocol.nutrition.mergeCompatibleExtras
 import club.touchtech.openmemeband.ui.nutrition.matchesSharedDish
 import club.touchtech.openmemeband.ui.nutrition.sharedRecipeSlots
 
@@ -19,11 +21,12 @@ internal fun HealthStore.importSharedProduct(product: FoodProduct, measures: Pro
             val code = product.barcode
             val localCode = it.barcode
             if (code != null) localCode != null && lookupBarcodeKey(localCode) == lookupBarcodeKey(code)
-            else it.barcode == null && it.name == product.name && it.brand == product.brand && it.facts == product.facts
+            else it.barcode == null && it.name == product.name && it.brand == product.brand && it.facts.per100.mergeCompatibleExtras(product.facts.per100) != null
         }
         val result = if (local != null) {
-            require(local.recipe == null && local.facts == product.facts && local.name == product.name && local.brand == product.brand)
-            local
+            require(local.recipe == null && local.name == product.name && local.brand == product.brand)
+            val merged = requireNotNull(local.facts.per100.mergeCompatibleExtras(product.facts.per100))
+            if (merged == local.facts.per100) local else saveNutritionFood(local.copy(facts = FoodFacts(merged)))
         } else saveNutritionFood(product)
         if (measures.measures.size > 1) {
             val previous = nutritionProductPreferences()[result.id] ?: ProductPreferences()

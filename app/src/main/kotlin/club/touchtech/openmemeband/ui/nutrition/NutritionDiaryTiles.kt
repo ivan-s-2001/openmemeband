@@ -376,7 +376,7 @@ private fun MethodRow(@DrawableRes icon: Int, title: String, container: Color, f
 /** Live portion values use the same unboxed macro row and neutral surface as the diary. */
 @Composable
 internal fun NutritionPortionCard(amount: Nutrients?, title: String = stringResource(R.string.nutrition_portion_summary), subtitle: String? = null,
-    energyGoal: Int? = null, digits: Int = 1) {
+    energyGoal: Int? = null, digits: Int = 1, showExtras: Boolean = true) {
     val c = Omb.colors
     Column(
         Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
@@ -389,6 +389,7 @@ internal fun NutritionPortionCard(amount: Nutrients?, title: String = stringReso
             c.textSecondary.copy(alpha = .18f), c.primary, height = 5.dp,
         )
         NutritionMacroRow(amount, digits = digits)
+        if (showExtras && amount?.hasExtras == true && amount != Nutrients.ZERO) ExtraNutrientReadout(amount)
         if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary)
     }
 }

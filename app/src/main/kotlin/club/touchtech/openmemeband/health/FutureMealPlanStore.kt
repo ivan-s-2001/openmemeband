@@ -23,12 +23,12 @@ internal fun createFutureMealPlanTable(db: SQLiteDatabase) {
 
 private fun Cursor.futureMeal(): PlannedMealFood {
     fun optionalLong(column: Int): Long? = if (isNull(column)) null else getLong(column)
-    val baseline = if ((6..9).any { isNull(it) }) null else Nutrients(getDouble(6), getDouble(7), getDouble(8), getDouble(9))
+    val baseline = if ((6..9).any { isNull(it) }) null else withNutritionExtras(Nutrients(getDouble(6), getDouble(7), getDouble(8), getDouble(9)))
     return PlannedMealFood(getLong(0), LocalDate.parse(getString(1)), Meal.valueOf(getString(2)), getString(3),
         PlannedFoodKind.valueOf(getString(4)), getDouble(5), baseline, optionalLong(10), optionalLong(11), getString(12))
 }
 
-private const val PLAN_COLUMNS = "id, day, meal, name, kind, quantity, kcal, protein, fat, carbs, food_id, recipe_id, brand"
+private const val PLAN_COLUMNS = "id, day, meal, name, kind, quantity, kcal, protein, fat, carbs, food_id, recipe_id, brand, fiber, sugars, salt, saturated_fat"
 
 internal fun HealthStore.futureMealPlan(day: LocalDate): List<PlannedMealFood> =
     readableDatabase.rawQuery("SELECT $PLAN_COLUMNS FROM nutrition_future_plan WHERE day = ? ORDER BY id", arrayOf(day.toString())).use { c ->
@@ -60,6 +60,7 @@ internal fun HealthStore.saveFutureMeal(item: PlannedMealFood) {
                 put("quantity", item.quantity); put("kcal", item.baseline?.kcal); put("protein", item.baseline?.protein)
                 put("fat", item.baseline?.fat); put("carbs", item.baseline?.carbs); put("food_id", item.productId)
                 put("recipe_id", item.recipeId); put("brand", item.brand)
+                putNutritionExtras(item.baseline)
             })
         } else {
             // Editing a plan cannot silently substitute a different product or recipe.

@@ -11,6 +11,7 @@ import club.touchtech.openmemeband.health.nutritionBatches
 import club.touchtech.openmemeband.health.nutritionFoods
 import club.touchtech.openmemeband.health.nutritionRecipeTemplates
 import club.touchtech.openmemeband.health.preparedDish
+import club.touchtech.openmemeband.health.putNutritionExtras
 import club.touchtech.openmemeband.health.saveRecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
@@ -548,6 +549,7 @@ internal class FamilyStore(private val store: HealthStore) {
             check(db.update("nutrition_batches", ContentValues().apply {
                 put("cooked_units", units); put("remaining_units", units - spent)
                 put("kcal", facts.kcal); put("protein", facts.protein); put("fat", facts.fat); put("carbs", facts.carbs)
+                putNutritionExtras(facts)
             }, "id=?", arrayOf(localId.toString())) == 1)
             db.setTransactionSuccessful()
             return true

@@ -111,15 +111,17 @@ internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -
     val chooser = stringResource(R.string.nutrition_share)
     val hasMeasures = (payload as? NutritionSharePayload.Product)?.preferences?.measures?.size?.let { it > 1 } == true
     var includeMeasures by remember(payload) { mutableStateOf(hasMeasures) }
+    val hasExtras = payload.hasExtraNutrients()
+    var includeExtras by remember(payload) { mutableStateOf(hasExtras) }
     val exportPayload = if (hasMeasures && !includeMeasures) (payload as NutritionSharePayload.Product).copy(preferences = ProductPreferences()) else payload
-    var link by remember(exportPayload) { mutableStateOf<String?>(null) }
-    var qr by remember(exportPayload) { mutableStateOf<Bitmap?>(null) }
-    var loading by remember(exportPayload) { mutableStateOf(true) }
-    var copied by remember(exportPayload) { mutableStateOf(false) }
-    LaunchedEffect(exportPayload) {
+    var link by remember(exportPayload, includeExtras) { mutableStateOf<String?>(null) }
+    var qr by remember(exportPayload, includeExtras) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(exportPayload, includeExtras) { mutableStateOf(true) }
+    var copied by remember(exportPayload, includeExtras) { mutableStateOf(false) }
+    LaunchedEffect(exportPayload, includeExtras) {
         val result = withContext(Dispatchers.Default) {
             runCatching {
-                val encoded = NutritionShareCodec.encode(exportPayload)
+                val encoded = NutritionShareCodec.encode(exportPayload, includeExtras)
                 encoded to makeQr(encoded)
             }.getOrNull()
         }
@@ -135,6 +137,10 @@ internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -
                 SwitchListRow(stringResource(R.string.nutrition_measure_qr_switch), checked = includeMeasures, onChange = { includeMeasures = it })
             }
         }
+        if (hasExtras) RowGroup {
+            row { SwitchListRow(stringResource(R.string.nutrition_extras_share_switch), checked = includeExtras, onChange = { includeExtras = it }) }
+        }
+        if (hasExtras && includeExtras) Text(stringResource(R.string.nutrition_extras_share_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         val ready = link
         if (loading) Text(stringResource(R.string.nutrition_loading), color = Omb.colors.textSecondary)
         else if (ready == null) Text(stringResource(R.string.nutrition_share_too_large), color = Omb.colors.error)

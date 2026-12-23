@@ -33,9 +33,9 @@ class NutritionLabelParserTest {
         """.trimIndent())
         assertEquals(LabelBasis.PER_SERVING, label.basis)
         assertEquals(50.0, requireNotNull(label.servingGrams), 0.001)
-        assertEquals(LabelValues(125.0, 10.0, 5.0, 10.0), label.values)
+        assertEquals(LabelValues(125.0, 10.0, 5.0, 10.0, saturatedFat = 2.0), label.values)
         assertNull(label.values.per100(label.basis, null))
-        assertEquals(LabelValues(250.0, 20.0, 10.0, 20.0), label.values.per100(label.basis, label.servingGrams))
+        assertEquals(LabelValues(250.0, 20.0, 10.0, 20.0, saturatedFat = 4.0), label.values.per100(label.basis, label.servingGrams))
     }
 
     @Test

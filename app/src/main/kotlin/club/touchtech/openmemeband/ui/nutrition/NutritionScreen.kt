@@ -278,6 +278,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     flow.push(NutritionPanel.Pick(it, date))
                 })
         }
+        if (!diary?.entries.isNullOrEmpty()) item(key = "nutrition_extra_coverage") { ExtraNutrientCoverageCard(diary?.entries.orEmpty()) }
         item(key = "diary_complete") { NutritionDayCompletionControl(date) }
     }
     if (asTab) TabScreen(modifier = swipe, content = content)
@@ -1052,6 +1053,11 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     var protein by rememberSaveable { mutableStateOf((current?.facts?.per100?.protein ?: draft?.protein)?.let(::input).orEmpty()) }
     var fat by rememberSaveable { mutableStateOf((current?.facts?.per100?.fat ?: draft?.fat)?.let(::input).orEmpty()) }
     var carbs by rememberSaveable { mutableStateOf((current?.facts?.per100?.carbs ?: draft?.carbs)?.let(::input).orEmpty()) }
+    var fiber by rememberSaveable { mutableStateOf((current?.facts?.per100?.fiber ?: draft?.fiber)?.let(::input).orEmpty()) }
+    var sugars by rememberSaveable { mutableStateOf((current?.facts?.per100?.sugars ?: draft?.sugars)?.let(::input).orEmpty()) }
+    var salt by rememberSaveable { mutableStateOf((current?.facts?.per100?.salt ?: draft?.salt)?.let(::input).orEmpty()) }
+    var saturatedFat by rememberSaveable { mutableStateOf((current?.facts?.per100?.saturatedFat ?: draft?.saturatedFat)?.let(::input).orEmpty()) }
+    fun optional(value: String): Double? = if (value.isBlank()) null else requireNotNull(number(value))
     val originalBarcode = current?.barcode ?: draft?.barcode
     val originalName = current?.name ?: draft?.name
     val originalBrand = current?.brand ?: draft?.brand
@@ -1064,7 +1070,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     val parsed = runCatching {
         FoodProduct(current?.id ?: 0L, nutritionName(name), FoodFacts(Nutrients(
             requireNotNull(number(kcal)), requireNotNull(number(protein)),
-            requireNotNull(number(fat)), requireNotNull(number(carbs)))), barcode.ifBlank { null },
+            requireNotNull(number(fat)), requireNotNull(number(carbs)), optional(fiber), optional(sugars), optional(salt), optional(saturatedFat))), barcode.ifBlank { null },
             brand = brand.trim().ifBlank { null },
             catalogSource = (current?.catalogSource ?: draft?.source?.name).takeIf { keepsIdentity },
             catalogSourceId = (current?.catalogSourceId ?: draft?.sourceId?.take(160)).takeIf { keepsIdentity })
@@ -1098,11 +1104,16 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             values.protein?.let { protein = input(it) }
             values.fat?.let { fat = input(it) }
             values.carbs?.let { carbs = input(it) }
+            values.fiber?.let { fiber = input(it) }
+            values.sugars?.let { sugars = input(it) }
+            values.salt?.let { salt = input(it) }
+            values.saturatedFat?.let { saturatedFat = input(it) }
         }
         NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
         NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
+        ExtraNutrientFields(fiber, sugars, salt, saturatedFat, { fiber = it }, { sugars = it }, { salt = it }, { saturatedFat = it })
         CatalogQualityNotice(draft, parsed?.facts?.per100)
         val suggested = portionPreferences(ProductPreferences(), draft, emptyMap())
         ProductMeasuresEditor(editedPreferences, busy, suggestions = suggested) {

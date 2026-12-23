@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nutrition_extras">Additional nutrients</string>
+    <string name="nutrition_extras_optional">Optional · grams, if listed on label</string>
+    <string name="nutrition_extra_fiber">Fiber, g</string>
+    <string name="nutrition_extra_sugars">Sugars, g</string>
+    <string name="nutrition_extra_salt">Salt, g</string>
+    <string name="nutrition_extra_saturated">Saturated fat, g</string>
+    <string name="nutrition_extra_partial">Incomplete label data</string>
+    <string name="nutrition_extra_unknown">No data</string>
+    <string name="nutrition_extra_coverage">%1$s · partial data (%2$d of %3$d items)</string>
+    <string name="nutrition_extras_period">Additional nutrients for period</string>
+    <string name="nutrition_extras_recorded">Recorded foods only</string>
+    <string name="nutrition_extras_share_switch">Include additional nutrients</string>
+    <string name="nutrition_extras_share_hint">Requires an updated app; switch off for older versions.</string>
+    <string name="nutrition_extras_family_hint">Family sync transfers calories and macros only. Additional nutrients stay local; share by QR to transfer them.</string>
+</resources>

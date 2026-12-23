@@ -421,7 +421,7 @@ internal class FamilyManager private constructor(private val context: Context) {
         return queue {
             val guest = role() as FamilyRole.Guest
             require(familyStore.rejectedDish(guest.invite) == null)
-            FamilyRequest.PublishDish(UUID.randomUUID(), NutritionShareCodec.encode(NutritionSharePayload.Dish(draft))) to null
+            FamilyRequest.PublishDish(UUID.randomUUID(), NutritionShareCodec.encode(NutritionSharePayload.Dish(draft), includeExtras = false)) to null
         }
     }
 

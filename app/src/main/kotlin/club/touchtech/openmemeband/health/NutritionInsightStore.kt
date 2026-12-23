@@ -2,6 +2,8 @@ package club.touchtech.openmemeband.health
 
 import android.database.sqlite.SQLiteDatabase
 import club.touchtech.openmemeband.protocol.nutrition.DatedWeight
+import club.touchtech.openmemeband.protocol.nutrition.ExtraNutrientCoverage
+import club.touchtech.openmemeband.protocol.nutrition.NutrientCoverage
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionInsightDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionInsightSummary
@@ -61,6 +63,7 @@ internal data class NutritionInsightsData(
     val summary: NutritionInsightSummary,
     val weight: NutritionWeightTrend?,
     val topFoods: List<NutritionFoodContribution>,
+    val extras: ExtraNutrientCoverage,
 )
 
 internal fun HealthStore.nutritionInsights(end: LocalDate, days: Int): NutritionInsightsData {
@@ -117,7 +120,16 @@ internal fun HealthStore.nutritionInsights(end: LocalDate, days: Int): Nutrition
                     cursor.getString(1), cursor.getDouble(2)))
             }
         }
-        val result = NutritionInsightsData(nutritionInsightSummary(start, end, entries), nutritionWeightTrend(end, weights), top)
+        // Period totals are over recorded entries, not a daily goal or an implied whole diet.
+        val extras = db.rawQuery("""SELECT COUNT(*),
+            SUM(fiber*grams/100.0), COUNT(fiber), SUM(sugars*grams/100.0), COUNT(sugars),
+            SUM(salt*grams/100.0), COUNT(salt), SUM(saturated_fat*grams/100.0), COUNT(saturated_fat)
+            FROM nutrition_entries WHERE day BETWEEN ? AND ?""", arrayOf(start.toString(), end.toString())).use { c ->
+            check(c.moveToFirst())
+            fun coverage(i: Int) = NutrientCoverage(c.getDouble(i).takeUnless { c.isNull(i) }, c.getInt(i + 1), c.getInt(0))
+            ExtraNutrientCoverage(coverage(1), coverage(3), coverage(5), coverage(7))
+        }
+        val result = NutritionInsightsData(nutritionInsightSummary(start, end, entries), nutritionWeightTrend(end, weights), top, extras)
         db.setTransactionSuccessful()
         return result
     } finally { db.endTransaction() }

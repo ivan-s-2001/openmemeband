@@ -122,6 +122,7 @@ internal fun NutritionInsightsScreen(end: LocalDate, onBack: () -> Unit, onDay: 
             Text(stringResource(R.string.nutrition_loading), color = c.textSecondary, style = Omb.text.body)
         } else {
             InsightAverage(data.summary)
+            ExtraNutrientCoverageCard(data.extras, period = true)
             if (data.summary.days.any { it.observed != null }) InsightChart(data.summary)
             if (data.topFoods.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.nutrition_insight_top_foods))

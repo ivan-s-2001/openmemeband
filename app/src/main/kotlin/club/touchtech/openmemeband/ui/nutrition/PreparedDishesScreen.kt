@@ -812,7 +812,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
                 }
             }
         }
-        FamilyShareAction("batch", batch.id)
+        FamilyShareAction("batch", batch.id, hasExtras = batch.facts.per100.hasExtras)
         if (hasStock) RowGroup {
             row {
                 NavRow(stringResource(R.string.nutrition_batch_consume_short), stringResource(R.string.nutrition_other_consumption_short),

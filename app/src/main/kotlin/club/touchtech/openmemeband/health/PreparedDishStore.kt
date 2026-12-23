@@ -101,10 +101,10 @@ private fun Cursor.slotEstimate(): RecipeEstimate? {
     val label = catalogLabel("estimate_label") ?: return null
     fun number(name: String): Double? = getColumnIndexOrThrow("estimate_$name").let { if (isNull(it)) null else getDouble(it) }
     return runCatching {
-        RecipeEstimate(label, FoodFacts(Nutrients(
+        RecipeEstimate(label, FoodFacts(withNutritionExtras(Nutrients(
             requireNotNull(number("kcal")), requireNotNull(number("protein")),
             requireNotNull(number("fat")), requireNotNull(number("carbs")),
-        )), catalogText("estimate_source"), catalogText("estimate_source_id"))
+        ), "estimate_")), catalogText("estimate_source"), catalogText("estimate_source_id"))
     }.getOrNull()
 }
 
@@ -154,6 +154,7 @@ internal fun HealthStore.saveRecipeTemplate(template: RecipeTemplate): RecipeTem
                     put("estimate_protein", estimate.facts.per100.protein)
                     put("estimate_fat", estimate.facts.per100.fat)
                     put("estimate_carbs", estimate.facts.per100.carbs)
+                    putNutritionExtras(estimate.facts.per100, "estimate_")
                 }
             })
         }
@@ -164,16 +165,17 @@ internal fun HealthStore.saveRecipeTemplate(template: RecipeTemplate): RecipeTem
 }
 
 private fun Cursor.batchFacts(start: Int): FoodFacts =
-    FoodFacts(Nutrients(getDouble(start), getDouble(start + 1), getDouble(start + 2), getDouble(start + 3)))
+    FoodFacts(withNutritionExtras(Nutrients(getDouble(start), getDouble(start + 1), getDouble(start + 2), getDouble(start + 3))))
 
 private fun ContentValues.batchFacts(facts: FoodFacts) {
     put("kcal", facts.per100.kcal); put("protein", facts.per100.protein); put("fat", facts.per100.fat); put("carbs", facts.per100.carbs)
+    putNutritionExtras(facts.per100)
 }
 
 // Keep the batch's own immutable title; the linked recipe title is only used for display/export.
 // Archived recipes remain available while their recorded batches exist. No schema migration.
 private const val BATCH_COLUMNS = "id, recipe_id, name, created_at, raw_grams, cooked_units, remaining_units, kcal, protein, fat, carbs, " +
-    "COALESCE((SELECT t.name FROM nutrition_recipe_templates t WHERE t.id=nutrition_batches.recipe_id), nutrition_batches.name), expires_on"
+    "COALESCE((SELECT t.name FROM nutrition_recipe_templates t WHERE t.id=nutrition_batches.recipe_id), nutrition_batches.name), expires_on, fiber, sugars, salt, saturated_fat"
 
 private fun Cursor.dish(): PreparedDish =
     PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7), recipeName = getString(11),
@@ -199,7 +201,7 @@ internal fun HealthStore.nutritionBatchUsage(batchId: Long): BatchUsage =
     }
 
 internal fun HealthStore.nutritionBatchIngredients(batchId: Long): List<BatchIngredient> =
-    readableDatabase.rawQuery("""SELECT planned_name, product_id, product_name, barcode, grams, kcal, protein, fat, carbs, brand, catalog_source, catalog_source_id
+    readableDatabase.rawQuery("""SELECT planned_name, product_id, product_name, barcode, grams, kcal, protein, fat, carbs, brand, catalog_source, catalog_source_id, fiber, sugars, salt, saturated_fat
         FROM nutrition_batch_ingredients WHERE batch_id = ? ORDER BY ordinal""", arrayOf(batchId.toString())).use { c ->
         buildList {
             while (c.moveToNext()) add(BatchIngredient(c.getString(0), c.getLong(1), catalogDisplayLabel(c.getString(2)), c.batchFacts(5), c.getDouble(4), c.getString(3), c.catalogLabel("brand"), c.catalogText("catalog_source"), c.catalogText("catalog_source_id")))
