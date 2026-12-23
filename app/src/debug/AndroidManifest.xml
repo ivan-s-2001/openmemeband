@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Disposable emulator audit branch only. Shell DUMP permission is required. -->
+        <receiver android:name="club.touchtech.openmemeband.audit.OcrAuditReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

@@ -1,0 +1,98 @@
+{
+  "000": {
+    "basis": "PER_100_GRAMS",
+    "clean": true,
+    "kcal": 313,
+    "protein": 3.9,
+    "fat": 2.7,
+    "carbs": 68.3,
+    "fiber": 3.6,
+    "sugars": 55.4,
+    "salt": 0.0,
+    "saturatedFat": 2.3
+  },
+  "001": {
+    "basis": "PER_100_GRAMS",
+    "clean": true,
+    "kcal": 511,
+    "protein": 14.3,
+    "fat": 23.5,
+    "carbs": 60.6,
+    "fiber": 2.5,
+    "sugars": 32.6,
+    "salt": 1.99,
+    "saturatedFat": 17.7
+  },
+  "006": {
+    "basis": "PER_100_GRAMS",
+    "clean": true,
+    "kcal": 142,
+    "protein": 11.4,
+    "fat": 4.9,
+    "carbs": 13.2,
+    "fiber": 0.4,
+    "sugars": 6.7,
+    "salt": 1.65,
+    "saturatedFat": 1.0
+  },
+  "009": {
+    "basis": "PER_100_GRAMS",
+    "clean": true,
+    "kcal": 295,
+    "protein": 17.1,
+    "fat": 13.2,
+    "carbs": 26.9,
+    "fiber": 0.2,
+    "sugars": 1.0,
+    "salt": 1.93,
+    "saturatedFat": 0.2
+  },
+  "010": {
+    "basis": "PER_100_GRAMS",
+    "clean": false,
+    "kcal": 369,
+    "protein": 2.0,
+    "fat": 1.3,
+    "carbs": 87.4,
+    "fiber": 2.6,
+    "sugars": 82.1,
+    "salt": 2.09,
+    "saturatedFat": 1.1
+  },
+  "017": {
+    "basis": "PER_100_GRAMS",
+    "clean": false,
+    "kcal": 404,
+    "protein": 10.1,
+    "fat": 6.1,
+    "carbs": 77.1,
+    "fiber": 0.3,
+    "sugars": 46.2,
+    "salt": 1.26,
+    "saturatedFat": 0.4
+  },
+  "028": {
+    "basis": "PER_100_GRAMS",
+    "clean": false,
+    "kcal": 369,
+    "protein": 25.3,
+    "fat": 8.4,
+    "carbs": 48.1,
+    "fiber": 3.6,
+    "sugars": 20.1,
+    "salt": 1.34,
+    "saturatedFat": 0.3
+  },
+  "040": {
+    "basis": "PER_100_GRAMS",
+    "clean": false,
+    "kcal": 452,
+    "protein": 28.6,
+    "fat": 18.1,
+    "carbs": 43.7,
+    "fiber": 0.6,
+    "sugars": 26.7,
+    "salt": 2.31,
+    "saturatedFat": 12.0
+  }
+}
