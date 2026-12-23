@@ -246,20 +246,7 @@ fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONL
         if (state?.draft != null) hadDraft = true
         else if (hadDraft && state != null && !busy && (n.top == Route.ManualWorkout || n.top is Route.ManualWorkoutExercise)) n.back()
     }
-    var showOverview by rememberSaveable { mutableStateOf(false) }
-    val draft = state?.draft
-    val current = draft?.let { d ->
-        d.selectedBlock?.let { block ->
-            d.slot ?: d.entries.lastOrNull { it.slot.blockId == block.id }?.slot
-                ?: club.touchtech.openmemeband.training.GymSlot(block.id, block.firstRound(block.exerciseIds.first()), block.exerciseIds.first())
-        }
-    }
-    if (exerciseRoute != null) ActiveExerciseScreen(exerciseRoute, state, busy, failed, bpm, manual, back = { n.back() })
-    else if (!showOverview && current != null) ActiveExerciseScreen(Route.ManualWorkoutExercise(current.blockId, current.exerciseId), state, busy, failed, bpm, manual, back = { showOverview = true })
-    else ActiveWorkoutOverview(state, busy, failed, bpm, manual, back = { n.back() }, open = { blockId, exerciseId ->
-        showOverview = true
-        n.push(Route.ManualWorkoutExercise(blockId, exerciseId))
-    })
+    UnifiedActiveWorkout(exerciseRoute?.let { ExerciseRef(it.blockId, it.exerciseId) }, state, busy, failed, bpm, manual, back = { n.back() })
 }
 
 /** Secondary device/GPS history: retain filtering, original detail routes, sharing and live card. */

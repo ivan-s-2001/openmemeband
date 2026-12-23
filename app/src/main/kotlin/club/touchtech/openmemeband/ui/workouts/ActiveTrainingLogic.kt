@@ -93,3 +93,22 @@ internal fun GymDraft.memberStatus(block: GymBlock, id: String): WorkoutMemberSt
     if (!block.contains(key)) return WorkoutMemberStatus.OUT_OF_ROUND
     return WorkoutMemberStatus.WAITING
 }
+
+/** The only active focus comes from the persisted draft, including a round boundary. */
+internal fun GymDraft.activeExerciseRef(): ExerciseRef? {
+    val block = selectedBlock ?: return null
+    slot?.takeIf { it.blockId == block.id }?.let { return it.ref() }
+    val boundary = roundBoundary
+    if (boundary != null) block.exerciseIds.lastOrNull { block.contains(GymSlot(block.id, boundary, it)) }?.let { return ExerciseRef(block.id, it) }
+    return entries.lastOrNull { it.slot.blockId == block.id }?.slot?.ref() ?: ExerciseRef(block.id, block.exerciseIds.first())
+}
+
+internal enum class WorkoutBlockStatus { ACTIVE, ROUND_BOUNDARY, CLOSED, UPCOMING, PARTIAL }
+
+internal fun GymDraft.blockStatus(block: GymBlock): WorkoutBlockStatus = when {
+    selectedBlockId == block.id && (roundBoundary != null || completed(block)) -> WorkoutBlockStatus.ROUND_BOUNDARY
+    selectedBlockId == block.id -> WorkoutBlockStatus.ACTIVE
+    completed(block) -> WorkoutBlockStatus.CLOSED
+    entries.any { it.slot.blockId == block.id } -> WorkoutBlockStatus.PARTIAL
+    else -> WorkoutBlockStatus.UPCOMING
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_finish_workout_explicit">Finish workout</string>
+    <string name="gym_finish_workout_confirm">Finish workout?</string>
+    <string name="gym_finish_workout_hint">All recorded sets will be saved.</string>
+    <string name="gym_unified_summary">%1$d exercises · %2$d sets</string>
+    <string name="gym_unified_totals">Totals</string>
+    <string name="gym_unified_no_totals">No recorded results yet</string>
+    <string name="gym_unified_round_done">Round complete</string>
+    <string name="gym_unified_upcoming">Upcoming</string>
+    <string name="gym_unified_partial">In progress</string>
+    <string name="gym_go_current_short">Current set</string>
+</resources>

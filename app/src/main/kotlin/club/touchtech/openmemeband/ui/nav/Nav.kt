@@ -125,6 +125,14 @@ class Navigator : ViewModel() {
 
     fun push(route: Route) {
         if (BuildConfig.NUTRITION_ONLY && (route == Route.DeviceWorkouts || route is Route.Workout)) return
+        if (route == Route.ManualWorkout || route is Route.ManualWorkoutExercise) {
+            val previous = stack.indexOfLast { it == Route.ManualWorkout || it is Route.ManualWorkoutExercise }
+            if (previous >= 0) {
+                while (stack.lastIndex > previous) stack.removeAt(stack.lastIndex)
+                if (stack[previous] != route) stack[previous] = route
+                return
+            }
+        }
         if (stack.lastOrNull() != route) stack.add(route)
     }
 

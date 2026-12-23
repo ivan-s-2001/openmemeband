@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,24 +27,16 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymDraft
 import club.touchtech.openmemeband.training.GymEntry
-import club.touchtech.openmemeband.training.GymGroup
-import club.touchtech.openmemeband.training.GymState
-import club.touchtech.openmemeband.training.completed
 import club.touchtech.openmemeband.training.gymTotals
-import club.touchtech.openmemeband.ui.components.ActionPage
-import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
-import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
-import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.DetailCard
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 
@@ -77,126 +67,6 @@ internal fun WorkoutMetrics(entries: List<GymEntry>, extra: List<Pair<String, St
             Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
     }
-}
-
-@Composable
-internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Boolean, bpm: Int?, manual: ManualTrainingViewModel,
-    back: () -> Unit, open: (String, String) -> Unit) {
-    val draft = state?.draft
-    val now = workoutNow(draft)
-    var adding by rememberSaveable { mutableStateOf(false) }
-    var catalog by rememberSaveable { mutableStateOf(false) }
-    var grouping by rememberSaveable { mutableStateOf(false) }
-    var finish by rememberSaveable { mutableStateOf(false) }
-    var discard by rememberSaveable { mutableStateOf(false) }
-    var actions by rememberSaveable { mutableStateOf(false) }
-    var restSettings by rememberSaveable { mutableStateOf(false) }
-    val current = draft?.slot?.takeIf { draft.selectedBlock?.let { !draft.completed(it) } == true }
-    val title = draft?.programName ?: stringResource(R.string.gym_title)
-    var prompted by rememberSaveable(draft?.id) { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(draft?.id, draft?.blocks?.isEmpty()) {
-        if (draft != null && draft.blocks.isEmpty() && !prompted) { prompted = true; adding = true }
-    }
-    val currentRef = current?.ref() ?: draft?.let { active ->
-        active.selectedBlock?.takeIf { active.roundBoundary != null }?.let { block ->
-            active.entries.lastOrNull { it.slot.blockId == block.id }?.slot?.ref() ?: ExerciseRef(block.id, block.exerciseIds.first())
-        }
-    }
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    ActionPage(title, back, actions = {
-        if (draft != null) PillButton(stringResource(R.string.gym_workout_actions), { actions = true }, style = PillStyle.TEXT, enabled = !busy)
-    }, footer = {
-        if (draft != null && !imeVisible) ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) }, onRest = { restSettings = true })
-    }) {
-        if (failed) item { TrainingReadError(manual::reload, busy) }
-        if (draft == null) item {
-            DetailCard { PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null) }
-        } else {
-            item {
-                DetailCard {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(if (draft.pausedAt == null) R.string.gym_active_title else R.string.gym_pause), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                            Text(gymClock(draft.elapsedSeconds(now)), style = Omb.text.figureL, color = Omb.colors.text)
-                        }
-                        if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
-                    }
-                    val plannedBlocks = draft.blocks.filter { !it.freeFlow && it.plannedRounds != null }
-                    val planned = plannedBlocks.sumOf { b -> b.exerciseIds.sumOf { id -> b.finalRound(id)?.let { it - b.firstRound(id) + 1 } ?: 0 } }
-                    val complete = plannedBlocks.sumOf { group ->
-                        draft.entries.count { it.slot.blockId == group.id }.coerceAtMost(group.exerciseIds.sumOf { id -> checkNotNull(group.finalRound(id)) - group.firstRound(id) + 1 })
-                    }
-                    if (planned > 0) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            club.touchtech.openmemeband.ui.today.Track(complete.toFloat() / planned, Omb.colors.surface, Omb.colors.primary, 8.dp, Modifier.weight(1f))
-                            Text(stringResource(R.string.gym_plan_progress_compact, complete, planned), style = Omb.text.rowTitle, color = Omb.colors.text)
-                        }
-                    }
-                    if (draft.entries.isNotEmpty()) WorkoutMetrics(draft.entries, listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString()))
-                    if (currentRef != null) PillButton(stringResource(R.string.gym_open_set), { open(currentRef.blockId, currentRef.exerciseId) },
-                        Modifier.fillMaxWidth(), large = true, enabled = !busy)
-                    if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), large = currentRef == null && !gymCanFinish(draft),
-                        icon = R.drawable.ic_add, style = if (currentRef == null && !gymCanFinish(draft)) PillStyle.FILLED else PillStyle.TONAL,
-                        container = if (currentRef == null && !gymCanFinish(draft)) null else Omb.colors.surface, enabled = !busy)
-                    if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), {
-                        if (draft.blocks.any { it.plannedRounds != null && !it.freeFlow && !draft.completed(it) }) finish = true
-                        else manual.act(GymAction.Finish)
-                    }, Modifier.fillMaxWidth(), large = currentRef == null, style = if (currentRef == null) PillStyle.FILLED else PillStyle.TONAL,
-                        container = if (currentRef == null) null else Omb.colors.surface, enabled = !busy)
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.gym_blocks_title), Modifier.weight(1f))
-                    if (gymCanAdd(draft) && draft.remainingRest(now) == 0 && draft.exerciseRefs().size > 1)
-                        PillButton(stringResource(R.string.gym_manage_groups), { grouping = true }, style = PillStyle.TEXT, enabled = !busy)
-                }
-            }
-            if (draft.blocks.isEmpty()) item {
-                DetailCard {
-                    Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary)
-                    PillButton(stringResource(R.string.gym_catalog), { catalog = true }, style = PillStyle.TONAL)
-                }
-            }
-            draft.blocks.forEachIndexed { index, block ->
-                item(key = block.id) {
-                    TrainingGroupVisual(block, draft.blocks.take(index).sumOf { it.exerciseIds.size } + 1,
-                        rowsFor = { id -> draft.rows(ExerciseRef(block.id, id)) }, showProgress = true,
-                        open = { id -> open(block.id, id) }, memberStatus = { id -> draft.memberStatus(block, id) })
-                }
-            }
-        }
-    }
-    if (actions && draft != null) OmbSheet(onDismiss = { actions = false }) {
-        Text(stringResource(R.string.gym_workout_actions), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        DeleteButton(stringResource(R.string.gym_discard), { actions = false; discard = true }, Modifier.fillMaxWidth(), enabled = !busy)
-    }
-    if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
-        manual.act(GymAction.QuickAdd(exercise, initial = value)) {
-            adding = false
-            manual.state.value?.draft?.slot?.let { open(it.blockId, it.exerciseId) }
-        }
-    }
-    if (catalog && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { catalog = false },
-        onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
-        manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1) else GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null)) {
-            catalog = false; manual.state.value?.draft?.slot?.let { open(it.blockId, it.exerciseId) }
-        }
-    }
-    if (grouping && draft != null) WorkoutGroupEditor(draft.blocks, draft.entries.map { it.slot.blockId }.toSet(), busy, onDismiss = { grouping = false }) { selected, group ->
-        manual.act(GymAction.Regroup(selected, group)) { grouping = false }
-    }
-    if (finish) OmbSheet(onDismiss = { finish = false }) {
-        Text(stringResource(R.string.gym_finish_partial_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        PillButton(stringResource(R.string.gym_finish), { manual.act(GymAction.Finish) { finish = false } }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
-        PillButton(stringResource(R.string.gym_cancel), { finish = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-    }
-    if (discard) OmbSheet(onDismiss = { discard = false }) {
-        Text(stringResource(R.string.gym_discard_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        DeleteButton(stringResource(R.string.gym_discard), { manual.act(GymAction.Discard) { discard = false } }, Modifier.fillMaxWidth(), confirmed = true, enabled = !busy)
-        PillButton(stringResource(R.string.gym_cancel), { discard = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-    }
-    if (restSettings && draft != null) RestEditor(draft, now, manual, busy) { restSettings = false }
 }
 
 @Composable

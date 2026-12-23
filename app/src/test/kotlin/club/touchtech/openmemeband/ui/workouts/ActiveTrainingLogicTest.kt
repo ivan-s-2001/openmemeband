@@ -124,4 +124,46 @@ class ActiveTrainingLogicTest {
         assertEquals(WorkoutMemberStatus.OUT_OF_ROUND, draft.memberStatus(block, "squat"))
         assertEquals(WorkoutMemberStatus.CURRENT, draft.memberStatus(block, "leg_curl"))
     }
+
+    @Test fun unifiedFocusUsesThePersistedSlotAndClosesGroupsWithoutEndingWorkout() {
+        var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 1, freeFlow = true))
+        val firstBlock = state.draft!!.selectedBlock!!
+        state = state.act(GymAction.AddSingles(listOf("crunch"), 1))
+        val nextBlock = state.draft!!.selectedBlock!!
+        state = state.act(GymAction.SelectBlock(firstBlock.id))
+        assertEquals(ExerciseRef(firstBlock.id, "squat"), state.draft!!.activeExerciseRef())
+        assertEquals(listOf(WorkoutBlockStatus.ACTIVE, WorkoutBlockStatus.UPCOMING), state.draft!!.blocks.map { state.draft!!.blockStatus(it) })
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101)
+        assertEquals(ExerciseRef(firstBlock.id, "leg_curl"), state.draft!!.activeExerciseRef())
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000), allowDuringRest = true), 102)
+        assertEquals(WorkoutBlockStatus.ROUND_BOUNDARY, state.draft!!.blockStatus(firstBlock))
+        assertEquals(ExerciseRef(firstBlock.id, "leg_curl"), state.draft!!.activeExerciseRef())
+        assertEquals(null, state.draft!!.slot)
+        state = state.act(GymAction.FinishBlock(firstBlock.id), 103)
+        assertEquals(WorkoutBlockStatus.CLOSED, state.draft!!.blockStatus(firstBlock))
+        assertEquals(ExerciseRef(nextBlock.id, "crunch"), state.draft!!.activeExerciseRef())
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(12), allowDuringRest = true), 104)
+        state = state.act(GymAction.FinishBlock(nextBlock.id), 105)
+        assertEquals(null, state.draft!!.activeExerciseRef())
+        assertEquals(listOf(WorkoutBlockStatus.CLOSED, WorkoutBlockStatus.CLOSED), state.draft!!.blocks.map { state.draft!!.blockStatus(it) })
+        assertEquals(3, state.draft!!.entries.size)
+        assertEquals(0, state.history.size)
+        state = state.act(GymAction.Finish, 106)
+        assertEquals(null, state.draft)
+        assertEquals(3, state.history.single().entries.size)
+    }
+
+    @Test fun boundaryFocusDoesNotPretendSkippedLastParticipantWasRecorded() {
+        var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 1, freeFlow = true))
+        val block = state.draft!!.selectedBlock!!
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101)
+        state = state.act(GymAction.SkipSlot(state.draft!!.slot!!), 102)
+        assertEquals(ExerciseRef(block.id, "leg_curl"), state.draft!!.activeExerciseRef())
+        assertEquals(WorkoutMemberStatus.ROUND_SKIPPED, state.draft!!.memberStatus(block, "leg_curl"))
+        assertEquals(WorkoutBlockStatus.ROUND_BOUNDARY, state.draft!!.blockStatus(block))
+        assertEquals(1, state.draft!!.entries.size)
+        state = state.act(GymAction.ContinueRound(block.id, 1), 103)
+        assertEquals(ExerciseRef(block.id, "squat"), state.draft!!.activeExerciseRef())
+        assertEquals(2, state.draft!!.slot!!.round)
+    }
 }
