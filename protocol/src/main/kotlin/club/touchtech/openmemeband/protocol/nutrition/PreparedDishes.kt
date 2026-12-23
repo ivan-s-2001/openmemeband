@@ -122,6 +122,33 @@ public data class PreparedDish(
     public val remainingGrams: Double get() = BatchMass.grams(remainingUnits)
 }
 
+/** Editor baseline excludes remaining stock from conflict detection: actual deductions/returns
+ * can happen while a user edits the composition. Names, facts, yield and original plan cannot. */
+public data class PreparedDishEditBasis(
+    public val batch: PreparedDish,
+    public val ingredients: List<BatchIngredient>,
+    public val plan: List<BatchPlanSlot>,
+) {
+    init {
+        require(ingredients.isNotEmpty())
+        val mapped = plan.mapNotNull { it.actualIndex }
+        require(mapped.distinct().size == mapped.size)
+        require(plan.all { slot -> slot.actualIndex?.let { ingredients.getOrNull(it)?.plannedName == slot.name } ?: true })
+    }
+
+    public fun matches(current: PreparedDish, actual: List<BatchIngredient>, originalPlan: List<BatchPlanSlot>): Boolean =
+        batch.cookedUnits == current.cookedUnits &&
+            batch.copy(remainingUnits = current.remainingUnits, recipeName = current.recipeName) == current &&
+            ingredients == actual && plan == originalPlan
+
+    /** Keep the original template slot labels/quantities; only the mapping to corrected actuals may change. */
+    public fun validate(draft: PreparedDishDraft) {
+        require(draft.recipeId == batch.recipeId)
+        require(draft.recipeName == batch.recipeName)
+        require(draft.plan.map { it.name to it.plannedGrams } == plan.map { it.name to it.plannedGrams })
+    }
+}
+
 /** Fixed-point inventory (one unit = one milligram). No rounding drift or negative remaining mass. */
 public object BatchMass {
     public const val MAX_UNITS: Long = 100_000_000L
@@ -136,6 +163,15 @@ public object BatchMass {
     public fun grams(units: Long): Double {
         require(units in 0..MAX_UNITS)
         return units / 1000.0
+    }
+
+    /** A yield correction changes only unconsumed stock. Already consumed mass stays spent. */
+    public fun editedRemaining(initial: Long, remaining: Long, newInitial: Long): Long {
+        adjust(initial, remaining, 0, 0)
+        require(newInitial in 1..MAX_UNITS)
+        val spent = initial - remaining
+        require(newInitial >= spent)
+        return newInitial - spent
     }
 
     /** Replace an existing deduction with a new one. Zero releases/restores without a new deduction. */

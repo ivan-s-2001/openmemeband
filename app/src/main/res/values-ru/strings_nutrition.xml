@@ -29,6 +29,11 @@
     <string name="nutrition_delete_confirm">Удалить запись из дневника?</string>
     <string name="nutrition_delete">Удалить</string>
     <string name="nutrition_product">Продукт</string>
+    <string name="nutrition_batch_edit">Редактировать блюдо</string>
+    <string name="nutrition_batch_edit_history_hint">Записанные приёмы пищи сохранят прежние названия и КБЖУ. Пересчитается только оставшееся блюдо.</string>
+    <string name="nutrition_batch_already_used">Уже списано</string>
+    <string name="nutrition_batch_edit_stale">Блюдо изменилось. Откройте редактор заново.</string>
+    <string name="nutrition_batch_edit_minimum">Готовый вес не может быть меньше уже списанного.</string>
     <string name="nutrition_batch_name">Название блюда</string>
     <string name="nutrition_batch_name_required">Введите название блюда</string>
     <string name="nutrition_replace_product">Заменить продукт</string>
@@ -213,4 +218,5 @@
     <string name="nutrition_discard_hint">Несохранённые изменения пропадут.</string>
     <string name="nutrition_ingredient_skip_short">Пропустить</string>
     <string name="future_meal_remove_confirm">Убрать «%1$s» из плана?</string>
+    <string name="nutrition_product_barcode_duplicate">Штрихкод уже есть у продукта «%1$s». Выберите его из списка или измените штрихкод.</string>
 </resources>

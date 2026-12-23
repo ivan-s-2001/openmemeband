@@ -59,6 +59,23 @@ class FamilyWireTest {
         assertEquals(0L, immutableRecipe.id)
     }
 
+    @Test fun sharedBatchMetadataRefreshKeepsSameStockAndGlobalIdentityOnLegacyWire() {
+        val id = UUID.randomUUID()
+        val old = FamilyBatch(id, "Крупа", 400_000, 250_000, FoodFacts(Nutrients(100.0, 2.0, 1.0, 20.0)), emptyList())
+        val changed = old.copy(name = "Гречка", facts = FoodFacts(Nutrients(120.0, 3.0, 2.0, 21.0)))
+        val previous = FamilyCached(FamilySnapshot(batches = listOf(old)), 1)
+        val events = FamilyRevision(3, false, listOf(FamilyEvent(2, id, FamilyEventKind.UNSHARE_BATCH),
+            FamilyEvent(3, id, FamilyEventKind.SHARE_BATCH, after = old.remaining)))
+        val response = FamilyResponse(FamilyReceipt.NONE, FamilySnapshot(batches = listOf(changed)))
+        val wire = FamilyWire.syncResponse(FamilyWire.encodeSync(response, events), true)
+        val cache = requireNotNull(reconcileFamily(previous, wire.response, wire.revision))
+        assertEquals(listOf(changed), cache.snapshot.batches)
+        val returned = changed.copy(remaining = 300_000)
+        val stock = FamilyRevision(4, false, listOf(FamilyEvent(4, id, FamilyEventKind.STOCK, 250_000, 300_000)))
+        val afterReturn = requireNotNull(reconcileFamily(cache, FamilyResponse(FamilyReceipt.ACCEPTED, FamilySnapshot(batches = listOf(returned))), stock))
+        assertEquals(listOf(returned), afterReturn.snapshot.batches)
+    }
+
     @Test fun distinctDishNameIsDeferredForOlderOwnersButStockOperationsRemainCompatible() {
         val ingredient = BatchIngredient("Крупа", 787, "Гречка", FoodFacts(Nutrients(340.0, 12.0, 3.0, 68.0)), 100.0)
         val draft = PreparedDishDraft(384, "Варёная гречка", listOf(ingredient), 300.0,

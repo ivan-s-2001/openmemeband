@@ -3,6 +3,9 @@ package club.touchtech.openmemeband.health
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import club.touchtech.openmemeband.family.FamilyRole
+import club.touchtech.openmemeband.family.FamilyWire
+import club.touchtech.openmemeband.family.ensureFamilyLedger
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
@@ -10,6 +13,7 @@ import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
@@ -254,6 +258,71 @@ internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedD
     } finally { db.endTransaction() }
     notifyChanged()
     return db.preparedDish(id)
+}
+
+/** Edit the existing batch, not a second preparation. Old diary facts and all deduction/return
+ * records are immutable. Re-read stock after taking the SQLite writer lock. */
+internal fun HealthStore.updatePreparedDish(basis: PreparedDishEditBasis, draft: PreparedDishDraft, role: FamilyRole): PreparedDish {
+    basis.validate(draft)
+    val db = writableDatabase
+    val id = basis.batch.id
+    val args = arrayOf(id.toString())
+    db.beginTransaction()
+    try {
+        val current = db.preparedDish(id)
+        val actual = nutritionBatchIngredients(id)
+        val plan = nutritionBatchPlan(id)
+        check(basis.matches(current, actual, plan)) { "Prepared dish changed" }
+        val groups = if (db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='family_objects'", null).use { it.moveToFirst() })
+            db.rawQuery("SELECT group_id,global_id FROM family_objects WHERE kind='batch' AND local_id=?", args).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1)) }
+            } else emptyList()
+        check(groups.isEmpty() || (role is FamilyRole.Owner && groups.all { it.first == role.group.toString() })) { "Only the family owner can edit shared stock" }
+        if (groups.isNotEmpty()) {
+            require(draft.ingredients.size <= FamilyWire.MAX_INGREDIENTS)
+            db.ensureFamilyLedger()
+        }
+        val newUnits = BatchMass.units(draft.cookedGrams)
+        val newRemaining = BatchMass.editedRemaining(current.cookedUnits, current.remainingUnits, newUnits)
+        val usage = nutritionBatchUsage(id)
+        check(usage.diaryUnits >= 0 && usage.otherUnits >= 0 && usage.diaryUnits + usage.otherUnits == current.cookedUnits - current.remainingUnits)
+        val changed = current.name != nutritionName(draft.name) || current.cookedUnits != newUnits ||
+            current.rawGrams != draft.rawGrams || current.facts != draft.facts || actual != draft.ingredients || plan != draft.plan
+        if (changed) {
+            check(db.update("nutrition_batches", ContentValues().apply {
+                put("name", nutritionName(draft.name)); put("raw_grams", draft.rawGrams)
+                put("cooked_units", newUnits); put("remaining_units", newRemaining); batchFacts(draft.facts)
+            }, "id=? AND archived=0", args) == 1)
+            db.delete("nutrition_batch_ingredients", "batch_id=?", args)
+            draft.ingredients.forEachIndexed { index, ingredient ->
+                db.insertOrThrow("nutrition_batch_ingredients", null, ContentValues().apply {
+                    put("batch_id", id); put("ordinal", index); put("planned_name", ingredient.plannedName); put("product_id", ingredient.productId)
+                    put("product_name", catalogDisplayLabel(ingredient.productName)); put("barcode", ingredient.barcode); put("grams", ingredient.grams)
+                    batchFacts(ingredient.facts); putCatalog(ingredient.brand, ingredient.catalogSource, ingredient.catalogSourceId)
+                })
+            }
+            // Names/quantities of the original plan are invariant; only corrected actual ordinals change.
+            draft.plan.forEachIndexed { index, slot ->
+                check(db.update("nutrition_batch_plan", ContentValues().apply {
+                    if (slot.actualIndex == null) putNull("actual_ordinal") else put("actual_ordinal", slot.actualIndex)
+                }, "batch_id=? AND ordinal=?", arrayOf(id.toString(), index.toString())) == 1)
+            }
+            // A changed remaining mass already emits the existing YIELD event via the stock trigger.
+            // With unchanged stock, publish an atomic snapshot refresh using the v1-compatible pair.
+            // The mapping, global ID, receipts and deduction/return records themselves never change.
+            if (newRemaining == current.remainingUnits) for ((group, global) in groups) {
+                db.execSQL("""INSERT INTO family_events(group_id,revision,global_id,kind)
+                    VALUES(?,(SELECT COALESCE(MAX(revision),0)+1 FROM family_events WHERE group_id=?),?,'UNSHARE_BATCH')""",
+                    arrayOf(group, group, global))
+                db.execSQL("""INSERT INTO family_events(group_id,revision,global_id,kind,stock_after)
+                    VALUES(?,(SELECT COALESCE(MAX(revision),0)+1 FROM family_events WHERE group_id=?),?,'SHARE_BATCH',?)""",
+                    arrayOf<Any?>(group, group, global, newRemaining))
+            }
+        }
+        val saved = db.preparedDish(id)
+        db.setTransactionSuccessful()
+        return saved
+    } finally { db.endTransaction(); notifyChanged() }
 }
 
 /** Called only inside the same writer transaction as the diary or family operation. */

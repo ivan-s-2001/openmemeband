@@ -1,8 +1,13 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
+import club.touchtech.openmemeband.protocol.nutrition.BatchMass
+import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import org.junit.Assert.assertEquals
@@ -14,6 +19,59 @@ class RecipePreparationDraftTest {
     private val rice = FoodProduct(2, "Rice", FoodFacts(Nutrients(350.0, 7.0, .7, 78.0)))
     private val template = RecipeTemplate(1, "Dinner", listOf(RecipeSlot("chicken", 500.0), RecipeSlot("rice", 100.0)))
     private fun slot(name: String, grams: Double) = ActualSlot(name, grams = grams.toString(), plannedGrams = grams)
+
+    @Test fun existingBatchStartsFromActualSnapshotsAndCanRemoveOrReplaceWithoutRewritingPlan() {
+        val ingredient = BatchIngredient("Крупа", rice.id, rice.name, rice.facts, 100.0)
+        val extra = BatchIngredient("Дополнительно", breast.id, breast.name, breast.facts, 100.0)
+        val plan = listOf(BatchPlanSlot("Крупа", 120.0, 0), BatchPlanSlot("Соль", 1.0, null))
+        val batch = PreparedDish(9, 42, "Рис", 1, 400_000, 250_000, 200.0,
+            FoodFacts((ingredient.nutrients + extra.nutrients) * .25), "Крупа")
+        val baseline = PreparedDishEditBasis(batch, listOf(ingredient, extra), plan)
+        val slots = initialBatchEditSlots(baseline)
+        assertEquals(ingredient, slots.first().ingredient())
+        assertEquals(true, slots[1].omitted)
+        assertEquals(extra, slots.last().ingredient())
+        val changed = slots.first().select(breast).confirm(200.0)
+        val edit = requireNotNull(buildEditedDraft(baseline, listOf(changed, slots[1]), "300", "Курица"))
+        assertEquals("Курица", edit.name)
+        assertEquals("Крупа", edit.recipeName)
+        assertEquals(batch.recipeId, edit.recipeId)
+        assertEquals(plan, edit.plan)
+        assertEquals(1, edit.ingredients.size)
+        assertEquals(220.0, edit.total.kcal, 1e-8)
+        assertNull(buildEditedDraft(baseline, listOf(changed, slots[1]), "149", "Курица"))
+        val removedPlanned = requireNotNull(buildEditedDraft(baseline, listOf(changed.copy(omitted = true), slots[1], slots.last()), "300", "Курица"))
+        assertEquals(listOf(null, null), removedPlanned.plan.map { it.actualIndex })
+        assertEquals(plan.map { it.plannedGrams }, removedPlanned.plan.map { it.plannedGrams })
+        assertEquals(extra, removedPlanned.ingredients.single())
+    }
+
+    @Test fun concurrentStockChangeIsAllowedButConcurrentCompositionIsNot() {
+        val ingredient = BatchIngredient("Крупа", rice.id, rice.name, rice.facts, 100.0)
+        val plan = listOf(BatchPlanSlot("Крупа", 100.0, 0))
+        val batch = PreparedDish(9, 42, "Рис", 1, 300_000, 200_000, 100.0, FoodFacts(ingredient.nutrients * (100.0 / 300)), "Крупа")
+        val basis = PreparedDishEditBasis(batch, listOf(ingredient), plan)
+        assertEquals(true, basis.matches(batch.copy(remainingUnits = 100_000), listOf(ingredient), plan))
+        assertEquals(false, basis.matches(batch.copy(name = "Новое"), listOf(ingredient), plan))
+        assertEquals(false, basis.matches(batch.copy(cookedUnits = 500_000, remainingUnits = 400_000), listOf(ingredient), plan))
+        assertEquals(false, basis.matches(batch, listOf(ingredient.copy(grams = 110.0)), plan))
+        assertEquals(50_000L, BatchMass.editedRemaining(300_000, 100_000, 250_000))
+        assertEquals(150_000L, BatchMass.editedRemaining(300_000, 200_000, 250_000))
+        assertEquals(0L, BatchMass.editedRemaining(300_000, 100_000, 200_000))
+        assertEquals(true, runCatching { BatchMass.editedRemaining(300_000, 100_000, 199_999) }.isFailure)
+        val slots = initialBatchEditSlots(basis)
+        assertNull(buildEditedDraft(basis, slots, "199", "Рис", batch.copy(remainingUnits = 100_000)))
+        assertEquals(150.0, requireNotNull(buildEditedDraft(basis, slots, "150", "Рис", batch.copy(remainingUnits = 250_000))).cookedGrams, 1e-8)
+    }
+
+    @Test fun legacyBatchWithoutPlanDoesNotInventOneDuringEdit() {
+        val ingredient = BatchIngredient("Крупа", rice.id, rice.name, rice.facts, 100.0)
+        val batch = PreparedDish(9, 42, "Рис", 1, 300_000, 300_000, 100.0, FoodFacts(ingredient.nutrients * (100.0 / 300)), "Крупа")
+        val baseline = PreparedDishEditBasis(batch, listOf(ingredient), emptyList())
+        val edit = requireNotNull(buildEditedDraft(baseline, initialBatchEditSlots(baseline), "300", "Рис"))
+        assertEquals(emptyList<BatchPlanSlot>(), edit.plan)
+        assertEquals(listOf(ingredient), edit.ingredients)
+    }
 
     @Test fun selectedProductStillNeedsActualWeightConfirmation() {
         val selected = slot("chicken", 500.0).select(breast)

@@ -48,6 +48,7 @@ import club.touchtech.openmemeband.health.saveNutritionProductPreferences
 import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.health.saveRecipeTemplate
 import club.touchtech.openmemeband.health.updateNutritionEntry
+import club.touchtech.openmemeband.health.updatePreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
@@ -62,6 +63,7 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.NutritionWeightGoal
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import java.time.LocalDate
 import java.time.Period
@@ -217,6 +219,9 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun prepare(draft: PreparedDishDraft, done: (PreparedDish) -> Unit) =
         mutate({ store.createPreparedDish(draft).also { family.autoShareNew("batch", it.id) } }, done)
+
+    fun editBatch(basis: PreparedDishEditBasis, draft: PreparedDishDraft, done: (PreparedDish) -> Unit) =
+        mutate({ store.updatePreparedDish(basis, draft, family.deletionRole()) }, done)
 
     fun logBatch(id: Long, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
         mutate({ store.logPreparedDish(id, day, meal, grams, effectiveTargets.value) }) { done() }

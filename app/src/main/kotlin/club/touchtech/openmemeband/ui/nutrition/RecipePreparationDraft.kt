@@ -6,8 +6,11 @@ import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDish
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishDraft
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
+import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import java.math.BigDecimal
@@ -61,6 +64,34 @@ internal fun buildPreparedDraft(
     }
     PreparedDishDraft(template.id, nutritionName(dishName), ingredients, requireNotNull(parseBatchMass(cooked)), plan, recipeName = template.name)
 }.getOrNull()
+
+/** Re-edit from immutable batch snapshots, not the current catalogue or recipe. Removed planned
+ * ingredients stay in the original plan with a null mapping; appended extras are never recipe slots. */
+internal fun initialBatchEditSlots(basis: PreparedDishEditBasis): List<ActualSlot> {
+    fun actual(item: BatchIngredient, planned: Double?, extra: Boolean): ActualSlot {
+        val food = FoodProduct(item.productId, item.productName, item.facts, item.barcode, brand = item.brand,
+            catalogSource = item.catalogSource, catalogSourceId = item.catalogSourceId)
+        return ActualSlot(item.plannedName, food, massText(item.grams), extra = extra, plannedGrams = planned, confirmed = true)
+    }
+    val mapped = basis.plan.mapNotNull { it.actualIndex }.toSet()
+    return basis.plan.map { slot ->
+        slot.actualIndex?.let { actual(basis.ingredients[it], slot.plannedGrams, extra = false) }
+            ?: ActualSlot(slot.name, grams = massText(slot.plannedGrams), omitted = true, plannedGrams = slot.plannedGrams)
+    } + basis.ingredients.filterIndexed { index, _ -> index !in mapped }.map { actual(it, null, extra = true) }
+}
+
+internal fun PreparedDishEditBasis.editorTemplate(): RecipeTemplate = RecipeTemplate(batch.recipeId, batch.recipeName,
+    plan.map { RecipeSlot(it.name, it.plannedGrams) }.ifEmpty { ingredients.map { RecipeSlot(it.plannedName, it.grams) } })
+
+internal fun buildEditedDraft(basis: PreparedDishEditBasis, slots: List<ActualSlot>, cooked: String, dishName: String,
+    liveBatch: PreparedDish = basis.batch): PreparedDishDraft? =
+    runCatching {
+        val draft = requireNotNull(buildPreparedDraft(basis.editorTemplate(), slots, cooked, dishName))
+        basis.validate(draft)
+        require(basis.matches(liveBatch, basis.ingredients, basis.plan))
+        BatchMass.editedRemaining(liveBatch.cookedUnits, liveBatch.remainingUnits, BatchMass.units(draft.cookedGrams))
+        draft
+    }.getOrNull()
 
 /** A past batch is read-only inspiration, never a new stock reservation or a saved yield. */
 internal data class PreviousPreparation(

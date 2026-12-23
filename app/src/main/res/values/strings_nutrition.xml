@@ -29,6 +29,11 @@
     <string name="nutrition_delete_confirm">Remove this entry from the diary?</string>
     <string name="nutrition_delete">Delete</string>
     <string name="nutrition_product">Product</string>
+    <string name="nutrition_batch_edit">Edit dish</string>
+    <string name="nutrition_batch_edit_history_hint">Previously logged meals keep their original names and nutrition. Only the remaining dish is recalculated.</string>
+    <string name="nutrition_batch_already_used">Already used</string>
+    <string name="nutrition_batch_edit_stale">This dish changed. Reopen the editor.</string>
+    <string name="nutrition_batch_edit_minimum">Cooked weight cannot be less than the amount already used.</string>
     <string name="nutrition_batch_name">Dish name</string>
     <string name="nutrition_batch_name_required">Enter a dish name</string>
     <string name="nutrition_replace_product">Replace product</string>
@@ -213,4 +218,5 @@
     <string name="nutrition_discard_hint">Unsaved changes will be lost.</string>
     <string name="nutrition_ingredient_skip_short">Skip</string>
     <string name="future_meal_remove_confirm">Remove %1$s from the plan?</string>
+    <string name="nutrition_product_barcode_duplicate">Barcode already belongs to “%1$s”. Use the saved product or change the barcode.</string>
 </resources>

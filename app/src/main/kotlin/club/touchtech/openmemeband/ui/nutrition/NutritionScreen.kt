@@ -74,6 +74,7 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionGoalMode
 import club.touchtech.openmemeband.protocol.nutrition.NutritionMacroStrategy
 import club.touchtech.openmemeband.protocol.nutrition.NutritionSettings
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
+import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.catalogMatchPriority
@@ -136,6 +137,7 @@ internal sealed interface NutritionPanel {
     data class RecipeDetails(val id: Long, val meal: Meal?, val date: LocalDate) : NutritionPanel
     data class Prepare(val template: RecipeTemplate, val meal: Meal?, val date: LocalDate, val fromPlan: Boolean = false) : NutritionPanel
     data class Batch(val id: Long, val date: LocalDate) : NutritionPanel
+    data class EditBatch(val basis: PreparedDishEditBasis) : NutritionPanel
     data class BatchPortion(val id: Long, val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Insights(val date: LocalDate) : NutritionPanel
     data class FuturePlan(val date: LocalDate) : NutritionPanel
@@ -435,7 +437,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             )
         }
         is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back,
-            preferences = preferences[current.existing?.id] ?: ProductPreferences(),
+            preferences = preferences[current.existing?.id] ?: ProductPreferences(), knownProducts = storedProducts,
             onPreferences = current.existing?.id?.takeIf { it > 0 }?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } }) { food ->
             vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food) { saved ->
                 if (current.meal == null) backAfterSave()
@@ -501,6 +503,11 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 val composition by compositionFlow.collectAsStateWithLifecycle(initialValue = null)
                 val recipe = templates?.firstOrNull { it.id == batch.recipeId }
                 BatchDetails(batch, composition?.first, composition?.second, composition?.third, recipe, busy, failed, ::back,
+                    onEdit = composition?.let { (ingredients, plan, _) ->
+                        runCatching { PreparedDishEditBasis(batch, ingredients, plan) }.getOrNull()?.let { basis ->
+                            { push(NutritionPanel.EditBatch(basis)) }
+                        }
+                    },
                     onRecipe = recipe?.let { template ->
                         { push(NutritionPanel.RecipeDetails(template.id, null, current.date)) }
                     },
@@ -510,6 +517,10 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     onDelete = { closed -> vm.deleteBatch(batch.id) { closed(); backAfterSave() } })
             } else NutritionPage(stringResource(R.string.nutrition_batches), ::back) { Text(stringResource(R.string.nutrition_loading)) }
         }
+        is NutritionPanel.EditBatch -> PreparationEditor(current.basis.editorTemplate(), products, busy, failed,
+            dismiss = ::back, clearError = vm::clearError, saveProduct = vm::saveFood, preferences = preferences,
+            onFamilySubmitted = {}, save = { draft -> vm.editBatch(current.basis, draft) { backAfterSave() } }, editBasis = current.basis,
+            liveBatch = batches?.firstOrNull { it.id == current.basis.batch.id })
         is NutritionPanel.BatchPortion -> {
             val batch = batches?.firstOrNull { it.id == current.id }
             if (batch != null && batch.remainingUnits > 0) PortionSheet(batch.name, batch.facts, minOf(100.0, batch.remainingGrams), current.meal, busy, failed,
@@ -1009,18 +1020,19 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
 
 @Composable
 internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy: Boolean, failed: Boolean, dismiss: () -> Unit,
-    preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null, save: (FoodProduct) -> Unit) {
-    var name by remember { mutableStateOf((current?.name ?: draft?.name).orEmpty()) }
-    var barcode by remember { mutableStateOf((current?.barcode ?: draft?.barcode).orEmpty()) }
-    var brand by remember { mutableStateOf((current?.brand ?: draft?.brand).orEmpty()) }
-    var kcal by remember { mutableStateOf((current?.facts?.per100?.kcal ?: draft?.kcal)?.let(::input).orEmpty()) }
-    var protein by remember { mutableStateOf((current?.facts?.per100?.protein ?: draft?.protein)?.let(::input).orEmpty()) }
-    var fat by remember { mutableStateOf((current?.facts?.per100?.fat ?: draft?.fat)?.let(::input).orEmpty()) }
-    var carbs by remember { mutableStateOf((current?.facts?.per100?.carbs ?: draft?.carbs)?.let(::input).orEmpty()) }
+    preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null, knownProducts: List<FoodProduct>? = null, save: (FoodProduct) -> Unit) {
+    var name by rememberSaveable { mutableStateOf((current?.name ?: draft?.name).orEmpty()) }
+    var barcode by rememberSaveable { mutableStateOf((current?.barcode ?: draft?.barcode).orEmpty()) }
+    var brand by rememberSaveable { mutableStateOf((current?.brand ?: draft?.brand).orEmpty()) }
+    var kcal by rememberSaveable { mutableStateOf((current?.facts?.per100?.kcal ?: draft?.kcal)?.let(::input).orEmpty()) }
+    var protein by rememberSaveable { mutableStateOf((current?.facts?.per100?.protein ?: draft?.protein)?.let(::input).orEmpty()) }
+    var fat by rememberSaveable { mutableStateOf((current?.facts?.per100?.fat ?: draft?.fat)?.let(::input).orEmpty()) }
+    var carbs by rememberSaveable { mutableStateOf((current?.facts?.per100?.carbs ?: draft?.carbs)?.let(::input).orEmpty()) }
     val originalBarcode = current?.barcode ?: draft?.barcode
     val originalName = current?.name ?: draft?.name
     val originalBrand = current?.brand ?: draft?.brand
     val selectedBarcode = barcode.ifBlank { null }
+    val duplicate = conflictingProductBarcode(selectedBarcode, current?.id, knownProducts.orEmpty())
     // If the user changes product identity, keep the manually entered facts but don't misattribute them.
     val keepsIdentity = if (originalBarcode != null) sameBarcode(selectedBarcode, originalBarcode)
     else selectedBarcode == null && name.trim().equals(originalName?.trim(), ignoreCase = true) &&
@@ -1039,7 +1051,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
     }, footer = {
         ErrorLine(failed)
         PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let(save) },
-            Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
+            Modifier.fillMaxWidth(), enabled = parsed != null && duplicate == null && !busy, large = true)
     }) {
         if (draft != null) {
             Text(stringResource(when {
@@ -1052,8 +1064,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
         SectionTitle(stringResource(R.string.nutrition_product_details_section))
         NutritionField(stringResource(R.string.nutrition_name), name, onChange = { name = it.take(120) })
         NutritionField(stringResource(R.string.nutrition_brand), brand, onChange = { brand = it.take(120) })
-        NutritionField(stringResource(R.string.nutrition_barcode), barcode,
-            keyboard = KeyboardType.Number, onChange = { barcode = it.filter(Char::isDigit).take(32) })
+        ProductBarcodeField(barcode, busy, duplicate, onChange = { barcode = it })
         SectionTitle(stringResource(R.string.nutrition_per100))
         NutritionField(stringResource(R.string.nutrition_energy), kcal, decimal = true, onChange = { kcal = it })
         NutritionField(stringResource(R.string.nutrition_protein), protein, decimal = true, onChange = { protein = it })

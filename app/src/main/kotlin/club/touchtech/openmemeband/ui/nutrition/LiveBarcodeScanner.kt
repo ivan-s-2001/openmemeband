@@ -73,7 +73,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Inline camera card, opened only after the user explicitly selects scanning. */
 @Composable
-internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit, onPhoto: () -> Unit, qrMode: Boolean = false) {
+internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit, onPhoto: (() -> Unit)? = null, qrMode: Boolean = false) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hasCamera = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
@@ -131,7 +131,7 @@ internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Uni
                 Text(stringResource(if (qrMode) R.string.nutrition_share_scan_hint else R.string.nutrition_scan_align), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
         }
-        PillButton(stringResource(if (qrMode) R.string.nutrition_share_photo else R.string.nutrition_barcode_image), onPhoto, Modifier.fillMaxWidth(),
+        if (onPhoto != null) PillButton(stringResource(if (qrMode) R.string.nutrition_share_photo else R.string.nutrition_barcode_image), onPhoto, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_image, style = PillStyle.TONAL)
     }
 }
