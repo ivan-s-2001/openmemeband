@@ -2,9 +2,11 @@ package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -16,9 +18,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.GymAction
@@ -31,6 +37,7 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.corners
 import club.touchtech.openmemeband.ui.lists.PickDateDialog
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -39,6 +46,7 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DayStripRow
 import club.touchtech.openmemeband.ui.today.Tile
 import club.touchtech.openmemeband.ui.today.TileChevron
+import club.touchtech.openmemeband.ui.today.TileTitle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -55,9 +63,10 @@ internal fun TrainingCalendar(date: LocalDate, marks: Map<LocalDate, TrainingDay
             IconButton(onClick = { select(date.minusWeeks(1)) }) {
                 Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.gym_week_previous), tint = c.text)
             }
-            Column(Modifier.weight(1f).clickable { chooseDate = true }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), style = Omb.text.cardTitle, color = c.text)
-                Text(stringResource(R.string.gym_schedule_date), style = Omb.text.meta, color = c.textSecondary)
+            val dateLabel = stringResource(R.string.gym_schedule_date)
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = dateLabel) { chooseDate = true },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), style = Omb.text.cardTitle, color = c.text, textAlign = TextAlign.Center)
             }
             if (date != today) IconButton(onClick = { select(today) }) {
                 Icon(painterResource(R.drawable.ic_calendar_today), stringResource(R.string.gym_week_today), tint = c.text)
@@ -152,27 +161,33 @@ internal fun TrainingPlanDialogs(plan: TrainingPlanActions, gym: GymState?, busy
     }
 }
 
-/** The two principal entry points are cards, consistent with the Today dashboard. */
+/** Same title/arrow layout, mirrored corners, 12dp gap and responsive geometry as Today. */
 @Composable
-internal fun TrainingStartTiles(allowFree: Boolean, busy: Boolean, free: () -> Unit, programs: () -> Unit) {
+internal fun TrainingStartTiles(allowFree: Boolean, busy: Boolean, programCount: Int, free: () -> Unit, programs: () -> Unit) {
     val c = Omb.colors
     val choices = buildList {
         if (allowFree) add(true)
         add(false)
     }
-    EqualHeightCards(choices, maxColumns = 2, minWidth = 128.dp) { isFree, modifier ->
-        val container = if (isFree) c.primaryContainer else c.mintContainer
-        val fg = if (isFree) c.onPrimaryContainer else c.onMintContainer
-        val open = if (isFree) free else programs
-        val enabled = !busy || !isFree
-        // Same tile geometry, figure type, icon and chevron as Today; no separate training palette.
-        Tile(container, OmbShapes.tile, modifier, onClick = open, enabled = enabled) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(if (isFree) R.drawable.ic_play_arrow else R.drawable.ic_fitness_center), null, Modifier.size(20.dp), tint = fg)
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TileChevron(fg)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val paired = choices.size == 2 && trainingTileColumns(maxWidth.value, LocalDensity.current.fontScale) == 2
+        EqualHeightCards(choices, maxColumns = if (paired) 2 else 1, minWidth = 172.dp, gap = 12.dp) { isFree, modifier ->
+            val container = if (isFree) c.mintContainer else c.primaryContainer
+            val fg = if (isFree) c.onMintContainer else c.onPrimaryContainer
+            val end = paired && !isFree
+            val shape = if (!paired) OmbShapes.tile else if (isFree) corners(32.dp, 32.dp, 64.dp, 32.dp) else corners(32.dp, 32.dp, 32.dp, 64.dp)
+            val open = if (isFree) free else programs
+            val enabled = !busy || !isFree
+            val title = stringResource(if (isFree) R.string.gym_start_free else R.string.gym_programs)
+            Tile(container, shape, modifier.alpha(if (enabled) 1f else .55f), end = end, onClick = open, enabled = enabled) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (end) TileChevron(fg)
+                    TileTitle(if (isFree) R.drawable.ic_play_arrow else R.drawable.ic_fitness_center, title, fg)
+                    if (!end) TileChevron(fg)
+                }
+                Text(stringResource(if (isFree) R.string.gym_tile_start else if (programCount == 0) R.string.gym_tile_create else R.string.gym_tile_choose),
+                    style = Omb.text.figureM, color = fg, textAlign = if (end) TextAlign.End else TextAlign.Start)
             }
-            Text(stringResource(if (isFree) R.string.gym_start_free else R.string.gym_programs), style = Omb.text.tileLabel, color = fg)
         }
     }
 }

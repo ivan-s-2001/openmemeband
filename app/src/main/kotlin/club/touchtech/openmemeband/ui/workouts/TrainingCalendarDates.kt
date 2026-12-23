@@ -23,3 +23,7 @@ internal fun trainingMarks(gym: GymState?, deviceDays: Set<LocalDate> = emptySet
     val planned = gym?.appointments.orEmpty().filterNot { it.id in finished }.map { it.date }.toSet()
     return (done + planned).associateWith { TrainingDayMark(it in planned, it in done) }
 }
+
+/** Same adaptive columns as Today, with room for the longer training titles. */
+internal fun trainingTileColumns(contentWidth: Float, fontScale: Float): Int =
+    club.touchtech.openmemeband.ui.components.adaptiveCardColumns(contentWidth, 172f, fontScale, 12f, 2)

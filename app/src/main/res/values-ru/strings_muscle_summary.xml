@@ -5,7 +5,7 @@
     <string name="muscle_summary_total">Рабочих силовых подходов: %1$d</string>
     <string name="muscle_summary_counts">%1$d осн. · %2$d доп.</string>
     <string name="muscle_summary_unknown">Без указания мышц: %1$d</string>
-    <string name="muscle_summary_note">Тёмный цвет — основные мышцы, светлый — дополнительные. Подход может учитываться в нескольких группах. Это не измерение нагрузки на мышцы.</string>
+    <string name="muscle_summary_note">Подход может учитываться в нескольких группах. Это не измерение нагрузки.</string>
     <string name="muscle_quads">Квадрицепсы</string>
     <string name="muscle_hamstrings">Задняя поверхность бедра</string>
     <string name="muscle_glutes">Ягодицы</string>
@@ -20,8 +20,9 @@
     <string name="muscle_core">Мышцы корпуса</string>
     <string name="muscle_map_front">Спереди</string>
     <string name="muscle_map_back">Сзади</string>
-    <string name="muscle_map_note">Насыщенность — число рабочих подходов; светлее — вспомогательные мышцы.</string>
+    <string name="muscle_map_note">Синий — основные мышцы, зелёный — дополнительные.</string>
     <string name="muscle_history_all_groups">Все группы мышц</string>
     <string name="muscle_history_chart">Подходы по дням тренировок</string>
     <string name="muscle_map_tap">Нажмите на группу, чтобы отфильтровать историю.</string>
+    <string name="muscle_map_unavailable">Схема недоступна</string>
 </resources>

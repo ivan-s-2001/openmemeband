@@ -212,29 +212,18 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
     }
 }
 
+/** Calendar rows share the plan/device list vocabulary: one compact, tappable summary. */
 @Composable
 internal fun ManualTrainingHistoryCard(session: GymSession) {
     val n = nav
     val c = Omb.colors
-    club.touchtech.openmemeband.ui.today.DetailCard(Modifier.clip(OmbShapes.group)
-        .clickable(role = androidx.compose.ui.semantics.Role.Button) { n.push(Route.TrainingSession(session.id)) }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_fitness_center, c.mintContainer, c.onMintContainer)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(session.programName ?: stringResource(R.string.gym_history_item), style = Omb.text.cardTitle, color = c.text)
-                Text(dayName(session.startMillis / 1000), style = Omb.text.rowSub, color = c.textSecondary)
-            }
-            club.touchtech.openmemeband.ui.today.TileChevron(c.textSecondary)
-        }
-        val stats = listOf(
-            stringResource(R.string.gym_duration_label) to gymClock(session.durationSeconds),
-            stringResource(R.string.gym_sets_title) to session.entries.size.toString(),
-        )
-        club.touchtech.openmemeband.ui.components.EqualHeightCards(stats, maxColumns = 2, minWidth = 100.dp) { (label, value), modifier ->
-            Column(modifier.clip(OmbShapes.inner).background(c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, style = Omb.text.figureM, color = c.text)
-                Text(label, style = Omb.text.meta, color = c.textSecondary)
-            }
+    RowGroup {
+        row {
+            club.touchtech.openmemeband.ui.components.NavRow(
+                session.programName ?: stringResource(R.string.gym_history_item),
+                stringResource(R.string.gym_history_compact, gymClock(session.durationSeconds), session.entries.size),
+                icon = R.drawable.ic_fitness_center, iconContainer = c.mintContainer, iconContent = c.onMintContainer,
+            ) { n.push(Route.TrainingSession(session.id)) }
         }
     }
 }

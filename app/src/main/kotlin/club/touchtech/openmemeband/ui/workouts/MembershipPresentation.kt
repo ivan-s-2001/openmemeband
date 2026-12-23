@@ -16,6 +16,25 @@ internal data class MembershipSections(
     val primary: GymTerm? get() = active.firstOrNull() ?: upcoming.firstOrNull() ?: readyToRenew.firstOrNull()
 }
 
+/** One current-card presentation, independent of the selected training calendar day. */
+internal data class MembershipTeaser(
+    val term: GymTerm,
+    val status: GymTermStatus,
+    val remainingVisits: Int?,
+    val activeCount: Int,
+    val renewSoon: Boolean,
+    val renewalRecorded: Boolean,
+)
+
+internal fun membershipTeaser(terms: List<GymTerm>, today: LocalDate): MembershipTeaser? {
+    val sections = membershipSections(terms, today)
+    val term = sections.primary ?: return null
+    val status = term.status(today)
+    val renewed = membershipHasRenewal(term, terms, today)
+    return MembershipTeaser(term, status, term.remaining.takeIf { status == GymTermStatus.ACTIVE },
+        sections.active.size, membershipRenewSoon(term, today) && !renewed, renewed)
+}
+
 internal fun gymKey(name: String): String = name.trim().lowercase(Locale.ROOT)
 
 /** Active terms first, then future terms. Only the latest ended term per otherwise inactive

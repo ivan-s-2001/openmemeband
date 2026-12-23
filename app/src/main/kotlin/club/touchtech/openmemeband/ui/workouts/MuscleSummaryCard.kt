@@ -1,16 +1,21 @@
 package club.touchtech.openmemeband.ui.workouts
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
@@ -19,12 +24,11 @@ import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.muscleHistory
 import club.touchtech.openmemeband.training.muscleSummary
+import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.Bar
-import club.touchtech.openmemeband.ui.today.Bars
 import club.touchtech.openmemeband.ui.today.CardHeader
 import club.touchtech.openmemeband.ui.today.DetailCard
 import club.touchtech.openmemeband.ui.today.Track
@@ -35,6 +39,8 @@ internal fun MuscleSummaryCard(entries: List<GymEntry>, modifier: Modifier = Mod
     selected: TrainingMuscle? = null, select: ((TrainingMuscle?) -> Unit)? = null, sessions: List<GymSession> = emptyList()) {
     val summary = remember(entries) { muscleSummary(entries) }
     val c = Omb.colors
+    val primary = musclePrimaryColor()
+    val secondary = muscleSecondaryColor()
     DetailCard(modifier) {
         CardHeader(stringResource(R.string.muscle_summary_title), periodLabel)
         if (summary.totalStrengthSets == 0) {
@@ -54,8 +60,8 @@ internal fun MuscleSummaryCard(entries: List<GymEntry>, modifier: Modifier = Mod
                     }
                     val total = summary.totalStrengthSets.toFloat()
                     Box(Modifier.fillMaxWidth()) {
-                        Track((group.primary + group.secondary) / total, c.surface, c.primary.copy(alpha = .35f), 6.dp)
-                        if (group.primary > 0) Track(group.primary / total, androidx.compose.ui.graphics.Color.Transparent, c.primary, 6.dp)
+                        Track((group.primary + group.secondary) / total, c.surface, secondary, 6.dp)
+                        if (group.primary > 0) Track(group.primary / total, androidx.compose.ui.graphics.Color.Transparent, primary, 6.dp)
                     }
                 }
             }
@@ -91,11 +97,28 @@ private fun MuscleHistoryChart(sessions: List<GymSession>, muscle: TrainingMuscl
     val title = stringResource(muscleLabel(muscle))
     val dateFormat = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy")
     CardHeader(title, stringResource(R.string.muscle_history_chart))
-    Bars(points.map { Bar((it.primary + it.secondary) / top, if (it.primary > 0) c.primary else c.primary.copy(alpha = .4f)) },
-        105.dp, title, tip = { i ->
-            val point = points[i]
-            point.date.format(dateFormat) + " · " + stringResource(R.string.muscle_summary_counts, point.primary, point.secondary)
-        })
+    val primary = musclePrimaryColor()
+    val secondary = muscleSecondaryColor()
+    ChartScrub(slots = points.size, modifier = Modifier.fillMaxWidth(), tip = { i ->
+        val point = points[i]
+        point.date.format(dateFormat) + " · " + stringResource(R.string.muscle_summary_counts, point.primary, point.secondary)
+    }) { picked ->
+        Canvas(Modifier.fillMaxWidth().height(105.dp)) {
+            val cell = size.width / points.size
+            val width = (cell * .72f).coerceAtLeast(.5f)
+            points.forEachIndexed { index, point ->
+                val x = cell * index + (cell - width) / 2f
+                val mainHeight = size.height * point.primary / top
+                val extraHeight = size.height * point.secondary / top
+                val total = mainHeight + extraHeight
+                val alpha = if (picked == null || picked == index) 1f else .5f
+                if (total > 0) drawRoundRect(secondary.copy(alpha = secondary.alpha * alpha),
+                    Offset(x, size.height - total), Size(width, total), CornerRadius(minOf(width / 2f, 3.dp.toPx())))
+                if (mainHeight > 0) drawRoundRect(primary.copy(alpha = alpha),
+                    Offset(x, size.height - mainHeight), Size(width, mainHeight), CornerRadius(minOf(width / 2f, 3.dp.toPx())))
+            }
+        }
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(points.first().date.format(dateFormat), style = Omb.text.meta, color = c.textSecondary)
         if (points.size > 1) Text(points.last().date.format(dateFormat), style = Omb.text.meta, color = c.textSecondary)

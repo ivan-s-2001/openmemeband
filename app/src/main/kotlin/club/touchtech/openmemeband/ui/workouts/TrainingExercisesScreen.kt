@@ -404,6 +404,7 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
                 1 -> item { TrainingExerciseProgress(exercise, sessions) }
                 2 -> item {
                     val muscles = attribution(exercise)
+                    ExerciseMuscleMap(exercise)
                     RowGroup {
                         row { ListRow(stringResource(R.string.gym_filter_muscles), gymMuscleLabel(exercise.muscle)) }
                         if (muscles != null) {
