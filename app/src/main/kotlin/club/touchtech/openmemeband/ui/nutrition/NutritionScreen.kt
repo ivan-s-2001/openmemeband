@@ -737,9 +737,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             onPhoto = ::choosePhoto,
         )
     }
-    // Tapping an ingredient opens a search already seeded with its abstract name.
-    // Free typing never sends requests on each keystroke.
-    LaunchedEffect(initialQuery) { if (initialQuery.isNotBlank()) submit(initialQuery) }
+    // A prefilled ingredient name, like typing, searches saved and cached products first.
+    // Only the explicit search action or a scanned barcode starts a remote request.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SearchField(
             value = query,
