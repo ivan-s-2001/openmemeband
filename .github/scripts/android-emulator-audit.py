@@ -62,7 +62,15 @@ def match(node, labels, field=False):
         return False
     if field and a.get("class") != "android.widget.EditText":
         return False
-    values = {part.strip().casefold() for key in ("text", "content-desc") for part in a.get(key, "").splitlines()}
+    # Compose exposes the label as a separate child View inside the real EditText.
+    # This relationship was observed in the API 35 artifact, not guessed from coordinates.
+    sources = node.iter("node") if field else (node,)
+    values = {
+        part.strip().casefold()
+        for source in sources
+        for key in ("text", "content-desc")
+        for part in source.get(key, "").splitlines()
+    }
     return any(label.casefold() in values for label in labels)
 
 def swipe(direction):
@@ -108,8 +116,16 @@ def fill(labels, value):
     for _ in range(len(n.attrib.get("text", ""))):
         shell("input", "keyevent", "67")
     shell("input", "text", value)
+    deadline = time.monotonic() + 8
+    while True:
+        matches = [node for node in dump().iter("node") if match(node, labels, field=True)]
+        if any(node.get("text") == value for node in matches):
+            break
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"Text entry did not reach labeled field {labels}: {value!r}")
+        time.sleep(.2)
     ime = shell("dumpsys", "input_method")
-    if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime:
+    if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
         shell("input", "keyevent", "BACK")
     time.sleep(.3)
 
@@ -180,7 +196,12 @@ try:
     adb("logcat", "-c")
     launch()
     if args.edition == "full":
-        tap("Continue without a band", "Без браслета", scroll=5)
+        # Depending on app initialization the first activity is the Today shell
+        # (verified in the full emulator artifact), or a setup screen.
+        if find(*NUT, seconds=4, optional=True) is None:
+            tap("Continue without a band", "Без браслета", scroll=5)
+        find("Today", "Сегодня")
+        find(*NUT)
     nutrition()
     save_step("fresh_offline_nutrition_360dp")
     tap("Set up my profile", "Настроить профиль", "Заполнить профиль", scroll=3)
@@ -286,6 +307,19 @@ try:
     assert monkey.returncode == 0 and "Events injected: 80" in output and "CRASH:" not in output and "ANR" not in output, output
     launch()
     save_step("bounded_monkey_survived")
+except Exception:
+    # Expose compact synthetic semantics in the GitHub job log as well as artifacts,
+    # including descendants of EditText for diagnosing unsupported selectors.
+    try:
+        (OUT / "failure.png").write_bytes(adb("exec-out", "screencap", "-p").stdout)
+        tree = dump()
+        for node in tree.iter("node"):
+            a = node.attrib
+            if a.get("text") or a.get("content-desc") or a.get("class") in ("android.widget.EditText", "android.widget.CheckBox"):
+                print("UI", {key: a.get(key) for key in ("class", "text", "content-desc", "bounds", "checked", "enabled")}, flush=True)
+    except Exception as diagnostic_error:
+        print("Diagnostic capture failed:", diagnostic_error, flush=True)
+    raise
 finally:
     logs = adb("logcat", "-d", "-v", "threadtime", timeout=30, check=False).stdout.decode(errors="replace")
     (OUT / "logcat.txt").write_text(logs)
