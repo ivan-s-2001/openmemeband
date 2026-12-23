@@ -8,6 +8,7 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.ManualTrainingStore
 import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymState
+import club.touchtech.openmemeband.training.reconcileTrainingHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,8 +48,7 @@ class ManualTrainingViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             try {
                 val next = withContext(Dispatchers.IO) { store.apply(action, System.currentTimeMillis()) }
-                _state.value = next.copy(history = (next.history + previous.history.filter { old -> next.history.none { it.id == old.id } })
-                    .sortedByDescending { it.startMillis })
+                _state.value = reconcileTrainingHistory(previous, next, action)
                 onSuccess()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { LogBook.w("Manual training: save failed", e); _failed.value = true } finally { _busy.value = false }
         }

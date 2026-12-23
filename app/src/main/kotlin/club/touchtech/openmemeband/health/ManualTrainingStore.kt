@@ -41,7 +41,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
 
     /** Reads the current draft inside the write transaction (not stale UI state).
      * On finish, insert the completed session and delete the draft in the same commit.
-     * Returned history is only the newly committed session, if any.
+     * Returned history may be partial; removal explicitly loads the full authoritative history.
      */
     fun apply(action: GymAction, now: Long): GymState {
         val db = health.writableDatabase
@@ -49,7 +49,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.NormalizeExercise || action is GymAction.QuickAdd || action is GymAction.AddToBlock || action is GymAction.SaveSession || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.NormalizeExercise || action is GymAction.QuickAdd || action is GymAction.AddToBlock || action is GymAction.SaveSession || action is GymAction.RemoveSession || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
                 db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
                 }
@@ -61,6 +61,9 @@ internal class ManualTrainingStore(private val health: HealthStore) {
                 if (draft != current.draft) {
                     if (draft == null) db.delete(TABLE, "id = ?", arrayOf(DRAFT_ID))
                     else db.put(DRAFT_ID, draft.startMillis, now, draft.json())
+                }
+                if (action is GymAction.RemoveSession && current.history.any { it.id == action.id } && result.history.none { it.id == action.id }) {
+                    check(db.delete(TABLE, "id = ?", arrayOf("session:${action.id}")) == 1)
                 }
                 result.history.filterNot { session -> current.history.any { it == session } }.forEach { session ->
                     db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())

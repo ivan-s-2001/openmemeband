@@ -53,12 +53,12 @@ internal fun TrainingHistoryEdit(original: GymSession, state: GymState, busy: Bo
             PillButton(stringResource(R.string.gym_save), { save(edited) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && edited != original && edited.entries.isNotEmpty())
             PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
         }) {
-            edited.blocks.forEach { block ->
+            edited.blocks.filter { block -> edited.entries.any { it.slot.blockId == block.id } }.forEach { block ->
                 item(key = block.id) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (block.exerciseIds.size > 1) SectionTitle(stringResource(R.string.gym_superset))
                         RowGroup {
-                            block.exerciseIds.forEach { id ->
+                            block.exerciseIds.filter { id -> edited.entries.any { it.slot.blockId == block.id && it.slot.exerciseId == id } }.forEach { id ->
                                 row { ListRow(gymName(block.exercise(id))) }
                                 edited.entries.filter { it.slot.blockId == block.id && it.slot.exerciseId == id }.sortedBy { it.slot.round }.forEach { entry ->
                                     row {
@@ -82,12 +82,15 @@ internal fun TrainingHistoryEdit(original: GymSession, state: GymState, busy: Bo
                 SetKindSelector(kind, !busy) { kind = it }
                 PillButton(stringResource(R.string.gym_save), { replace(entry.copy(value = value, kind = kind)) },
                     Modifier.fillMaxWidth(), large = true, enabled = !busy && value.validFor(entry.exercise()))
-                DeleteButton(stringResource(R.string.gym_undo_set), {
-                    if (remove) {
-                        edited = edited.copy(entries = edited.entries.filterNot { it.id == entry.id })
-                        selected = null
-                    } else remove = true
-                }, Modifier.fillMaxWidth(), confirmed = remove, enabled = !busy)
+                if (edited.entries.size > 1) {
+                    if (remove) Text(stringResource(R.string.gym_remove_history_set_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    DeleteButton(stringResource(R.string.gym_remove_history_set), {
+                        if (remove) {
+                            edited = edited.copy(entries = edited.entries.filterNot { it.id == entry.id })
+                            selected = null
+                        } else remove = true
+                    }, Modifier.fillMaxWidth(), confirmed = remove, enabled = !busy)
+                } else Text(stringResource(R.string.gym_remove_last_history_set_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
         }
         if (adding) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->

@@ -69,4 +69,47 @@ class GymProgramsTest {
         assertTrue(state.exercise(exercise.id).archived)
         assertNull(CustomGymExercise.decode("custom:bogus"))
     }
+
+    @Test fun removeCompletedManualSessionPreservesPlanAppointmentAndUnrelatedHistoryAndDraft() {
+        val plan = program()
+        var state = GymState().act(GymAction.SaveProgram(plan)).act(GymAction.Schedule(plan.id, date, 2))
+        val appointment = state.appointments.first()
+        state = state.act(GymAction.StartAppointment(appointment.id))
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101).act(GymAction.Finish, 102)
+        val removed = state.history.single()
+        state = state.act(GymAction.Start).act(GymAction.AddSingles(listOf("crunch"), 1))
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(12)), 103).act(GymAction.Finish, 104).act(GymAction.Start, 105)
+        val preserved = state.history.first { it.id != removed.id }
+        val before = state
+        assertTrue(before.reopensAppointmentOnRemove(removed.id))
+        assertFalse(before.reopensAppointmentOnRemove(preserved.id))
+        val action = GymAction.RemoveSession(removed.id)
+        state = state.act(action, 106)
+        assertEquals(listOf(preserved), state.history)
+        assertEquals(before.draft, state.draft)
+        assertEquals(before.programs, state.programs)
+        assertEquals(before.appointments, state.appointments)
+        assertFalse(state.appointmentComplete(appointment.id))
+        assertEquals(state, state.act(action))
+        assertEquals(state.history, reconcileTrainingHistory(before, state, action).history)
+        assertEquals(state.history, reconcileTrainingHistory(state, state.copy(history = emptyList()), GymAction.SetRest(30)).history)
+        val reopened = state.act(GymAction.Discard).act(GymAction.StartAppointment(appointment.id))
+        assertEquals(appointment.id, reopened.draft?.appointmentId)
+    }
+
+    @Test fun deletingOneLinkedRecordDoesNotReopenAppointmentWhileAnotherRemains() {
+        val original = program()
+        var state = GymState().act(GymAction.SaveProgram(original)).act(GymAction.Schedule(original.id, date))
+        val appt = state.appointments.single()
+        state = state.act(GymAction.StartAppointment(appt.id))
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101).act(GymAction.Finish, 102)
+        val first = state.history.single()
+        val second = first.copy(id = "other-linked-session")
+        state = state.copy(history = listOf(first, second))
+        assertFalse(state.reopensAppointmentOnRemove(first.id))
+        val next = state.act(GymAction.RemoveSession(first.id))
+        assertTrue(next.appointmentComplete(appt.id))
+        assertTrue(next.reopensAppointmentOnRemove(second.id))
+        assertEquals(listOf(second), next.history)
+    }
 }

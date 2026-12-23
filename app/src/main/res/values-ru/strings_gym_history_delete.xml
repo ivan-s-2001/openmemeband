@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_remove_session">Удалить тренировку</string>
+    <string name="gym_remove_session_confirm">Удалить эту тренировку?</string>
+    <string name="gym_remove_session_hint">Запись и её подходы будут удалены безвозвратно. Программы, другие тренировки и посещения по абонементу сохранятся.</string>
+    <string name="gym_remove_session_appointment_hint">Связанная запланированная тренировка снова станет незавершённой в календаре.</string>
+    <string name="gym_session_missing">Тренировка не найдена.</string>
+    <string name="gym_remove_history_set">Удалить подход</string>
+    <string name="gym_remove_history_set_hint">Подход будет удалён только после сохранения изменений тренировки.</string>
+    <string name="gym_remove_last_history_set_hint">Последний подход удаляется вместе с тренировкой.</string>
+</resources>

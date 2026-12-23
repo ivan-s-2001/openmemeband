@@ -260,6 +260,10 @@ data class GymState(
         ?: history.firstNotNullOfOrNull { session -> session.entries.firstOrNull { it.slot.exerciseId == id }?.exerciseDefinition }
         ?: error("Unknown exercise identity")
     fun appointmentComplete(id: String) = history.any { it.appointmentId == id }
+    fun reopensAppointmentOnRemove(sessionId: String): Boolean {
+        val appointmentId = history.firstOrNull { it.id == sessionId }?.appointmentId ?: return false
+        return appointments.any { it.id == appointmentId } && history.none { it.id != sessionId && it.appointmentId == appointmentId }
+    }
     fun recent(): List<String> = (draft?.entries.orEmpty().asReversed().asSequence() +
         history.asSequence().flatMap { it.entries.asReversed().asSequence() })
         .map { it.slot.exerciseId }.distinct().take(6).toList()
@@ -299,6 +303,7 @@ sealed interface GymAction {
     data class FinishBlock(val blockId: String) : GymAction
     data class ResizeExercise(val blockId: String, val exerciseId: String, val rounds: Int) : GymAction
     data class SaveSession(val session: GymSession) : GymAction
+    data class RemoveSession(val id: String) : GymAction
     data class Regroup(val occurrences: Set<GymOccurrence>, val group: GymGroup?) : GymAction
     data class RemoveOccurrence(val occurrence: GymOccurrence) : GymAction
     data class AddRound(val blockId: String, val exerciseId: String? = null, val kind: GymSetKind? = null) : GymAction
@@ -349,6 +354,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
         is GymAction.StartAppointment -> return appointments.firstOrNull { it.id == action.appointmentId && !appointmentComplete(it.id) }
             ?.let { startProgram(it.program, it.id) } ?: this
         is GymAction.SaveProgram -> return copy(programs = programs.filterNot { it.id == action.program.id } + action.program)
+        is GymAction.RemoveSession -> return copy(history = history.filterNot { it.id == action.id })
         is GymAction.SaveSession -> {
             val original = history.firstOrNull { it.id == action.session.id } ?: return this
             val edited = action.session
@@ -437,7 +443,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
     return when (action) {
         GymAction.Start, is GymAction.StartProgram, is GymAction.RepeatSession, is GymAction.StartAppointment, is GymAction.SaveProgram,
         is GymAction.RemoveProgram, is GymAction.Schedule, is GymAction.RemoveAppointment, is GymAction.MoveAppointment, is GymAction.SaveExercise,
-        is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise -> this
+        is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.RemoveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise -> this
         is GymAction.AddBlock -> {
             require(d.pausedAt == null && !d.isPerforming)
             val block = newBlock(action.group, action.exercises.toList(), action.initialRounds).copy(freeFlow = action.freeFlow)
@@ -663,4 +669,12 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             }, d.entries, d.programName, d.appointmentId, d.programId)) + history)
         GymAction.Discard -> copy(draft = null)
     }
+}
+
+/** The store returns a complete authoritative history for removal, so no stale UI entry may
+ * be merged back. Other actions can return only changed/new sessions. */
+internal fun reconcileTrainingHistory(previous: GymState, next: GymState, action: GymAction): GymState {
+    val history = if (action is GymAction.RemoveSession) next.history else
+        next.history + previous.history.filter { old -> next.history.none { it.id == old.id } }
+    return next.copy(history = history.sortedByDescending { it.startMillis })
 }

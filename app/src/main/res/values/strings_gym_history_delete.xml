@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_remove_session">Delete workout</string>
+    <string name="gym_remove_session_confirm">Delete this workout?</string>
+    <string name="gym_remove_session_hint">This record and its sets will be permanently deleted. Programs, other workouts and membership visits will be retained.</string>
+    <string name="gym_remove_session_appointment_hint">Its scheduled appointment will become incomplete in your calendar again.</string>
+    <string name="gym_session_missing">Workout not found.</string>
+    <string name="gym_remove_history_set">Delete set</string>
+    <string name="gym_remove_history_set_hint">The set will be removed only when you save this workout.</string>
+    <string name="gym_remove_last_history_set_hint">To delete the final set, delete the entire workout.</string>
+</resources>
