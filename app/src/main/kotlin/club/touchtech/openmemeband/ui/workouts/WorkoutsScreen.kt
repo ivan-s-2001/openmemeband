@@ -243,7 +243,12 @@ fun ManualWorkoutScreen(health: HealthViewModel? = if (BuildConfig.NUTRITION_ONL
     }
     var showOverview by rememberSaveable { mutableStateOf(false) }
     val draft = state?.draft
-    val current = draft?.let { d -> d.selectedBlock?.let { d.nextPending(it) } }
+    val current = draft?.let { d ->
+        d.selectedBlock?.let { block ->
+            d.slot ?: d.entries.lastOrNull { it.slot.blockId == block.id }?.slot
+                ?: club.touchtech.openmemeband.training.GymSlot(block.id, block.firstRound(block.exerciseIds.first()), block.exerciseIds.first())
+        }
+    }
     if (exerciseRoute != null) ActiveExerciseScreen(exerciseRoute, state, busy, failed, bpm, manual, back = { n.back() })
     else if (!showOverview && current != null) ActiveExerciseScreen(Route.ManualWorkoutExercise(current.blockId, current.exerciseId), state, busy, failed, bpm, manual, back = { showOverview = true })
     else ActiveWorkoutOverview(state, busy, failed, bpm, manual, back = { n.back() }, open = { blockId, exerciseId ->

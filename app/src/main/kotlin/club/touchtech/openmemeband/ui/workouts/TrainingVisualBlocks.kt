@@ -102,12 +102,12 @@ internal fun TrainingSetTile(row: WorkoutSetRow, modifier: Modifier = Modifier) 
     val container = when (row.state) {
         SetRowState.DONE -> c.mintContainer
         SetRowState.CURRENT -> c.primaryContainer
-        SetRowState.NEXT -> c.surface
+        SetRowState.NEXT, SetRowState.SKIPPED -> c.surface
     }
     val fg = when (row.state) {
         SetRowState.DONE -> c.onMintContainer
         SetRowState.CURRENT -> c.onPrimaryContainer
-        SetRowState.NEXT -> c.textSecondary
+        SetRowState.NEXT, SetRowState.SKIPPED -> c.textSecondary
     }
     Column(modifier.clip(OmbShapes.inner).background(container).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -115,7 +115,7 @@ internal fun TrainingSetTile(row: WorkoutSetRow, modifier: Modifier = Modifier) 
             Text(row.slot.round.toString(), style = Omb.text.meta, color = fg)
             if (row.actual != null) Icon(painterResource(R.drawable.ic_check), stringResource(R.string.gym_plan_complete), Modifier.size(12.dp), tint = fg)
         }
-        Text((row.actual?.value ?: row.target)?.let { valueLabel(it) } ?: stringResource(R.string.gym_set_next),
+        Text(if (row.state == SetRowState.SKIPPED) stringResource(R.string.gym_set_skipped) else (row.actual?.value ?: row.target)?.let { valueLabel(it) } ?: stringResource(R.string.gym_set_next),
             style = Omb.text.rowTitle, color = fg)
         if (row.kind != GymSetKind.WORKING) Text(setKindLabel(row.kind), style = Omb.text.meta, color = fg)
     }

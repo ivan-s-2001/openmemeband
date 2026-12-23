@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,12 +28,13 @@ import club.touchtech.openmemeband.ui.theme.Omb
 internal fun ActionPage(
     title: String, back: () -> Unit, subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
     footer: @Composable ColumnScope.() -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Omb.colors.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         OmbTopBar(title, back, subtitle, actions)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)

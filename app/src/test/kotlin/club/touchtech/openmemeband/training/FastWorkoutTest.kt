@@ -47,12 +47,18 @@ class FastWorkoutTest {
         assertEquals(facts, s.draft!!.entries.take(2))
     }
 
-    @Test fun openFreeWorkoutContinuesAndOnlyRecordedEntriesBecomeHistory() {
+    @Test fun freeWorkoutWaitsForExplicitRoundAndOnlyRecordedEntriesBecomeHistory() {
         val first = GymCatalog.get("squat")
         var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(first, initial = GymValue(10, 10000))).act(GymAction.SetRest(0))
         assertEquals(first.id, s.draft!!.slot!!.exerciseId)
         s = s.log()
-        assertEquals(GymSlot(s.draft!!.blocks.single().id, 2, first.id), s.draft!!.slot)
+        assertEquals(null, s.draft!!.slot)
+        val blockId = s.draft!!.blocks.single().id
+        assertEquals(1, s.draft!!.roundBoundary)
+        assertEquals(1, s.draft!!.blocks.single().plannedRounds)
+        s = s.act(GymAction.ContinueRound(blockId, 1))
+        assertEquals(GymSlot(blockId, 2, first.id), s.draft!!.slot)
+        assertEquals(s, s.act(GymAction.ContinueRound(blockId, 1)))
         s = s.act(GymAction.Finish)
         assertEquals(1, s.history.single().entries.size)
         assertEquals(null, s.history.single().blocks.single().plannedRounds)
@@ -60,6 +66,14 @@ class FastWorkoutTest {
         var g = group
         repeat(4) { g = g.log(100L + it) }
         assertEquals(ids, g.draft!!.entries.map { it.slot.exerciseId })
+        assertEquals(null, g.draft!!.slot)
+        assertEquals(1, g.draft!!.roundBoundary)
+        assertEquals(1, g.draft!!.blocks.single().plannedRounds)
+        val bid = g.draft!!.blocks.single().id
+        val stopped = g.act(GymAction.FinishBlock(bid))
+        assertEquals(null, stopped.draft!!.slot)
+        assertEquals(ids.size, stopped.draft!!.entries.size)
+        g = g.act(GymAction.ContinueRound(bid, 1))
         assertEquals(ids[0], g.draft!!.slot!!.exerciseId)
         assertEquals(2, g.draft!!.slot!!.round)
     }
@@ -87,11 +101,85 @@ class FastWorkoutTest {
         var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(GymCatalog.get("squat")))
         s = s.log(100)
         assertTrue(s.draft!!.remainingRest(101000) > 0)
+        s = s.act(GymAction.ContinueRound(s.draft!!.selectedBlockId!!, 1), 101)
         val slot = s.draft!!.slot!!
         val event = GymAction.Record(slot, GymValue(12, 10000), allowDuringRest = true)
         s = s.act(event, 101)
         assertEquals(2, s.draft!!.entries.size)
         assertEquals(s, s.act(event, 102))
+    }
+
+    @Test fun eachFreeRoundWaitsEvenIfUnequalFutureRoundsAlreadyExist() {
+        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 4, freeFlow = true)).act(GymAction.SetRest(0))
+        val b = s.draft!!.blocks.single().id
+        s = s.act(GymAction.ResizeExercise(b, ids.first(), 3))
+        repeat(4) { s = s.log(100L + it) }
+        assertEquals(1, s.draft!!.roundBoundary)
+        assertEquals(null, s.draft!!.slot)
+        assertEquals(4, s.draft!!.blocks.single().plannedRounds)
+        assertEquals(s, s.act(GymAction.SelectSlot(GymSlot(b, 2, ids[1]))))
+        s = s.act(GymAction.ContinueRound(b, 1))
+        assertEquals(GymSlot(b, 2, ids[0]), s.draft!!.slot)
+        repeat(4) { s = s.log(110L + it) }
+        assertEquals(2, s.draft!!.roundBoundary)
+        assertEquals(s, s.act(GymAction.ContinueRound(b, 1)))
+        s = s.act(GymAction.ContinueRound(b, 2))
+        repeat(4) { s = s.log(120L + it) }
+        assertEquals(3, s.draft!!.roundBoundary)
+        s = s.act(GymAction.ContinueRound(b, 3))
+        assertEquals(GymSlot(b, 4, ids[1]), s.draft!!.slot)
+        repeat(3) { s = s.log(130L + it) }
+        assertEquals(4, s.draft!!.roundBoundary)
+        assertEquals(null, s.draft!!.slot)
+        assertEquals(15, s.draft!!.entries.size)
+        s = s.act(GymAction.FinishBlock(b))
+        assertEquals(15, s.draft!!.entries.size)
+        assertEquals(null, s.draft!!.selectedBlockId)
+    }
+
+    @Test fun explicitRoundSupportsOneToFiveMembersAndEarlyStop() {
+        val all = ids + "lat_pulldown"
+        (1..5).forEach { count ->
+            val ids = all.take(count)
+            val group = if (count == 1) GymGroup.SINGLE else GymGroup.CIRCUIT
+            var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(group, ids, 1, freeFlow = true)).act(GymAction.SetRest(0))
+            val block = s.draft!!.blocks.single().id
+            s = s.log()
+            val old = s.draft!!.entries
+            val stopped = s.act(GymAction.FinishBlock(block))
+            assertEquals(old, stopped.draft!!.entries)
+            assertEquals(count - 1, stopped.draft!!.skippedSlots.size)
+            assertEquals(null, stopped.draft!!.slot)
+            repeat(count - 1) { s = s.log() }
+            assertEquals(ids, s.draft!!.entries.map { it.slot.exerciseId })
+            assertEquals(null, s.draft!!.slot)
+            assertEquals(1, s.draft!!.blocks.single().plannedRounds)
+            s = s.act(GymAction.ContinueRound(block, 1))
+            assertEquals(GymSlot(block, 2, ids.first()), s.draft!!.slot)
+            assertEquals(s, s.act(GymAction.ContinueRound(block, 1)))
+        }
+    }
+
+    @Test fun previousActualNeverInventsDefaultsAndMatchesStandardMeasure() {
+        val s = GymState()
+        assertEquals(null, s.previousActual("treadmill"))
+        assertEquals(null, s.previousActual("crunch"))
+        assertEquals(GymMeasure.DURATION, s.exercise("treadmill").measure)
+        assertEquals(GymMeasure.REPS, s.exercise("crunch").measure)
+        assertEquals(GymMeasure.ASSISTANCE, s.exercise("assisted_squat").measure)
+        assertEquals(GymMeasure.LOAD, s.exercise("squat").measure)
+    }
+
+    @Test fun confirmedStopDuringTimerNeverMakesUpAnActual() {
+        var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(GymCatalog.get("treadmill"), initial = GymValue(seconds = 300)))
+        val slot = s.draft!!.slot!!
+        s = s.act(GymAction.StartSet(slot, GymValue(seconds = 300)), 101)
+        assertTrue(s.draft!!.isPerforming)
+        s = s.act(GymAction.FinishBlock(slot.blockId), 110)
+        assertFalse(s.draft!!.isPerforming)
+        assertEquals(emptyList<GymEntry>(), s.draft!!.entries)
+        assertEquals(setOf(slot), s.draft!!.skippedSlots)
+        assertEquals(null, s.draft!!.selectedBlockId)
     }
 
     @Test fun historyEditLeavesProgramAndOtherFactsUntouched() {

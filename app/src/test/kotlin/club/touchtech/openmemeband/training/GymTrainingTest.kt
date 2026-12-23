@@ -21,6 +21,8 @@ class GymTrainingTest {
         assertEquals(GymValue(reps = 20, grams = 12500), state.draft!!.entries.single().value)
         val repeated = state.act(GymAction.Record(slot, GymValue(reps = 20, grams = 12500)), 220)
         assertEquals(state, repeated) // old button cannot accidentally log the next set
+        assertNull(state.draft!!.slot)
+        state = state.act(GymAction.ContinueRound(slot.blockId, 1), 220)
         assertEquals(2, state.draft!!.slot!!.round)
         assertEquals("leg_extension", state.recent().first())
     }
@@ -34,6 +36,8 @@ class GymTrainingTest {
         assertEquals(1, state.draft!!.entries.size)
         state = state.log(GymValue(22, 10000), 140)
         assertEquals(90, state.draft!!.remainingRest(140000))
+        assertNull(state.draft!!.slot)
+        state = state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 140)
         assertEquals("leg_extension", state.draft!!.slot!!.exerciseId)
         assertEquals(2, state.draft!!.slot!!.round)
         assertEquals(state, state.log(GymValue(25, 10000), 141))
@@ -49,6 +53,8 @@ class GymTrainingTest {
             state = state.log(GymValue(15, 20000), 120)
             assertEquals("biceps_curl", state.draft!!.slot!!.exerciseId)
             state = state.log(GymValue(20, 5000), 130)
+            assertNull(state.draft!!.slot)
+            state = state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 130)
             assertEquals(2, state.draft!!.slot!!.round)
             assertEquals(90, state.draft!!.remainingRest(130000))
         }
@@ -59,7 +65,7 @@ class GymTrainingTest {
         state = state.act(GymAction.TogglePause, 120)
         assertEquals(80, state.draft!!.remainingRest(500000))
         assertEquals(20, state.draft!!.elapsedSeconds(500000))
-        assertEquals(state, state.log(GymValue(reps = 20), 500))
+        assertEquals(state, state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 500))
         state = state.act(GymAction.TogglePause, 500)
         assertEquals(80, state.draft!!.remainingRest(500000))
         state = state.act(GymAction.AdjustRest(-15), 501)
@@ -106,6 +112,8 @@ class GymTrainingTest {
         assertEquals(1, state.draft!!.slot!!.round)
         state = state.log(GymValue(25, 10000), 115)
         assertEquals(3, state.draft!!.entries.size)
+        assertNull(state.draft!!.slot)
+        state = state.act(GymAction.ContinueRound(firstBlock, 1), 116)
         assertEquals(2, state.draft!!.slot!!.round)
     }
 }

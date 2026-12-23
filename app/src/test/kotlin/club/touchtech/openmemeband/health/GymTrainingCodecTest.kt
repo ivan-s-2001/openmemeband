@@ -30,7 +30,7 @@ class GymTrainingCodecTest {
         assertNull(old.blocks.first().plannedRounds)
         val oldDraft = readDraft(JSONObject("""{"version":1,"id":"s","start":1000,"blocks":$oldBlocks,"entries":$entries,
             "selected":"a","paused":null,"paused_ms":0,"rest_until":null,"rest_s":90,"cardio_start":null}"""))
-        assertEquals(2, oldDraft.slot?.round)
+        assertNull(oldDraft.slot) // Legacy completed round waits for explicit continuation.
         assertNull(oldDraft.appointmentId)
         assertEquals(oldDraft, readDraft(JSONObject(oldDraft.json().toString())))
     }
@@ -60,6 +60,19 @@ class GymTrainingCodecTest {
         assertEquals(draft, recovered)
         assertEquals(selected, recovered.slot)
         assertEquals(setOf(first), recovered.skippedSlots)
+    }
+
+    @Test fun completedFreeRoundBoundarySurvivesProcessRestart() {
+        val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "crunch"), 2,
+            mapOf("squat" to GymValue(10, 5000), "crunch" to GymValue(12)), freeFlow = true)
+        val entries = listOf(
+            GymEntry("a", GymSlot("b", 1, "squat"), GymValue(10, 5000), 101),
+            GymEntry("b", GymSlot("b", 1, "crunch"), GymValue(12), 102))
+        val draft = GymDraft("d", 100, listOf(block), "b", entries, roundBoundary = 1)
+        val restored = readDraft(JSONObject(draft.json().toString()))
+        assertEquals(draft, restored)
+        assertNull(restored.slot)
+        assertEquals(1, restored.roundBoundary)
     }
 
     @Test fun definitionRoundTripAndLegacyIdOnlyRow() {

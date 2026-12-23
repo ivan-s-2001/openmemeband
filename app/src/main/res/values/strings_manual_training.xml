@@ -330,4 +330,10 @@
     <string name="gym_review_explanation">Link to a known exercise or keep your original name. Recorded sets stay unchanged.</string>
     <string name="gym_original_name">Originally recorded: %1$s</string>
     <string name="gym_program_history">Program history</string>
+    <string name="gym_continue_round">Next round</string>
+    <string name="gym_finish_group">Finish superset</string>
+    <string name="gym_finish_exercise">Finish exercise</string>
+    <string name="gym_finish_group_confirm">Finish? Unlogged sets will not be recorded.</string>
+    <string name="gym_set_skipped">Skipped</string>
+    <string name="gym_all_sets">All sets</string>
 </resources>

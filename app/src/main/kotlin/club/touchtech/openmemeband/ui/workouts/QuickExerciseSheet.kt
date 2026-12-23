@@ -49,23 +49,43 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () -> Unit,
     excludedIds: Set<String> = emptySet(), onAdd: (GymExercise, Boolean, GymValue) -> Unit) {
+    // All fields belong to the stable dialog, not a lazy-list item's rememberSaveable key.
     var name by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var measure by rememberSaveable { mutableStateOf(GymMeasure.LOAD) }
-    var initial by remember { mutableStateOf(GymValue.default(CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft"))) }
-    var editingToken by remember { mutableStateOf(0) }
+    var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+    var manualMeasure by rememberSaveable { mutableStateOf(GymMeasure.LOAD) }
+    var reps by rememberSaveable { mutableStateOf("") }
+    var mass by rememberSaveable { mutableStateOf("") }
+    var seconds by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+    var focusedOnce by rememberSaveable { mutableStateOf(false) }
     val known = selected?.let { id -> state.exercises.firstOrNull { it.id == id } }
+    // A selected exercise is the source of truth for units, including recent and user-defined rows.
+    val measure = known?.measure ?: manualMeasure
+    val previous = known?.let { state.previousActual(it.id) }
     val recent = state.recent()
     val candidates = state.exercises.filterNot { it.id in excludedIds }.map { ex -> ex to gymName(ex) }.mapNotNull { (ex, label) ->
         gymSearchScore(name, ex.id, label)?.let { score -> Triple(ex, label, score) }
     }.sortedWith(compareByDescending<Triple<GymExercise, String, Int>> { it.third }
         .thenBy { recent.indexOf(it.first.id).takeIf { rank -> rank >= 0 } ?: Int.MAX_VALUE }.thenBy { it.second })
         .take(if (name.isBlank()) 6 else 5)
-    var pending by remember { mutableStateOf(initial) }
-    val allowed = name.isNotBlank() && pending.validFor(CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft"))
+    fun setInputs(value: GymValue?) {
+        reps = value?.reps?.toString().orEmpty()
+        mass = value?.grams?.let(::kg).orEmpty()
+        seconds = value?.seconds?.toString().orEmpty()
+    }
+    val weight = remember(mass) { runCatching { BigDecimal(mass.replace(',', '.')).movePointRight(3).intValueExact() }.getOrNull() }
+    val pending = when (measure) {
+        GymMeasure.LOAD, GymMeasure.ASSISTANCE -> GymValue(reps.toIntOrNull(), weight)
+        GymMeasure.REPS -> GymValue(reps.toIntOrNull())
+        GymMeasure.DURATION -> GymValue(seconds = seconds.toIntOrNull())
+    }
+    val allowed = name.isNotBlank() && pending.validFor(known ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft"))
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(Unit) {
+            if (!focusedOnce) { delay(120); focusedOnce = true; focus.requestFocus(); keyboard?.show() }
+        }
         ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, footer = {
             PillButton(stringResource(R.string.gym_add_selected), {
                 val item = known ?: CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, measure)
@@ -73,34 +93,41 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                 onAdd(item, known == null, pending)
             }, Modifier.fillMaxWidth(), large = true, enabled = !busy && allowed)
         }) {
-            item {
+            item(key = "manual-name") {
                 FilledField(stringResource(R.string.gym_exercise_free_name), name, {
                     name = it.take(100).filterNot(Char::isISOControl)
-                    if (known != null) selected = null
+                    if (selectedName != null && name != selectedName) { selected = null; selectedName = null }
                 }, focusUnderlineOnly = true, fieldModifier = Modifier.focusRequester(focus), imeAction = ImeAction.Next)
-                LaunchedEffect(Unit) { delay(120); focus.requestFocus(); keyboard?.show() }
             }
-            item {
+            item(key = "manual-measurement") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.gym_measure_title))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         GymMeasure.entries.forEach { option ->
                             PillButton(gymMeasureLabel(option), {
                                 if (option != measure) {
-                                    measure = option
-                                    selected = null
-                                    initial = GymValue.default(CustomGymExercise.create("draft", GymMuscle.UNKNOWN, option, "draft"))
-                                    pending = initial
-                                    editingToken += 1
+                                    manualMeasure = option
+                                    selected = null; selectedName = null
+                                    setInputs(null)
                                 }
                             }, style = if (option == measure) PillStyle.FILLED else PillStyle.TONAL)
                         }
                     }
-                    androidx.compose.runtime.key(editingToken) {
-                        FastValueFields(measure, initial, !busy) { pending = it }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else 2
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
+                            if (measure == GymMeasure.DURATION) NumberField(stringResource(R.string.gym_seconds), seconds, { seconds = it }, Modifier.fillMaxWidth(), !busy)
+                            else {
+                                if (measure != GymMeasure.REPS) NumberField(stringResource(if (measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
+                                    mass, { mass = it }, Modifier.weight(1f), !busy, decimal = true, imeAction = ImeAction.Next)
+                                NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f), !busy)
+                            }
+                        }
                     }
-                    if (known != null) Text(stringResource(R.string.gym_previous_value, valueLabel(state.previous(known.id))),
-                        style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    if (previous != null) {
+                        Text(stringResource(R.string.gym_previous_value, valueLabel(previous)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                        PillButton(stringResource(R.string.gym_use_previous), { setInputs(previous) }, style = PillStyle.TONAL)
+                    }
                 }
             }
             if (known == null && candidates.isNotEmpty()) item {
@@ -111,8 +138,8 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                     candidates.forEach { (exercise, label, _) ->
                         row {
                             ListRow(label, muscleSubtitle(exercise), onClick = {
-                                selected = exercise.id; name = label; measure = exercise.measure
-                                initial = state.previous(exercise.id); pending = initial; editingToken++
+                                selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure
+                                setInputs(state.previousActual(exercise.id))
                                 keyboard?.hide()
                             }, leading = {
                                 if (GymExerciseArtwork.hasPreview(exercise.id)) GymExercisePreview(exercise.id, Modifier.size(48.dp))

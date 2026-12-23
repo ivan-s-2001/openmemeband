@@ -44,12 +44,12 @@ object CustomGymExercise {
 }
 
 internal fun GymDraft.completed(block: GymBlock): Boolean =
-    block.plannedRounds != null && nextPending(block) == null
+    nextPending(block) == null
 
 internal fun GymDraft.nextBlock(afterId: String): GymBlock? {
     val index = blocks.indexOfFirst { it.id == afterId }
     return (blocks.drop(index + 1) + blocks.take(index.coerceAtLeast(0))).firstOrNull {
-        it.plannedRounds != null && !completed(it)
+        !completed(it)
     }
 }
 

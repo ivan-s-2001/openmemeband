@@ -1,6 +1,8 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import club.touchtech.openmemeband.training.GymAction
+import club.touchtech.openmemeband.training.GymBlock
+import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
@@ -31,7 +33,28 @@ class ActiveTrainingLogicTest {
         assertEquals(10, s.draft!!.entries.single().workSeconds)
         assertFalse(s.draft!!.isPerforming)
         assertEquals(SetRowState.DONE, s.draft!!.rows(refs[0]).single().state)
+        assertEquals(null, s.draft!!.slot)
+        assertEquals(ExerciseMainAction.CONTINUE, exerciseMainAction(s.draft!!, refs[0], 126000))
+        s = s.act(GymAction.FinishBlock(first.blockId), 127)
         assertEquals(SetRowState.CURRENT, s.draft!!.rows(refs[1]).single().state)
+    }
+
+    @Test fun expandedCardKeepsOriginalOrderAndOnlyOneExpanded() {
+        val ids = listOf("squat", "crunch", "leg_curl", "biceps_curl")
+        val block = GymBlock("b", GymGroup.CIRCUIT, ids, 1)
+        assertEquals(listOf(false, false, true, false), expandedOrder(block, ids[2]).map { it.second })
+        ids.forEach { id ->
+            val rows = expandedOrder(block, id)
+            assertEquals(ids, rows.map { it.first })
+            assertEquals(listOf(id), rows.filter { it.second }.map { it.first })
+        }
+    }
+
+    @Test fun finishedLimitShowsFinishInsteadOfDeadContinueAction() {
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 30, freeFlow = true)
+        val facts = (1..30).map { r -> club.touchtech.openmemeband.training.GymEntry("e$r", club.touchtech.openmemeband.training.GymSlot("b", r, "squat"), GymValue(10, 5000), r.toLong()) }
+        val draft = club.touchtech.openmemeband.training.GymDraft("draft", 100, listOf(block), "b", facts, roundBoundary = 30)
+        assertEquals(ExerciseMainAction.FINISH_BLOCK, exerciseMainAction(draft, ExerciseRef("b", "squat"), 100000))
     }
 
     @Test fun editPlanNeverModifiesActualAndAdditionalRoundIsExplicit() {

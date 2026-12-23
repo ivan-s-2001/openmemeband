@@ -330,4 +330,10 @@
     <string name="gym_review_explanation">Уточните упражнение или оставьте своё. Подходы и исходное название сохранятся.</string>
     <string name="gym_original_name">Записано: %1$s</string>
     <string name="gym_program_history">История программы</string>
+    <string name="gym_continue_round">Новый круг</string>
+    <string name="gym_finish_group">Завершить суперсет</string>
+    <string name="gym_finish_exercise">Закончить упражнение</string>
+    <string name="gym_finish_group_confirm">Завершить? Неотмеченные подходы не будут записаны.</string>
+    <string name="gym_set_skipped">Пропущен</string>
+    <string name="gym_all_sets">Все подходы</string>
 </resources>

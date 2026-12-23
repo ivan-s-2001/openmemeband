@@ -25,6 +25,8 @@ class GymProgramsTest {
         assertEquals(5, program().setCount)
         val actual = GymValue(17, 12000)
         repeat(4) { state = state.act(GymAction.Record(state.draft!!.slot!!, actual), 101L + it) }
+        assertNull(state.draft!!.slot)
+        state = state.act(GymAction.FinishBlock(blocks.first().id), 109)
         assertEquals("crunch", state.draft!!.slot!!.exerciseId)
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(12)), 110)
         assertNull(state.draft!!.slot)

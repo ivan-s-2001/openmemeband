@@ -17,7 +17,8 @@ class GymSkulptUxTest {
         assertEquals("squat", state.draft!!.slot!!.exerciseId)
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 10000), GymSetKind.WARMUP), 101)
         val first = state.draft!!.entries.first()
-        state = state.act(GymAction.SkipRest, 102).act(GymAction.Record(state.draft!!.slot!!, GymValue(8, 20000), GymSetKind.FAILURE), 103)
+        state = state.act(GymAction.ContinueRound(first.slot.blockId, 1), 102).act(GymAction.SkipRest, 102)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(8, 20000), GymSetKind.FAILURE), 103)
         val last = state.draft!!.entries.last()
         assertEquals(state, state.act(GymAction.UndoLast(first.id)))
         state = state.act(GymAction.UndoLast(last.id))
@@ -90,7 +91,8 @@ class GymSkulptUxTest {
         val id = state.draft!!.blocks.single().id
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10)))
         state = state.act(GymAction.SelectBlock(id))
-        val extra = state.draft!!.slot!!
+        assertNull(state.draft!!.slot)
+        val extra = GymSlot(id, 2, "crunch")
         assertEquals(state, state.act(GymAction.Record(extra, GymValue(8))))
         state = state.act(GymAction.AddRound(id)).act(GymAction.Record(extra, GymValue(8)))
         assertEquals(2, state.draft!!.entries.size)

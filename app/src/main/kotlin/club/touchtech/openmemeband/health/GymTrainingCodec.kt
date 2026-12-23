@@ -95,13 +95,14 @@ internal fun GymDraft.json() = JSONObject().put("version", SCHEMA).put("id", id)
     .put("strength_start", strengthStartedAt ?: JSONObject.NULL)
     .put("active_value", activeValue?.json() ?: JSONObject.NULL).put("active_kind", activeKind?.name ?: JSONObject.NULL)
     .put("selected_slot", selectedSlot?.json() ?: JSONObject.NULL).put("skipped_slots", skippedSlots.toList().asJson(GymSlot::json))
+    .put("round_boundary", roundBoundary ?: JSONObject.NULL)
 internal fun readDraft(o: JSONObject): GymDraft {
     o.schema()
     return GymDraft(o.getString("id"), o.getLong("start"), o.getJSONArray("blocks").objects().map(::readBlock),
         o.nullableString("selected"), o.getJSONArray("entries").objects().map(::readEntry), o.nullableLong("paused"),
         o.getLong("paused_ms"), o.nullableLong("rest_until"), o.getInt("rest_s"), o.nullableLong("cardio_start"), o.nullableString("program"), o.nullableString("appointment"), o.nullableLong("strength_start"), o.optJSONObject("active_value")?.let(::readValue),
         o.nullableString("active_kind")?.let(GymSetKind::valueOf), o.optJSONObject("selected_slot")?.let(::slot),
-        o.optJSONArray("skipped_slots")?.objects()?.map(::slot)?.toSet().orEmpty(), o.nullableString("program_id"))
+        o.optJSONArray("skipped_slots")?.objects()?.map(::slot)?.toSet().orEmpty(), o.nullableString("program_id"), o.nullableInt("round_boundary"))
 }
 internal fun GymSession.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
     .put("end", endMillis).put("duration", durationSeconds).put("blocks", blocks.asJson(GymBlock::json))

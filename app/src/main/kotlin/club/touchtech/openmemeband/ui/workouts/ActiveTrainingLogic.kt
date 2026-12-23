@@ -9,7 +9,7 @@ import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.completed
 
 internal data class ExerciseRef(val blockId: String, val exerciseId: String)
-internal enum class SetRowState { DONE, CURRENT, NEXT }
+internal enum class SetRowState { DONE, CURRENT, NEXT, SKIPPED }
 internal data class WorkoutSetRow(val slot: GymSlot, val actual: GymEntry?, val target: GymValue?, val kind: GymSetKind, val state: SetRowState)
 
 internal fun GymDraft.exerciseRefs(): List<ExerciseRef> = blocks.flatMap { block ->
@@ -28,13 +28,14 @@ internal fun GymDraft.rows(ref: ExerciseRef): List<WorkoutSetRow> {
         val actual = actuals[round]
         WorkoutSetRow(key, actual, block.targetFor(round, ref.exerciseId), actual?.kind ?: block.kindFor(round, ref.exerciseId), when {
             actual != null -> SetRowState.DONE
+            key in skippedSlots -> SetRowState.SKIPPED
             key == slot && !completed(block) -> SetRowState.CURRENT
             else -> SetRowState.NEXT
         })
     }
 }
 
-internal enum class ExerciseMainAction { RESUME, GO_CURRENT, SKIP_REST, SELECT, START, LOG, BACK }
+internal enum class ExerciseMainAction { RESUME, GO_CURRENT, SKIP_REST, SELECT, START, LOG, CONTINUE, FINISH_BLOCK, BACK }
 
 internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long): ExerciseMainAction {
     if (draft.pausedAt != null) return ExerciseMainAction.RESUME
@@ -42,6 +43,16 @@ internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long)
     val current = draft.slot?.takeIf { draft.selectedBlock?.let { active -> !draft.completed(active) } == true }
     if (draft.isPerforming) return if (current?.ref() == browse) ExerciseMainAction.LOG else ExerciseMainAction.GO_CURRENT
     if (current?.ref() == browse) return ExerciseMainAction.LOG
+    if (draft.selectedBlockId == block.id && draft.roundBoundary != null) return if (draft.roundLimit(block) < 30 || draft.nextPending(block) != null)
+        ExerciseMainAction.CONTINUE else ExerciseMainAction.FINISH_BLOCK
     if (draft.nextPendingFor(block, browse.exerciseId) != null) return ExerciseMainAction.SELECT
+    if (draft.selectedBlockId == block.id && draft.completed(block)) return if (draft.roundLimit(block) < 30) ExerciseMainAction.CONTINUE else ExerciseMainAction.FINISH_BLOCK
     return if (current != null) ExerciseMainAction.GO_CURRENT else ExerciseMainAction.BACK
 }
+
+internal fun GymDraft.roundLimit(block: GymBlock): Int =
+    block.plannedRounds ?: (entries.filter { it.slot.blockId == block.id }.maxOfOrNull { it.slot.round } ?: 1)
+
+/** Persisted block order is also screen order; only expansion changes. */
+internal fun expandedOrder(block: GymBlock, expandedId: String): List<Pair<String, Boolean>> =
+    block.exerciseIds.map { it to (it == expandedId) }
