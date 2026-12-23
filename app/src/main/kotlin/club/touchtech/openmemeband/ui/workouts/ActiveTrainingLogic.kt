@@ -56,3 +56,17 @@ internal fun GymDraft.roundLimit(block: GymBlock): Int =
 /** Persisted block order is also screen order; only expansion changes. */
 internal fun expandedOrder(block: GymBlock, expandedId: String): List<Pair<String, Boolean>> =
     block.exerciseIds.map { it to (it == expandedId) }
+
+/** Previous/next are browse-only; missing neighbors are not actionable controls. */
+internal fun exercisePageNavigation(refs: List<ExerciseRef>, ref: ExerciseRef): Pair<ExerciseRef?, ExerciseRef?> {
+    val position = refs.indexOf(ref)
+    if (position < 0) return null to null
+    return refs.getOrNull(position - 1) to refs.getOrNull(position + 1)
+}
+
+/** Never display speculative free-flow sets, and keep every recorded set visible below the editor. */
+internal fun workoutHistoryRows(rows: List<WorkoutSetRow>, freeFlow: Boolean, all: Boolean): List<WorkoutSetRow> {
+    val actuals = rows.filter { it.actual != null || it.state == SetRowState.SKIPPED }
+    val future = rows.filter { it.state == SetRowState.NEXT && !freeFlow }
+    return if (all) actuals + future else actuals + future.take(1)
+}

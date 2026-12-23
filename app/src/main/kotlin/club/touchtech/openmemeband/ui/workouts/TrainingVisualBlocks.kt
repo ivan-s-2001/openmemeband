@@ -40,19 +40,22 @@ import club.touchtech.openmemeband.ui.today.Track
 internal fun TrainingGroupVisual(block: GymBlock, firstNumber: Int, rowsFor: (String) -> List<WorkoutSetRow>,
     showProgress: Boolean = false, hideEmpty: Boolean = false, open: ((String) -> Unit)? = null, groupOptions: (() -> Unit)? = null) {
     val c = Omb.colors
-    val entries = block.exerciseIds.mapIndexed { index, id -> Triple(firstNumber + index, id, rowsFor(id)) }
+    val entries = block.exerciseIds.mapIndexed { index, id ->
+        val rows = rowsFor(id).filterNot { showProgress && block.freeFlow && it.state == SetRowState.NEXT }
+        Triple(firstNumber + index, id, rows)
+    }
         .filter { !hideEmpty || it.third.isNotEmpty() }
     if (entries.isEmpty()) return
     DetailCard {
         if (block.group != GymGroup.SINGLE) {
             val label = groupLabel(block.group)
-            val note = block.plannedRounds?.let { stringResource(R.string.gym_rounds_short, it) }
+            val note = block.plannedRounds?.takeUnless { showProgress && block.freeFlow }?.let { stringResource(R.string.gym_rounds_short, it) }
             CardHeader(label, trailing = groupOptions?.let { action ->
                 { IconButton(onClick = action) { Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_group_options), tint = c.textSecondary) } }
             })
             if (note != null) Text(note, style = Omb.text.rowSub, color = c.textSecondary)
         }
-        val count = block.plannedRounds?.let { block.exerciseIds.sumOf { id -> (block.finalRound(id) ?: it) - block.firstRound(id) + 1 } }
+        val count = block.plannedRounds?.takeUnless { showProgress && block.freeFlow }?.let { block.exerciseIds.sumOf { id -> (block.finalRound(id) ?: it) - block.firstRound(id) + 1 } }
         if (showProgress && count != null && count > 0) {
             val done = entries.sumOf { entry -> entry.third.count { it.actual != null } }.coerceAtMost(count)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

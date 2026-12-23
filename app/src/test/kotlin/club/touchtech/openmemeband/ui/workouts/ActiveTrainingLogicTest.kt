@@ -69,4 +69,25 @@ class ActiveTrainingLogicTest {
         assertEquals(actual, s.draft!!.entries.single())
         assertEquals(2, s.draft!!.rows(slot.ref()).size)
     }
+
+    @Test fun noUnavailableNavigationControlsAtEitherEnd() {
+        val first = ExerciseRef("b", "squat")
+        val second = ExerciseRef("b", "crunch")
+        val third = ExerciseRef("c", "leg_curl")
+        assertEquals(null to null, exercisePageNavigation(listOf(first), first))
+        assertEquals(null to second, exercisePageNavigation(listOf(first, second, third), first))
+        assertEquals(first to third, exercisePageNavigation(listOf(first, second, third), second))
+        assertEquals(second to null, exercisePageNavigation(listOf(first, second, third), third))
+    }
+
+    @Test fun historyKeepsActualsAndNoSpeculativeFreeFlowSets() {
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 6, freeFlow = true)
+        val facts = (1..3).map { r -> club.touchtech.openmemeband.training.GymEntry("e$r", club.touchtech.openmemeband.training.GymSlot("b", r, "squat"), GymValue(10, 5000), r.toLong()) }
+        val draft = club.touchtech.openmemeband.training.GymDraft("d", 100, listOf(block), "b", facts)
+        val rows = draft.rows(ExerciseRef("b", "squat"))
+        assertEquals(listOf(1, 2, 3), workoutHistoryRows(rows, true, false).map { it.slot.round })
+        assertEquals(listOf(1, 2, 3), workoutHistoryRows(rows, true, true).map { it.slot.round })
+        assertEquals(listOf(1, 2, 3, 5), workoutHistoryRows(rows, false, false).map { it.slot.round })
+        assertTrue(workoutHistoryRows(rows, true, true).all { it.actual != null })
+    }
 }

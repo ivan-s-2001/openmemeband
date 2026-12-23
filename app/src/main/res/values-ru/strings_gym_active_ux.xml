@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_workout_actions">Действия</string>
+    <string name="gym_set_count_compact">Записано: %1$d</string>
+    <string name="gym_plan_progress_compact">Подходы: %1$d/%2$d</string>
+    <string name="gym_start_timer">Запустить таймер</string>
+    <string name="gym_prev_exercise_short">Предыдущее</string>
+    <string name="gym_next_exercise_short">Следующее</string>
+    <string name="gym_show_fewer_sets">Свернуть</string>
+    <string name="gym_show_plan_sets">Весь план</string>
+    <string name="gym_set_duration">Время подхода</string>
+    <string name="gym_workout_elapsed">Время тренировки</string>
+</resources>

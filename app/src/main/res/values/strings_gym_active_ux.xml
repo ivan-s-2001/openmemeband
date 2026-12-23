@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_workout_actions">Actions</string>
+    <string name="gym_set_count_compact">%1$d sets recorded</string>
+    <string name="gym_plan_progress_compact">%1$d of %2$d sets</string>
+    <string name="gym_start_timer">Start timer</string>
+    <string name="gym_prev_exercise_short">Previous exercise</string>
+    <string name="gym_next_exercise_short">Next exercise</string>
+    <string name="gym_show_fewer_sets">Show fewer</string>
+    <string name="gym_show_plan_sets">Show plan</string>
+    <string name="gym_set_duration">Set time</string>
+    <string name="gym_workout_elapsed">Workout time</string>
+</resources>

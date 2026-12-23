@@ -1,13 +1,12 @@
 package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -35,6 +33,7 @@ import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
+import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
@@ -88,6 +87,7 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     var grouping by rememberSaveable { mutableStateOf(false) }
     var finish by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
+    var actions by rememberSaveable { mutableStateOf(false) }
     var restSettings by rememberSaveable { mutableStateOf(false) }
     val current = draft?.slot?.takeIf { draft.selectedBlock?.let { !draft.completed(it) } == true }
     val title = draft?.programName ?: stringResource(R.string.gym_title)
@@ -95,52 +95,52 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
     androidx.compose.runtime.LaunchedEffect(draft?.id, draft?.blocks?.isEmpty()) {
         if (draft != null && draft.blocks.isEmpty() && !prompted) { prompted = true; adding = true }
     }
+    val currentRef = current?.ref() ?: draft?.let { active ->
+        active.selectedBlock?.takeIf { active.roundBoundary != null }?.let { block ->
+            active.entries.lastOrNull { it.slot.blockId == block.id }?.slot?.ref() ?: ExerciseRef(block.id, block.exerciseIds.first())
+        }
+    }
     ActionPage(title, back, actions = {
-        if (draft != null) IconButton(onClick = { manual.act(GymAction.TogglePause) }, enabled = !busy) {
-            Icon(painterResource(if (draft.pausedAt == null) R.drawable.ic_pause else R.drawable.ic_play_arrow),
-                stringResource(if (draft.pausedAt == null) R.string.gym_pause else R.string.gym_resume), tint = Omb.colors.text)
-        }
-    }, footer = {
-        if (draft == null) PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null)
-        else {
-            if (current != null) PillButton(stringResource(R.string.gym_open_set), { open(current.blockId, current.exerciseId) },
-                Modifier.fillMaxWidth(), large = true, enabled = !busy)
-            if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), {
-                if (draft.blocks.any { it.plannedRounds != null && !it.freeFlow && !draft.completed(it) }) finish = true
-                else manual.act(GymAction.Finish)
-            }, Modifier.fillMaxWidth(), large = current == null, style = if (current == null) PillStyle.FILLED else PillStyle.TONAL,
-                container = if (current == null) null else Omb.colors.surfaceContainer, enabled = !busy)
-            if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), large = draft.blocks.isEmpty(),
-                icon = R.drawable.ic_add, style = if (draft.blocks.isEmpty()) PillStyle.FILLED else PillStyle.TONAL, container = if (draft.blocks.isEmpty()) null else Omb.colors.surfaceContainer, enabled = !busy)
-        }
-    }) {
+        if (draft != null) PillButton(stringResource(R.string.gym_workout_actions), { actions = true }, style = PillStyle.TEXT, enabled = !busy)
+    }, footer = {}) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        if (draft != null) {
+        if (draft == null) item {
+            DetailCard { PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true, enabled = !busy && state != null) }
+        } else {
             item {
                 DetailCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(stringResource(if (draft.pausedAt == null) R.string.gym_active_title else R.string.gym_pause), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                            Text(gymClock(draft.elapsedSeconds(now)), style = Omb.text.figureXL, color = Omb.colors.text)
+                            Text(gymClock(draft.elapsedSeconds(now)), style = Omb.text.figureL, color = Omb.colors.text)
                         }
                         if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
                     }
-                    val planned = draft.blocks.sumOf { b -> b.exerciseIds.sumOf { id -> b.finalRound(id)?.let { it - b.firstRound(id) + 1 } ?: 0 } }
-                    val complete = draft.blocks.filter { it.plannedRounds != null }.sumOf { group ->
+                    val plannedBlocks = draft.blocks.filter { !it.freeFlow && it.plannedRounds != null }
+                    val planned = plannedBlocks.sumOf { b -> b.exerciseIds.sumOf { id -> b.finalRound(id)?.let { it - b.firstRound(id) + 1 } ?: 0 } }
+                    val complete = plannedBlocks.sumOf { group ->
                         draft.entries.count { it.slot.blockId == group.id }.coerceAtMost(group.exerciseIds.sumOf { id -> checkNotNull(group.finalRound(id)) - group.firstRound(id) + 1 })
                     }
-                    val extra = if (planned > 0) listOf(stringResource(R.string.gym_plan_progress_label) to "$complete/$planned")
-                    else listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString())
                     if (planned > 0) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             club.touchtech.openmemeband.ui.today.Track(complete.toFloat() / planned, Omb.colors.surface, Omb.colors.primary, 8.dp, Modifier.weight(1f))
-                            Text("$complete/$planned", style = Omb.text.rowTitle, color = Omb.colors.text)
+                            Text(stringResource(R.string.gym_plan_progress_compact, complete, planned), style = Omb.text.rowTitle, color = Omb.colors.text)
                         }
                     }
-                    WorkoutMetrics(draft.entries, if (planned > 0) emptyList() else extra)
+                    if (draft.entries.isNotEmpty()) WorkoutMetrics(draft.entries, listOf(stringResource(R.string.gym_blocks_title) to draft.exerciseRefs().size.toString()))
+                    if (draft.remainingRest(now) > 0) ActiveWorkoutClock(draft, now, draft.remainingRest(now)) { restSettings = true }
+                    if (currentRef != null) PillButton(stringResource(R.string.gym_open_set), { open(currentRef.blockId, currentRef.exerciseId) },
+                        Modifier.fillMaxWidth(), large = true, enabled = !busy)
+                    if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), large = currentRef == null && !gymCanFinish(draft),
+                        icon = R.drawable.ic_add, style = if (currentRef == null && !gymCanFinish(draft)) PillStyle.FILLED else PillStyle.TONAL,
+                        container = if (currentRef == null && !gymCanFinish(draft)) null else Omb.colors.surface, enabled = !busy)
+                    if (gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), {
+                        if (draft.blocks.any { it.plannedRounds != null && !it.freeFlow && !draft.completed(it) }) finish = true
+                        else manual.act(GymAction.Finish)
+                    }, Modifier.fillMaxWidth(), large = currentRef == null, style = if (currentRef == null) PillStyle.FILLED else PillStyle.TONAL,
+                        container = if (currentRef == null) null else Omb.colors.surface, enabled = !busy)
                 }
             }
-            if (draft.remainingRest(now) > 0) item { RestSummary(draft.remainingRest(now), { restSettings = true }) }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.gym_blocks_title), Modifier.weight(1f))
@@ -161,8 +161,18 @@ internal fun ActiveWorkoutOverview(state: GymState?, busy: Boolean, failed: Bool
                         open = { id -> open(block.id, id) })
                 }
             }
-            item { DeleteButton(stringResource(R.string.gym_discard), { discard = true }, Modifier.fillMaxWidth(), enabled = !busy) }
         }
+    }
+    if (actions && draft != null) OmbSheet(onDismiss = { actions = false }) {
+        Text(stringResource(R.string.gym_workout_actions), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            row {
+                NavRow(stringResource(if (draft.pausedAt == null) R.string.gym_pause else R.string.gym_resume),
+                    icon = if (draft.pausedAt == null) R.drawable.ic_pause else R.drawable.ic_play_arrow) { actions = false; manual.act(GymAction.TogglePause) }
+            }
+            row { NavRow(stringResource(R.string.gym_rest_title), gymClock(if (draft.remainingRest(now) > 0) draft.remainingRest(now).toLong() else draft.restSeconds.toLong()), icon = R.drawable.ic_schedule) { actions = false; restSettings = true } }
+        }
+        DeleteButton(stringResource(R.string.gym_discard), { actions = false; discard = true }, Modifier.fillMaxWidth(), enabled = !busy)
     }
     if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
         manual.act(GymAction.QuickAdd(exercise, initial = value)) {
@@ -218,5 +228,30 @@ internal fun RestEditor(draft: GymDraft, now: Long, manual: ManualTrainingViewMo
                 input.toIntOrNull()?.let { manual.act(GymAction.SetRest(it), close) }
             }, Modifier.fillMaxWidth(), enabled = !busy && input.toIntOrNull()?.let { it in 0..1200 } == true)
         }
+    }
+}
+
+/** Compact and explicitly colored. In rest mode the whole tile opens timing controls. */
+@Composable
+internal fun ActiveWorkoutClock(draft: GymDraft, now: Long, resting: Int, editRest: () -> Unit) {
+    val c = Omb.colors
+    val paused = draft.pausedAt != null
+    val work = draft.workSeconds(now)
+    val seconds = if (resting > 0) resting.toLong() else work?.toLong() ?: draft.elapsedSeconds(now)
+    Row(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(if (resting > 0) c.primaryContainer else c.surface)
+        .then(if (resting > 0) Modifier.clickable(onClick = editRest) else Modifier).padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconTile(if (paused) R.drawable.ic_pause else R.drawable.ic_schedule,
+            c.surfaceContainer,
+            if (resting > 0) c.primary else c.textSecondary, size = 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(when {
+                paused -> R.string.gym_pause
+                resting > 0 -> R.string.gym_rest_title
+                work != null -> R.string.gym_set_duration
+                else -> R.string.gym_workout_elapsed
+            }), style = Omb.text.rowTitle, color = if (resting > 0) c.onPrimaryContainer else c.text)
+        }
+        Text(gymClock(seconds), style = Omb.text.figureM, color = if (resting > 0) c.onPrimaryContainer else c.text)
     }
 }
