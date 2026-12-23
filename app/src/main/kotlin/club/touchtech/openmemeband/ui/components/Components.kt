@@ -139,7 +139,15 @@ fun TabHeader(title: String, subtitle: String? = null, subtitleIcon: Int? = R.dr
 @Composable
 fun OmbTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stackActions = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.45f
+        val density = LocalDensity.current
+        val measure = rememberTextMeasurer()
+        // Reserve room for back and two standard action targets when checking a long unbroken
+        // product/recipe name. If there are no actions the second row has zero height.
+        val titleRoom = with(density) { (maxWidth - 176.dp).coerceAtLeast(0.dp).roundToPx() }
+        val longestWord = title.split(Regex("\\s+")).maxOfOrNull {
+            measure.measure(AnnotatedString(it), style = Omb.text.barTitle, softWrap = false, maxLines = 1).size.width
+        } ?: 0
+        val stackActions = maxWidth < 320.dp || density.fontScale >= 1.45f || longestWord > titleRoom
         Column {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 4.dp),

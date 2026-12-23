@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,16 +51,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -476,41 +482,64 @@ private fun RouteScreen(route: Route) {
 /** The designs' 80 dp navigation bar: pill indicator behind the selected icon. */
 @Composable
 private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Omb.colors.surfaceContainer)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .heightIn(min = 80.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { (tab, @StringRes label, @DrawableRes icon) ->
-            val on = tab == selected
-            val tabLabel = stringResource(label)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Tab) { onSelect(tab) }
-                    .semantics { this.selected = on },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(
-                    Modifier.width(56.dp).height(32.dp).clip(CircleShape).background(if (on) Omb.colors.primaryContainer else Omb.colors.surfaceContainer),
-                    contentAlignment = Alignment.Center,
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val measure = rememberTextMeasurer()
+        val labelWidth = with(density) { ((maxWidth - 8.dp) / tabs.size).roundToPx() }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(Omb.colors.surfaceContainer)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .heightIn(min = 80.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (tab, @StringRes label, @DrawableRes icon) ->
+                val on = tab == selected
+                val fullLabel = stringResource(label)
+                val shortLabel = stringResource(when (tab) {
+                    Tab.TODAY -> R.string.nav_compact_today
+                    Tab.TRENDS -> if (BuildConfig.NUTRITION_ONLY) R.string.nutrition_app_weight else R.string.nav_compact_trends
+                    Tab.WORKOUTS -> R.string.nav_compact_sport
+                    Tab.NUTRITION -> R.string.nav_compact_food
+                    Tab.DEVICES -> R.string.nav_compact_devices
+                    Tab.PROFILE -> R.string.nav_compact_profile
+                })
+                val style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold)
+                val abbreviated = measure.measure(AnnotatedString(fullLabel), style = style, softWrap = false, maxLines = 1).size.width > labelWidth
+                val shownLabel = if (abbreviated) shortLabel else fullLabel
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Tab) { onSelect(tab) }
+                        .semantics {
+                            this.selected = on
+                            if (abbreviated) contentDescription = fullLabel
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = if (on) Omb.colors.onPrimaryContainer else Omb.colors.textSecondary)
+                    Box(
+                        Modifier.width(56.dp).height(32.dp).clip(CircleShape).background(if (on) Omb.colors.primaryContainer else Omb.colors.surfaceContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = if (on) Omb.colors.onPrimaryContainer else Omb.colors.textSecondary)
+                    }
+                    Text(
+                        shownLabel,
+                        modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier,
+                        style = style,
+                        color = if (on) Omb.colors.text else Omb.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    tabLabel,
-                    style = Omb.text.navLabel.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold),
-                    color = if (on) Omb.colors.text else Omb.colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
     }

@@ -295,7 +295,9 @@ internal fun DayStripRow(
     val c = Omb.colors
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val density = LocalDensity.current
-        val minimum = (48 * density.fontScale.coerceAtLeast(1f)).dp
+        // Single/two-digit dates already fit a 48dp target at ordinary enlarged text.
+        // Scale further only when needed rather than hiding most of the week.
+        val minimum = maxOf(48.dp, (36 * density.fontScale).dp)
         val cell = maxOf(minimum, minOf(56.dp, maxWidth / days.size.coerceAtLeast(1)))
         val width = maxOf(maxWidth, cell * days.size)
         val scroll = rememberScrollState()

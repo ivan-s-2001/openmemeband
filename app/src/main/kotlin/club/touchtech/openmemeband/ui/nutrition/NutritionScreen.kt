@@ -386,7 +386,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                             R.string.nutrition_multi_short to { push(NutritionPanel.Basket(meal, current.date)) },
                             R.string.nutrition_quick_short to { push(NutritionPanel.QuickMacro(meal, current.date)) },
                             R.string.nutrition_templates_short to { push(NutritionPanel.Templates(meal, current.date)) },
-                        ), maxColumns = 3, minWidth = 94.dp, gap = 6.dp) { (label, action), modifier ->
+                        ), maxColumns = if (LocalDensity.current.fontScale >= 1.35f) 1 else 3,
+                            minWidth = 94.dp, gap = 6.dp) { (label, action), modifier ->
                             PillButton(stringResource(label), action, modifier, style = PillStyle.TONAL,
                                 container = Omb.colors.surfaceContainer)
                         }
