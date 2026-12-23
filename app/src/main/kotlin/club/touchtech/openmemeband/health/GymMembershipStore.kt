@@ -60,19 +60,37 @@ internal fun HealthStore.saveGymTariff(tariff: GymTariff): Long {
     return id
 }
 
-/** Records an already purchased term, never makes a payment. Snapshot stays immutable after tariff edits. */
+/** Snapshot the current tariff, never make a payment or modify past terms. */
+private fun SQLiteDatabase.insertGymTerm(tariffId: Long, start: LocalDate): Long {
+    val tariff = rawQuery("SELECT id,gym,name,visits,price_kopecks,days FROM gym_tariffs WHERE id=?", arrayOf(tariffId.toString())).use { c ->
+        check(c.moveToFirst()); c.tariff()
+    }
+    return insertOrThrow("gym_terms", null, tariff.values().apply {
+        put("tariff_id", tariff.id); put("start_day", start.toEpochDay()); put("end_day", start.plusDays(tariff.days.toLong() - 1).toEpochDay())
+    })
+}
+
 internal fun HealthStore.addGymTerm(tariffId: Long, start: LocalDate): Long {
     val db = writableDatabase
     db.beginTransaction()
     try {
-        val tariff = db.rawQuery("SELECT id,gym,name,visits,price_kopecks,days FROM gym_tariffs WHERE id=?", arrayOf(tariffId.toString())).use { c ->
-            check(c.moveToFirst()); c.tariff()
-        }
-        val id = db.insertOrThrow("gym_terms", null, tariff.values().apply {
-            put("tariff_id", tariff.id); put("start_day", start.toEpochDay()); put("end_day", start.plusDays(tariff.days.toLong() - 1).toEpochDay())
-        })
+        val id = db.insertGymTerm(tariffId, start)
         db.setTransactionSuccessful()
         return id
+    } finally { db.endTransaction(); notifyChanged() }
+}
+
+/** First membership or newly agreed conditions: save the tariff and its paid term together.
+ * Cancelling the form creates neither, and a failed term cannot leave a stray tariff. */
+internal fun HealthStore.addNewGymTerm(tariff: GymTariff, start: LocalDate): Long {
+    require(tariff.id == 0L)
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val tariffId = db.insertOrThrow("gym_tariffs", null, tariff.values())
+        val termId = db.insertGymTerm(tariffId, start)
+        db.setTransactionSuccessful()
+        return termId
     } finally { db.endTransaction(); notifyChanged() }
 }
 

@@ -57,7 +57,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val history = if (action is GymAction.SaveExercise || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
                 db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
                 }

@@ -77,20 +77,24 @@ private fun GymEntry.json() = JSONObject()
     .put("at", atMillis).put("reps", value.reps ?: JSONObject.NULL).put("grams", value.grams ?: JSONObject.NULL)
     .put("seconds", value.seconds ?: JSONObject.NULL).put("kind", kind.name)
     .put("definition", exerciseDefinition?.json() ?: JSONObject.NULL)
+    .put("work_seconds", workSeconds ?: JSONObject.NULL)
 private fun readEntry(o: JSONObject) = GymEntry(o.getString("id"), GymSlot(o.getString("block"), o.getInt("round"), o.getString("exercise")),
     GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds")), o.getLong("at"),
-    o.nullableString("kind")?.let(GymSetKind::valueOf) ?: GymSetKind.WORKING, o.optJSONObject("definition")?.let(::readExercise))
+    o.nullableString("kind")?.let(GymSetKind::valueOf) ?: GymSetKind.WORKING, o.optJSONObject("definition")?.let(::readExercise), o.nullableInt("work_seconds"))
 
 internal fun GymDraft.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
     .put("blocks", blocks.asJson(GymBlock::json)).put("selected", selectedBlockId ?: JSONObject.NULL)
     .put("entries", entries.asJson(GymEntry::json)).put("paused", pausedAt ?: JSONObject.NULL).put("paused_ms", pausedMillis)
     .put("rest_until", restUntil ?: JSONObject.NULL).put("rest_s", restSeconds).put("cardio_start", cardioStartedAt ?: JSONObject.NULL)
     .put("program", programName ?: JSONObject.NULL).put("appointment", appointmentId ?: JSONObject.NULL)
+    .put("strength_start", strengthStartedAt ?: JSONObject.NULL)
+    .put("active_value", activeValue?.json() ?: JSONObject.NULL).put("active_kind", activeKind?.name ?: JSONObject.NULL)
 internal fun readDraft(o: JSONObject): GymDraft {
     o.schema()
     return GymDraft(o.getString("id"), o.getLong("start"), o.getJSONArray("blocks").objects().map(::readBlock),
         o.nullableString("selected"), o.getJSONArray("entries").objects().map(::readEntry), o.nullableLong("paused"),
-        o.getLong("paused_ms"), o.nullableLong("rest_until"), o.getInt("rest_s"), o.nullableLong("cardio_start"), o.nullableString("program"), o.nullableString("appointment"))
+        o.getLong("paused_ms"), o.nullableLong("rest_until"), o.getInt("rest_s"), o.nullableLong("cardio_start"), o.nullableString("program"), o.nullableString("appointment"), o.nullableLong("strength_start"), o.optJSONObject("active_value")?.let(::readValue),
+        o.nullableString("active_kind")?.let(GymSetKind::valueOf))
 }
 internal fun GymSession.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
     .put("end", endMillis).put("duration", durationSeconds).put("blocks", blocks.asJson(GymBlock::json))

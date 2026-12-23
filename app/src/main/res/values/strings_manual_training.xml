@@ -284,4 +284,18 @@
     <string name="gym_category">Category</string>
     <string name="gym_equipment">Equipment</string>
     <string name="gym_exercise_notes">Notes</string>
+    <string name="gym_add_exercises">Add exercises</string>
+    <string name="gym_finish_partial_confirm">Not all planned sets are done. Finish anyway?</string>
+    <string name="gym_plan_progress_label">Planned sets</string>
+    <string name="gym_empty_workout">Add an exercise to start your first set.</string>
+    <string name="gym_go_current">Current exercise</string>
+    <string name="gym_select_exercise">Select exercise</string>
+    <string name="gym_start_set">Start set</string>
+    <string name="gym_to_workout">Back to workout</string>
+    <string name="gym_exercise_position">Exercise %1$d/%2$d</string>
+    <string name="gym_prev_exercise">Previous exercise</string>
+    <string name="gym_next_exercise">Next exercise</string>
+    <string name="gym_sets_title">Sets</string>
+    <string name="gym_set_type">Set type</string>
+    <string name="gym_cancel_set">Cancel set</string>
 </resources>

@@ -43,5 +43,21 @@ class Membership(unittest.TestCase):
         self.assertRaises(sqlite3.IntegrityError,self.visit,2,20)
         self.assertRaises(sqlite3.IntegrityError,self.db.execute,"INSERT INTO gym_terms VALUES(3,1,'gym','12',NULL,120000,5,15,19)")
 
+    def test_new_tariff_and_term_commit_together_or_rollback(self):
+        self.db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.db:
+                tariff = self.db.execute("INSERT INTO gym_tariffs(gym,name,visits,price_kopecks,days) VALUES('studio','new',2,140000,5)").lastrowid
+                self.db.execute("INSERT INTO gym_terms(tariff_id,gym,name,visits,price_kopecks,days,start_day,end_day) VALUES(?,?,?,?,?,?,?,?)",
+                    (tariff,'studio','new',2,140000,5,20,19))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM gym_tariffs").fetchone()[0],1)
+        with self.db:
+            tariff = self.db.execute("INSERT INTO gym_tariffs(gym,name,visits,price_kopecks,days) VALUES('studio','new',2,140000,5)").lastrowid
+            self.db.execute("INSERT INTO gym_terms(tariff_id,gym,name,visits,price_kopecks,days,start_day,end_day) VALUES(?,?,?,?,?,?,?,?)",
+                (tariff,'studio','new',2,140000,5,20,24))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM gym_tariffs").fetchone()[0],2)
+        self.assertEqual(self.db.execute("SELECT gym,visits,price_kopecks,start_day,end_day FROM gym_terms WHERE tariff_id=?",(tariff,)).fetchone(),
+            ('studio',2,140000,20,24))
+
 if __name__ == "__main__":
     unittest.main()

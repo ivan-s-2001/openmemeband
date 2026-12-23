@@ -284,4 +284,18 @@
     <string name="gym_category">Категория</string>
     <string name="gym_equipment">Оборудование</string>
     <string name="gym_exercise_notes">Заметки</string>
+    <string name="gym_add_exercises">Добавить упражнения</string>
+    <string name="gym_finish_partial_confirm">Не все подходы выполнены. Завершить?</string>
+    <string name="gym_plan_progress_label">По плану</string>
+    <string name="gym_empty_workout">Добавьте упражнение, чтобы начать подход.</string>
+    <string name="gym_go_current">К текущему упражнению</string>
+    <string name="gym_select_exercise">Выбрать упражнение</string>
+    <string name="gym_start_set">Начать подход</string>
+    <string name="gym_to_workout">К тренировке</string>
+    <string name="gym_exercise_position">Упражнение %1$d/%2$d</string>
+    <string name="gym_prev_exercise">Предыдущее упражнение</string>
+    <string name="gym_next_exercise">Следующее упражнение</string>
+    <string name="gym_sets_title">Подходы</string>
+    <string name="gym_set_type">Тип подхода</string>
+    <string name="gym_cancel_set">Отменить подход</string>
 </resources>

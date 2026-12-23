@@ -1,0 +1,52 @@
+package club.touchtech.openmemeband.ui.workouts
+
+import club.touchtech.openmemeband.training.GymBlock
+import club.touchtech.openmemeband.training.GymDraft
+import club.touchtech.openmemeband.training.GymEntry
+import club.touchtech.openmemeband.training.GymSetKind
+import club.touchtech.openmemeband.training.GymSlot
+import club.touchtech.openmemeband.training.GymValue
+import club.touchtech.openmemeband.training.completed
+
+internal data class ExerciseRef(val blockId: String, val exerciseId: String)
+internal enum class SetRowState { DONE, CURRENT, NEXT }
+internal data class WorkoutSetRow(val slot: GymSlot, val actual: GymEntry?, val target: GymValue?, val kind: GymSetKind, val state: SetRowState)
+
+internal fun GymDraft.exerciseRefs(): List<ExerciseRef> = blocks.flatMap { block ->
+    block.exerciseIds.map { ExerciseRef(block.id, it) }
+}
+internal fun GymSlot.ref() = ExerciseRef(blockId, exerciseId)
+internal fun GymDraft.nextFor(block: GymBlock): GymSlot? {
+    if (completed(block)) return null
+    val count = entries.count { it.slot.blockId == block.id }
+    return GymSlot(block.id, count / block.exerciseIds.size + 1, block.exerciseIds[count % block.exerciseIds.size])
+}
+
+internal fun GymDraft.rows(ref: ExerciseRef): List<WorkoutSetRow> {
+    val block = blocks.firstOrNull { it.id == ref.blockId && ref.exerciseId in it.exerciseIds } ?: return emptyList()
+    val actuals = entries.filter { it.slot.ref() == ref }.associateBy { it.slot.round }
+    val actualRounds = actuals.keys.maxOrNull() ?: 0
+    val rows = maxOf(actualRounds, block.plannedRounds ?: (nextFor(block)?.round ?: 1))
+    return (1..rows).map { round ->
+        val key = GymSlot(block.id, round, ref.exerciseId)
+        val actual = actuals[round]
+        WorkoutSetRow(key, actual, block.targetFor(round, ref.exerciseId), actual?.kind ?: block.kindFor(round, ref.exerciseId), when {
+            actual != null -> SetRowState.DONE
+            key == slot && !completed(block) -> SetRowState.CURRENT
+            else -> SetRowState.NEXT
+        })
+    }
+}
+
+internal enum class ExerciseMainAction { RESUME, GO_CURRENT, SKIP_REST, SELECT, START, LOG, BACK }
+
+internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long): ExerciseMainAction {
+    if (draft.pausedAt != null) return ExerciseMainAction.RESUME
+    val block = draft.blocks.firstOrNull { it.id == browse.blockId } ?: return ExerciseMainAction.BACK
+    val current = draft.slot?.takeIf { draft.selectedBlock?.let { active -> !draft.completed(active) } == true }
+    if (draft.isPerforming) return if (current?.ref() == browse) ExerciseMainAction.LOG else ExerciseMainAction.GO_CURRENT
+    if (draft.remainingRest(now) > 0) return ExerciseMainAction.SKIP_REST
+    if (current?.ref() == browse) return ExerciseMainAction.START
+    if (draft.nextFor(block)?.ref() == browse) return ExerciseMainAction.SELECT
+    return if (current != null) ExerciseMainAction.GO_CURRENT else ExerciseMainAction.BACK
+}

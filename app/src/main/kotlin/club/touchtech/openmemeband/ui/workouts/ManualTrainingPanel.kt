@@ -78,8 +78,8 @@ internal fun groupLabel(group: GymGroup): String = stringResource(when (group) {
     GymGroup.CIRCUIT -> R.string.gym_circuit
 })
 
-private fun kg(grams: Int) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
-private fun clock(seconds: Long): String {
+internal fun kg(grams: Int) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
+internal fun gymClock(seconds: Long): String {
     val safe = seconds.coerceAtLeast(0)
     return if (safe >= 3600) "%d:%02d:%02d".format(safe / 3600, (safe / 60) % 60, safe % 60)
     else "%02d:%02d".format(safe / 60, safe % 60)
@@ -87,231 +87,9 @@ private fun clock(seconds: Long): String {
 
 @Composable
 internal fun valueLabel(value: GymValue): String = when {
-    value.seconds != null -> clock(value.seconds.toLong())
+    value.seconds != null -> gymClock(value.seconds.toLong())
     value.grams != null -> stringResource(R.string.gym_reps_kg, value.reps ?: 0, kg(value.grams))
     else -> stringResource(R.string.gym_reps_value, value.reps ?: 0)
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ManualTrainingPanel(state: GymState?, busy: Boolean, failed: Boolean, bpm: Int?, act: (GymAction) -> Unit, retry: () -> Unit,
-    exerciseOnly: Boolean, openExercise: (String) -> Unit) {
-    val n = nav
-    val draft = state?.draft
-    var adding by rememberSaveable { mutableStateOf(false) }
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    var discard by rememberSaveable { mutableStateOf(false) }
-    var undo by rememberSaveable { mutableStateOf<String?>(null) }
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val now by produceState(System.currentTimeMillis(), draft?.id, lifecycle.isAtLeast(Lifecycle.State.STARTED)) {
-        if (draft != null && lifecycle.isAtLeast(Lifecycle.State.STARTED)) while (true) {
-            value = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (failed) {
-            Text(stringResource(R.string.gym_save_failed), style = Omb.text.rowSub, color = Omb.colors.error)
-            PillButton(stringResource(R.string.gym_reload), retry, enabled = !busy, style = PillStyle.TONAL)
-        }
-        if (state == null) return@Column
-        if (draft == null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                club.touchtech.openmemeband.ui.components.IconTile(R.drawable.ic_nav_workouts)
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.gym_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    Text(stringResource(R.string.gym_intro), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                }
-            }
-            PillButton(stringResource(R.string.gym_start), { act(GymAction.Start) }, Modifier.fillMaxWidth(), enabled = !busy)
-            return@Column
-        }
-        DetailCard {
-            draft.programName?.let { Text(it, style = Omb.text.cardTitle, color = Omb.colors.text) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(clock(draft.elapsedSeconds(now)), style = Omb.text.figureL, color = Omb.colors.text)
-                    if (bpm != null && bpm > 0) InfoChip(stringResource(R.string.workouts_value_bpm, bpm))
-                }
-                PillButton(stringResource(if (draft.pausedAt != null) R.string.gym_resume else R.string.gym_pause),
-                    { act(GymAction.TogglePause) }, style = PillStyle.TONAL, enabled = !busy)
-            }
-            if (!exerciseOnly && draft.entries.isNotEmpty()) {
-                val totals = remember(draft.entries) { gymTotals(draft.entries) }
-                EqualHeightCards(listOf(stringResource(R.string.gym_metric_working_sets) to totals.sets.toString(),
-                    stringResource(R.string.gym_reps) to totals.reps.toString()), maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(value, style = Omb.text.rowTitle, color = Omb.colors.text)
-                        Text(label, style = Omb.text.meta, color = Omb.colors.textSecondary)
-                    }
-                }
-            }
-        }
-        val rest = draft.remainingRest(now)
-        if (rest > 0) TrainingRestCard(rest, !busy, act)
-        val slot = draft.slot
-        val currentBlock = draft.selectedBlock
-        if (!exerciseOnly && slot != null && currentBlock != null && !draft.completed(currentBlock)) DetailCard {
-            Text(stringResource(R.string.gym_set_current), style = Omb.text.rowSub, color = Omb.colors.primary)
-            Text(gymName(currentBlock.exercise(slot.exerciseId)), style = Omb.text.cardTitle, color = Omb.colors.text)
-            currentBlock.targetFor(slot.round, slot.exerciseId)?.let {
-                Text(stringResource(R.string.gym_target_value, valueLabel(it)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            }
-            PillButton(stringResource(R.string.gym_open_set), { openExercise(currentBlock.id) }, Modifier.fillMaxWidth(), enabled = !busy)
-        }
-        if (exerciseOnly && slot != null && currentBlock != null && !draft.completed(currentBlock)) DetailCard {
-            val exercise = currentBlock.exercise(slot.exerciseId)
-            val block = checkNotNull(draft.selectedBlock)
-            val previous = state.draft?.entries?.lastOrNull { it.slot.exerciseId == exercise.id }
-                ?: state.history.firstNotNullOfOrNull { session -> session.entries.lastOrNull { it.slot.exerciseId == exercise.id } }
-            Text(gymName(exercise), style = Omb.text.cardTitle, color = Omb.colors.text)
-            Text(muscleSubtitle(exercise), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            RowGroup(container = Omb.colors.surface) {
-                row { NavRow(stringResource(R.string.gym_exercise_info), icon = R.drawable.ic_nav_workouts) { n.push(Route.TrainingExercise(exercise.id)) } }
-            }
-            val target = block.targetFor(slot.round, exercise.id)
-            Text(if (block.plannedRounds != null) stringResource(R.string.gym_round_progress, slot.round, block.plannedRounds)
-            else stringResource(R.string.gym_round_only, slot.round), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            if (target != null) Text(stringResource(R.string.gym_target_value, valueLabel(target)), style = Omb.text.rowTitle, color = Omb.colors.primary)
-            if (previous != null) {
-                Text(stringResource(R.string.gym_previous_actual, valueLabel(previous.value)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-            }
-            if (block.exerciseIds.size > 1) {
-                RowGroup(container = Omb.colors.surface) {
-                    block.exerciseIds.forEach { id ->
-                        row {
-                            val completed = draft.entries.any { it.slot.blockId == block.id && it.slot.round == slot.round && it.slot.exerciseId == id }
-                            ListRow(gymName(block.exercise(id)), stringResource(when {
-                                completed -> R.string.gym_set_completed
-                                id == slot.exerciseId -> R.string.gym_set_current
-                                else -> R.string.gym_set_next
-                            }), trailing = {
-                                if (completed) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                            })
-                        }
-                    }
-                }
-            }
-            val measured = draft.cardioSeconds(now)
-            if (exercise.measure == GymMeasure.DURATION) {
-                if (measured == null) PillButton(stringResource(R.string.gym_cardio_start), { act(GymAction.StartCardio(slot)) },
-                    Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy && rest == 0 && draft.pausedAt == null)
-                else {
-                    Text(stringResource(R.string.gym_cardio_elapsed, clock(measured.toLong())), style = Omb.text.rowTitle, color = Omb.colors.primary)
-                    PillButton(stringResource(R.string.gym_cardio_cancel), { act(GymAction.CancelCardio) }, style = PillStyle.TEXT, enabled = !busy)
-                }
-            }
-            key(slot) {
-                var kind by rememberSaveable { mutableStateOf(block.kindFor(slot.round, exercise.id)) }
-                if (exercise.measure != GymMeasure.DURATION) SetKindSelector(kind, !busy && draft.pausedAt == null && rest == 0) { kind = it }
-                SetFields(exercise, target ?: state.previous(exercise.id), measured, enabled = !busy && draft.pausedAt == null && rest == 0,
-                    saveLabel = stringResource(R.string.gym_log), onSave = { act(GymAction.Record(slot, it, kind)) })
-            }
-        }
-        if (exerciseOnly && currentBlock != null && draft.completed(currentBlock)) DetailCard {
-            Text(stringResource(R.string.gym_plan_complete), style = Omb.text.cardTitle, color = Omb.colors.text)
-            if ((currentBlock.plannedRounds ?: 30) < 30 && gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_round), {
-                act(GymAction.AddRound(currentBlock.id))
-            }, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TONAL)
-        }
-        if (!exerciseOnly && draft.blocks.isNotEmpty() && draft.blocks.all { draft.completed(it) }) DetailCard {
-            Text(stringResource(R.string.gym_plan_complete), style = Omb.text.cardTitle, color = Omb.colors.text)
-        }
-        if (!exerciseOnly && draft.blocks.isNotEmpty()) {
-            Text(stringResource(R.string.gym_blocks_title), style = Omb.text.rowTitle, color = Omb.colors.text)
-            RowGroup {
-                draft.blocks.forEach { block ->
-                    row {
-                        val label = block.exerciseIds.map { gymName(block.exercise(it)) }.joinToString(" · ")
-                        val count = draft.entries.count { it.slot.blockId == block.id }
-                        val meta = if (block.plannedRounds != null) stringResource(R.string.gym_block_plan_progress, count, block.plannedRounds * block.exerciseIds.size)
-                        else stringResource(R.string.gym_block_meta, groupLabel(block.group), count)
-                        ListRow(label, meta, enabled = !busy && (draft.cardioStartedAt == null || block.id == draft.selectedBlockId),
-                            onClick = { openExercise(block.id) }, trailing = {
-                                if (draft.completed(block) || draft.selectedBlockId == block.id) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                                else Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary)
-                            })
-                    }
-                }
-            }
-        }
-        if (!exerciseOnly && gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add), { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
-            icon = R.drawable.ic_add, enabled = !busy && draft.pausedAt == null && draft.cardioStartedAt == null)
-
-        if (exerciseOnly && gymShowDefaultRest(draft, rest)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.gym_default_rest, draft.restSeconds), style = Omb.text.rowSub, color = Omb.colors.textSecondary, modifier = Modifier.weight(1f))
-            PillButton("−15", { act(GymAction.SetRest(draft.restSeconds - 15)) }, style = PillStyle.TONAL, enabled = !busy)
-            PillButton("+15", { act(GymAction.SetRest(draft.restSeconds + 15)) }, style = PillStyle.TONAL, enabled = !busy)
-        }
-        val shownEntries = if (exerciseOnly) draft.entries.filter { it.slot.blockId == currentBlock?.id } else emptyList()
-        if (shownEntries.isNotEmpty()) {
-            Text(stringResource(R.string.gym_logged), style = Omb.text.rowTitle, color = Omb.colors.text)
-            RowGroup {
-                shownEntries.asReversed().forEach { entry ->
-                    row {
-                        ListRow(gymName(entry.exercise()), stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) + " · " + setKindLabel(entry.kind),
-                            enabled = !busy, onClick = { editing = entry.id }, trailing = {
-                                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.gym_edit), tint = Omb.colors.textSecondary)
-                            })
-                    }
-                }
-            }
-        }
-        if (exerciseOnly && currentBlock != null && !draft.completed(currentBlock) && currentBlock.plannedRounds != null && currentBlock.plannedRounds < 30 && gymCanAdd(draft)) {
-            PillButton(stringResource(R.string.gym_add_round), { act(GymAction.AddRound(currentBlock.id)) }, Modifier.fillMaxWidth(), enabled = !busy, style = PillStyle.TONAL)
-        }
-        if (!exerciseOnly && gymCanFinish(draft)) PillButton(stringResource(R.string.gym_finish), { act(GymAction.Finish) }, Modifier.fillMaxWidth(), large = true,
-            enabled = !busy && draft.entries.isNotEmpty() && draft.cardioStartedAt == null)
-        if (!exerciseOnly) DeleteButton(stringResource(R.string.gym_discard), { discard = true }, Modifier.fillMaxWidth(), enabled = !busy)
-    }
-    if (adding && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { adding = false }, onCreate = { act(GymAction.SaveExercise(it)) }) { group, ids ->
-        act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids) else GymAction.AddBlock(group, ids)); adding = false
-    }
-    val entry = draft?.entries?.firstOrNull { it.id == editing }
-    if (entry != null) OmbSheet(onDismiss = { editing = null }) {
-        Text(gymName(entry.exercise()), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        key(entry.id) {
-            var kind by rememberSaveable { mutableStateOf(entry.kind) }
-            if (entry.exercise().measure != GymMeasure.DURATION) SetKindSelector(kind, !busy) { kind = it }
-            SetFields(entry.exercise(), entry.value, null, !busy, stringResource(R.string.gym_save)) {
-                act(GymAction.Correct(entry.id, it, kind)); editing = null
-            }
-        }
-        if (draft != null && draft.entries.lastOrNull()?.id == entry.id && draft.pausedAt == null && draft.cardioStartedAt == null) {
-            DeleteButton(stringResource(R.string.gym_undo_set), { undo = entry.id; editing = null }, Modifier.fillMaxWidth(), enabled = !busy)
-        }
-    }
-    if (undo != null) OmbSheet(onDismiss = { undo = null }) {
-        Text(stringResource(R.string.gym_undo_set_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        DeleteButton(stringResource(R.string.gym_undo_set), { undo?.let { act(GymAction.UndoLast(it)) }; undo = null }, Modifier.fillMaxWidth(), enabled = !busy, confirmed = true)
-        PillButton(stringResource(R.string.gym_cancel), { undo = null }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-    }
-    if (discard && draft != null) OmbSheet(onDismiss = { discard = false }) {
-        Text(stringResource(R.string.gym_discard_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
-        DeleteButton(stringResource(R.string.gym_discard), { act(GymAction.Discard); discard = false }, Modifier.fillMaxWidth(), enabled = !busy, confirmed = true)
-        PillButton(stringResource(R.string.gym_cancel), { discard = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TrainingRestCard(rest: Int, enabled: Boolean, act: (GymAction) -> Unit) {
-    val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.gym_rest_title), style = Omb.text.tileLabel, color = c.onMintContainer)
-        Text(clock(rest.toLong()), style = Omb.text.figureL, color = c.onMintContainer)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton(stringResource(R.string.gym_minus_seconds), { act(GymAction.AdjustRest(-15)) }, style = PillStyle.TONAL, enabled = enabled)
-            PillButton(stringResource(R.string.gym_plus_seconds), { act(GymAction.AdjustRest(15)) }, style = PillStyle.TONAL, enabled = enabled)
-            PillButton(stringResource(R.string.gym_skip_rest), { act(GymAction.SkipRest) }, enabled = enabled)
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -446,7 +224,7 @@ internal fun ManualTrainingHistoryCard(session: GymSession) {
     RowGroup {
         row {
             NavRow(session.programName ?: stringResource(R.string.gym_history_item), stringResource(R.string.gym_history_summary,
-                dayName(session.startMillis / 1000), clock(session.durationSeconds), session.entries.size),
+                dayName(session.startMillis / 1000), gymClock(session.durationSeconds), session.entries.size),
                 icon = R.drawable.ic_history) { n.push(Route.TrainingSession(session.id)) }
         }
     }

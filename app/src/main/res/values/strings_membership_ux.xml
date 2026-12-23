@@ -1,0 +1,30 @@
+<resources>
+    <string name="membership_active">Active</string>
+    <string name="membership_active_count">Active memberships: %1$d</string>
+    <string name="membership_upcoming">Upcoming</string>
+    <string name="membership_ended">Ended</string>
+    <string name="membership_past">Past memberships</string>
+    <string name="membership_no_past">No past memberships</string>
+    <string name="membership_no_active">No active memberships</string>
+    <string name="membership_add">Add membership</string>
+    <string name="membership_remaining_label">Visits left</string>
+    <string name="membership_remaining_out_of">%1$d / %2$d</string>
+    <string name="membership_period_range">%1$s – %2$s</string>
+    <string name="membership_remaining_days">Days left: %1$d</string>
+    <string name="membership_used_count">Visits: %1$d</string>
+    <string name="membership_count">Visits: %1$d</string>
+    <string name="membership_visits_title">Visits</string>
+    <string name="membership_visit_other">Record a visit</string>
+    <string name="membership_no_visits">No visits recorded</string>
+    <string name="membership_renew_short">Renew</string>
+    <string name="membership_records">Records: %1$d</string>
+    <string name="membership_future_details">%1$s · through %2$s · %3$s ₽</string>
+    <string name="membership_price_display">Price: %1$s ₽</string>
+    <string name="membership_saved_conditions">Saved conditions</string>
+    <string name="membership_other_conditions">New conditions</string>
+    <string name="membership_end_date">End date</string>
+    <string name="membership_next">Continue</string>
+    <string name="membership_unused_label">Unused visits</string>
+    <string name="membership_renew_conditions">Renewal conditions</string>
+    <string name="membership_name">Membership name</string>
+</resources>

@@ -1,0 +1,30 @@
+<resources>
+    <string name="membership_active">Действующие</string>
+    <string name="membership_active_count">Действующих абонементов: %1$d</string>
+    <string name="membership_upcoming">Следующие</string>
+    <string name="membership_ended">Завершённые</string>
+    <string name="membership_past">История абонементов</string>
+    <string name="membership_no_past">Завершённых абонементов пока нет</string>
+    <string name="membership_no_active">Нет действующих абонементов</string>
+    <string name="membership_add">Добавить абонемент</string>
+    <string name="membership_remaining_label">Осталось посещений</string>
+    <string name="membership_remaining_out_of">%1$d / %2$d</string>
+    <string name="membership_period_range">%1$s – %2$s</string>
+    <string name="membership_remaining_days">Осталось дней: %1$d</string>
+    <string name="membership_used_count">Посещений: %1$d</string>
+    <string name="membership_count">Посещений: %1$d</string>
+    <string name="membership_visits_title">Посещения</string>
+    <string name="membership_visit_other">Отметить посещение</string>
+    <string name="membership_no_visits">Посещения пока не отмечены</string>
+    <string name="membership_renew_short">Продлить</string>
+    <string name="membership_records">Записей: %1$d</string>
+    <string name="membership_future_details">%1$s · до %2$s · %3$s ₽</string>
+    <string name="membership_price_display">Цена: %1$s ₽</string>
+    <string name="membership_saved_conditions">Сохранённые тарифы</string>
+    <string name="membership_other_conditions">Свои условия</string>
+    <string name="membership_end_date">Дата окончания</string>
+    <string name="membership_next">Далее</string>
+    <string name="membership_unused_label">Неиспользованные посещения</string>
+    <string name="membership_renew_conditions">Условия продления</string>
+    <string name="membership_name">Название абонемента</string>
+</resources>

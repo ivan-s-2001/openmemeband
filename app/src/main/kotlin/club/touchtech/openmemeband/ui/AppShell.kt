@@ -432,7 +432,7 @@ private fun RouteScreen(route: Route) {
         is Route.MetricDetail -> MetricDetailScreen(route.metric)
         is Route.Workout -> if (!BuildConfig.NUTRITION_ONLY) WorkoutDetailScreen(route.start)
         Route.ManualWorkout -> club.touchtech.openmemeband.ui.workouts.ManualWorkoutScreen()
-        Route.ManualWorkoutExercise -> club.touchtech.openmemeband.ui.workouts.ManualWorkoutScreen(exerciseOnly = true)
+        is Route.ManualWorkoutExercise -> club.touchtech.openmemeband.ui.workouts.ManualWorkoutScreen(exerciseRoute = route)
         is Route.TrainingSession -> club.touchtech.openmemeband.ui.workouts.TrainingSessionScreen(route.sessionId)
         Route.DeviceWorkouts -> if (!BuildConfig.NUTRITION_ONLY) club.touchtech.openmemeband.ui.workouts.DeviceWorkoutsScreen()
         Route.TrainingExercises -> club.touchtech.openmemeband.ui.workouts.TrainingExercisesScreen()

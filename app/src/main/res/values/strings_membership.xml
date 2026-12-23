@@ -7,10 +7,10 @@
     <string name="membership_starts">Starts %1$s</string>
     <string name="membership_exhausted">All visits used</string>
     <string name="membership_expired">Expired %1$s</string>
-    <string name="membership_empty">Track visits, pricing and renewal</string>
-    <string name="membership_renew_soon">Time to plan your renewal</string>
+    <string name="membership_empty">Track visits and renewal</string>
+    <string name="membership_renew_soon">Ending soon</string>
     <string name="membership_hint">Memberships and visits are separate from workouts.</string>
-    <string name="membership_record_purchase">Record a purchased membership</string>
+    <string name="membership_record_purchase">New membership</string>
     <string name="membership_terms">Memberships and history</string>
     <string name="membership_term">%1$s – %2$s · %3$s ₽</string>
     <string name="membership_today_recorded">Today’s visit recorded</string>
