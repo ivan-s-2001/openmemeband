@@ -1,0 +1,11 @@
+<resources>
+    <string name="manual_shopping_title">Shopping list</string>
+    <string name="manual_shopping_name">What to buy</string>
+    <string name="manual_shopping_amount">Amount (optional)</string>
+    <string name="manual_shopping_add">Add</string>
+    <string name="manual_shopping_empty">Write down what you need to buy.</string>
+    <string name="manual_shopping_needed">To buy</string>
+    <string name="manual_shopping_done">Bought</string>
+    <string name="manual_shopping_edit">Edit item</string>
+    <string name="manual_shopping_local">On this device only</string>
+</resources>

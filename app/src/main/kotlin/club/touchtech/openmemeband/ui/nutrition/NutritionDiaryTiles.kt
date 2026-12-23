@@ -58,7 +58,7 @@ import club.touchtech.openmemeband.ui.today.Track
 /** Kitchen shortcuts share a thin native surface instead of three competing dashboard tiles. */
 @Composable
 internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: () -> Unit, onBatches: () -> Unit,
-    onPlan: () -> Unit) {
+    onShopping: () -> Unit) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
         if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 94f, LocalDensity.current.fontScale, 4f, 3) < 3) {
@@ -67,8 +67,8 @@ internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: 
                     leading = { IconTile(R.drawable.ic_event_note, c.roseContainer, c.onRoseContainer) })
                 ListRow(stringResource(R.string.nutrition_batches), batches?.toString(), onClick = onBatches,
                     leading = { IconTile(R.drawable.ic_restaurant, c.sunContainer, c.onSunContainer) })
-                ListRow(stringResource(R.string.future_meal_plan_title), onClick = onPlan,
-                    leading = { IconTile(R.drawable.ic_calendar_today, c.primaryContainer, c.onPrimaryContainer) })
+                ListRow(stringResource(R.string.manual_shopping_title), onClick = onShopping,
+                    leading = { IconTile(R.drawable.ic_check, c.primaryContainer, c.onPrimaryContainer) })
             }
         } else {
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
@@ -77,8 +77,8 @@ internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: 
                     c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onRecipes)
                 KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), batches,
                     c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatches)
-                KitchenAction(R.drawable.ic_calendar_today, stringResource(R.string.future_meal_plan_title), null,
-                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onPlan)
+                KitchenAction(R.drawable.ic_check, stringResource(R.string.manual_shopping_title), null,
+                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onShopping)
             }
         }
     }

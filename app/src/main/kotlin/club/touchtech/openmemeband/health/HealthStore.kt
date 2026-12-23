@@ -114,6 +114,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         addProductMeasureColumns(db)
         addDishExpiryColumns(db)
         addNutritionExtraColumns(db)
+        createManualShoppingTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -167,6 +168,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
         if (oldVersion < 19) addProductMeasureColumns(db)
         if (oldVersion < 20) addDishExpiryColumns(db)
         if (oldVersion < 21) addNutritionExtraColumns(db)
+        if (oldVersion < 22) createManualShoppingTable(db)
     }
 
     // --- raw files ---
@@ -1041,7 +1043,7 @@ class HealthStore private constructor(context: Context) : SQLiteOpenHelper(conte
     }
 
     companion object {
-        private const val VERSION = 21
+        private const val VERSION = 22
 
         /** The database schema this build reads; a backup from a newer one can't be restored. */
         const val SCHEMA_VERSION = VERSION

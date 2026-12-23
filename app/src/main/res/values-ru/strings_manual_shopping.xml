@@ -1,0 +1,11 @@
+<resources>
+    <string name="manual_shopping_title">Список покупок</string>
+    <string name="manual_shopping_name">Что купить</string>
+    <string name="manual_shopping_amount">Количество (необязательно)</string>
+    <string name="manual_shopping_add">Добавить</string>
+    <string name="manual_shopping_empty">Запишите, что нужно купить.</string>
+    <string name="manual_shopping_needed">Купить</string>
+    <string name="manual_shopping_done">Куплено</string>
+    <string name="manual_shopping_edit">Изменить покупку</string>
+    <string name="manual_shopping_local">Только на этом устройстве</string>
+</resources>
