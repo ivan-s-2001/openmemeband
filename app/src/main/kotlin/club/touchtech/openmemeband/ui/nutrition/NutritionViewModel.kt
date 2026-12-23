@@ -190,8 +190,8 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             store.logNutritionFood(food.entry(day, meal, grams), effectiveTargets.value)
         }) { done() }
 
-    fun saveAndLog(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, done: () -> Unit) =
-        mutate({ store.saveAndLogNutritionFood(food, day, meal, grams, effectiveTargets.value) }) { done() }
+    fun saveAndLog(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, preferences: ProductPreferences? = null, done: () -> Unit) =
+        mutate({ store.saveAndLogNutritionFood(food, day, meal, grams, effectiveTargets.value, preferences) }) { done() }
 
     fun saveRecipe(template: RecipeTemplate, done: (RecipeTemplate) -> Unit) =
         mutate({ store.saveRecipeTemplate(template).also { if (template.id == 0L) family.autoShareNew("recipe", it.id) } }, done)

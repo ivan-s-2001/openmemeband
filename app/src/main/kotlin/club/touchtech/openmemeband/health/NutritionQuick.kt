@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.health
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
+import java.math.BigDecimal
 import java.time.LocalDate
 
 /** Local, user-confirmed measures only. A null conversion is never guessed from a product name. */
@@ -37,7 +38,13 @@ internal data class ProductPreferences(
 }
 
 internal fun measureGrams(amount: Double?, measure: PortionMeasure, preferences: ProductPreferences): Double? =
-    amount?.let { value -> preferences.gramsPerUnit(measure)?.let { factor -> runCatching { validGrams(value * factor) }.getOrNull() } }
+    amount?.let { value ->
+        preferences.gramsPerUnit(measure)?.let { factor ->
+            // Decimal multiplication avoids a binary floating artefact such as 0.3 × 0.1
+            // making a valid milligram-precision ingredient fail the stock validator.
+            runCatching { validGrams(BigDecimal.valueOf(value).multiply(BigDecimal.valueOf(factor)).toDouble()) }.getOrNull()
+        }
+    }
 
 /** A repeated meal is a fresh diary record, not another withdrawal from yesterday's batch.
  * Preserve the local product ID for recents; historical label/KБЖУ are the selected snapshot.

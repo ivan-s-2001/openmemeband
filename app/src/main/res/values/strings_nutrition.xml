@@ -166,7 +166,7 @@
     <string name="nutrition_edit_product">Edit product</string>
     <string name="nutrition_portion_summary">Nutrition of portion</string>
     <string name="nutrition_search_short">Find food</string>
-    <string name="nutrition_portion_title">Portion</string>
+    <string name="nutrition_portion_title">Amount</string>
     <string name="nutrition_portion_invalid_mass">Enter a weight greater than zero, up to 100,000 g.</string>
     <string name="nutrition_recipe_estimate_title">Estimated nutrition</string>
     <string name="nutrition_ingredient_number">Ingredient %1$d</string>

@@ -61,7 +61,6 @@ import club.touchtech.openmemeband.family.familyContent
 import club.touchtech.openmemeband.features.CodeImages
 import club.touchtech.openmemeband.health.PortionMeasure
 import club.touchtech.openmemeband.health.ProductPreferences
-import club.touchtech.openmemeband.health.measureGrams
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
@@ -127,7 +126,7 @@ internal sealed interface NutritionPanel {
     data class Pick(val meal: Meal?, val date: LocalDate, val barcode: Boolean = false, val query: MutableState<String> = mutableStateOf("")) : NutritionPanel
     data class Stock(val date: LocalDate) : NutritionPanel
     data class PickBatch(val meal: Meal, val date: LocalDate) : NutritionPanel
-    data class Portion(val food: FoodProduct, val meal: Meal, val date: LocalDate) : NutritionPanel
+    data class Portion(val food: FoodProduct, val meal: Meal, val date: LocalDate, val draft: CatalogFoodDraft? = null) : NutritionPanel
     data class CatalogPortion(val draft: CatalogFoodDraft, val food: FoodProduct, val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Product(val meal: Meal?, val date: LocalDate, val existing: FoodProduct? = null,
         val draft: CatalogFoodDraft? = null) : NutritionPanel
@@ -323,7 +322,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             vm.selectDate(day)
             back()
         }
-        is NutritionPanel.FuturePlan -> FutureMealPlanScreen(current.date, products, recentIds, templates, batches, currentPlan, familyTargets, ::back,
+        is NutritionPanel.FuturePlan -> FutureMealPlanScreen(current.date, products, recentIds, templates, batches, currentPlan, familyTargets, preferences, ::back,
             onPrepareRecipe = { push(NutritionPanel.Prepare(it, null, LocalDate.now(), fromPlan = true)) })
         NutritionPanel.MealSettings -> MealPlanEditor(currentPlan, familyTargets.kcal, busy, failed, ::back) { plan ->
             vm.saveMealPlan(plan) { backAfterSave() }
@@ -360,7 +359,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 val existing = draft.barcode?.let { code -> products.orEmpty().firstOrNull { sameBarcode(it.barcode, code) } }
                 val complete = draft.completeFood()
                 when {
-                    existing != null && meal != null -> push(NutritionPanel.Portion(existing, meal, current.date))
+                    existing != null && meal != null -> push(NutritionPanel.Portion(existing, meal, current.date, draft))
                     meal != null && complete != null -> push(NutritionPanel.CatalogPortion(draft, complete, meal, current.date))
                     else -> push(NutritionPanel.Product(meal, current.date, existing = existing, draft = draft.takeIf { existing == null }))
                 }
@@ -405,25 +404,31 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                         afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
                     }
                 }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
-                preferences = pref, onPreferences = id?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } },
+                preferences = pref, catalogDraft = current.draft, allowUnits = true, onPreferences = id?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } },
                 onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, existing = current.food)) })
         }
-        is NutritionPanel.CatalogPortion -> PortionSheet(
-            current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
-            onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } },
-            onSaveAnother = { grams, meal ->
-                vm.saveAndLog(current.food, current.date, meal, grams) {
-                    afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
-                }
-            }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
-            onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, draft = current.draft)) },
-        )
+        is NutritionPanel.CatalogPortion -> {
+            var stagedPreferences by remember(current) { mutableStateOf(ProductPreferences()) }
+            PortionSheet(
+                current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
+                onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams, stagedPreferences) { afterMeal(meal, current.date) } },
+                onSaveAnother = { grams, meal ->
+                    vm.saveAndLog(current.food, current.date, meal, grams, stagedPreferences) {
+                        afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
+                    }
+                }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
+                catalogDraft = current.draft, allowUnits = true, preferences = stagedPreferences,
+                onPreferences = { stagedPreferences = it },
+                onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, draft = current.draft)) },
+            )
+        }
         is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back,
             preferences = preferences[current.existing?.id] ?: ProductPreferences(),
             onPreferences = current.existing?.id?.takeIf { it > 0 }?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } }) { food ->
             vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food) { saved ->
                 if (current.meal == null) backAfterSave()
-                else replace(NutritionPanel.Portion(saved, current.meal, current.date))
+                else replace(NutritionPanel.Portion(saved, current.meal, current.date,
+                    current.draft?.takeIf { it.barcode != null && sameBarcode(it.barcode, saved.barcode) }))
             }
         }
         is NutritionPanel.Recipes -> NutritionPage(stringResource(R.string.nutrition_recipes), ::back) {
@@ -459,7 +464,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 }
             })
         is NutritionPanel.Prepare -> PreparationEditor(current.template, products, busy, failed, dismiss = ::back,
-            clearError = vm::clearError, saveProduct = vm::saveFood,
+            clearError = vm::clearError, saveProduct = vm::saveFood, preferences = preferences,
             onFamilySubmitted = {
                 if (current.fromPlan) backAfterSave()
                 else if (current.meal == null) flow.open(NutritionPanel.Stock(current.date))
@@ -511,6 +516,11 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     busy, failed, ::back, onSave = { grams, meal -> vm.edit(current.entry, grams, meal) { afterMeal(meal, current.entry.day) } },
                     onRemove = { vm.remove(current.entry) { afterMeal(current.entry.meal, current.entry.day) } }, maxUnits = limit,
                     availableMeals = mealChoices(current.entry.meal), returnsToBatch = batch != null,
+                    preferences = products.orEmpty().firstOrNull {
+                        it.id == current.entry.productId && it.name == current.entry.name && it.brand == current.entry.brand &&
+                            it.facts == current.entry.facts && batchId == null && current.entry.catalogSource != "family_local"
+                    }?.let { preferences[it.id] } ?: ProductPreferences(),
+                    allowUnits = batchId == null && current.entry.catalogSource != "family_local",
                     productBrand = current.entry.brand, familySnapshot = current.entry.catalogSource == "family_local",
                     archivedBatch = batchId != null && batch == null,
                     onTransfer = { push(NutritionPanel.TransferEntry(current.entry)) })
@@ -858,18 +868,19 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
     productBrand: String? = null, onEditDetails: (() -> Unit)? = null, familySnapshot: Boolean = false,
     availableMeals: List<Meal> = MealPlan.DEFAULT.enabled, archivedBatch: Boolean = false,
     preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null,
+    catalogDraft: CatalogFoodDraft? = null, allowUnits: Boolean = false,
     onSaveAnother: ((Double, Meal) -> Unit)? = null, onTransfer: (() -> Unit)? = null) {
-    var grams by remember { mutableStateOf(input(initialGrams)) }
-    var measure by remember { mutableStateOf(PortionMeasure.GRAMS) }
-    var preservedMass by remember { mutableStateOf<Double?>(null) }
+    var amount by remember { mutableStateOf(PortionAmount(input(initialGrams))) }
+    var temporaryUnits by remember { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
+    val effectivePreferences = portionPreferences(preferences, catalogDraft, temporaryUnits)
     var amountEdited by remember { mutableStateOf(false) }
     // A delayed recent-portion lookup must not overwrite an amount the user has started entering.
     LaunchedEffect(initialGrams) {
-        if (!amountEdited) grams = input(initialGrams)
+        if (!amountEdited) amount = PortionAmount(input(initialGrams))
     }
     var meal by remember { mutableStateOf(initialMeal) }
     var remove by remember { mutableStateOf(false) }
-    val parsed = (preservedMass ?: measureGrams(number(grams), measure, preferences))?.takeIf { value ->
+    val parsed = amount.grams(effectivePreferences)?.takeIf { value ->
         runCatching {
             validGrams(value)
             maxUnits == null || BatchMass.units(value) <= maxUnits
@@ -906,41 +917,23 @@ private fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, i
                 modifier = Modifier.weight(1f), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             if (maxUnits > 0 && parsed?.let { BatchMass.units(it) } != maxUnits) PillButton(stringResource(R.string.nutrition_use_remaining), {
                 amountEdited = true
-                measure = PortionMeasure.GRAMS; grams = input(BatchMass.grams(maxUnits)); preservedMass = null
+                amount = PortionAmount(input(BatchMass.grams(maxUnits)))
             },
                 style = PillStyle.TEXT)
         }
-        PortionMeasureChoices(preferences, measure) { selected ->
-            amountEdited = true
-            val converted = parsed
-            val factor = preferences.gramsPerUnit(selected)
-            // Changing display units must not change the stored mass due to rounding.
-            preservedMass = converted
-            grams = if (converted != null && factor != null) {
-                val quantity = converted / factor
-                if (quantity.isFinite()) java.math.BigDecimal.valueOf(quantity).setScale(6, java.math.RoundingMode.HALF_UP)
-                    .stripTrailingZeros().toPlainString() else ""
-            } else ""
-            measure = selected
-        }
-        NutritionField(if (measure == PortionMeasure.GRAMS) stringResource(R.string.nutrition_grams) else measureLabel(measure),
-            grams, decimal = true, onChange = { amountEdited = true; grams = it; preservedMass = null })
-        if (measure != PortionMeasure.GRAMS) parsed?.let {
-            Text(stringResource(R.string.nutrition_grams_value, fmt(it, 3)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        }
-        if (parsed == null && grams.isNotBlank())
+        PortionAmountFields(amount, effectivePreferences, busy, allowUnits,
+            catalogSuggestion = isCatalogSuggestion(amount.measure, preferences, catalogDraft, temporaryUnits),
+            onChange = { amountEdited = true; amount = it },
+            onUnit = { unit, factor ->
+                temporaryUnits = temporaryUnits + (unit to factor)
+                amountEdited = true
+                amount = amount.applyUnit(unit)
+            },
+            onRemember = onPreferences?.let { save -> { unit, factor -> save(preferences.withMeasure(unit, factor)) } })
+        if (parsed == null && amount.text.isNotBlank())
             Text(stringResource(if (maxUnits != null) R.string.nutrition_batch_invalid_mass else R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = Omb.colors.error)
         NutritionPortionCard(parsed?.let(facts::portion))
-        if (onPreferences != null) ProductMeasuresEditor(preferences, busy) { updated ->
-            // Preserve mass when the currently selected unit's conversion changes or is removed.
-            if (updated.gramsPerUnit(measure) != preferences.gramsPerUnit(measure)) {
-                grams = parsed?.let(::input).orEmpty()
-                measure = PortionMeasure.GRAMS
-                preservedMass = null
-            }
-            onPreferences(updated)
-        }
         var changeMeal by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(mealLabel(meal), style = Omb.text.cardTitle, color = Omb.colors.text, modifier = Modifier.weight(1f))
@@ -1024,7 +1017,7 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
         CatalogQualityNotice(draft, parsed?.facts?.per100)
-        if (onPreferences != null) ProductMeasuresEditor(preferences, busy, onPreferences)
+        if (onPreferences != null) ProductMeasuresEditor(preferences, busy, save = { unit, factor -> onPreferences(preferences.withMeasure(unit, factor)) })
         if (current != null) FamilyShareProduct(current, parsed)
     }
 }

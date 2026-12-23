@@ -37,6 +37,8 @@ import club.touchtech.openmemeband.family.FamilyShareAction
 import club.touchtech.openmemeband.family.FamilyYieldCorrection
 import club.touchtech.openmemeband.health.BatchUsage
 import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.PortionMeasure
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.latestRecipeBatch
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
@@ -420,7 +422,8 @@ private fun ManualRecipeEstimate(slot: SlotDraft, dismiss: () -> Unit, save: (Re
 @Composable
 internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProduct>?, busy: Boolean, failed: Boolean,
     dismiss: () -> Unit, clearError: () -> Unit,
-    saveProduct: (FoodProduct, (FoodProduct) -> Unit) -> Unit, onFamilySubmitted: () -> Unit, save: (PreparedDishDraft) -> Unit) {
+    saveProduct: (FoodProduct, (FoodProduct) -> Unit) -> Unit,
+    preferences: Map<Long, ProductPreferences> = emptyMap(), onFamilySubmitted: () -> Unit, save: (PreparedDishDraft) -> Unit) {
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
@@ -471,8 +474,10 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     fun change(index: Int, update: (ActualSlot) -> ActualSlot) {
         slots = slots.mapIndexed { i, draft -> if (i == index) update(draft) else draft }
     }
-    fun choose(index: Int, product: FoodProduct) {
+    var ingredientHint by remember { mutableStateOf<Pair<Long, CatalogFoodDraft>?>(null) }
+    fun choose(index: Int, product: FoodProduct, draft: CatalogFoodDraft? = null) {
         if (index !in slots.indices || picking != index) return
+        ingredientHint = draft?.let { product.id to it }
         change(index) { it.select(product) }
         editing = index
         editGrams = slots[index].grams
@@ -499,8 +504,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                 val existing = draft.barcode?.let { code -> products.orEmpty().firstOrNull { sameBarcode(it.barcode, code) } }
                 val complete = draft.completeFood()
                 when {
-                    existing != null -> choose(index, existing)
-                    complete != null -> saveProduct(complete) { choose(index, it) }
+                    existing != null -> choose(index, existing, draft)
+                    complete != null -> saveProduct(complete) { choose(index, it, draft) }
                     else -> { onlineDraft = draft; newProduct = true; clearError() }
                 }
             }, initialQuery = slots[index].previousProductName ?: if (slots[index].extra) "" else slots[index].plannedName)
@@ -514,7 +519,16 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     editing?.let { i ->
         val slot = slots[i]
         val product = slot.product
-        val mass = parseBatchMass(editGrams)
+        var amount by remember(i, product?.id) { mutableStateOf(PortionAmount(editGrams)) }
+        var temporaryUnits by remember(i, product?.id) { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
+        val savedPrefs = preferences[product?.id] ?: ProductPreferences()
+        val hint = ingredientHint?.takeIf { it.first == product?.id }?.second
+        val effectivePrefs = portionPreferences(savedPrefs, hint, temporaryUnits)
+        val mass = amount.grams(effectivePrefs)?.let { parseBatchMass(input(it)) }
+        fun updateAmount(value: PortionAmount, prefs: ProductPreferences = effectivePrefs) {
+            amount = value
+            editGrams = value.grams(prefs)?.let(::input).orEmpty()
+        }
         NutritionPage(slot.plannedName, { editing = null }, subtitle = stringResource(R.string.nutrition_actual_weight_title), footer = {
             PillButton(stringResource(R.string.nutrition_ingredient_done), {
                 if (mass != null && product != null) {
@@ -533,8 +547,13 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
             slot.plannedGrams?.let { planned ->
                 RowGroup { row { ListRow(stringResource(R.string.nutrition_weight_plan_short), trailing = { MassValue(planned) }) } }
             }
-            NutritionField(stringResource(R.string.nutrition_actual_grams), editGrams, decimal = true, onChange = { editGrams = it })
-            if (editGrams.isNotBlank() && mass == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
+            PortionAmountFields(amount, effectivePrefs, busy, allowUnits = product != null,
+                catalogSuggestion = isCatalogSuggestion(amount.measure, savedPrefs, hint, temporaryUnits),
+                onChange = { updateAmount(it) }, onUnit = { unit, factor ->
+                    temporaryUnits = temporaryUnits + (unit to factor)
+                    updateAmount(amount.applyUnit(unit), effectivePrefs.withMeasure(unit, factor))
+                })
+            if (amount.text.isNotBlank() && mass == null) Text(stringResource(R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = c.error)
             if (product != null && mass != null) NutritionPortionCard(product.facts.portion(mass))
             if (slot.extra) DeleteButton(stringResource(R.string.nutrition_delete), {

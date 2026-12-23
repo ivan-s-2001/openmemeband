@@ -1,10 +1,9 @@
 package club.touchtech.openmemeband.ui.nutrition
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -12,9 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,6 +23,7 @@ import club.touchtech.openmemeband.health.canTransferDiaryEntry
 import club.touchtech.openmemeband.health.measureGrams
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -124,18 +122,9 @@ internal fun NutritionMealChoices(meal: Meal, choices: List<Meal>, enabled: Bool
 @Composable
 private fun <T> NutritionChoiceRows(choices: List<T>, selected: T, enabled: Boolean,
     label: @Composable (T) -> String, select: (T) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 265.dp || LocalDensity.current.fontScale > 1.25f) 1 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.chunked(columns).forEach { chunk ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chunk.forEach {
-                        PillButton(label(it), { select(it) }, Modifier.weight(1f), enabled = enabled,
-                            style = if (it == selected) PillStyle.FILLED else PillStyle.TONAL)
-                    }
-                }
-            }
-        }
+    EqualHeightCards(choices, maxColumns = 2, minWidth = 128.dp, gap = 6.dp) { item, modifier ->
+        PillButton(label(item), { select(item) }, modifier, enabled = enabled,
+            style = if (item == selected) PillStyle.FILLED else PillStyle.TONAL)
     }
 }
 
@@ -157,43 +146,109 @@ internal fun measureLabel(measure: PortionMeasure): String = stringResource(when
     PortionMeasure.ML -> R.string.nutrition_measure_ml
 })
 
-/** Collapsed until the user actually needs a unit; only known measures enter the portion picker. */
+/** Show only known conversions, with the actual weight next to the unit. */
 @Composable
-internal fun ProductMeasuresEditor(preferences: ProductPreferences, busy: Boolean, save: (ProductPreferences) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    var measure by remember { mutableStateOf(PortionMeasure.SERVING) }
-    var value by remember { mutableStateOf(measureEditorText(preferences, measure)) }
-    if (!expanded) {
-        PillButton(stringResource(R.string.nutrition_measure_edit), {
-            value = measureEditorText(preferences, measure)
-            expanded = true
-        }, style = PillStyle.TEXT, enabled = !busy)
-    } else {
-        Text(stringResource(R.string.nutrition_measure_help), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        NutritionChoiceRows(PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }, measure, !busy,
-            label = { measureLabel(it) }) { option ->
-            measure = option
-            value = measureEditorText(preferences, option)
+internal fun PortionMeasureChoices(preferences: ProductPreferences, selected: PortionMeasure, enabled: Boolean, choose: (PortionMeasure) -> Unit) {
+    if (preferences.measures.size <= 1) return
+    NutritionChoiceRows(preferences.measures, selected, enabled, label = { measure ->
+        if (measure == PortionMeasure.GRAMS) stringResource(R.string.nutrition_grams)
+        else {
+            val factor = requireNotNull(preferences.gramsPerUnit(measure))
+            if (measure == PortionMeasure.ML) stringResource(R.string.nutrition_measure_ml)
+            else stringResource(R.string.nutrition_measure_option, stringResource(when (measure) {
+                PortionMeasure.SERVING -> R.string.nutrition_measure_one_serving
+                PortionMeasure.PIECE -> R.string.nutrition_measure_one_piece
+                else -> R.string.nutrition_measure_one_package
+            }), fmt(factor, 3))
         }
-        NutritionField(stringResource(if (measure == PortionMeasure.ML) R.string.nutrition_measure_density else R.string.nutrition_measure_mass), value,
-            decimal = true) { value = it }
-        val grams = measureGrams(number(value)?.let { if (measure == PortionMeasure.ML) it / 100 else it }, PortionMeasure.GRAMS, preferences)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton(stringResource(R.string.cancel), { expanded = false }, Modifier.weight(1f), style = PillStyle.TEXT)
-            PillButton(stringResource(R.string.nutrition_save), {
-                save(preferences.withMeasure(measure, grams))
-                expanded = false
-            }, Modifier.weight(1f), enabled = !busy && (grams != null || value.isBlank()))
-        }
-    }
+    }, select = choose)
 }
 
 @Composable
-internal fun PortionMeasureChoices(preferences: ProductPreferences, selected: PortionMeasure, choose: (PortionMeasure) -> Unit) {
-    if (preferences.measures.size <= 1) return
-    NutritionChoiceRows(preferences.measures, selected, true, label = { measureLabel(it) }, select = choose)
+private fun measureMassLabel(measure: PortionMeasure): String = stringResource(when (measure) {
+    PortionMeasure.GRAMS -> R.string.nutrition_grams
+    PortionMeasure.SERVING -> R.string.nutrition_measure_serving_mass
+    PortionMeasure.PIECE -> R.string.nutrition_measure_piece_mass
+    PortionMeasure.PACKAGE -> R.string.nutrition_measure_package_mass
+    PortionMeasure.ML -> R.string.nutrition_measure_density
+})
+
+/** Optional, inline editor. Applying is for this entry; remembering is a separate explicit action.
+ * The product-details variant remains a persistent editor with optional removal. */
+@Composable
+internal fun ProductMeasuresEditor(preferences: ProductPreferences, busy: Boolean,
+    apply: ((PortionMeasure, Double) -> Unit)? = null, save: ((PortionMeasure, Double?) -> Unit)? = null) {
+    var expanded by remember { mutableStateOf(false) }
+    var measure by remember { mutableStateOf(PortionMeasure.PACKAGE) }
+    var value by remember { mutableStateOf(measureEditorText(preferences, measure)) }
+    if (!expanded) {
+        PillButton(stringResource(if (apply != null) R.string.nutrition_measure_other else R.string.nutrition_measure_edit), {
+            value = measureEditorText(preferences, measure)
+            expanded = true
+        }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
+    } else {
+        RowGroup {
+            row {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NutritionChoiceRows(PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }, measure, !busy,
+                        label = { measureLabel(it) }) { option ->
+                        measure = option
+                        value = measureEditorText(preferences, option)
+                    }
+                    NutritionField(measureMassLabel(measure), value, decimal = true) { value = it }
+                    val grams = measureGrams(number(value)?.let { if (measure == PortionMeasure.ML) it / 100 else it }, PortionMeasure.GRAMS, preferences)
+                    if (value.isNotBlank() && grams == null) {
+                        Text(stringResource(R.string.nutrition_portion_invalid_mass), style = Omb.text.rowSub, color = Omb.colors.error)
+                    }
+                    if (apply != null) PillButton(stringResource(R.string.nutrition_measure_use), {
+                        grams?.let { apply(measure, it) }
+                        expanded = false
+                    }, Modifier.fillMaxWidth(), enabled = !busy && grams != null)
+                    if (save != null) PillButton(stringResource(if (apply != null) R.string.nutrition_measure_remember else R.string.nutrition_save), {
+                        save(measure, grams)
+                        grams?.let { apply?.invoke(measure, it) }
+                        expanded = false
+                    }, Modifier.fillMaxWidth(), enabled = !busy && grams != null,
+                        style = if (apply != null) PillStyle.TONAL else PillStyle.FILLED)
+                    if (apply == null && save != null && preferences.gramsPerUnit(measure) != null) {
+                        PillButton(stringResource(R.string.nutrition_measure_remove), {
+                            save(measure, null)
+                            expanded = false
+                        }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
+                    }
+                    PillButton(stringResource(R.string.cancel), { expanded = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
+                }
+            }
+        }
+    }
 }
 
 /** Asking for the weight of 100 ml is easier than asking people to calculate density. */
 private fun measureEditorText(preferences: ProductPreferences, measure: PortionMeasure): String =
     preferences.gramsPerUnit(measure)?.let { factor -> input(if (measure == PortionMeasure.ML) factor * 100 else factor) }.orEmpty()
+
+/** Same amount editor for a food entry, an actual recipe ingredient and a planned product.
+ * No amount is a packet multiple constraint. The caller validates its own stock and recipe bounds. */
+@Composable
+internal fun PortionAmountFields(
+    amount: PortionAmount, preferences: ProductPreferences, busy: Boolean, allowUnits: Boolean = true,
+    catalogSuggestion: Boolean = false, onChange: (PortionAmount) -> Unit, onUnit: (PortionMeasure, Double) -> Unit,
+    onRemember: ((PortionMeasure, Double?) -> Unit)? = null,
+) {
+    if (allowUnits) PortionMeasureChoices(preferences, amount.measure, !busy) { onChange(amount.choose(it, preferences)) }
+    NutritionField(if (amount.measure == PortionMeasure.GRAMS) stringResource(R.string.nutrition_grams) else stringResource(when (amount.measure) {
+        PortionMeasure.SERVING -> R.string.nutrition_measure_count_serving
+        PortionMeasure.PIECE -> R.string.nutrition_measure_count_piece
+        PortionMeasure.PACKAGE -> R.string.nutrition_measure_count_package
+        PortionMeasure.ML -> R.string.nutrition_measure_ml
+        PortionMeasure.GRAMS -> R.string.nutrition_grams
+    }),
+        amount.text, decimal = true) { onChange(amount.edit(it)) }
+    if (amount.measure != PortionMeasure.GRAMS) {
+        amount.grams(preferences)?.let {
+            Text(stringResource(R.string.nutrition_measure_total, fmt(it, 3)), style = Omb.text.cardTitle, color = Omb.colors.text)
+        }
+        if (catalogSuggestion) Text(stringResource(R.string.nutrition_measure_label_check), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    }
+    if (allowUnits) ProductMeasuresEditor(preferences, busy, apply = onUnit, save = onRemember)
+}

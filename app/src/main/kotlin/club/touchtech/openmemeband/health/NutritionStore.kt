@@ -185,14 +185,19 @@ internal fun HealthStore.saveNutritionProductPreferences(id: Long, preferences: 
     db.beginTransaction()
     try {
         check(db.rawQuery("SELECT 1 FROM nutrition_foods WHERE id = ? AND cooked_grams IS NULL", arrayOf(id.toString())).use { it.moveToFirst() })
-        check(db.insertWithOnConflict("nutrition_product_preferences", null, ContentValues().apply {
-            put("food_id", id); put("favorite", if (preferences.favorite) 1 else 0)
-            put("serving_grams", preferences.servingGrams); put("piece_grams", preferences.pieceGrams)
-            put("package_grams", preferences.packageGrams); put("grams_per_ml", preferences.gramsPerMl)
-        }, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
+        db.writeNutritionProductPreferences(id, preferences)
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
+}
+
+/** Used within the calling transaction, including first-time catalogue product logging. */
+private fun SQLiteDatabase.writeNutritionProductPreferences(id: Long, preferences: ProductPreferences) {
+    check(insertWithOnConflict("nutrition_product_preferences", null, ContentValues().apply {
+        put("food_id", id); put("favorite", if (preferences.favorite) 1 else 0)
+        put("serving_grams", preferences.servingGrams); put("piece_grams", preferences.pieceGrams)
+        put("package_grams", preferences.packageGrams); put("grams_per_ml", preferences.gramsPerMl)
+    }, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
 }
 
 /** The most recently recorded actual portion per saved product, including backdated diary entry. */
@@ -303,12 +308,13 @@ internal fun HealthStore.moveNutritionEntry(entry: FoodEntry, day: LocalDate, me
 }
 
 /** Confirm a previously unseen complete catalogue product and log its portion together. */
-internal fun HealthStore.saveAndLogNutritionFood(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, targets: NutritionTargets) {
+internal fun HealthStore.saveAndLogNutritionFood(food: FoodProduct, day: LocalDate, meal: Meal, grams: Double, targets: NutritionTargets, preferences: ProductPreferences? = null) {
     require(food.id == 0L && food.recipe == null)
     val db = writableDatabase
     db.beginTransaction()
     try {
         val saved = writeNutritionFood(db, food)
+        if (preferences != null && preferences != ProductPreferences()) db.writeNutritionProductPreferences(saved.id, preferences)
         db.snapshotNutritionTargets(day, targets)
         db.insertNutritionEntry(saved.entry(day, meal, grams))
         db.setTransactionSuccessful()

@@ -22,11 +22,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.PortionMeasure
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.confirmFutureBatch
 import club.touchtech.openmemeband.health.confirmFutureProduct
 import club.touchtech.openmemeband.health.futureMealPlan
 import club.touchtech.openmemeband.health.removeFutureMeal
 import club.touchtech.openmemeband.health.saveFutureMeal
+import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.MealPlan
@@ -59,7 +62,7 @@ import kotlinx.coroutines.withContext
 private sealed interface FuturePlannerPage {
     data object Overview : FuturePlannerPage
     data class Pick(val meal: Meal) : FuturePlannerPage
-    data class Edit(val item: PlannedMealFood, val new: Boolean) : FuturePlannerPage
+    data class Edit(val item: PlannedMealFood, val new: Boolean, val draft: CatalogFoodDraft? = null) : FuturePlannerPage
     data class PickActual(val item: PlannedMealFood) : FuturePlannerPage
     data class Confirm(val item: PlannedMealFood, val batch: PreparedDish? = null) : FuturePlannerPage
 }
@@ -69,7 +72,7 @@ private sealed interface FuturePlannerPage {
 internal fun FutureMealPlanScreen(
     initialDate: LocalDate, products: List<FoodProduct>?, recentIds: List<Long>,
     recipes: List<RecipeTemplate>?, batches: List<PreparedDish>?, mealPlan: MealPlan,
-    targets: NutritionTargets, onBack: () -> Unit, onPrepareRecipe: (RecipeTemplate) -> Unit,
+    targets: NutritionTargets, preferences: Map<Long, ProductPreferences>, onBack: () -> Unit, onPrepareRecipe: (RecipeTemplate) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember(context) { HealthStore.get(context) }
@@ -175,10 +178,11 @@ internal fun FutureMealPlanScreen(
                 }
             }
         }
-        is FuturePlannerPage.Pick -> PlanPicker(current.meal, selected, products, recentIds, recipes, batches, ::back) { item ->
-            move(FuturePlannerPage.Edit(item, true))
+        is FuturePlannerPage.Pick -> PlanPicker(current.meal, selected, products, recentIds, recipes, batches, ::back) { item, draft ->
+            move(FuturePlannerPage.Edit(item, true, draft))
         }
         is FuturePlannerPage.Edit -> PlannedItemPage(current.item, current.new, busy, failed, ::back,
+            productPreferences = preferences[current.item.productId] ?: ProductPreferences(), draft = current.draft,
             save = { item -> mutate { store.saveFutureMeal(item) } },
             remove = { mutate { store.removeFutureMeal(current.item.id) } },
             confirm = if (current.new || current.item.day > today) null else { item ->
@@ -203,7 +207,8 @@ internal fun FutureMealPlanScreen(
         }
         is FuturePlannerPage.Confirm -> {
             val batch = current.batch?.let { chosen -> batches?.firstOrNull { it.id == chosen.id } }
-            ConfirmPlannedItemPage(current.item, batch, current.batch != null, busy, failed, ::back) { grams ->
+            ConfirmPlannedItemPage(current.item, batch, current.batch != null, busy, failed, ::back,
+                productPreferences = preferences[current.item.productId] ?: ProductPreferences()) { grams ->
                 mutate {
                     if (current.item.kind == PlannedFoodKind.PRODUCT) store.confirmFutureProduct(current.item.id, grams, targets)
                     else store.confirmFutureBatch(current.item.id, requireNotNull(batch).id, grams, targets)
@@ -224,7 +229,7 @@ private fun plannedLine(item: PlannedMealFood): String = listOf(
 @Composable
 private fun PlanPicker(
     meal: Meal, day: LocalDate, products: List<FoodProduct>?, recentIds: List<Long>,
-    recipes: List<RecipeTemplate>?, batches: List<PreparedDish>?, onBack: () -> Unit, choose: (PlannedMealFood) -> Unit,
+    recipes: List<RecipeTemplate>?, batches: List<PreparedDish>?, onBack: () -> Unit, choose: (PlannedMealFood, CatalogFoodDraft?) -> Unit,
 ) {
     var kind by remember { mutableStateOf(PlannedFoodKind.PRODUCT) }
     var incomplete by remember { mutableStateOf(false) }
@@ -237,10 +242,10 @@ private fun PlanPicker(
         when (kind) {
             PlannedFoodKind.PRODUCT -> {
                 if (incomplete) Text(stringResource(R.string.future_meal_product_incomplete), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                ProductList(products, onChoose = { choose(PlannedMealFood.product(day, meal, it, 100.0)) },
+                ProductList(products, onChoose = { choose(PlannedMealFood.product(day, meal, it, 100.0), null) },
                     onOnlineChoose = { draft ->
                         val product = draft.completeFood()
-                        if (product != null) choose(PlannedMealFood.product(day, meal, product, 100.0))
+                        if (product != null) choose(PlannedMealFood.product(day, meal, product, 100.0), draft)
                         else incomplete = true
                     }, recentIds = recentIds)
             }
@@ -251,7 +256,7 @@ private fun PlanPicker(
                     for (recipe in recipes) row {
                         NavRow(recipe.name, recipe.estimatedTotal?.let { amountLine(it) } ?: stringResource(R.string.future_meal_estimate_unknown),
                             icon = R.drawable.ic_event_note, iconContainer = Omb.colors.roseContainer, iconContent = Omb.colors.onRoseContainer,
-                            onClick = { choose(PlannedMealFood.recipe(day, meal, recipe, 100.0)) })
+                            onClick = { choose(PlannedMealFood.recipe(day, meal, recipe, 100.0), null) })
                     }
                 }
             }
@@ -262,7 +267,7 @@ private fun PlanPicker(
                 else if (active.isEmpty()) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 else RowGroup {
                     for (batch in active) row {
-                        BatchListRow(batch) { choose(PlannedMealFood.batch(day, meal, batch, minOf(100.0, batch.remainingGrams))) }
+                        BatchListRow(batch) { choose(PlannedMealFood.batch(day, meal, batch, minOf(100.0, batch.remainingGrams)), null) }
                     }
                 }
             }
@@ -273,11 +278,16 @@ private fun PlanPicker(
 @Composable
 private fun PlannedItemPage(
     item: PlannedMealFood, new: Boolean, busy: Boolean, failed: Boolean, onBack: () -> Unit,
+    productPreferences: ProductPreferences, draft: CatalogFoodDraft?,
     save: (PlannedMealFood) -> Unit, remove: () -> Unit, confirm: ((PlannedMealFood) -> Unit)?,
 ) {
     var quantity by remember(item) { mutableStateOf(input(item.quantity)) }
     var confirmRemove by remember(item) { mutableStateOf(false) }
-    val updated = number(quantity)?.let { runCatching { item.copy(quantity = it) }.getOrNull() }
+    var amount by remember(item) { mutableStateOf(PortionAmount(input(item.quantity))) }
+    var temporaryUnits by remember(item) { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
+    val effectivePrefs = portionPreferences(productPreferences, draft, temporaryUnits)
+    val rawAmount = if (item.kind == PlannedFoodKind.PRODUCT) amount.grams(effectivePrefs) else number(quantity)
+    val updated = rawAmount?.let { runCatching { item.copy(quantity = it) }.getOrNull() }
     NutritionPage(stringResource(R.string.future_meal_item), onBack, item.name, footer = {
         ErrorLine(failed)
         if (confirm != null) PillButton(stringResource(R.string.future_meal_confirm_open), { updated?.let(confirm) },
@@ -297,7 +307,13 @@ private fun PlannedItemPage(
                 }
             }
         }
-        NutritionField(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_recipe_percent else R.string.nutrition_grams),
+        if (item.kind == PlannedFoodKind.PRODUCT) PortionAmountFields(amount, effectivePrefs, busy,
+            catalogSuggestion = isCatalogSuggestion(amount.measure, productPreferences, draft, temporaryUnits),
+            onChange = { amount = it }, onUnit = { unit, factor ->
+                temporaryUnits = temporaryUnits + (unit to factor)
+                amount = amount.applyUnit(unit)
+            })
+        else NutritionField(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_recipe_percent else R.string.nutrition_grams),
             quantity, decimal = true, onChange = { quantity = it })
         if (updated == null) Text(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_invalid_share else R.string.nutrition_portion_invalid_mass),
             style = Omb.text.rowSub, color = Omb.colors.error)
@@ -316,7 +332,7 @@ private fun PlannedItemPage(
 @Composable
 private fun ConfirmPlannedItemPage(
     item: PlannedMealFood, batch: PreparedDish?, requiresBatch: Boolean, busy: Boolean, failed: Boolean,
-    onBack: () -> Unit, confirm: (Double) -> Unit,
+    onBack: () -> Unit, productPreferences: ProductPreferences, confirm: (Double) -> Unit,
 ) {
     val initial = when {
         item.kind == PlannedFoodKind.RECIPE && batch != null ->
@@ -324,8 +340,10 @@ private fun ConfirmPlannedItemPage(
                 .setScale(3, java.math.RoundingMode.HALF_UP).toDouble().coerceAtLeast(0.001)
         else -> item.quantity
     }
-    var grams by remember(item) { mutableStateOf(input(initial)) }
-    val parsed = number(grams)
+    var amount by remember(item) { mutableStateOf(PortionAmount(input(initial))) }
+    var temporaryUnits by remember(item) { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
+    val effectivePrefs = portionPreferences(productPreferences, null, temporaryUnits)
+    val parsed = amount.grams(effectivePrefs)
     val actual = parsed?.let { value ->
         runCatching {
             if (requiresBatch) item.actualBatch(requireNotNull(batch), value, LocalDate.now())
@@ -342,7 +360,11 @@ private fun ConfirmPlannedItemPage(
         item.brand?.takeIf { !requiresBatch }?.let { Text(it, style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         if (requiresBatch && batch == null) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.error)
         if (batch != null) Text(stringResource(R.string.nutrition_batch_available, fmt(batch.remainingGrams, 3)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        NutritionField(stringResource(R.string.nutrition_grams), grams, decimal = true, onChange = { grams = it })
+        PortionAmountFields(amount, effectivePrefs, busy, allowUnits = !requiresBatch,
+            onChange = { amount = it }, onUnit = { unit, factor ->
+                temporaryUnits = temporaryUnits + (unit to factor)
+                amount = amount.applyUnit(unit)
+            })
         if (actual == null) Text(stringResource(if (requiresBatch) R.string.future_meal_actual_batch_invalid else R.string.nutrition_portion_invalid_mass),
             style = Omb.text.rowSub, color = Omb.colors.error)
         NutritionPortionCard(actual?.nutrients)

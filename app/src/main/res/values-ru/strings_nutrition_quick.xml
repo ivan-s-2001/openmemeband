@@ -16,8 +16,24 @@
     <string name="nutrition_measure_piece">Штука</string>
     <string name="nutrition_measure_package">Упаковка</string>
     <string name="nutrition_measure_ml">мл</string>
-    <string name="nutrition_measure_edit">Меры продукта</string>
+    <string name="nutrition_measure_edit">Единицы продукта</string>
     <string name="nutrition_measure_help">Укажите вес с весов или этикетки. Пустое поле удаляет меру.</string>
     <string name="nutrition_measure_mass">Граммов в одной единице</string>
     <string name="nutrition_measure_density">Вес 100 мл, г</string>
+    <string name="nutrition_measure_option">%1$s · %2$s г</string>
+    <string name="nutrition_measure_other">Единицы и вес</string>
+    <string name="nutrition_measure_serving_mass">Вес одной порции, г</string>
+    <string name="nutrition_measure_piece_mass">Вес одной штуки, г</string>
+    <string name="nutrition_measure_package_mass">Вес упаковки, г</string>
+    <string name="nutrition_measure_use">Использовать этот вес</string>
+    <string name="nutrition_measure_remember">Запомнить для продукта</string>
+    <string name="nutrition_measure_total">Всего: %1$s г</string>
+    <string name="nutrition_measure_label_check">Сверьте вес с упаковкой.</string>
+    <string name="nutrition_measure_one_serving">1 порция</string>
+    <string name="nutrition_measure_one_piece">1 штука</string>
+    <string name="nutrition_measure_one_package">1 упаковка</string>
+    <string name="nutrition_measure_count_serving">Порций</string>
+    <string name="nutrition_measure_count_piece">Штук</string>
+    <string name="nutrition_measure_count_package">Упаковок</string>
+    <string name="nutrition_measure_remove">Убрать единицу</string>
 </resources>

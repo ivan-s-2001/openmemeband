@@ -166,7 +166,7 @@
     <string name="nutrition_edit_product">Изменить продукт</string>
     <string name="nutrition_portion_summary">КБЖУ порции</string>
     <string name="nutrition_search_short">Поиск</string>
-    <string name="nutrition_portion_title">Порция</string>
+    <string name="nutrition_portion_title">Количество</string>
     <string name="nutrition_portion_invalid_mass">Укажите вес больше нуля, не более 100 000 г.</string>
     <string name="nutrition_recipe_estimate_title">Примерное КБЖУ</string>
     <string name="nutrition_ingredient_number">Ингредиент %1$d</string>

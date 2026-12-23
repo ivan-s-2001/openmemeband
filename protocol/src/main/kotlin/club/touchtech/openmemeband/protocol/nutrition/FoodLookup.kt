@@ -8,7 +8,7 @@ import java.util.Locale
 public data class FoodLookupQuery(public val url: String, public val barcode: Boolean, public val modernSearch: Boolean = false)
 
 private const val HOST = "https://world.openfoodfacts.org"
-private const val FIELDS = "code,product_name,product_name_ru,product_name_en,brands,nutriments,quantity,product_quantity_unit,serving_quantity_unit,categories_tags,countries_tags,obsolete,no_nutrition_data"
+private const val FIELDS = "code,product_name,product_name_ru,product_name_en,brands,nutriments,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,categories_tags,countries_tags,obsolete,no_nutrition_data"
 
 public fun foodLookupQuery(query: String, language: String, russianMarket: Boolean = false): FoodLookupQuery? {
     val term = query.trim()
@@ -68,6 +68,9 @@ public data class CatalogFoodDraft(
     public val preparation: FoodPreparation? = null,
     public val energyContext: CatalogEnergyContext = CatalogEnergyContext(),
     public val conflictingNutrition: Boolean = false,
+    /** Explicit label mass only, never inferred from volume, count or food name. */
+    public val packageGrams: Double? = null,
+    public val servingGrams: Double? = null,
 )
 
 /** Provider labels are plain text, not HTML. Decode only character entities (not markup).
@@ -122,6 +125,8 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
     val volume = units.any { it in setOf("ml", "cl", "dl", "l", "fl oz", "мл", "л") } ||
         categories.any { it == "en:beverages" || it == "en:liquid-foods" } ||
         clean(product["quantity"])?.let { Regex("(?iu)[0-9]\\s*(?:ml|cl|dl|l|мл|л)(?:$|[^\\p{L}])").containsMatchIn(it) } == true
+    val packageMass = labelMass(product["product_quantity"], product["product_quantity_unit"], product["quantity"])
+    val servingMass = labelMass(product["serving_quantity"], product["serving_quantity_unit"], product["serving_size"])
     val usable = !volume && !flag(product["no_nutrition_data"])
     fun nutrient(field: String, max: Double): Double? {
         if (!usable) return null
@@ -137,6 +142,7 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
         ?: (nutrient("energy-kj_100g", 4_184.0) ?: nutrient("energy_100g", 4_184.0))?.div(4.184)
     return CatalogFoodDraft(rawName.take(120), barcode, brand, kcal, nutrient("proteins_100g", 100.0),
         nutrient("fat_100g", 100.0), nutrient("carbohydrates_100g", 100.0), volume,
+        packageGrams = packageMass, servingGrams = servingMass,
         marketRussia = countries.any { it == "en:russia" },
         preparation = foodPreparation(rawName, categories),
         energyContext = CatalogEnergyContext(
@@ -145,6 +151,29 @@ public fun foodLookupDraft(product: Map<String, Any?>, nutriments: Map<String, A
             polyolsGrams = nutrient("polyols_100g", 100.0),
             possibleAlcohol = nutrient("alcohol_100g", 100.0)?.let { it > 0 } == true || alcoholLabel(rawName, categories),
         ))
+}
+
+/** Strict single weight; contradictory or composite labels require manual confirmation. */
+private fun labelMass(quantity: Any?, unit: Any?, label: Any?): Double? {
+    fun inGrams(value: Double?, rawUnit: String?): Double? {
+        val factor = when (rawUnit?.trim()?.lowercase(Locale.ROOT)) {
+            "g", "г", "гр" -> 1.0
+            "kg", "кг" -> 1_000.0
+            else -> return null
+        }
+        return value?.times(factor)?.takeIf { it.isFinite() && it > 0 && it <= 100_000 }
+    }
+    fun parse(value: Any?): Double? = value?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull()
+    val structured = inGrams(parse(quantity), unit as? String)
+    val raw = (label as? String)?.trim()?.trimEnd('℮')?.trim()?.takeIf(String::isNotEmpty)
+    val parsed = raw?.let { Regex("""(?iu)^([0-9]+(?:[.,][0-9]+)?)\s*(kg|кг|g|гр\.?|г)\s*$""").matchEntire(it) }
+        ?.let { inGrams(parse(it.groupValues[1]), it.groupValues[2].trimEnd('.')) }
+    if (raw != null && parsed == null) return null
+    if (unit != null && structured == null && quantity != null) return null
+    if (structured != null && parsed != null && kotlin.math.abs(structured - parsed) > 0.001) return null
+    // A unit reported as volume/count must never be treated as mass even if text looks like mass.
+    if (unit != null && (unit as? String)?.trim()?.lowercase(Locale.ROOT) !in setOf("g", "г", "гр", "kg", "кг")) return null
+    return structured ?: parsed
 }
 
 public fun isRussianFoodQuery(term: String, language: String): Boolean =
@@ -264,7 +293,11 @@ public fun mergeFoodCatalogs(term: String, language: String, candidates: List<Ca
                 candidate.barcode != null && old.barcode == null -> candidate
                 else -> old
             }
-            result[existing] = preferred.copy(conflictingNutrition = conflict)
+            fun consistentMass(first: Double?, second: Double?, chosen: Double?): Double? =
+                if (first != null && second != null && kotlin.math.abs(first - second) > 0.001) null else chosen
+            result[existing] = preferred.copy(conflictingNutrition = conflict,
+                packageGrams = consistentMass(old.packageGrams, candidate.packageGrams, preferred.packageGrams),
+                servingGrams = consistentMass(old.servingGrams, candidate.servingGrams, preferred.servingGrams))
         }
     }
     return result.take(30)
