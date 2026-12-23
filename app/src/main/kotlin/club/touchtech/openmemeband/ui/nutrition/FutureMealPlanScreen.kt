@@ -213,7 +213,7 @@ internal fun FutureMealPlanScreen(
             move(FuturePlannerPage.Edit(item, true, draft))
         }
         is FuturePlannerPage.Edit -> PlannedItemPage(current.item, current.new, busy, failed, ::back,
-            productPreferences = preferences[current.item.productId] ?: ProductPreferences(), draft = current.draft,
+            productPreferences = preferences[current.item.productId] ?: ProductPreferences(),
             save = { item -> mutate { store.saveFutureMeal(item) } },
             remove = { mutate { store.removeFutureMeal(current.item.id) } },
             confirm = if (current.new || current.item.day > today) null else { item ->
@@ -311,14 +311,13 @@ private fun PlanPicker(
 @Composable
 private fun PlannedItemPage(
     item: PlannedMealFood, new: Boolean, busy: Boolean, failed: Boolean, onBack: () -> Unit,
-    productPreferences: ProductPreferences, draft: CatalogFoodDraft?,
+    productPreferences: ProductPreferences,
     save: (PlannedMealFood) -> Unit, remove: () -> Unit, confirm: ((PlannedMealFood) -> Unit)?,
 ) {
     var quantity by remember(item) { mutableStateOf(input(item.quantity)) }
     var confirmRemove by remember(item) { mutableStateOf(false) }
     var amount by remember(item) { mutableStateOf(PortionAmount(input(item.quantity))) }
-    var temporaryUnits by remember(item) { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
-    val effectivePrefs = portionPreferences(productPreferences, draft, temporaryUnits)
+    val effectivePrefs = productPreferences
     val rawAmount = if (item.kind == PlannedFoodKind.PRODUCT) amount.grams(effectivePrefs) else number(quantity)
     val updated = rawAmount?.let { runCatching { item.copy(quantity = it) }.getOrNull() }
     NutritionPage(stringResource(R.string.future_meal_item), onBack, item.name, footer = {
@@ -340,12 +339,7 @@ private fun PlannedItemPage(
                 }
             }
         }
-        if (item.kind == PlannedFoodKind.PRODUCT) PortionAmountFields(amount, effectivePrefs, busy,
-            catalogSuggestion = isCatalogSuggestion(amount.measure, productPreferences, draft, temporaryUnits),
-            onChange = { amount = it }, onUnit = { unit, factor ->
-                temporaryUnits = temporaryUnits + (unit to factor)
-                amount = amount.applyUnit(unit)
-            })
+        if (item.kind == PlannedFoodKind.PRODUCT) PortionAmountFields(amount, effectivePrefs, busy, onChange = { amount = it })
         else NutritionField(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_recipe_percent else R.string.nutrition_grams),
             quantity, decimal = true, onChange = { quantity = it })
         if (updated == null) Text(stringResource(if (item.kind == PlannedFoodKind.RECIPE) R.string.future_meal_invalid_share else R.string.nutrition_portion_invalid_mass),
@@ -374,8 +368,7 @@ private fun ConfirmPlannedItemPage(
         else -> item.quantity
     }
     var amount by remember(item) { mutableStateOf(PortionAmount(input(initial))) }
-    var temporaryUnits by remember(item) { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
-    val effectivePrefs = portionPreferences(productPreferences, null, temporaryUnits)
+    val effectivePrefs = productPreferences
     val parsed = amount.grams(effectivePrefs)
     val actual = parsed?.let { value ->
         runCatching {
@@ -393,11 +386,7 @@ private fun ConfirmPlannedItemPage(
         item.brand?.takeIf { !requiresBatch }?.let { Text(it, style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         if (requiresBatch && batch == null) Text(stringResource(R.string.future_meal_no_batch), style = Omb.text.rowSub, color = Omb.colors.error)
         if (batch != null) Text(stringResource(R.string.nutrition_batch_available, fmt(batch.remainingGrams, 3)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        PortionAmountFields(amount, effectivePrefs, busy, allowUnits = !requiresBatch,
-            onChange = { amount = it }, onUnit = { unit, factor ->
-                temporaryUnits = temporaryUnits + (unit to factor)
-                amount = amount.applyUnit(unit)
-            })
+        PortionAmountFields(amount, effectivePrefs, busy, allowUnits = !requiresBatch, onChange = { amount = it })
         if (actual == null) Text(stringResource(if (requiresBatch) R.string.future_meal_actual_batch_invalid else R.string.nutrition_portion_invalid_mass),
             style = Omb.text.rowSub, color = Omb.colors.error)
         NutritionPortionCard(actual?.nutrients)

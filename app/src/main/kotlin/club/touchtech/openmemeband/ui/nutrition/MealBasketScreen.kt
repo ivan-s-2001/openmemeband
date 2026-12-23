@@ -112,9 +112,9 @@ internal fun MealBasketPage(session: MealBasketSession, date: LocalDate, meal: M
     fun browse() { session.stage = BasketStage.Browse; clearError() }
     fun review() { session.stage = BasketStage.Review; clearError() }
     fun dismiss() { if (busy) return; if (lines.isEmpty()) onBack() else discard = true }
-    fun selected(food: FoodProduct, hint: CatalogFoodDraft? = null, saveToCatalog: Boolean = false) {
+    fun selected(food: FoodProduct, hint: CatalogFoodDraft? = null, saveToCatalog: Boolean = false, staged: ProductPreferences? = null) {
         if (busy || lines.size >= MAX_MEAL_BASKET) return
-        session.stage = BasketStage.Portion(MealBasketLine.Product(food, lastPortions[food.id] ?: 100.0, saveToCatalog), hint)
+        session.stage = BasketStage.Portion(MealBasketLine.Product(food, lastPortions[food.id] ?: 100.0, saveToCatalog, preferences = staged), hint)
         clearError()
     }
     fun stageLine(line: MealBasketLine, toReview: Boolean = false) {
@@ -161,8 +161,8 @@ internal fun MealBasketPage(session: MealBasketSession, date: LocalDate, meal: M
             }
         }
         BasketStage.Quick -> QuickMacroPage(meal, busy, failed, ::browse) { stageLine(it) }
-        is BasketStage.CreateProduct -> ProductEditor(null, stage.draft, busy, failed, ::browse, knownProducts = knownProducts) {
-            selected(it, stage.draft, saveToCatalog = it.catalogSource != FAMILY_PRODUCT_SOURCE)
+        is BasketStage.CreateProduct -> ProductEditor(null, stage.draft, busy, failed, ::browse, knownProducts = knownProducts) { food, measures ->
+            selected(food, stage.draft, saveToCatalog = food.catalogSource != FAMILY_PRODUCT_SOURCE, staged = measures)
         }
         is BasketStage.Portion -> {
             val line = stage.line
@@ -175,8 +175,11 @@ internal fun MealBasketPage(session: MealBasketSession, date: LocalDate, meal: M
             } else PortionSheet(entry.name, entry.facts, line.grams, meal, busy, failed, ::back,
                 onSave = { grams, _ -> stageLine(line.withGrams(grams), stage.returnToReview) },
                 productBrand = entry.brand, availableMeals = listOf(meal), maxUnits = max,
-                preferences = (line as? MealBasketLine.Product)?.food?.id?.let(preferences::get) ?: ProductPreferences(),
-                catalogDraft = stage.hint, allowUnits = line is MealBasketLine.Product)
+                preferences = (line as? MealBasketLine.Product)?.let { it.preferences ?: preferences[it.food.id] } ?: ProductPreferences(),
+                catalogDraft = stage.hint, allowUnits = line is MealBasketLine.Product,
+                onEditDetails = if (line is MealBasketLine.Product && line.saveToCatalog && !stage.returnToReview && stage.hint != null) {
+                    { session.stage = BasketStage.CreateProduct(stage.hint) }
+                } else null)
         }
         BasketStage.Review -> NutritionPage(stringResource(R.string.nutrition_basket_review), ::dismiss, mealLabel(meal), footer = {
             ErrorLine(failed)

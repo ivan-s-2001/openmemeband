@@ -241,4 +241,20 @@
     <string name="nutrition_template_rename">Rename template</string>
     <string name="nutrition_template_name_conflict">Choose a unique template name.</string>
     <string name="nutrition_template_detached_hint">A template copies nutrition snapshots. It does not deduct from prepared dish stock.</string>
+    <string name="nutrition_measures_title">Units</string>
+    <string name="nutrition_measure_add">Add unit</string>
+    <string name="nutrition_measure_gram_mass">Weight of one unit, g</string>
+    <string name="nutrition_measure_glass">Glass</string>
+    <string name="nutrition_measure_cup">Cup</string>
+    <string name="nutrition_measure_tablespoon">Tablespoon</string>
+    <string name="nutrition_measure_teaspoon">Teaspoon</string>
+    <string name="nutrition_measure_custom">Custom unit</string>
+    <string name="nutrition_measure_custom_name">Unit name</string>
+    <string name="nutrition_measure_short_glass">glass</string>
+    <string name="nutrition_measure_short_cup">cup</string>
+    <string name="nutrition_measure_short_tablespoon">tbsp</string>
+    <string name="nutrition_measure_short_teaspoon">tsp</string>
+    <string name="nutrition_measure_short_custom">unit</string>
+    <string name="nutrition_measure_local_note">Units are set individually on each family device.</string>
+    <string name="nutrition_measure_qr_switch">Include units (updated app required)</string>
 </resources>

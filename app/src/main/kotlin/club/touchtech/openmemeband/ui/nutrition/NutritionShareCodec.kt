@@ -1,5 +1,7 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.health.PortionMeasure
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
@@ -23,7 +25,7 @@ import java.util.zip.GZIPOutputStream
 
 /** No sender IDs, timestamps, account information or remote stock are part of the transfer. */
 internal sealed interface NutritionSharePayload {
-    data class Product(val food: FoodProduct) : NutritionSharePayload
+    data class Product(val food: FoodProduct, val preferences: ProductPreferences = ProductPreferences()) : NutritionSharePayload
     data class Recipe(val template: RecipeTemplate) : NutritionSharePayload
     data class Dish(val draft: PreparedDishDraft) : NutritionSharePayload
     data class MealContents(val meal: Meal, val portions: List<FoodEntry>) : NutritionSharePayload
@@ -52,8 +54,17 @@ internal object NutritionShareCodec {
             when (payload) {
                 is NutritionSharePayload.Product -> {
                     require(payload.food.recipe == null)
-                    out.writeByte(1)
+                    val units = payload.preferences.measures.filter { it != PortionMeasure.GRAMS }
+                    out.writeByte(if (units.isEmpty()) 1 else 7)
                     out.food(payload.food)
+                    if (units.isNotEmpty()) {
+                        out.count(units.size)
+                        for (unit in units) {
+                            out.writeUTF(unit.name)
+                            out.writeDouble(requireNotNull(payload.preferences.gramsPerUnit(unit)))
+                            if (unit == PortionMeasure.CUSTOM) out.writeUTF(requireNotNull(payload.preferences.customName))
+                        }
+                    }
                 }
                 is NutritionSharePayload.Recipe -> {
                     out.writeByte(if (payload.template.notes.isEmpty()) 2 else 5)
@@ -119,7 +130,23 @@ internal object NutritionShareCodec {
         }
         return DataInputStream(ByteArrayInputStream(raw.toByteArray())).use { input ->
             val result = when (val type = input.readUnsignedByte()) {
-                1 -> NutritionSharePayload.Product(input.food())
+                1, 7 -> {
+                    val food = input.food()
+                    var preferences = ProductPreferences()
+                    if (type == 7) {
+                        val count = input.count()
+                        require(count < PortionMeasure.entries.size)
+                        val seen = mutableSetOf<PortionMeasure>()
+                        repeat(count) {
+                            val unit = PortionMeasure.valueOf(input.readUTF())
+                            require(unit != PortionMeasure.GRAMS && seen.add(unit))
+                            val grams = input.readDouble()
+                            preferences = if (unit == PortionMeasure.CUSTOM) preferences.withCustom(input.readUTF(), grams)
+                            else preferences.withMeasure(unit, grams)
+                        }
+                    }
+                    NutritionSharePayload.Product(food, preferences)
+                }
                 2, 5 -> {
                     val name = input.readUTF()
                     val slots = List(input.count()) {

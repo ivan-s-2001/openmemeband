@@ -7,7 +7,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /** Local, user-confirmed measures only. A null conversion is never guessed from a product name. */
-internal enum class PortionMeasure { GRAMS, SERVING, PIECE, PACKAGE, ML }
+internal enum class PortionMeasure { GRAMS, SERVING, PIECE, PACKAGE, ML, GLASS, CUP, TABLESPOON, TEASPOON, CUSTOM }
 
 internal data class ProductPreferences(
     val favorite: Boolean = false,
@@ -15,8 +15,18 @@ internal data class ProductPreferences(
     val pieceGrams: Double? = null,
     val packageGrams: Double? = null,
     val gramsPerMl: Double? = null,
+    val glassGrams: Double? = null,
+    val cupGrams: Double? = null,
+    val tablespoonGrams: Double? = null,
+    val teaspoonGrams: Double? = null,
+    val customName: String? = null,
+    val customGrams: Double? = null,
 ) {
-    init { listOfNotNull(servingGrams, pieceGrams, packageGrams, gramsPerMl).forEach(::validGrams) }
+    init {
+        listOfNotNull(servingGrams, pieceGrams, packageGrams, gramsPerMl, glassGrams, cupGrams, tablespoonGrams, teaspoonGrams, customGrams).forEach(::validGrams)
+        require((customName == null) == (customGrams == null))
+        require(customName == null || (customName.isNotBlank() && customName.length <= 32 && customName.none(Char::isISOControl)))
+    }
 
     fun gramsPerUnit(measure: PortionMeasure): Double? = when (measure) {
         PortionMeasure.GRAMS -> 1.0
@@ -24,6 +34,11 @@ internal data class ProductPreferences(
         PortionMeasure.PIECE -> pieceGrams
         PortionMeasure.PACKAGE -> packageGrams
         PortionMeasure.ML -> gramsPerMl
+        PortionMeasure.GLASS -> glassGrams
+        PortionMeasure.CUP -> cupGrams
+        PortionMeasure.TABLESPOON -> tablespoonGrams
+        PortionMeasure.TEASPOON -> teaspoonGrams
+        PortionMeasure.CUSTOM -> customGrams
     }
 
     fun withMeasure(measure: PortionMeasure, grams: Double?): ProductPreferences = when (measure) {
@@ -32,7 +47,18 @@ internal data class ProductPreferences(
         PortionMeasure.PIECE -> copy(pieceGrams = grams)
         PortionMeasure.PACKAGE -> copy(packageGrams = grams)
         PortionMeasure.ML -> copy(gramsPerMl = grams)
+        PortionMeasure.GLASS -> copy(glassGrams = grams)
+        PortionMeasure.CUP -> copy(cupGrams = grams)
+        PortionMeasure.TABLESPOON -> copy(tablespoonGrams = grams)
+        PortionMeasure.TEASPOON -> copy(teaspoonGrams = grams)
+        PortionMeasure.CUSTOM -> if (grams == null) withCustom(null, null) else withCustom(requireNotNull(customName), grams)
     }
+
+    fun withCustom(name: String?, grams: Double?): ProductPreferences = copy(customName = name?.trim(), customGrams = grams)
+
+    fun mergeMissing(other: ProductPreferences): ProductPreferences = PortionMeasure.entries.filter { it != PortionMeasure.GRAMS && it != PortionMeasure.CUSTOM }
+        .fold(this) { current, unit -> if (current.gramsPerUnit(unit) == null) current.withMeasure(unit, other.gramsPerUnit(unit)) else current }
+        .let { current -> if (current.customGrams == null && other.customGrams != null) current.withCustom(other.customName, other.customGrams) else current }
 
     val measures: List<PortionMeasure> get() = PortionMeasure.entries.filter { gramsPerUnit(it) != null }
 }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -447,7 +448,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     }
                 }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
                 preferences = pref, catalogDraft = current.draft, allowUnits = true, onPreferences = id?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } },
-                onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, existing = current.food)) })
+                onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, existing = current.food, draft = current.draft)) })
         }
         is NutritionPanel.CatalogPortion -> {
             var stagedPreferences by remember(current) { mutableStateOf(ProductPreferences()) }
@@ -465,9 +466,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             )
         }
         is NutritionPanel.Product -> ProductEditor(current.existing, current.draft, busy, failed, ::back,
-            preferences = preferences[current.existing?.id] ?: ProductPreferences(), knownProducts = storedProducts,
-            onPreferences = current.existing?.id?.takeIf { it > 0 }?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } }) { food ->
-            vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food) { saved ->
+            preferences = preferences[current.existing?.id] ?: ProductPreferences(), knownProducts = storedProducts) { food, measures ->
+            vm.saveFood(if (food.catalogSource == FAMILY_PRODUCT_SOURCE) food.familyContent() else food, measures) { saved ->
                 if (current.meal == null) backAfterSave()
                 else replace(NutritionPanel.Portion(saved, current.meal, current.date,
                     current.draft?.takeIf { it.barcode != null && sameBarcode(it.barcode, saved.barcode) }))
@@ -953,8 +953,7 @@ internal fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, 
     catalogDraft: CatalogFoodDraft? = null, allowUnits: Boolean = false,
     onSaveAnother: ((Double, Meal) -> Unit)? = null, onTransfer: (() -> Unit)? = null) {
     var amount by remember { mutableStateOf(PortionAmount(input(initialGrams))) }
-    var temporaryUnits by remember { mutableStateOf(emptyMap<PortionMeasure, Double>()) }
-    val effectivePreferences = portionPreferences(preferences, catalogDraft, temporaryUnits)
+    val effectivePreferences = preferences
     var amountEdited by remember { mutableStateOf(false) }
     // A delayed recent-portion lookup must not overwrite an amount the user has started entering.
     LaunchedEffect(initialGrams) {
@@ -1003,15 +1002,7 @@ internal fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, 
             },
                 style = PillStyle.TEXT)
         }
-        PortionAmountFields(amount, effectivePreferences, busy, allowUnits,
-            catalogSuggestion = isCatalogSuggestion(amount.measure, preferences, catalogDraft, temporaryUnits),
-            onChange = { amountEdited = true; amount = it },
-            onUnit = { unit, factor ->
-                temporaryUnits = temporaryUnits + (unit to factor)
-                amountEdited = true
-                amount = amount.applyUnit(unit)
-            },
-            onRemember = onPreferences?.let { save -> { unit, factor -> save(preferences.withMeasure(unit, factor)) } })
+        PortionAmountFields(amount, effectivePreferences, busy, allowUnits, onChange = { amountEdited = true; amount = it })
         if (parsed == null && amount.text.isNotBlank())
             Text(stringResource(if (maxUnits != null) R.string.nutrition_batch_invalid_mass else R.string.nutrition_portion_invalid_mass),
                 style = Omb.text.rowSub, color = Omb.colors.error)
@@ -1048,7 +1039,12 @@ internal fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, 
 
 @Composable
 internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy: Boolean, failed: Boolean, dismiss: () -> Unit,
-    preferences: ProductPreferences = ProductPreferences(), onPreferences: ((ProductPreferences) -> Unit)? = null, knownProducts: List<FoodProduct>? = null, save: (FoodProduct) -> Unit) {
+    preferences: ProductPreferences = ProductPreferences(), knownProducts: List<FoodProduct>? = null, save: (FoodProduct, ProductPreferences?) -> Unit) {
+    var editedPreferences by rememberSaveable(current?.id, stateSaver = listSaver<ProductPreferences, String>(
+        save = { encodeProductPreferences(it) }, restore = { decodeProductPreferences(it) },
+    )) { mutableStateOf(preferences) }
+    var preferencesEdited by rememberSaveable(current?.id) { mutableStateOf(false) }
+    LaunchedEffect(preferences) { if (!preferencesEdited) editedPreferences = preferences }
     var name by rememberSaveable { mutableStateOf((current?.name ?: draft?.name).orEmpty()) }
     var barcode by rememberSaveable { mutableStateOf((current?.barcode ?: draft?.barcode).orEmpty()) }
     var brand by rememberSaveable { mutableStateOf((current?.brand ?: draft?.brand).orEmpty()) }
@@ -1074,11 +1070,13 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
             catalogSourceId = (current?.catalogSourceId ?: draft?.sourceId?.take(160)).takeIf { keepsIdentity })
     }.getOrNull()
     NutritionPage(stringResource(if (current == null && draft == null) R.string.nutrition_new_food else R.string.nutrition_product), dismiss, actions = {
-        if (current != null) NutritionShareAction(NutritionSharePayload.Product(current), enabled = !busy)
-        if (onPreferences != null) FavoriteProductAction(preferences.favorite, busy) { onPreferences(preferences.copy(favorite = !preferences.favorite)) }
+        if (current != null) NutritionShareAction(NutritionSharePayload.Product(current, preferences), enabled = !busy)
+        FavoriteProductAction(editedPreferences.favorite, busy) {
+            preferencesEdited = true; editedPreferences = editedPreferences.copy(favorite = !editedPreferences.favorite)
+        }
     }, footer = {
         ErrorLine(failed)
-        PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let(save) },
+        PillButton(stringResource(if (current?.catalogSource == FAMILY_PRODUCT_SOURCE) R.string.family_product_copy else R.string.nutrition_save), { parsed?.let { save(it, editedPreferences.takeIf { preferencesEdited || (current?.id ?: 0L) == 0L }) } },
             Modifier.fillMaxWidth(), enabled = parsed != null && duplicate == null && !busy, large = true)
     }) {
         if (draft != null) {
@@ -1106,7 +1104,12 @@ internal fun ProductEditor(current: FoodProduct?, draft: CatalogFoodDraft?, busy
         NutritionField(stringResource(R.string.nutrition_fat), fat, decimal = true, onChange = { fat = it })
         NutritionField(stringResource(R.string.nutrition_carbs), carbs, decimal = true, onChange = { carbs = it })
         CatalogQualityNotice(draft, parsed?.facts?.per100)
-        if (onPreferences != null) ProductMeasuresEditor(preferences, busy, save = { unit, factor -> onPreferences(preferences.withMeasure(unit, factor)) })
+        val suggested = portionPreferences(ProductPreferences(), draft, emptyMap())
+        ProductMeasuresEditor(editedPreferences, busy, suggestions = suggested) {
+            preferencesEdited = true; editedPreferences = it
+        }
+        if (editedPreferences.measures.size > 1) Text(stringResource(R.string.nutrition_measure_local_note),
+            style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         if (current != null) FamilyShareProduct(current, parsed)
     }
 }

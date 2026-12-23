@@ -43,6 +43,7 @@ import club.touchtech.openmemeband.Shared
 import club.touchtech.openmemeband.SharedToApp
 import club.touchtech.openmemeband.features.CodeImages
 import club.touchtech.openmemeband.health.HealthStore
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.health.importSharedDish
 import club.touchtech.openmemeband.health.importSharedMeal
 import club.touchtech.openmemeband.health.importSharedProduct
@@ -108,14 +109,17 @@ private fun makeQr(link: String): Bitmap? {
 internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val chooser = stringResource(R.string.nutrition_share)
-    var link by remember(payload) { mutableStateOf<String?>(null) }
-    var qr by remember(payload) { mutableStateOf<Bitmap?>(null) }
-    var loading by remember(payload) { mutableStateOf(true) }
-    var copied by remember(payload) { mutableStateOf(false) }
-    LaunchedEffect(payload) {
+    val hasMeasures = (payload as? NutritionSharePayload.Product)?.preferences?.measures?.size?.let { it > 1 } == true
+    var includeMeasures by remember(payload) { mutableStateOf(hasMeasures) }
+    val exportPayload = if (hasMeasures && !includeMeasures) (payload as NutritionSharePayload.Product).copy(preferences = ProductPreferences()) else payload
+    var link by remember(exportPayload) { mutableStateOf<String?>(null) }
+    var qr by remember(exportPayload) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(exportPayload) { mutableStateOf(true) }
+    var copied by remember(exportPayload) { mutableStateOf(false) }
+    LaunchedEffect(exportPayload) {
         val result = withContext(Dispatchers.Default) {
             runCatching {
-                val encoded = NutritionShareCodec.encode(payload)
+                val encoded = NutritionShareCodec.encode(exportPayload)
                 encoded to makeQr(encoded)
             }.getOrNull()
         }
@@ -126,6 +130,11 @@ internal fun NutritionShareSheet(payload: NutritionSharePayload, onDismiss: () -
     OmbSheet(onDismiss) {
         Text(chooser, style = Omb.text.sheetTitle, color = Omb.colors.text)
         SharePreview(payload, details = false)
+        if (hasMeasures) RowGroup {
+            row {
+                SwitchListRow(stringResource(R.string.nutrition_measure_qr_switch), checked = includeMeasures, onChange = { includeMeasures = it })
+            }
+        }
         val ready = link
         if (loading) Text(stringResource(R.string.nutrition_loading), color = Omb.colors.textSecondary)
         else if (ready == null) Text(stringResource(R.string.nutrition_share_too_large), color = Omb.colors.error)
@@ -285,7 +294,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
                     withContext(Dispatchers.IO) {
                         val store = HealthStore.get(context)
                         when (current) {
-                            is NutritionSharePayload.Product -> store.importSharedProduct(current.food)
+                            is NutritionSharePayload.Product -> store.importSharedProduct(current.food, current.preferences)
                             is NutritionSharePayload.Recipe -> store.importSharedRecipe(current.template)
                             is NutritionSharePayload.Dish -> store.importSharedDish(current.draft, requireNotNull(available))
                             is NutritionSharePayload.MealContents -> store.importSharedMeal(requireNotNull(copiedEntries), copiedDay, copiedMeal, targets)

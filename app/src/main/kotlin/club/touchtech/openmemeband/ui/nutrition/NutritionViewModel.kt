@@ -193,7 +193,7 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectDate(day: LocalDate) { _date.value = day.coerceAtMost(LocalDate.now()) }
     fun clearError() { _failed.value = false }
 
-    fun saveFood(food: FoodProduct, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food).also { if (food.id == 0L) family.autoShareProduct(it) } }, done)
+    fun saveFood(food: FoodProduct, preferences: ProductPreferences? = null, done: (FoodProduct) -> Unit) = mutate({ store.saveNutritionFood(food, preferences).also { if (food.id == 0L) family.autoShareProduct(it) } }, done)
     internal val mealTemplates: StateFlow<List<MealTemplate>?> = store.changes.map { store.nutritionMealTemplates() }
         .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.protocol.nutrition.BatchIngredient
 import club.touchtech.openmemeband.protocol.nutrition.BatchPlanSlot
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
@@ -25,6 +26,18 @@ class NutritionShareCodecTest {
         val product = FoodProduct(55, "Творог 5%", facts, "4601234567890", brand = "Бренд", catalogSource = "private", catalogSourceId = "id")
         val result = roundtrip(NutritionSharePayload.Product(product)) as NutritionSharePayload.Product
         assertEquals(product.copy(id = 0, catalogSource = null, catalogSourceId = null), result.food)
+    }
+
+    @Test fun productMeasuresRoundTripButFavoriteRemainsPrivateAndOldProductPayloadStillWorks() {
+        val food = FoodProduct(1, "Мука", facts)
+        val measures = ProductPreferences(favorite = true, cupGrams = 130.0, glassGrams = 160.0, tablespoonGrams = 15.0)
+            .withCustom("Мерка", 25.0)
+        val updated = roundtrip(NutritionSharePayload.Product(food, measures)) as NutritionSharePayload.Product
+        assertEquals(food.copy(id = 0), updated.food)
+        assertEquals(measures.copy(favorite = false), updated.preferences)
+        val old = roundtrip(NutritionSharePayload.Product(food)) as NutritionSharePayload.Product
+        assertEquals(ProductPreferences(), old.preferences)
+        assertEquals(food.copy(id = 0), old.food)
     }
 
     @Test fun recipeOptionalEstimateStaysOptional() {

@@ -241,4 +241,20 @@
     <string name="nutrition_template_rename">Переименовать шаблон</string>
     <string name="nutrition_template_name_conflict">Выберите другое название.</string>
     <string name="nutrition_template_detached_hint">Шаблон копирует записи КБЖУ, не списывая остатки готовых блюд.</string>
+    <string name="nutrition_measures_title">Единицы</string>
+    <string name="nutrition_measure_add">Добавить единицу</string>
+    <string name="nutrition_measure_gram_mass">Вес одной единицы, г</string>
+    <string name="nutrition_measure_glass">Стакан</string>
+    <string name="nutrition_measure_cup">Чашка</string>
+    <string name="nutrition_measure_tablespoon">Столовая ложка</string>
+    <string name="nutrition_measure_teaspoon">Чайная ложка</string>
+    <string name="nutrition_measure_custom">Своя единица</string>
+    <string name="nutrition_measure_custom_name">Название единицы</string>
+    <string name="nutrition_measure_short_glass">стак.</string>
+    <string name="nutrition_measure_short_cup">чаш.</string>
+    <string name="nutrition_measure_short_tablespoon">ст. л.</string>
+    <string name="nutrition_measure_short_teaspoon">ч. л.</string>
+    <string name="nutrition_measure_short_custom">ед.</string>
+    <string name="nutrition_measure_local_note">В семье единицы настраиваются на каждом телефоне.</string>
+    <string name="nutrition_measure_qr_switch">Включить единицы (нужно обновление приложения)</string>
 </resources>

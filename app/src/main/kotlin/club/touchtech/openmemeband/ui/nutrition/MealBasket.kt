@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.health.ProductPreferences
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
@@ -19,7 +20,7 @@ internal sealed interface MealBasketLine {
     fun entry(day: LocalDate, meal: Meal): FoodEntry
 
     data class Product(val food: FoodProduct, override val grams: Double, val saveToCatalog: Boolean = false,
-        override val key: UUID = UUID.randomUUID()) : MealBasketLine {
+        override val key: UUID = UUID.randomUUID(), val preferences: ProductPreferences? = null) : MealBasketLine {
         init { require(food.recipe == null); validGrams(grams); require(!saveToCatalog || food.id == 0L) }
         override fun entry(day: LocalDate, meal: Meal): FoodEntry = food.entry(day, meal, grams)
     }

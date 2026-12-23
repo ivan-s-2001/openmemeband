@@ -152,12 +152,13 @@ private fun writeNutritionFood(db: SQLiteDatabase, food: FoodProduct): FoodProdu
     return food.copy(id = id, name = catalogDisplayLabel(food.name), brand = food.brand?.let(::catalogDisplayLabel))
 }
 
-internal fun HealthStore.saveNutritionFood(food: FoodProduct): FoodProduct {
+internal fun HealthStore.saveNutritionFood(food: FoodProduct, preferences: ProductPreferences? = null): FoodProduct {
     val db = writableDatabase
     db.beginTransaction()
     val result: FoodProduct
     try {
         result = writeNutritionFood(db, food)
+        if (preferences != null && result.recipe == null) db.writeNutritionProductPreferences(result.id, preferences)
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
     notifyChanged()
@@ -172,12 +173,25 @@ internal fun createNutritionPreferenceTables(db: SQLiteDatabase) {
     db.execSQL("CREATE INDEX IF NOT EXISTS nutrition_entries_food ON nutrition_entries(food_id, id)")
 }
 
+/** V19: user-defined masses extend the existing preferences without rewriting old values. */
+internal fun addProductMeasureColumns(db: SQLiteDatabase) {
+    val existing = db.rawQuery("PRAGMA table_info(nutrition_product_preferences)", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+    }
+    for (column in listOf("glass_grams", "cup_grams", "tablespoon_grams", "teaspoon_grams", "custom_grams")) {
+        if (column !in existing) db.execSQL("ALTER TABLE nutrition_product_preferences ADD COLUMN $column REAL")
+    }
+    if ("custom_name" !in existing) db.execSQL("ALTER TABLE nutrition_product_preferences ADD COLUMN custom_name TEXT")
+}
+
 internal fun HealthStore.nutritionProductPreferences(): Map<Long, ProductPreferences> =
     readableDatabase.rawQuery("SELECT * FROM nutrition_product_preferences", null).use { c ->
         buildMap {
             while (c.moveToNext()) put(c.getLong(c.getColumnIndexOrThrow("food_id")), ProductPreferences(
                 c.getInt(c.getColumnIndexOrThrow("favorite")) != 0, c.nullableNumber("serving_grams"),
                 c.nullableNumber("piece_grams"), c.nullableNumber("package_grams"), c.nullableNumber("grams_per_ml"),
+                c.nullableNumber("glass_grams"), c.nullableNumber("cup_grams"), c.nullableNumber("tablespoon_grams"),
+                c.nullableNumber("teaspoon_grams"), c.getString(c.getColumnIndexOrThrow("custom_name")), c.nullableNumber("custom_grams"),
             ))
         }
     }
@@ -195,11 +209,14 @@ internal fun HealthStore.saveNutritionProductPreferences(id: Long, preferences: 
 }
 
 /** Used within the calling transaction, including first-time catalogue product logging. */
-private fun SQLiteDatabase.writeNutritionProductPreferences(id: Long, preferences: ProductPreferences) {
+internal fun SQLiteDatabase.writeNutritionProductPreferences(id: Long, preferences: ProductPreferences) {
     check(insertWithOnConflict("nutrition_product_preferences", null, ContentValues().apply {
         put("food_id", id); put("favorite", if (preferences.favorite) 1 else 0)
         put("serving_grams", preferences.servingGrams); put("piece_grams", preferences.pieceGrams)
         put("package_grams", preferences.packageGrams); put("grams_per_ml", preferences.gramsPerMl)
+        put("glass_grams", preferences.glassGrams); put("cup_grams", preferences.cupGrams)
+        put("tablespoon_grams", preferences.tablespoonGrams); put("teaspoon_grams", preferences.teaspoonGrams)
+        put("custom_name", preferences.customName); put("custom_grams", preferences.customGrams)
     }, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
 }
 
@@ -301,6 +318,11 @@ internal fun HealthStore.logMealBasket(operation: java.util.UUID, lines: List<Me
                         existing
                     } else writeNutritionFood(db, food).also { known.add(it); added.add(it) }
                 } else food
+                if (line.saveToCatalog && line.preferences != null && saved.id > 0) {
+                    val existing = nutritionProductPreferences()[saved.id] ?: ProductPreferences()
+                    val merged = existing.mergeMissing(line.preferences).copy(favorite = existing.favorite || line.preferences.favorite)
+                    db.writeNutritionProductPreferences(saved.id, merged)
+                }
                 db.insertNutritionEntry(saved.entry(day, meal, line.grams))
             }
             is MealBasketLine.Batch -> {

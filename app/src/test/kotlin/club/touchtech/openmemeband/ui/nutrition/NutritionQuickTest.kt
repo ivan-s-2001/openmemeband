@@ -34,7 +34,7 @@ class NutritionQuickTest {
 
     @Test fun confirmedPackPieceServingAndDensityConvertOnlyRealMass() {
         val preferences = ProductPreferences(true, 180.0, 58.0, 350.0, 1.04)
-        assertEquals(PortionMeasure.entries, preferences.measures)
+        assertEquals(listOf(PortionMeasure.GRAMS, PortionMeasure.SERVING, PortionMeasure.PIECE, PortionMeasure.PACKAGE, PortionMeasure.ML), preferences.measures)
         assertEquals(175.0, measureGrams(.5, PortionMeasure.PACKAGE, preferences))
         assertEquals(116.0, measureGrams(2.0, PortionMeasure.PIECE, preferences))
         assertEquals(90.0, measureGrams(.5, PortionMeasure.SERVING, preferences))
@@ -43,6 +43,34 @@ class NutritionQuickTest {
         assertTrue(changed.favorite)
         assertNull(changed.packageGrams)
         assertEquals(58.0, changed.pieceGrams)
+    }
+
+    @Test fun cupsGlassesSpoonsAndCustomUnitsAreProductSpecificAndOptional() {
+        val first = ProductPreferences(cupGrams = 180.0, glassGrams = 230.0, tablespoonGrams = 14.0, teaspoonGrams = 4.5)
+            .withCustom("Половник", 75.0)
+        val second = ProductPreferences(cupGrams = 95.0)
+        assertEquals(360.0, measureGrams(2.0, PortionMeasure.CUP, first))
+        assertEquals(190.0, measureGrams(2.0, PortionMeasure.CUP, second))
+        assertEquals(115.0, measureGrams(.5, PortionMeasure.GLASS, first))
+        assertEquals(28.0, measureGrams(2.0, PortionMeasure.TABLESPOON, first))
+        assertEquals(9.0, measureGrams(2.0, PortionMeasure.TEASPOON, first))
+        assertEquals(75.0, measureGrams(1.0, PortionMeasure.CUSTOM, first))
+        assertNull(measureGrams(1.0, PortionMeasure.CUSTOM, second))
+        assertNull(first.withMeasure(PortionMeasure.CUSTOM, null).customName)
+        assertNull(first.withMeasure(PortionMeasure.CUP, null).cupGrams)
+        assertTrue(runCatching { ProductPreferences(customName = "Половник") }.isFailure)
+        assertTrue(runCatching { ProductPreferences(customName = "", customGrams = 10.0) }.isFailure)
+    }
+
+    @Test fun mergingImportedMeasuresNeverOverwritesLocalWeightOrFavorite() {
+        val local = ProductPreferences(favorite = true, cupGrams = 180.0).withCustom("Мерка", 30.0)
+        val remote = ProductPreferences(cupGrams = 95.0, glassGrams = 230.0).withCustom("Половник", 75.0)
+        val merged = local.mergeMissing(remote)
+        assertTrue(merged.favorite)
+        assertEquals(180.0, merged.cupGrams)
+        assertEquals(230.0, merged.glassGrams)
+        assertEquals("Мерка", merged.customName)
+        assertEquals(30.0, merged.customGrams)
     }
 
     @Test fun invalidMassCannotBeSaved() {

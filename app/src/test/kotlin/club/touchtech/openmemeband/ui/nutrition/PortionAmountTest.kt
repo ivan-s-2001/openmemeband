@@ -9,6 +9,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PortionAmountTest {
+    @Test fun configuredUnitsSurviveEditorStateAndKeepExactGrams() {
+        val prefs = ProductPreferences(servingGrams = 120.0, glassGrams = 210.0, cupGrams = 185.0,
+            tablespoonGrams = 13.4, teaspoonGrams = 4.2).withCustom("Мерная ложка", 32.5)
+        assertEquals(prefs, decodeProductPreferences(encodeProductPreferences(prefs)))
+        assertNull(decodeProductPreferences(listOf("broken")))
+        assertEquals(185.0, PortionAmount("100").choose(PortionMeasure.CUP, prefs).grams(prefs)!!, 0.0)
+        assertEquals(97.5, PortionAmount("3", PortionMeasure.CUSTOM).grams(prefs)!!, 0.0)
+        assertEquals(32.5, PortionAmount("100").choose(PortionMeasure.CUSTOM, prefs).choose(PortionMeasure.GRAMS, prefs).grams(prefs)!!, 0.0)
+    }
+
     @Test fun packageIsAQuickChoiceNotAConstraint() {
         val prefs = ProductPreferences(packageGrams = 350.0)
         val pack = PortionAmount("100").choose(PortionMeasure.PACKAGE, prefs)

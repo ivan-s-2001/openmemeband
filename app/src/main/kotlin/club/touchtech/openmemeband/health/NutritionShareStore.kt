@@ -10,7 +10,7 @@ import club.touchtech.openmemeband.ui.nutrition.matchesSharedDish
 import club.touchtech.openmemeband.ui.nutrition.sharedRecipeSlots
 
 /** Do not overwrite any local product. An existing barcode must match the imported snapshot. */
-internal fun HealthStore.importSharedProduct(product: FoodProduct): FoodProduct {
+internal fun HealthStore.importSharedProduct(product: FoodProduct, measures: ProductPreferences = ProductPreferences()): FoodProduct {
     require(product.id == 0L && product.recipe == null)
     val db = writableDatabase
     db.beginTransaction()
@@ -25,6 +25,10 @@ internal fun HealthStore.importSharedProduct(product: FoodProduct): FoodProduct 
             require(local.recipe == null && local.facts == product.facts && local.name == product.name && local.brand == product.brand)
             local
         } else saveNutritionFood(product)
+        if (measures.measures.size > 1) {
+            val previous = nutritionProductPreferences()[result.id] ?: ProductPreferences()
+            db.writeNutritionProductPreferences(result.id, previous.mergeMissing(measures))
+        }
         db.setTransactionSuccessful()
         return result
     } finally { db.endTransaction(); notifyChanged() }

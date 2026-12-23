@@ -55,3 +55,19 @@ internal fun isCatalogSuggestion(unit: PortionMeasure, saved: ProductPreferences
         else -> false
     }
 }
+
+/** Primitive saved state holds only staged editor preferences. */
+internal fun encodeProductPreferences(value: ProductPreferences): List<String> = listOf(value.favorite.toString(), value.customName.orEmpty()) +
+    PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }.map { value.gramsPerUnit(it)?.toString().orEmpty() }
+
+internal fun decodeProductPreferences(values: List<String>): ProductPreferences? = runCatching {
+    val units = PortionMeasure.entries.filter { it != PortionMeasure.GRAMS }
+    require(values.size == units.size + 2)
+    var result = ProductPreferences(favorite = values[0].toBooleanStrict())
+    for ((index, unit) in units.withIndex()) {
+        val grams = values[index + 2].takeIf(String::isNotBlank)?.toDouble()
+        result = if (unit == PortionMeasure.CUSTOM) result.withCustom(values[1].ifBlank { null }, grams)
+        else result.withMeasure(unit, grams)
+    }
+    result
+}.getOrNull()
