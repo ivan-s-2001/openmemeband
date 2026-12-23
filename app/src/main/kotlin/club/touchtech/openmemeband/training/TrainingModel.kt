@@ -31,7 +31,7 @@ data class GymExercise(
         require(customName == null || (customName.length in 1..100 && customName.isNotBlank() && customName.none(Char::isISOControl)))
         require(primaryMuscles.intersect(secondaryMuscles).isEmpty())
         require(notes == null || notes.length <= 2000)
-        require(canonicalName == null || canonicalName.isNotBlank() && canonicalName.length <= 100)
+        require(canonicalName == null || (canonicalName.isNotBlank() && canonicalName.length <= 100))
         require((source == GymSource.USER) == (customName != null))
         require(originId == null || (originId.isNotBlank() && originId.length <= 700 && originId != id))
     }
