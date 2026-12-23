@@ -70,6 +70,7 @@ import club.touchtech.openmemeband.ui.measurements.WeightGoalEditor
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
+import club.touchtech.openmemeband.ui.nutrition.EnergyObservationCard
 import club.touchtech.openmemeband.ui.nutrition.NutritionTargetsSection
 import club.touchtech.openmemeband.ui.nutrition.NutritionViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -305,6 +306,7 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
             }
         }
         item { NutritionTargetsSection(nutrition) }
+        item { EnergyObservationCard(ageYears(s.profile?.birthday, LocalDate.now())) }
     }
     if (editingWeight) WeightGoalEditor(g, health.currentWeightKg, ageYears(s.profile?.birthday, LocalDate.now()), s.profile?.heightCm,
         savingWeight, onSave = { direction, target, pace, motivation ->

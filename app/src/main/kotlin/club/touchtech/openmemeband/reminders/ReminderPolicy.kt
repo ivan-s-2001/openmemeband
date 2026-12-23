@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
 // Keep the initial ordinals stable for previously issued Android notification IDs.
 internal enum class ReminderKind {
     BREAKFAST, LUNCH, DINNER, SNACK, SNACK_2, SNACK_3, WATER, WEIGHT, DIARY,
-    STEPS, TRAINING, PRESSURE, BEDTIME, POSITIVE_DIARY, POSITIVE_TRAINING, POSITIVE_STEPS, TRAINING_REVIEW,
+    STEPS, TRAINING, PRESSURE, BEDTIME, POSITIVE_DIARY, POSITIVE_TRAINING, POSITIVE_STEPS, TRAINING_REVIEW, DISH_EXPIRY,
 }
 
 internal val defaultMealTimes = mapOf(
@@ -44,8 +44,10 @@ internal data class ReminderSettings(
     val motivationTime: Int = 18 * 60,
     val trainingReview: Boolean = false,
     val trainingReviewTime: Int = 20 * 60 + 30,
+    val dishExpiry: Boolean = false,
+    val dishExpiryTime: Int = 10 * 60,
 ) {
-    val enabled: Boolean get() = meals || water || weight || diary || steps || training || pressure || bedtime || motivation || trainingReview
+    val enabled: Boolean get() = meals || water || weight || diary || steps || training || pressure || bedtime || motivation || trainingReview || dishExpiry
 }
 
 internal data class ReminderFacts(
@@ -66,6 +68,7 @@ internal data class ReminderFacts(
     val completeDiaryDays: Int = 0,
     val trainingDays: Int = 0,
     val trainingReviewDue: Boolean = false,
+    val dishExpiryDue: Boolean = false,
 )
 
 internal data class ReminderHistory(
@@ -164,6 +167,9 @@ internal fun evaluateReminders(
         if (at(settings.weightTime) && enoughDays && process(ReminderKind.WEIGHT, settings.weightTime, false)) lastWeight = day
     }
     if (settings.diary) process(ReminderKind.DIARY, settings.diaryTime, facts.diaryComplete)
+    // The local batch store records the actual date marker before delivery. No candidate,
+    // completed stock, changed date or already notified date must become a new alert.
+    if (settings.dishExpiry && facts.dishExpiryDue) process(ReminderKind.DISH_EXPIRY, settings.dishExpiryTime, false)
 
     // A movement reminder must never turn missing or stale telemetry into a claim of inactivity.
     val observedProgress = facts.stepsToday?.takeIf { it >= 0 }

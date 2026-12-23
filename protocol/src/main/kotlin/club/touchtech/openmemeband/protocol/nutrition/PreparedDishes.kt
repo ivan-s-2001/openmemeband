@@ -1,6 +1,7 @@
 package club.touchtech.openmemeband.protocol.nutrition
 
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /** Approximate facts, detached from whatever actual package is used for a later batch. */
 public data class RecipeEstimate(
@@ -80,6 +81,8 @@ public data class PreparedDishDraft(
     public val cookedGrams: Double,
     public val plan: List<BatchPlanSlot> = emptyList(),
     public val recipeName: String = name,
+    /** Personal local date set by the owner; never a food-safety guarantee or a wire field. */
+    public val expiresOn: LocalDate? = null,
 ) {
     init {
         require(recipeId > 0)
@@ -109,6 +112,8 @@ public data class PreparedDish(
     public val rawGrams: Double,
     public val facts: FoodFacts,
     public val recipeName: String = name,
+    /** Personal local date set by the owner; never a food-safety guarantee or a wire field. */
+    public val expiresOn: LocalDate? = null,
 ) {
     init {
         require(id > 0 && recipeId > 0)

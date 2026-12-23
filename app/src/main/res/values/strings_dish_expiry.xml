@@ -1,0 +1,13 @@
+<resources>
+    <string name="dish_expiry_title">Storage date</string>
+    <string name="dish_expiry_not_set">Not set (optional)</string>
+    <string name="dish_expiry_clear">Remove date</string>
+    <string name="dish_expiry_hint">A date you choose. This is not a food safety guarantee. Stored only on this device, not shared with family.</string>
+    <string name="dish_expiry_date">Your date: %1$s</string>
+    <string name="dish_expiry_passed">Your date has passed: %1$s</string>
+    <string name="dish_expiry_today">Your date is today</string>
+    <string name="dish_expiry_tomorrow">Your date is tomorrow</string>
+    <string name="reminder_dish_expiry">Prepared dishes</string>
+    <string name="reminder_dish_expiry_hint">Once when a chosen storage date is approaching or has passed and some dish remains.</string>
+    <string name="reminder_dish_expiry_notification">Check the dates you set for prepared dishes.</string>
+</resources>

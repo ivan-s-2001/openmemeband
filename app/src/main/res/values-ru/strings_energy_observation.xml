@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="energy_observation_title">Питание и вес</string>
+    <string name="energy_observation_period">30 дней</string>
+    <string name="energy_observation_coverage">Завершено дней: %1$d / 30</string>
+    <string name="energy_observation_intake">≈ %1$.0f ккал/сут.</string>
+    <string name="energy_observation_complete_only">Среднее по завершённым дням</string>
+    <string name="energy_observation_weight">Изменение веса: %1$+.1f кг</string>
+    <string name="energy_observation_weight_days">Медианы веса · %1$d и %2$d дней измерений</string>
+    <string name="energy_observation_full">Есть дневник за весь период и динамика веса.</string>
+    <string name="energy_observation_need_weight">Нужно больше взвешиваний для динамики.</string>
+    <string name="energy_observation_need_days">Отмечайте завершённые дни для полной картины.</string>
+    <string name="energy_observation_limit">Это наблюдения, а не расход энергии или норма питания. Точность дневника и состояние здоровья неизвестны. Цели не меняются.</string>
+</resources>

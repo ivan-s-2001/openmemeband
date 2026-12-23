@@ -18,6 +18,7 @@ import club.touchtech.openmemeband.protocol.nutrition.RecipeEstimate
 import club.touchtech.openmemeband.protocol.nutrition.RecipeSlot
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
+import java.time.LocalDate
 
 /** Version 7 adds inventories without rewriting the existing diary, labels, or legacy recipe facts. */
 internal fun createRecipeBatchTables(db: SQLiteDatabase) {
@@ -172,10 +173,11 @@ private fun ContentValues.batchFacts(facts: FoodFacts) {
 // Keep the batch's own immutable title; the linked recipe title is only used for display/export.
 // Archived recipes remain available while their recorded batches exist. No schema migration.
 private const val BATCH_COLUMNS = "id, recipe_id, name, created_at, raw_grams, cooked_units, remaining_units, kcal, protein, fat, carbs, " +
-    "COALESCE((SELECT t.name FROM nutrition_recipe_templates t WHERE t.id=nutrition_batches.recipe_id), nutrition_batches.name)"
+    "COALESCE((SELECT t.name FROM nutrition_recipe_templates t WHERE t.id=nutrition_batches.recipe_id), nutrition_batches.name), expires_on"
 
 private fun Cursor.dish(): PreparedDish =
-    PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7), recipeName = getString(11))
+    PreparedDish(getLong(0), getLong(1), getString(2), getLong(3), getLong(5), getLong(6), getDouble(4), batchFacts(7), recipeName = getString(11),
+        expiresOn = getString(12)?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
 
 internal fun HealthStore.nutritionBatches(): List<PreparedDish> =
     readableDatabase.rawQuery("SELECT $BATCH_COLUMNS FROM nutrition_batches WHERE archived=0 ORDER BY created_at DESC, id DESC", null).use { c ->
@@ -239,6 +241,7 @@ internal fun HealthStore.createPreparedDish(draft: PreparedDishDraft): PreparedD
         id = db.insertOrThrow("nutrition_batches", null, ContentValues().apply {
             put("recipe_id", draft.recipeId); put("name", nutritionName(draft.name)); put("created_at", System.currentTimeMillis())
             put("raw_grams", draft.rawGrams); put("cooked_units", units); put("remaining_units", units); batchFacts(draft.facts)
+            put("expires_on", draft.expiresOn?.toString())
         })
         draft.ingredients.forEachIndexed { index, ingredient ->
             db.insertOrThrow("nutrition_batch_ingredients", null, ContentValues().apply {
@@ -318,6 +321,13 @@ internal fun HealthStore.updatePreparedDish(basis: PreparedDishEditBasis, draft:
                     VALUES(?,(SELECT COALESCE(MAX(revision),0)+1 FROM family_events WHERE group_id=?),?,'SHARE_BATCH',?)""",
                     arrayOf<Any?>(group, group, global, newRemaining))
             }
+        }
+        // A date-only edit is local metadata, not a balance change or a family event.
+        if (current.expiresOn != draft.expiresOn) {
+            check(db.update("nutrition_batches", ContentValues().apply {
+                put("expires_on", draft.expiresOn?.toString())
+                putNull("expiry_reminded_on")
+            }, "id=? AND archived=0", args) == 1)
         }
         val saved = db.preparedDish(id)
         db.setTransactionSuccessful()

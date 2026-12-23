@@ -151,6 +151,13 @@ internal fun HealthRemindersPage() {
                 if (value.diary) row {
                     ReminderTimeRow(stringResource(R.string.reminder_time), value.diaryTime, value) { save(value.copy(diaryTime = it)) }
                 }
+                row {
+                    SettingsSwitchRow(stringResource(R.string.reminder_dish_expiry), stringResource(R.string.reminder_dish_expiry_hint), value.dishExpiry,
+                        icon = R.drawable.ic_calendar_today) { save(value.copy(dishExpiry = it)) }
+                }
+                if (value.dishExpiry) row {
+                    ReminderTimeRow(stringResource(R.string.reminder_time), value.dishExpiryTime, value) { save(value.copy(dishExpiryTime = it)) }
+                }
             }
         }
         item { SectionTitle(stringResource(R.string.reminder_water)) }

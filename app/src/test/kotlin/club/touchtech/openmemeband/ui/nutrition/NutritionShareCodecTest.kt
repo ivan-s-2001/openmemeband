@@ -116,4 +116,14 @@ class NutritionShareCodecTest {
         assertEquals(old.copy(id = 0), (roundtrip(NutritionSharePayload.Recipe(old)) as NutritionSharePayload.Recipe).template)
         assertThrows(IllegalArgumentException::class.java) { original.copy(notes = "x".repeat(1201)) }
     }
+
+    @Test fun personalStorageDateDoesNotChangeV1WireOrTravelToOtherPhone() {
+        val ingredient = BatchIngredient("Крупа", 67, "Рис", facts, 100.0)
+        val local = PreparedDishDraft(78, "Каша", listOf(ingredient), 300.0, expiresOn = LocalDate.of(2026, 12, 24))
+        val encoded = NutritionShareCodec.encode(NutritionSharePayload.Dish(local))
+        assertEquals(NutritionShareCodec.encode(NutritionSharePayload.Dish(local.copy(expiresOn = null))), encoded)
+        val received = (NutritionShareCodec.decode(encoded) as NutritionSharePayload.Dish).draft
+        assertNull(received.expiresOn)
+        assertEquals(local.facts, received.facts)
+    }
 }

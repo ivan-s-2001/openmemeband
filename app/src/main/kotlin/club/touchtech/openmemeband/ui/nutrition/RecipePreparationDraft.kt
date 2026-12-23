@@ -90,7 +90,7 @@ internal fun buildEditedDraft(basis: PreparedDishEditBasis, slots: List<ActualSl
         basis.validate(draft)
         require(basis.matches(liveBatch, basis.ingredients, basis.plan))
         BatchMass.editedRemaining(liveBatch.cookedUnits, liveBatch.remainingUnits, BatchMass.units(draft.cookedGrams))
-        draft
+        draft.copy(expiresOn = basis.batch.expiresOn)
     }.getOrNull()
 
 /** A past batch is read-only inspiration, never a new stock reservation or a saved yield. */

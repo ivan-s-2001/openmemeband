@@ -25,7 +25,9 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.bloodPressureMeasurements
 import club.touchtech.openmemeband.health.bodyMeasurements
 import club.touchtech.openmemeband.health.currentMealPlan
+import club.touchtech.openmemeband.health.hasDueDishExpiry
 import club.touchtech.openmemeband.health.hasTrainingReviewDue
+import club.touchtech.openmemeband.health.markDueDishExpiry
 import club.touchtech.openmemeband.health.nutritionDay
 import club.touchtech.openmemeband.health.nutritionDayCompletion
 import club.touchtech.openmemeband.health.nutritionDayTargets
@@ -74,7 +76,13 @@ class HealthReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 val previous = preferences.history()
                 val result = evaluateReminders(now, settings, facts, previous, true)
                 if (result.history != previous && !preferences.saveHistory(result.history)) return@withContext Result.retry()
-                if (result.due.isNotEmpty()) HealthReminders.post(context, result.due)
+                if (result.due.isNotEmpty() && HealthReminders.canNotify(context)) {
+                    // Date markers are reserved only with current notification permission.
+                    // Query and UPDATE include actual remaining stock, archived state and date.
+                    val due = if (ReminderKind.DISH_EXPIRY in result.due && !db.markDueDishExpiry(day))
+                        result.due - ReminderKind.DISH_EXPIRY else result.due
+                    HealthReminders.post(context, due)
+                }
             }
             Result.success()
         } catch (cancelled: CancellationException) {
@@ -116,6 +124,9 @@ private fun ReminderFacts.extend(
     }
     val training = if (config.training || config.motivation) db.trainingCounts(week, end, zone, includeDevice = full) else emptyMap()
     val minute = now.hour * 60 + now.minute
+    val inExpiryWindow = config.dishExpiry && minute - config.dishExpiryTime in 0..74 &&
+        !quietAt(config.dishExpiryTime, config.quietStart, config.quietEnd) &&
+        !quietAt(minute, config.quietStart, config.quietEnd)
     val inReviewWindow = config.trainingReview &&
         minute - config.trainingReviewTime in 0..74 &&
         !quietAt(config.trainingReviewTime, config.quietStart, config.quietEnd) &&
@@ -140,7 +151,8 @@ private fun ReminderFacts.extend(
     return copy(stepsToday = steps, stepGoal = goal, stepsFresh = fresh,
         trainedToday = (training[day] ?: 0) > 0, trainingInProgress = draft, lastPressure = pressure,
         observedNights = nights, completeDiaryDays = diaryDays, trainingDays = training.values.count { it > 0 },
-        trainingReviewDue = inReviewWindow && !draft && db.hasTrainingReviewDue(start * 1000, end * 1000))
+        trainingReviewDue = inReviewWindow && !draft && db.hasTrainingReviewDue(start * 1000, end * 1000),
+        dishExpiryDue = inExpiryWindow && db.hasDueDishExpiry(day))
 }
 
 internal object HealthReminders {
@@ -174,6 +186,7 @@ internal object HealthReminders {
                 ReminderKind.WATER -> settings.water
                 ReminderKind.WEIGHT -> settings.weight
                 ReminderKind.DIARY -> settings.diary
+                ReminderKind.DISH_EXPIRY -> settings.dishExpiry
                 ReminderKind.STEPS -> settings.steps
                 ReminderKind.TRAINING -> settings.training
                 ReminderKind.TRAINING_REVIEW -> settings.trainingReview
@@ -239,6 +252,7 @@ internal object HealthReminders {
         ReminderKind.WATER -> context.getString(R.string.reminder_water_notification)
         ReminderKind.WEIGHT -> context.getString(R.string.reminder_weight_notification)
         ReminderKind.DIARY -> context.getString(R.string.reminder_diary_notification)
+        ReminderKind.DISH_EXPIRY -> context.getString(R.string.reminder_dish_expiry_notification)
         ReminderKind.STEPS -> context.getString(R.string.reminder_steps_notification)
         ReminderKind.TRAINING -> context.getString(R.string.reminder_training_notification)
         ReminderKind.TRAINING_REVIEW -> context.getString(R.string.reminder_training_review_notification)

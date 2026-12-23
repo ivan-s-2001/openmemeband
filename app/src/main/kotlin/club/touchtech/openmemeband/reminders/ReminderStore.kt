@@ -30,6 +30,8 @@ internal class ReminderStore(context: Context) {
         bedtime = !BuildConfig.NUTRITION_ONLY && pref.getBoolean("bedtime", false),
         motivation = pref.getBoolean("motivation", false),
         trainingReview = pref.getBoolean("training_review", false),
+        dishExpiry = pref.getBoolean("dish_expiry", false),
+        dishExpiryTime = time("dish_expiry_time", 600),
         trainingReviewTime = time("training_review_time", 1230),
         stepsTime = time("steps_time", 1020),
         trainingTime = time("training_time", 1080),
@@ -57,6 +59,7 @@ internal class ReminderStore(context: Context) {
                 .putBoolean("pressure", value.pressure).putBoolean("bedtime", value.bedtime)
                 .putBoolean("motivation", value.motivation)
                 .putBoolean("training_review", value.trainingReview).putInt("training_review_time", value.trainingReviewTime)
+                .putBoolean("dish_expiry", value.dishExpiry).putInt("dish_expiry_time", value.dishExpiryTime)
                 .putInt("steps_time", value.stepsTime).putInt("training_time", value.trainingTime)
                 .putStringSet("training_days", value.trainingWeekdays.map { it.name }.toSet())
                 .putInt("pressure_time", value.pressureTime).putInt("pressure_days", value.pressureDays)

@@ -74,6 +74,7 @@ import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.Track
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -116,6 +117,7 @@ internal fun BatchListRow(batch: PreparedDish, onClick: () -> Unit) {
                 Text(stringResource(R.string.nutrition_stock_left) + " · " +
                     stringResource(R.string.nutrition_grams_value, fmt(batch.remainingGrams, 3)),
                     style = Omb.text.rowSub, color = if (hasStock) c.text else c.textSecondary)
+                if (hasStock) DishExpiryLine(batch.expiresOn, true)
             }
             club.touchtech.openmemeband.ui.today.TileChevron(c.textSecondary)
         }
@@ -445,6 +447,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     )) { mutableStateOf(editBasis?.let(::initialBatchEditSlots) ?: initialPreparationSlots(template)) }
     var cooked by rememberSaveable(template.id) { mutableStateOf(editBasis?.batch?.cookedGrams?.let { input(it) }.orEmpty()) }
     var dishName by rememberSaveable(template.id) { mutableStateOf(editBasis?.batch?.name ?: template.name) }
+    var expiryText by rememberSaveable(template.id) { mutableStateOf(editBasis?.batch?.expiresOn?.toString()) }
+    val expiry = expiryText?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     var weighing by rememberSaveable(template.id) { mutableStateOf(false) }
     var previous by remember(template.id) { mutableStateOf<PreviousPreparation?>(null) }
     LaunchedEffect(template.id) {
@@ -459,7 +463,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     var scaling by remember { mutableStateOf(false) }
     var factor by rememberSaveable(template.id) { mutableStateOf("1") }
     val modified = if (editBasis != null) true else slots.any { it.product != null || it.omitted || it.extra } ||
-        slots.map { it.plannedGrams } != template.slots.map { it.plannedGrams } || cooked.isNotBlank() || dishName != template.name
+        slots.map { it.plannedGrams } != template.slots.map { it.plannedGrams } || cooked.isNotBlank() || dishName != template.name || expiry != null
     fun useLast(candidate: List<ActualSlot>) {
         slots = candidate
         cooked = ""
@@ -570,8 +574,8 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
     val validDishName = runCatching { nutritionName(dishName) }.isSuccess
     val currentBatch = liveBatch ?: editBasis?.batch
     val editStale = editBasis != null && currentBatch != null && !editBasis.matches(currentBatch, editBasis.ingredients, editBasis.plan)
-    val draft = if (editBasis != null && currentBatch != null) buildEditedDraft(editBasis, slots, cooked, dishName, currentBatch)
-    else buildPreparedDraft(template, slots, cooked, dishName)
+    val draft = (if (editBasis != null && currentBatch != null) buildEditedDraft(editBasis, slots, cooked, dishName, currentBatch)
+    else buildPreparedDraft(template, slots, cooked, dishName))?.copy(expiresOn = expiry)
     val alreadyUsed = currentBatch?.let { it.cookedUnits - it.remainingUnits }
     val insufficientYield = alreadyUsed?.let { used -> parseBatchMass(cooked)?.let { BatchMass.units(it) < used } } == true
     val extraLabel = stringResource(R.string.nutrition_extra_ingredient)
@@ -588,7 +592,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                     PillButton(stringResource(R.string.family_pending_back), onFamilySubmitted, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
                 } else if (!familySubmitted) PillButton(stringResource(R.string.family_prepare), {
                     if (draft != null) {
-                        familyError = !family.publishDish(draft)
+                        familyError = !family.publishDish(draft.copy(expiresOn = null))
                         familySubmitted = !familyError
                     }
                 }, Modifier.fillMaxWidth(), enabled = draft != null && !busy && !familySubmitted && !familyState.pending &&
@@ -602,6 +606,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
                 row { ListRow(stringResource(R.string.nutrition_batch_name), dishName.trim()) }
             } else NutritionField(stringResource(R.string.nutrition_batch_name), dishName, onChange = { dishName = it })
             if (!validDishName) Text(stringResource(R.string.nutrition_batch_name_required), style = Omb.text.rowSub, color = c.error)
+            DishExpiryEditor(expiry, !busy && !familySubmitted) { expiryText = it?.toString() }
             if (editBasis != null) {
                 val spent = requireNotNull(alreadyUsed)
                 Text(stringResource(R.string.nutrition_batch_edit_history_hint), style = Omb.text.rowSub, color = c.textSecondary)
@@ -794,6 +799,17 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
                 ErrorLine(failed)
                 PillButton(stringResource(R.string.nutrition_batch_log_short), { onLog(defaultMeal()) },
                     Modifier.fillMaxWidth(), enabled = !busy, icon = R.drawable.ic_add, large = true)
+            }
+        }
+        if (batch.expiresOn != null) {
+            RowGroup {
+                row {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.dish_expiry_title), style = Omb.text.rowTitle, color = c.text)
+                        DishExpiryLine(batch.expiresOn, hasStock)
+                        Text(stringResource(R.string.dish_expiry_hint), style = Omb.text.rowSub, color = c.textSecondary)
+                    }
+                }
             }
         }
         FamilyShareAction("batch", batch.id)

@@ -1,0 +1,13 @@
+<resources>
+    <string name="dish_expiry_title">Срок хранения</string>
+    <string name="dish_expiry_not_set">Не задан (необязательно)</string>
+    <string name="dish_expiry_clear">Убрать дату</string>
+    <string name="dish_expiry_hint">Вы сами задаёте дату. Это не гарантия безопасности еды. Дата хранится только на этом устройстве и не передаётся семье.</string>
+    <string name="dish_expiry_date">По вашей отметке: %1$s</string>
+    <string name="dish_expiry_passed">Срок по вашей отметке прошёл: %1$s</string>
+    <string name="dish_expiry_today">Срок по вашей отметке сегодня</string>
+    <string name="dish_expiry_tomorrow">Срок по вашей отметке завтра</string>
+    <string name="reminder_dish_expiry">Готовые блюда</string>
+    <string name="reminder_dish_expiry_hint">Однократно, когда заданный срок хранения подходит или прошёл и блюдо ещё осталось.</string>
+    <string name="reminder_dish_expiry_notification">Проверьте сроки хранения, которые вы задали готовым блюдам.</string>
+</resources>

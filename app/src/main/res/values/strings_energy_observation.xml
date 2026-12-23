@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="energy_observation_title">Intake and weight</string>
+    <string name="energy_observation_period">30 days</string>
+    <string name="energy_observation_coverage">Confirmed days: %1$d / 30</string>
+    <string name="energy_observation_intake">≈ %1$.0f kcal/day</string>
+    <string name="energy_observation_complete_only">Mean recorded on confirmed days only</string>
+    <string name="energy_observation_weight">Weight change: %1$+.1f kg</string>
+    <string name="energy_observation_weight_days">Median weights · %1$d and %2$d days measured</string>
+    <string name="energy_observation_full">The diary and weight trend cover the window.</string>
+    <string name="energy_observation_need_weight">More weigh-ins are needed to see the trend.</string>
+    <string name="energy_observation_need_days">Confirm completed days for a more representative record.</string>
+    <string name="energy_observation_limit">These are observations, not energy expenditure or a nutrition target. Diary accuracy and health context are unknown. Goals remain unchanged.</string>
+</resources>
