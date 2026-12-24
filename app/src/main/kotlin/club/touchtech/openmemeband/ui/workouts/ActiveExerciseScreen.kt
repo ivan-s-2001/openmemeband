@@ -166,7 +166,11 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             else -> focusCard.bringIntoView()
         }
     }
-    val stopResource = if (block.exerciseIds.size > 1) R.string.gym_finish_group else R.string.gym_finish_exercise
+    val stopResource = when {
+        block.exerciseIds.size == 1 -> R.string.gym_finish_exercise
+        draft.blockStatus(block) == WorkoutBlockStatus.ROUND_BOUNDARY -> R.string.gym_finish_group
+        else -> R.string.gym_finish_group_early
+    }
     val actionTitle = stringResource(when (main) {
         ExerciseMainAction.RESUME -> R.string.gym_resume
         ExerciseMainAction.GO_CURRENT -> R.string.gym_go_current
@@ -196,7 +200,8 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val canAdd = gymCanAdd(draft)
     val groupTarget = draft.selectedBlock?.takeIf { canAdd && it.plannedRounds != null && it.exerciseIds.size < 50 }
     val canRegroup = canAdd && resting == 0 && refs.size > 1
-    val canExtendPlan = canAdd && !block.freeFlow && block.plannedRounds?.let { it < 30 } != false
+    val canExtendPlan = canAdd && !isBoundary && !block.freeFlow && block.plannedRounds?.let { it < 30 } != false
+    val addPlannedSetLabel = if (grouped) R.string.gym_add_member_set else R.string.gym_add_round
     val primaryAction: @Composable () -> Unit = {
         val canPerformMain = !busy && (main !in listOf(ExerciseMainAction.START, ExerciseMainAction.LOG) || valid)
         PillButton(actionTitle, {
@@ -307,15 +312,16 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         if (canAdd) {
             val actions = listOf(0) + if (groupTarget != null) listOf(1) else emptyList()
             EqualHeightCards(actions, maxColumns = 2, minWidth = 128.dp) { action, modifier ->
-                PillButton(stringResource(if (action == 0) R.string.gym_add_exercise_short else if ((groupTarget?.exerciseIds?.size ?: 0) > 1) R.string.gym_add_to_group_short else R.string.gym_add_superset_short),
+                PillButton(stringResource(if (action == 0) R.string.gym_add_exercise_short else if ((groupTarget?.exerciseIds?.size ?: 0) > 1) R.string.gym_add_superset_member_action else R.string.gym_create_superset_action),
                     { if (action == 0) addingStandalone = true else addingGroupId = groupTarget?.id }, modifier,
                     icon = R.drawable.ic_add, style = PillStyle.TONAL, container = c.surfaceContainer, enabled = !busy)
             }
         }
     }
     ActionPage(draft.programName ?: stringResource(R.string.gym_title), back, listState = listState, actions = {
-        if (activeRef != null && (!expanded || ref != activeRef)) {
-            PillButton(stringResource(R.string.gym_go_current_short), { browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
+        if (activeRef != null && (!expanded || ref != activeRef || boundaryReviewId != null)) {
+            val returnLabel = if (roundDecision != null) R.string.gym_return_round_summary else R.string.gym_go_current_short
+            PillButton(stringResource(returnLabel), { boundaryReviewId = null; browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
         } else PillButton(stringResource(R.string.gym_workout_actions), { setMenu = true }, style = PillStyle.TEXT, enabled = !busy)
     }, footer = {
         if (!imeVisible) {
@@ -335,7 +341,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                             Text(stringResource(R.string.gym_superset), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
                             Text(stringResource(R.string.gym_group_round_compact, groupRound), style = Omb.text.rowSub, color = c.textSecondary)
                         }
-                        expandedOrder(block, draft.expandedGroupMember(block, ref.exerciseId, boundaryReviewId)).forEachIndexed { index, (id, expanded) ->
+                        expandedOrder(block, draft.expandedGroupMember(block, ref.exerciseId, boundaryReviewId.takeIf { it == ref.exerciseId })).forEachIndexed { index, (id, expanded) ->
                             if (expanded) {
                                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusCard).ombSurface(c.surface, OmbShapes.inner).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -367,7 +373,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         }
     }
     if (confirmingStop) OmbSheet(onDismiss = { confirmingStop = false }) {
-        Text(stringResource(R.string.gym_finish_group_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        Text(stringResource(if (grouped) R.string.gym_finish_group_confirm else R.string.gym_finish_exercise_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)
         PillButton(stopLabel, { confirmingStop = false; finishGroup() }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
         PillButton(stringResource(R.string.gym_cancel), { confirmingStop = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
     }
@@ -405,7 +411,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 if (canRegroup) row { NavRow(stringResource(R.string.gym_manage_groups), icon = R.drawable.ic_tune) { setMenu = false; regrouping = true } }
                 if (expanded && canAdd) {
                     if (canExtendPlan) row {
-                        NavRow(stringResource(R.string.gym_add_round), icon = R.drawable.ic_add) { setMenu = false; roundMenu = true }
+                        NavRow(stringResource(addPlannedSetLabel), icon = R.drawable.ic_add) { setMenu = false; roundMenu = true }
                     }
                 }
                 if (expanded && exercise.customName != null) row { NavRow(stringResource(R.string.gym_edit_exercise), icon = R.drawable.ic_edit) { setMenu = false; editingName = true } }
@@ -445,7 +451,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         PillButton(stringResource(R.string.gym_cancel), { discardingWorkout = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
     }
     if (roundMenu) OmbSheet(onDismiss = { roundMenu = false }) {
-        Text(stringResource(R.string.gym_add_round), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        Text(stringResource(addPlannedSetLabel), style = Omb.text.sheetTitle, color = Omb.colors.text)
         RowGroup {
             GymSetKind.entries.forEach { type ->
                 row {

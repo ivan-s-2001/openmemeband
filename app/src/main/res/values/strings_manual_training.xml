@@ -302,9 +302,9 @@
     <string name="gym_calendar_empty_day">No workouts on this day</string>
     <string name="gym_repeat_weekly">Repeat every week</string>
     <string name="gym_schedule_new_days">New workouts: %1$d</string>
-    <string name="gym_manage_groups">Groups</string>
+    <string name="gym_manage_groups">Manage supersets</string>
     <string name="gym_selected_count">Selected: %1$d</string>
-    <string name="gym_ungroup">Ungroup</string>
+    <string name="gym_ungroup">Split superset</string>
     <string name="gym_group_selection_invalid">Select at least two exercises to group, or members of a group to split.</string>
     <string name="gym_group_locked">Sets already logged</string>
     <string name="gym_group_options">Options</string>
@@ -319,7 +319,7 @@
     <string name="gym_optional_matches">Suggestions</string>
     <string name="gym_recent_exercises">Recent</string>
     <string name="gym_previous_value">Previous: %1$s</string>
-    <string name="gym_combine">Combine</string>
+    <string name="gym_combine">Combine into superset</string>
     <string name="gym_skip_set">Skip set</string>
     <string name="gym_add_to_group">Add to superset</string>
     <string name="gym_review_unresolved">Clarify exercise</string>
@@ -333,7 +333,13 @@
     <string name="gym_continue_round">Next round</string>
     <string name="gym_finish_group">Finish superset</string>
     <string name="gym_finish_exercise">Finish exercise</string>
-    <string name="gym_finish_group_confirm">Finish? Unlogged sets will not be recorded.</string>
+    <string name="gym_finish_group_confirm">Finish the superset early? Logged sets will be saved.</string>
     <string name="gym_set_skipped">Skipped</string>
     <string name="gym_all_sets">All sets</string>
+    <string name="gym_create_superset_action">Create superset</string>
+    <string name="gym_add_superset_member_action">Add to superset</string>
+    <string name="gym_return_round_summary">Round summary</string>
+    <string name="gym_add_member_set">Add set to exercise</string>
+    <string name="gym_finish_exercise_confirm">Finish the exercise early? Logged sets will be saved.</string>
+    <string name="gym_finish_group_early">Finish early</string>
 </resources>

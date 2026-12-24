@@ -7,7 +7,7 @@
     <string name="gym_pause">Пауза</string>
     <string name="gym_resume">Продолжить</string>
     <string name="gym_rest_time">Отдых · %1$s</string>
-    <string name="gym_skip_rest">Пропустить</string>
+    <string name="gym_skip_rest">Пропустить отдых</string>
     <string name="gym_default_rest">Отдых после подхода · %1$d сек</string>
     <string name="gym_round">Подход %1$d · %2$s</string>
     <string name="gym_cardio_start">Запустить таймер</string>
@@ -302,9 +302,9 @@
     <string name="gym_calendar_empty_day">Нет тренировок в этот день</string>
     <string name="gym_repeat_weekly">Повторять каждую неделю</string>
     <string name="gym_schedule_new_days">Новых тренировок: %1$d</string>
-    <string name="gym_manage_groups">Группы</string>
+    <string name="gym_manage_groups">Управление суперсетами</string>
     <string name="gym_selected_count">Выбрано: %1$d</string>
-    <string name="gym_ungroup">Разъединить</string>
+    <string name="gym_ungroup">Разделить суперсет</string>
     <string name="gym_group_selection_invalid">Выберите два упражнения для объединения или участников группы для разъединения.</string>
     <string name="gym_group_locked">Подходы уже записаны</string>
     <string name="gym_group_options">Действия</string>
@@ -319,7 +319,7 @@
     <string name="gym_optional_matches">Совпадения</string>
     <string name="gym_recent_exercises">Недавние</string>
     <string name="gym_previous_value">Прошлый: %1$s</string>
-    <string name="gym_combine">Объединить</string>
+    <string name="gym_combine">Объединить в суперсет</string>
     <string name="gym_skip_set">Пропустить подход</string>
     <string name="gym_add_to_group">Добавить в суперсет</string>
     <string name="gym_review_unresolved">Уточнить упражнение</string>
@@ -332,8 +332,14 @@
     <string name="gym_program_history">История программы</string>
     <string name="gym_continue_round">Новый круг</string>
     <string name="gym_finish_group">Завершить суперсет</string>
-    <string name="gym_finish_exercise">Закончить упражнение</string>
-    <string name="gym_finish_group_confirm">Завершить? Неотмеченные подходы не будут записаны.</string>
+    <string name="gym_finish_exercise">Завершить упражнение</string>
+    <string name="gym_finish_group_confirm">Завершить суперсет досрочно? Записанные подходы сохранятся.</string>
     <string name="gym_set_skipped">Пропущен</string>
     <string name="gym_all_sets">Все подходы</string>
+    <string name="gym_create_superset_action">Создать суперсет</string>
+    <string name="gym_add_superset_member_action">Добавить в суперсет</string>
+    <string name="gym_return_round_summary">К итогу круга</string>
+    <string name="gym_add_member_set">Добавить подход к упражнению</string>
+    <string name="gym_finish_exercise_confirm">Завершить упражнение досрочно? Записанные подходы сохранятся.</string>
+    <string name="gym_finish_group_early">Завершить досрочно</string>
 </resources>
