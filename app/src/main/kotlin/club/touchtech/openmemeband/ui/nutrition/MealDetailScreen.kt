@@ -69,6 +69,7 @@ internal fun MealDetailPage(
                 }
             }
             if (entries.isNotEmpty()) ExtraNutrientCoverageCard(entries)
+            MealPhotoCard(meal, date, canAdd = enabled || entries.isNotEmpty())
             if (enabled || entries.isNotEmpty()) PillButton(stringResource(R.string.nutrition_copy_meal), onCopy, Modifier.fillMaxWidth(),
                 style = PillStyle.TONAL, icon = R.drawable.ic_content_copy, container = c.surfaceContainer)
         }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meal_photo_title">Meal photo</string>
+    <string name="meal_photo_add">Add photo</string>
+    <string name="meal_photo_manage">Change photo</string>
+    <string name="meal_photo_camera">Take a photo</string>
+    <string name="meal_photo_gallery">Choose from gallery</string>
+    <string name="meal_photo_private">Stored only on this phone. Not included in backups, meal copies or family sharing.</string>
+    <string name="meal_photo_error">Could not access or save the photo. Try the gallery or check camera access.</string>
+    <string name="meal_photo_delete">Delete photo</string>
+    <string name="meal_photo_delete_confirm">Delete this meal photo?</string>
+    <string name="meal_photo_cancel">Cancel</string>
+</resources>
