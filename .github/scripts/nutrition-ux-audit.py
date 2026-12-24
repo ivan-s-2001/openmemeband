@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import struct
+import zlib
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -153,7 +154,7 @@ def tap(*labels, scroll=0, optional=False, seconds=12):
         time.sleep(.5)
     return n is not None
 
-def tap_row(title, detail_tokens, seconds=25):
+def tap_row(title, detail_tokens, seconds=25, scroll=0):
     """Wait for a clickable result whose own row contains the name AND its metadata.
     Never tap an identical subtitle or the text in the search box."""
     deadline = time.monotonic() + seconds
@@ -177,6 +178,9 @@ def tap_row(title, detail_tokens, seconds=25):
             shell("input", "tap", str(x), str(y))
             time.sleep(.6)
             return
+        if scroll:
+            swipe("down" if scroll > 0 else "up", tree)
+            scroll += -1 if scroll > 0 else 1
         time.sleep(.3)
     raise AssertionError(f"Clickable row with visible title and facts not found: {title} {detail_tokens}")
 
@@ -206,6 +210,58 @@ def fill(labels, value):
     if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
         shell("input", "keyevent", "BACK")
     time.sleep(.3)
+
+def synthetic_meal_photo():
+    # A disposable, non-personal colour grid, never a user photo.
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag+data)&0xffffffff)
+    w, h = 96, 72
+    pixels = b"".join(b"\x00" + bytes([90, 160, 210]) * w for _ in range(h))
+    path = OUT / "OMB_Audit_Meal.png"
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" +
+                     chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+                     chunk(b"tEXt", b"Comment\0OMB_SYNTHETIC_METADATA") +
+                     chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+    shell("mkdir", "-p", "/sdcard/Pictures")
+    adb("push", str(path), "/sdcard/Pictures/OMB_Audit_Meal.png")
+    shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+          "-d", "file:///sdcard/Pictures/OMB_Audit_Meal.png")
+    time.sleep(2)
+
+def pick_synthetic_photo():
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        tree = dump()
+        # Allow only the system photo picker on this isolated emulator, and only its single
+        # thumbnail or a document explicitly labelled with our synthetic filename.
+        candidates = []
+        for n in tree.iter("node"):
+            a = n.attrib
+            pkg = a.get("package", "")
+            if pkg not in ("com.google.android.providers.media.module", "com.android.providers.media.module",
+                           "com.google.android.documentsui", "com.android.documentsui"):
+                continue
+            desc = (a.get("content-desc", "") + " " + a.get("text", "")).lower()
+            rid = a.get("resource-id", "").lower()
+            if "omb_audit_meal" in desc or ("thumbnail" in rid and a.get("clickable") == "true") or (
+                "photo taken" in desc and a.get("clickable") == "true"
+            ):
+                candidates.append(n)
+        if len(candidates) == 1:
+            x, y = center(candidates[0])
+            shell("input", "tap", str(x), str(y))
+            time.sleep(.8)
+            return
+        time.sleep(.5)
+    raise AssertionError("Synthetic photo was not uniquely available in system picker")
+
+def stored_meal_photo():
+    files = shell("run-as", PACKAGE, "ls", "no_backup/meal-photos").splitlines()
+    jpgs = [f for f in files if f.endswith(".jpg")]
+    assert len(jpgs) == 1 and re.fullmatch(r"\d+-BREAKFAST\.jpg", jpgs[0]), files
+    data = adb("exec-out", "run-as", PACKAGE, "cat", "no_backup/meal-photos/"+jpgs[0]).stdout
+    assert data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9") and b"OMB_SYNTHETIC_METADATA" not in data
+    return data
 
 def shopping():
     tap("Shopping list", "Список покупок", scroll=5)
@@ -360,6 +416,16 @@ try:
     tap(*ADD)
     find(TEST_PRODUCT, scroll=5)
     save_step("meal_entry_visible")
+    if args.edition == "nutrition":
+        synthetic_meal_photo()
+        tap("Add photo", "Добавить фото", scroll=3)
+        find("Stored only on this phone. Not included in backups, meal copies or family sharing.")
+        save_step("meal_photo_privacy")
+        tap("Choose from gallery", "Выбрать из галереи")
+        pick_synthetic_photo()
+        find("Change photo", "Изменить фото", scroll=3, seconds=20)
+        original_photo = stored_meal_photo()
+        save_step("meal_photo_added")
     # Recovery after process death is meaningful: assert the same synthetic meal row.
     shell("am", "force-stop", PACKAGE)
     launch()
@@ -368,6 +434,29 @@ try:
     find(TEST_PRODUCT, scroll=4)
     save_step("meal_persisted_after_restart")
     if args.edition == "nutrition":
+        find("Change photo", "Изменить фото", scroll=3)
+        assert stored_meal_photo() == original_photo
+        save_step("meal_photo_persisted")
+        tap("Change photo", "Изменить фото")
+        tap("Choose from gallery", "Выбрать из галереи")
+        back()
+        find("Change photo", "Изменить фото", scroll=3)
+        assert stored_meal_photo() == original_photo
+        save_step("meal_photo_replacement_cancelled")
+        tap("Change photo", "Изменить фото")
+        tap("Delete photo", "Удалить фото")
+        find("Delete this meal photo?", "Удалить фото приёма пищи?")
+        tap("Cancel", "Отмена")
+        find("Change photo", "Изменить фото", scroll=3)
+        assert stored_meal_photo() == original_photo
+        save_step("meal_photo_delete_cancelled")
+        tap("Change photo", "Изменить фото")
+        tap("Delete photo", "Удалить фото")
+        find("Delete this meal photo?", "Удалить фото приёма пищи?")
+        tap("Delete photo", "Удалить фото")
+        find("Add photo", "Добавить фото", scroll=3)
+        assert not shell("run-as", PACKAGE, "ls", "no_backup/meal-photos").strip()
+        save_step("meal_photo_deleted")
         tap("Add", "Add food", "Добавить", "Добавить продукт", scroll=3)
         tap("Enter macros", "Ввести КБЖУ", scroll=3)
         find("Quick nutrition entry", "Быстрая запись КБЖУ")
@@ -546,7 +635,31 @@ try:
         find("Add exercises", "Добавить упражнения")
         find("Exercise name", "Название упражнения", field=True)
         save_step("training_phone_active_quick_exercise")
-        tap("Back", "Назад")
+        exercise_field = find("Exercise name", "Название упражнения", field=True)
+        x,y=center(exercise_field)
+        shell("input", "tap", str(x), str(y))
+        shell("input", "text", "lat%spul")
+        shell("input", "text", "ldown")
+        n = find("Exercise name", "Название упражнения", field=True)
+        assert n.get("text") == "lat pulldown", n.attrib
+        ime = shell("dumpsys", "input_method")
+        if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
+            back()
+        tap_row("Lat pulldown", ("Back", "Weight and reps", "Lat pulldown"), scroll=4)
+        n = find("Exercise name", "Название упражнения", field=True, scroll=-3)
+        assert n.get("text") == "Lat pulldown", n.attrib
+        save_step("training_search_select_known")
+        fill(("Weight (kg)", "Вес (кг)"), "15")
+        fill(("Reps", "Повторы"), "12")
+        tap("Add selected", "Добавить выбранное", scroll=4)
+        find("Lat pulldown", scroll=5)
+        tap("Technique", "Lat pulldown", scroll=-4)
+        find("Illustration", "Иллюстрация", scroll=3)
+        find("Play", "Воспроизвести", scroll=3)
+        save_step("training_in_place_technique")
+        back()
+        find("Lat pulldown", scroll=4)
+        save_step("training_technique_preserves_draft")
         tap("Actions", "Действия")
         find("Discard this unfinished workout?", "Удалить незавершённую тренировку?", "Удалить черновик тренировки?", scroll=3)
         save_step("training_discard_confirmation")

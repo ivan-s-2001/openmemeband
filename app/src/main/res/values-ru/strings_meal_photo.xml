@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meal_photo_title">Фото приёма пищи</string>
+    <string name="meal_photo_add">Добавить фото</string>
+    <string name="meal_photo_manage">Изменить фото</string>
+    <string name="meal_photo_camera">Сделать фото</string>
+    <string name="meal_photo_gallery">Выбрать из галереи</string>
+    <string name="meal_photo_private">Только на этом телефоне. Не входит в резервные копии, копирование приёмов пищи и семейный обмен.</string>
+    <string name="meal_photo_error">Не удалось открыть или сохранить фото. Попробуйте галерею или проверьте доступ к камере.</string>
+    <string name="meal_photo_delete">Удалить фото</string>
+    <string name="meal_photo_delete_confirm">Удалить фото приёма пищи?</string>
+    <string name="meal_photo_cancel">Отмена</string>
+</resources>

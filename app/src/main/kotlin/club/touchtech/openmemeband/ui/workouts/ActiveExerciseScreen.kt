@@ -218,15 +218,22 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             content = if (canPerformMain) null else c.text,
             enabled = canPerformMain)
     }
+    val artId = exercise.originId ?: exercise.id
+    var showTechnique by remember(artId) { mutableStateOf(false) }
+    if (showTechnique) OmbSheet(onDismiss = { showTechnique = false }) {
+        Text(gymName(exercise), style = Omb.text.sheetTitle, color = c.text)
+        GymExerciseMedia(artId)
+    }
     val exerciseEditor: @Composable () -> Unit = {
         if (activeRef != null && ref != activeRef) PillButton(stringResource(R.string.gym_workout_actions), { setMenu = true }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (GymExerciseArtwork.hasPreview(exercise.originId ?: exercise.id)) GymExercisePreview(exercise.originId ?: exercise.id, Modifier.size(48.dp), container = fieldSurface)
+        Row(Modifier.fillMaxWidth().clip(OmbShapes.inner).clickable(role = Role.Button) { showTechnique = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (GymExerciseArtwork.hasPreview(artId)) GymExercisePreview(artId, Modifier.size(48.dp), container = fieldSurface)
             else IconTile(R.drawable.ic_fitness_center, size = 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(gymName(exercise), style = Omb.text.cardTitle, color = c.text)
                 Text(muscleSubtitle(exercise) + " · " + gymMeasureLabel(exercise.measure), style = Omb.text.rowSub, color = c.textSecondary)
             }
+            Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.gym_media_technique), tint = c.textSecondary)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
