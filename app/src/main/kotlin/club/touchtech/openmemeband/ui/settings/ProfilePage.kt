@@ -358,7 +358,6 @@ internal fun ProfileActivityPage(features: FeaturesViewModel = viewModel(), toda
             }
         }
         item { ActivityReferenceCard(reference, age) }
-        item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 row {

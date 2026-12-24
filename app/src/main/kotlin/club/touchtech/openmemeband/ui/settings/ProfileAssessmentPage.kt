@@ -4,10 +4,15 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
@@ -25,6 +30,8 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
+import club.touchtech.openmemeband.ui.measurements.BmiReadout
+import club.touchtech.openmemeband.ui.measurements.ReferenceInfoButton
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -68,9 +75,8 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
     val baseline = previousDay?.week?.let(::recentStepBaseline)
     val appSteps = s.activityTargets[GoalKind.STEPS]
 
+    var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     PushedScreen(stringResource(R.string.assessment_title), onBack = { navigator.back() }) {
-        item { Text(stringResource(R.string.assessment_intro), style = Omb.text.body, color = Omb.colors.textSecondary) }
-        item { SectionTitle(stringResource(R.string.assessment_weight)) }
         item {
             if (reference != null) {
                 WeightReferenceCard(reference, health)
@@ -82,22 +88,23 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
                 }
             }
         }
-        item { Text(stringResource(R.string.assessment_bmi_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         if (!BuildConfig.NUTRITION_ONLY) {
             item { SectionTitle(stringResource(R.string.assessment_activity)) }
             item { ActivityReferenceCard(activity, age) }
-            item { Text(stringResource(R.string.assessment_intensity_limit), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             if (activity != null) item { StepReferenceCard(baseline, appSteps) }
         }
-        item { Text(stringResource(R.string.assessment_personal_limitations), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
         item {
             RowGroup {
                 row { SettingsNavRow(stringResource(R.string.profile_edit_personal), null, R.drawable.ic_accessibility) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_PERSONAL)) } }
                 if (!BuildConfig.NUTRITION_ONLY) row { SettingsNavRow(stringResource(R.string.profile_activity), stringResource(R.string.assessment_no_auto_changes), R.drawable.ic_directions_walk) { navigator.push(Route.SettingsSub(SettingsPage.PROFILE_ACTIVITY)) } }
             }
         }
-        item { SectionTitle(stringResource(R.string.assessment_sources)) }
         item {
+            RowGroup {
+                row { SettingsNavRow(stringResource(R.string.assessment_sources), null, R.drawable.ic_help_outline) { sourcesOpen = !sourcesOpen } }
+            }
+        }
+        if (sourcesOpen) item {
             RowGroup {
                 row { SettingsNavRow(stringResource(R.string.assessment_source_cdc), null) { uriHandler.openUri("https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html") } }
                 row { SettingsNavRow(stringResource(R.string.assessment_source_bmi_about), null) { uriHandler.openUri("https://www.cdc.gov/bmi/about/") } }
@@ -116,7 +123,10 @@ internal fun ActivityReferenceCard(activity: AdultActivityReference?, age: Int?)
     Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (activity != null) {
-            Text(stringResource(R.string.assessment_who_adult), style = Omb.text.cardTitle, color = c.onMintContainer)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.assessment_who_adult), style = Omb.text.cardTitle, color = c.onMintContainer, modifier = Modifier.weight(1f))
+                ReferenceInfoButton(R.string.assessment_activity, intArrayOf(R.string.assessment_intensity_limit, R.string.assessment_personal_limitations), c.onMintContainer)
+            }
             Text(stringResource(R.string.assessment_who_moderate), style = Omb.text.figureM, color = c.onMintContainer)
             Text(stringResource(R.string.assessment_who_or_vigorous), style = Omb.text.body, color = c.onMintContainer)
             Text(stringResource(R.string.assessment_who_strength), style = Omb.text.body, color = c.onMintContainer)
@@ -135,7 +145,10 @@ internal fun StepReferenceCard(baseline: StepBaseline?, appSteps: Int?, onApply:
     val c = Omb.colors
     Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.assessment_step_title), style = Omb.text.cardTitle, color = c.text)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.assessment_step_title), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
+            ReferenceInfoButton(R.string.assessment_step_title, intArrayOf(R.string.assessment_steps_research, R.string.reference_steps_coverage_note, R.string.reference_steps_goal_note, R.string.assessment_personal_limitations))
+        }
         if (baseline == null) {
             Text(stringResource(R.string.assessment_steps_loading), style = Omb.text.rowSub, color = c.textSecondary)
         } else {
@@ -145,7 +158,7 @@ internal fun StepReferenceCard(baseline: StepBaseline?, appSteps: Int?, onApply:
             Text(stringResource(R.string.assessment_steps_coverage, baseline.recordedDays), style = Omb.text.rowSub, color = c.textSecondary)
         }
         appSteps?.let { Text(stringResource(R.string.assessment_steps_app_goal, it), style = Omb.text.body, color = c.text) }
-        Text(stringResource(R.string.assessment_steps_research), style = Omb.text.rowSub, color = c.textSecondary)
+        Text(stringResource(R.string.reference_steps_short), style = Omb.text.meta, color = c.textSecondary)
         baseline?.gradualGoal?.let { next ->
             Text(stringResource(R.string.assessment_steps_optional_goal, next), style = Omb.text.body, color = c.text)
             if (onApply != null) {
@@ -166,8 +179,12 @@ private fun WeightReferenceCard(reference: AdultWeightReference, profile: Health
     val c = Omb.colors
     Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.assessment_bmi_value, assessmentNumber(reference.bmi)), style = Omb.text.figureL, color = c.onPrimaryContainer)
-        Text(stringResource(positionLabel(reference.position)), style = Omb.text.cardTitle, color = c.onPrimaryContainer)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.assessment_weight), style = Omb.text.cardTitle, color = c.onPrimaryContainer, modifier = Modifier.weight(1f))
+            ReferenceInfoButton(R.string.body_analysis_bmi, intArrayOf(R.string.assessment_intro, R.string.assessment_bmi_limitations), c.onPrimaryContainer)
+        }
+        BmiReadout(reference.bmi, c.onPrimaryContainer, c.onPrimaryContainer)
+        Text(stringResource(R.string.body_analysis_bmi_note), style = Omb.text.meta, color = c.onPrimaryContainer)
         Text(stringResource(R.string.assessment_weight_range, assessmentNumber(reference.minKg), assessmentNumber(reference.upperExclusiveKg)),
             style = Omb.text.body, color = c.onPrimaryContainer)
         val deviation = assessmentNumber(reference.distanceKg)

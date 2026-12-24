@@ -57,7 +57,7 @@
     <string name="nutrition_goals_not_set">No nutrition goals set</string>
     <string name="nutrition_estimate_unavailable">Complete your profile and weight goal or set targets manually.</string>
     <string name="nutrition_estimate_macros">Protein %1$s g · Fat %2$s g · Carbs %3$s g</string>
-    <string name="nutrition_estimate_explain">Approximate adult estimate from the shared profile (IOM 2005, OpenNutriTracker). Typical activity is included; workout calories are not added again. Not a medical prescription or a pregnancy-specific estimate.</string>
+    <string name="nutrition_estimate_explain">Adult estimate (IOM 2005). Activity, including workouts, is counted once.</string>
     <string name="nutrition_water">Water</string>
     <string name="nutrition_water_target">Daily water goal, ml</string>
     <string name="nutrition_water_ml">%1$d ml</string>

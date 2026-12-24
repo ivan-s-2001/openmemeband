@@ -34,18 +34,18 @@
     <string name="body_metric_add">Добавить измерение</string>
     <string name="body_analysis_title">Анализ тела</string>
     <string name="body_analysis_bmi">Индекс массы тела (ИМТ)</string>
-    <string name="body_analysis_under">Ниже диапазона для взрослых</string>
-    <string name="body_analysis_reference">В пределах диапазона для взрослых</string>
-    <string name="body_analysis_above">Выше диапазона для взрослых</string>
+    <string name="body_analysis_under">Ниже диапазона</string>
+    <string name="body_analysis_reference">В диапазоне</string>
+    <string name="body_analysis_above">Выше диапазона</string>
     <string name="body_analysis_high">Высокий ИМТ</string>
-    <string name="body_analysis_bmi_note">По росту и весу взрослого. Не диагноз и не измерение жира.</string>
-    <string name="body_analysis_bmi_unavailable">Нужны рост и возраст взрослого.</string>
+    <string name="body_analysis_bmi_note">Расчёт по росту и весу, не диагноз.</string>
+    <string name="body_analysis_bmi_unavailable">Укажите возраст и рост в профиле.</string>
     <string name="body_analysis_lean">Масса без жира: %1$.1f кг</string>
     <string name="body_analysis_lean_note">Включает воду, кости, органы и мышцы. Это не масса мышц отдельно.</string>
-    <string name="body_analysis_prior">Состав тела по предыдущему измерению, а не по последнему весу.</string>
-    <string name="body_analysis_no_composition">Взвесьтесь с анализом состава тела или введите долю жира.</string>
+    <string name="body_analysis_prior">По предыдущему измерению.</string>
+    <string name="body_analysis_no_composition">Взвесьтесь или введите долю жира.</string>
     <string name="body_analysis_impedance">Сопротивление тела: %1$.0f Ом</string>
-    <string name="body_analysis_resting_energy">Расход в покое: %1$.0f ккал/сут.</string>
+    <string name="body_analysis_resting_energy">Расход в покое (оценка): %1$.0f ккал/сут.</string>
     <string name="body_analysis_resting_note">Оценка Миффлина — Сан Жеора. Не измерение и не цель питания.</string>
     <string name="body_analysis_water">Оценка воды: %1$.1f%%</string>
     <string name="body_analysis_water_note">Расчёт из сохранённой оценки жира весов. Не измеряет обезвоживание.</string>
@@ -57,4 +57,9 @@
     <string name="body_future_correct">Исправить дату</string>
     <string name="body_history_more">Ещё измерения</string>
     <string name="body_chart_sampled">На графике выборка реальных измерений с сохранением крайних значений.</string>
+    <string name="reference_about">О показателе: %1$s</string>
+    <string name="reference_bmi_range">Ориентир для взрослых: 18,5–менее 25</string>
+    <string name="reference_steps_short">7 000 шагов — ориентир, не обязательная норма.</string>
+    <string name="reference_steps_coverage_note">Дни без данных не входят в среднее. Записи могут быть неполными.</string>
+    <string name="reference_steps_goal_note">Предлагаем до 500 шагов сверх среднего, не выше 7 000. Это ориентир, не медицинская формула.</string>
 </resources>

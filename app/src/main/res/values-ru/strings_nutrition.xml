@@ -57,7 +57,7 @@
     <string name="nutrition_goals_not_set">Цели питания не заданы</string>
     <string name="nutrition_estimate_unavailable">Заполните профиль и цель веса или задайте нормы вручную.</string>
     <string name="nutrition_estimate_macros">Б %1$s г · Ж %2$s г · У %3$s г</string>
-    <string name="nutrition_estimate_explain">Приблизительная оценка для взрослого по общему профилю (IOM 2005, OpenNutriTracker). Обычная активность уже учтена, калории тренировок повторно не добавляются. Не медицинское назначение и не расчёт для беременности.</string>
+    <string name="nutrition_estimate_explain">Расчёт IOM для взрослых. Активность и тренировки учтены один раз.</string>
     <string name="nutrition_water">Вода</string>
     <string name="nutrition_water_target">Цель воды, мл в день</string>
     <string name="nutrition_water_ml">%1$d мл</string>
