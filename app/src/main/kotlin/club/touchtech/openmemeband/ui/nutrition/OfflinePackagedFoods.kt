@@ -93,6 +93,8 @@ internal class OfflinePackagedFoods(context: Context) {
         }
     }
 
+    fun warmUp() { runCatching { database() } }
+
     /** FTS prefix candidate query, backed by an indexed trigram fallback for typos/interior
      * fragments. The existing common ranker is the only authority for final label/barcode matches. */
     fun search(term: String, language: String): List<CatalogFoodDraft> {

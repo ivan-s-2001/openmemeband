@@ -1,5 +1,10 @@
 package club.touchtech.openmemeband.ui.nutrition
 
+import club.touchtech.openmemeband.protocol.nutrition.CatalogFoodDraft
+import club.touchtech.openmemeband.protocol.nutrition.FoodFacts
+import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
+import club.touchtech.openmemeband.protocol.nutrition.Nutrients
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,5 +41,26 @@ class NutritionPickerLogicTest {
         org.junit.Assert.assertEquals(1, foodRetrySeconds(1))
         org.junit.Assert.assertEquals(2, foodRetrySeconds(1_001))
         org.junit.Assert.assertEquals(Int.MAX_VALUE, foodRetrySeconds(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun mergedRowsKeepSavedBarcodeIdentityAndPriority() {
+        val facts = FoodFacts(Nutrients(110.0, 7.0, 5.0, 9.0))
+        val exact = FoodProduct(1, "Молоко", facts, "4610093675007")
+        val prefix = FoodProduct(2, "Молоко пастеризованное", facts)
+        val remote = CatalogFoodDraft("Молоко", "04610093675007", null, 110.0, 7.0, 5.0, 9.0, false)
+        val rows = foodPickerRows("молоко", listOf(prefix, exact), listOf(prefix, exact), listOf(remote), false)
+        assertEquals(listOf(exact, prefix), rows.map { it.saved })
+        assertEquals(remote, rows.first().draft)
+        assertEquals(2, rows.map { it.key }.distinct().size)
+        assertEquals(listOf(prefix, exact), foodPickerRows("молоко", listOf(prefix, exact), listOf(prefix, exact), emptyList(), true).map { it.saved })
+    }
+
+    @Test(expected = java.util.concurrent.CancellationException::class)
+    fun supersededPickerMergeStopsBeforeProcessingRemainingResults() {
+        val draft = CatalogFoodDraft("Молоко", "4610093675007", null, 110.0, 7.0, 5.0, 9.0, false)
+        foodPickerRows("молоко", emptyList(), emptyList(), List(30) { draft }, false) {
+            throw java.util.concurrent.CancellationException()
+        }
     }
 }

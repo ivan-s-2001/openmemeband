@@ -194,11 +194,12 @@ public fun catalogMatchPriority(term: String, name: String, brand: String?, barc
     FoodSearchRanker(term).priority(name, brand, barcode)
 
 /** Stable ties preserve saved/recency precedence. Calculate each score once, not in sort comparisons. */
-public fun rankSavedCatalogMatches(products: List<FoodProduct>, term: String): List<FoodProduct> {
+public fun rankSavedCatalogMatches(products: List<FoodProduct>, term: String, checkActive: () -> Unit = {}): List<FoodProduct> {
     if (term.isBlank()) return products
     val ranker = FoodSearchRanker(term)
     val desiredPreparation = foodPreparation(term)
     return products.mapNotNull { product ->
+        checkActive()
         ranker.priority(product.name, product.brand, product.barcode).takeIf { it > 0 }?.let { product to it }
     }.sortedWith(compareByDescending<Pair<FoodProduct, Int>> { it.second }
         .thenByDescending { desiredPreparation != null && foodPreparation(it.first.name) == desiredPreparation })

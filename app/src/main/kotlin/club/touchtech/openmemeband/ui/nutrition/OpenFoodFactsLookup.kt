@@ -350,8 +350,13 @@ internal object OpenFoodFactsLookup {
 
     private val client = FoodLookupClient(offlineReference = ::bundledReferenceFoods, modernTextSearch = true,
         offlinePackaged = { term, language -> seed?.search(term, language).orEmpty() })
+
+    // One speculative local query at a time; superseded prefixes cannot flood IO workers.
+    private val speculativeSearch = Dispatchers.IO.limitedParallelism(1)
+
+    suspend fun warmOfflineCatalog() = withContext(speculativeSearch) { seed?.warmUp(); Unit }
     suspend fun cachedSearch(term: String, language: String = Locale.getDefault().language) =
-        withContext(Dispatchers.IO) { client.cachedSearch(term, language) }
+        withContext(speculativeSearch) { client.cachedSearch(term, language) }
     suspend fun search(term: String, language: String = Locale.getDefault().language,
         onPartial: (FoodLookupResult.Matches) -> Unit = {}): FoodLookupResult = client.search(term, language, onPartial)
 

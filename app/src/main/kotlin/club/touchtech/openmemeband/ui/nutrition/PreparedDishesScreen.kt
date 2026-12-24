@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -139,19 +140,40 @@ internal fun RecipeCollection(templates: List<RecipeTemplate>?, batches: List<Pr
         NutritionStateCard(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipe_empty),
             stringResource(R.string.nutrition_recipe_template_explain))
     } else {
-        val matching = templates.filter {
-            it.name.contains(query.trim(), ignoreCase = true) ||
-                it.slots.any { slot -> slot.name.contains(query.trim(), ignoreCase = true) }
-        }
-        if (matching.isEmpty()) Text(stringResource(R.string.nutrition_recipe_no_matches), style = Omb.text.rowSub, color = c.textSecondary)
-        else RowGroup {
-            for (template in matching) row {
-                val count = batches.count { it.recipeId == template.id && it.remainingUnits > 0 }
-                val subtitle = if (count > 0) stringResource(R.string.nutrition_recipe_active_count, count)
-                else stringResource(R.string.nutrition_recipe_slot_count, template.slots.size)
-                NavRow(template.name, subtitle, icon = R.drawable.ic_event_note,
-                    iconContainer = c.roseContainer, iconContent = c.onRoseContainer, onClick = { onOpen(template) })
+        val term = query.trim()
+        var matching by remember(templates, term) { mutableStateOf(templates.takeIf { term.isBlank() }) }
+        LaunchedEffect(templates, term) {
+            if (term.isNotBlank()) {
+                delay(120)
+                matching = withContext(Dispatchers.Default) {
+                    templates.filter { template ->
+                        template.name.contains(term, ignoreCase = true) ||
+                            template.slots.any { slot -> slot.name.contains(term, ignoreCase = true) }
+                    }
+                }
             }
+        }
+        val activeCounts = remember(batches) {
+            batches.asSequence().filter { it.remainingUnits > 0 }.groupingBy { it.recipeId }.eachCount()
+        }
+        var limit by remember(term) { mutableIntStateOf(20) }
+        val results = matching
+        if (results == null) Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = c.textSecondary)
+        else if (results.isEmpty()) Text(stringResource(R.string.nutrition_recipe_no_matches), style = Omb.text.rowSub, color = c.textSecondary)
+        else {
+            RowGroup {
+                for (template in results.take(limit)) row {
+                    key(template.id) {
+                        val count = activeCounts[template.id] ?: 0
+                        val subtitle = if (count > 0) stringResource(R.string.nutrition_recipe_active_count, count)
+                        else stringResource(R.string.nutrition_recipe_slot_count, template.slots.size)
+                        NavRow(template.name, subtitle, icon = R.drawable.ic_event_note,
+                            iconContainer = c.roseContainer, iconContent = c.onRoseContainer, onClick = { onOpen(template) })
+                    }
+                }
+            }
+            if (results.size > limit) PillButton(stringResource(R.string.nutrition_history_more), { limit += 20 },
+                Modifier.fillMaxWidth(), style = PillStyle.TONAL)
         }
     }
 }

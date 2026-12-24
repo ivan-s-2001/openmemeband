@@ -320,37 +320,56 @@ private fun WaterCorrectionSheet(current: Int, busy: Boolean, failed: Boolean, d
 /** One summary row per planned or previously recorded meal. Food rows belong to its own page. */
 @Composable
 internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmemeband.protocol.nutrition.MealPlan,
-    dailyKcal: Double?, onOpen: (Meal) -> Unit, onAdd: (Meal) -> Unit) {
+    dailyKcal: Double?, onProducts: () -> Unit, onImport: () -> Unit, onSettings: () -> Unit,
+    onOpen: (Meal) -> Unit, onAdd: (Meal) -> Unit) {
     val c = Omb.colors
     val allocated = plan.calories(dailyKcal)
     val visible = plan.visible(diary?.entries.orEmpty().map { it.meal })
-    RowGroup {
-        for (meal in visible) row {
-            val (icon, container, foreground) = when (meal) {
-                Meal.BREAKFAST -> Triple(R.drawable.ic_brightness_high, c.sunContainer, c.onSunContainer)
-                Meal.LUNCH -> Triple(R.drawable.ic_restaurant, c.mintContainer, c.onMintContainer)
-                Meal.DINNER -> Triple(R.drawable.ic_bedtime, c.primaryContainer, c.onPrimaryContainer)
-                else -> Triple(R.drawable.ic_local_fire, c.roseContainer, c.onRoseContainer)
+    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.15f
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.nutrition_diary_tab), style = Omb.text.cardTitle,
+                        color = c.text, modifier = Modifier.weight(1f))
+                    if (!compact) PillButton(stringResource(R.string.nutrition_library), onProducts,
+                        style = PillStyle.TONAL, container = c.surface, icon = R.drawable.ic_search)
+                    SummaryAction(R.drawable.ic_qr_code, stringResource(R.string.nutrition_share_import), c.textSecondary, onImport)
+                    SummaryAction(R.drawable.ic_settings, stringResource(R.string.nutrition_meal_plan_title), c.textSecondary, onSettings)
+                }
+                if (compact) PillButton(stringResource(R.string.nutrition_library), onProducts,
+                    Modifier.fillMaxWidth(), style = PillStyle.TONAL, container = c.surface, icon = R.drawable.ic_search)
             }
-            val enabled = meal in plan.weights
-            val summary = diary?.mealTotal(meal)?.let { mealCounter(it.kcal, allocated[meal]) }
-                ?: stringResource(R.string.nutrition_loading)
-            Column {
-                ListRow(
-                    title = mealLabel(meal),
-                    subtitle = if (enabled) summary else summary + " · " + stringResource(R.string.nutrition_meal_unplanned),
-                    leading = { IconTile(icon, container, foreground) },
-                    onClick = { onOpen(meal) },
-                    trailing = {
-                        if (enabled) androidx.compose.material3.IconButton(onClick = { onAdd(meal) }) {
-                            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)),
-                                tint = c.primary)
-                        } else TileChevron(c.textSecondary)
-                    },
-                )
-                val fraction = nutritionProgress(diary?.mealTotal(meal)?.kcal, allocated[meal]?.toDouble())
-                if (fraction != null && enabled) Track(fraction, container, foreground.copy(alpha = .8f), 5.dp,
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
+        }
+        RowGroup(container = c.surface, divider = c.surfaceContainer, shape = OmbShapes.inner) {
+            for (meal in visible) row {
+                val (icon, container, foreground) = when (meal) {
+                    Meal.BREAKFAST -> Triple(R.drawable.ic_brightness_high, c.sunContainer, c.onSunContainer)
+                    Meal.LUNCH -> Triple(R.drawable.ic_restaurant, c.mintContainer, c.onMintContainer)
+                    Meal.DINNER -> Triple(R.drawable.ic_bedtime, c.primaryContainer, c.onPrimaryContainer)
+                    else -> Triple(R.drawable.ic_local_fire, c.roseContainer, c.onRoseContainer)
+                }
+                val enabled = meal in plan.weights
+                val summary = diary?.mealTotal(meal)?.let { mealCounter(it.kcal, allocated[meal]) }
+                    ?: stringResource(R.string.nutrition_loading)
+                Column {
+                    ListRow(
+                        title = mealLabel(meal),
+                        subtitle = if (enabled) summary else summary + " · " + stringResource(R.string.nutrition_meal_unplanned),
+                        leading = { IconTile(icon, container, foreground) },
+                        onClick = { onOpen(meal) },
+                        trailing = {
+                            if (enabled) androidx.compose.material3.IconButton(onClick = { onAdd(meal) }) {
+                                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_add_to_meal, mealLabel(meal)),
+                                    tint = c.primary)
+                            } else TileChevron(c.textSecondary)
+                        },
+                    )
+                    val fraction = nutritionProgress(diary?.mealTotal(meal)?.kcal, allocated[meal]?.toDouble())
+                    if (fraction != null && enabled) Track(fraction, container, foreground.copy(alpha = .8f), 5.dp,
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
+                }
             }
         }
     }
