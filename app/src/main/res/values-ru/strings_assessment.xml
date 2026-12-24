@@ -20,7 +20,7 @@
     <string name="assessment_optional_milestone">Первый ориентир: %1$s кг (−5%%), по желанию</string>
     <string name="assessment_bmi_age">Диапазон для взрослых от 20 лет.</string>
     <string name="assessment_bmi_missing">Укажите возраст, рост и вес.</string>
-    <string name="assessment_bmi_limitations">ИМТ — скрининговый показатель, а не идеальный вес и не оценка жира или мышц. Границы показаны с округлением, категория рассчитана без округления. При беременности и особенностях состава тела, например развитой мускулатуре, ИМТ может быть недостаточно информативен.</string>
+    <string name="assessment_bmi_limitations">ИМТ рассчитывают по росту и весу. Он не показывает жир и мышцы, не определяет идеальный вес и не ставит диагноз.</string>
     <string name="assessment_activity">Активность</string>
     <string name="assessment_who_adult">Ориентир ВОЗ для взрослых на неделю</string>
     <string name="assessment_who_moderate">150–300 мин умеренной</string>
@@ -45,4 +45,5 @@
     <string name="assessment_source_who">ВОЗ · Физическая активность</string>
     <string name="assessment_source_steps">Систематический обзор 2025 · Шаги и здоровье</string>
     <string name="assessment_steps_optional_goal">Попробуйте %1$d шагов/день, если комфортно.</string>
+    <string name="reference_bmi_context">Категория рассчитана без округления. При беременности или развитой мускулатуре ИМТ может быть неточным ориентиром.</string>
 </resources>

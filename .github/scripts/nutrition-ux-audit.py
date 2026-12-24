@@ -751,16 +751,20 @@ try:
         tap("Вес")
         find("ИМТ 27,9", scroll=8, seconds=25)
         find("Выше диапазона", scroll=1)
+        find("Ориентир для взрослых: 18,5–менее 25", scroll=3)
         save_step("narrow_compact_bmi")
-        tap("О показателе: Анализ тела", scroll=-2)
-        find("ИМТ — скрининговый показатель, а не идеальный вес и не оценка жира или мышц. Границы показаны с округлением, категория рассчитана без округления. При беременности и особенностях состава тела, например развитой мускулатуре, ИМТ может быть недостаточно информативен.", scroll=3)
+        tap("О показателе: Анализ тела", scroll=-4)
+        find("ИМТ рассчитывают по росту и весу. Он не показывает жир и мышцы, не определяет идеальный вес и не ставит диагноз.", scroll=3)
         save_step("bmi_detail_optional")
         tap("ОК", "OK")
         nutrition()
         tap("Previous week", "Предыдущая неделя")
         tap("Next week", "Следующая неделя")
         breakfast()
-        find(TEST_PRODUCT, scroll=5)
+        # Opening a previously visited meal retains its scroll position, including the
+        # lower rows seen in the narrow 1.5x-font run. Look upward first for the saved item.
+        if find(TEST_PRODUCT, scroll=-5, optional=True, seconds=4) is None:
+            find(TEST_PRODUCT, scroll=5)
         save_step("narrow_large_font_dark_meal")
         tap("Add", "Добавить", "Add food", "Добавить продукт", scroll=3)
         save_step("narrow_large_font_dark_picker")
