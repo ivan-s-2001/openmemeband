@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,10 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.theme.Omb
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -61,7 +65,7 @@ internal class MealPhotoStore(private val context: Context, date: LocalDate, mea
         }
     }
 
-    fun save(uri: Uri): Bitmap = synchronized(lock) {
+    fun save(uri: Uri) = synchronized(lock) {
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val side = maxOf(info.size.width, info.size.height)
@@ -71,27 +75,32 @@ internal class MealPhotoStore(private val context: Context, date: LocalDate, mea
                     (info.size.height * scale).toInt().coerceAtLeast(1))
             }
         }
-        check(file.baseFile.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
-        val output = file.startWrite()
         try {
-            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output))
-            file.finishWrite(output)
-        } catch (failure: Exception) {
-            file.failWrite(output)
+            check(file.baseFile.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+            val output = file.startWrite()
+            try {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output))
+                file.finishWrite(output)
+            } catch (failure: Exception) {
+                file.failWrite(output)
+                throw failure
+            }
+            changes.update { it + 1 }
+        } finally {
             bitmap.recycle()
-            throw failure
         }
-        bitmap
     }
 
     fun remove() = synchronized(lock) {
         file.delete()
         check(!file.baseFile.exists())
+        changes.update { it + 1 }
     }
 
-    private companion object {
-        const val MAX_SIDE = 1600
-        val lock = Any()
+    companion object {
+        val changes = MutableStateFlow(0L)
+        private const val MAX_SIDE = 1600
+        private val lock = Any()
     }
 }
 
@@ -102,9 +111,13 @@ private fun captureFile(context: Context, token: String): File {
     return File(context.cacheDir, "shared/meal-photo/$token.jpg")
 }
 
+private val capturesInUse = mutableSetOf<String>()
+
 private fun clearAbandonedCaptures(context: Context, active: String?) {
-    File(context.cacheDir, "shared/meal-photo").listFiles()?.forEach { file ->
-        if (file.name != "$active.jpg" && file.isFile) file.delete()
+    synchronized(capturesInUse) {
+        File(context.cacheDir, "shared/meal-photo").listFiles()?.forEach { file ->
+            if (file.name != "$active.jpg" && file.name !in capturesInUse && file.isFile) file.delete()
+        }
     }
 }
 
@@ -115,33 +128,41 @@ internal fun MealPhotoCard(meal: Meal, date: LocalDate, canAdd: Boolean) {
     val store = remember(app, date, meal) { MealPhotoStore(app, date, meal) }
     val scope = rememberCoroutineScope()
     var bitmap by remember(store) { mutableStateOf<Bitmap?>(null) }
-    var busy by remember(store) { mutableStateOf(true) }
+    var loading by remember(store) { mutableStateOf(true) }
+    var busy by remember(store) { mutableStateOf(false) }
+    val revision by MealPhotoStore.changes.collectAsState()
     var failed by remember(store) { mutableStateOf(false) }
     var options by rememberSaveable(date.toEpochDay(), meal.name) { mutableStateOf(false) }
     var confirmRemove by rememberSaveable(date.toEpochDay(), meal.name) { mutableStateOf(false) }
     var pendingCapture by rememberSaveable(date.toEpochDay(), meal.name) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(store) {
-        bitmap = withContext(Dispatchers.IO) {
-            clearAbandonedCaptures(app, pendingCapture)
-            store.load()
-        }
-        busy = false
+        withContext(Dispatchers.IO) { clearAbandonedCaptures(app, pendingCapture) }
+    }
+    LaunchedEffect(store, revision) {
+        bitmap = withContext(Dispatchers.IO) { store.load() }
+        loading = false
     }
 
     fun importPhoto(uri: Uri, capture: File? = null) {
         busy = true
         failed = false
-        scope.launch {
+        if (capture != null) synchronized(capturesInUse) { capturesInUse.add(capture.name) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                bitmap = withContext(Dispatchers.IO) { store.save(uri) }
+                withContext(Dispatchers.IO) { store.save(uri) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 failed = true
             } finally {
-                capture?.delete()
-                if (capture != null) pendingCapture = null
+                if (capture != null) {
+                    synchronized(capturesInUse) {
+                        capture.delete()
+                        capturesInUse.remove(capture.name)
+                    }
+                    pendingCapture = null
+                }
                 busy = false
             }
         }
@@ -186,7 +207,7 @@ internal fun MealPhotoCard(meal: Meal, date: LocalDate, canAdd: Boolean) {
     if (canAdd || image != null) {
         PillButton(stringResource(if (image == null) R.string.meal_photo_add else R.string.meal_photo_manage),
             { options = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
-            enabled = !busy, icon = R.drawable.ic_image)
+            enabled = !busy && !loading, icon = R.drawable.ic_image)
     }
     if (failed) Text(stringResource(R.string.meal_photo_error), style = Omb.text.rowSub, color = Omb.colors.error)
 
