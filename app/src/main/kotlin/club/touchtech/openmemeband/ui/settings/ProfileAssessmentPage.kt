@@ -1,7 +1,6 @@
 package club.touchtech.openmemeband.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,10 +22,10 @@ import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.health.HealthProfile
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.measurements.BmiReadout
@@ -81,7 +79,7 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
             if (reference != null) {
                 WeightReferenceCard(reference, health)
             } else {
-                Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp),
+                TileCard(color = Omb.colors.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(if (age != null && age < 20) R.string.assessment_bmi_age else R.string.assessment_bmi_missing),
                         style = Omb.text.cardTitle, color = Omb.colors.text)
@@ -120,7 +118,7 @@ internal fun ProfileAssessmentPage(features: FeaturesViewModel = viewModel(), he
 @Composable
 internal fun ActivityReferenceCard(activity: AdultActivityReference?, age: Int?) {
     val c = Omb.colors
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(16.dp),
+    TileCard(color = c.mintContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (activity != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -143,7 +141,7 @@ internal fun ActivityReferenceCard(activity: AdultActivityReference?, age: Int?)
 @Composable
 internal fun StepReferenceCard(baseline: StepBaseline?, appSteps: Int?, onApply: ((Int) -> Unit)? = null) {
     val c = Omb.colors
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.assessment_step_title), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
@@ -177,7 +175,7 @@ internal fun StepReferenceCard(baseline: StepBaseline?, appSteps: Int?, onApply:
 @Composable
 private fun WeightReferenceCard(reference: AdultWeightReference, profile: HealthProfile) {
     val c = Omb.colors
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(16.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.assessment_weight), style = Omb.text.cardTitle, color = c.onPrimaryContainer, modifier = Modifier.weight(1f))

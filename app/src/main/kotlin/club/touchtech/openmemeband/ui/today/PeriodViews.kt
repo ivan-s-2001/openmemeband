@@ -43,7 +43,9 @@ import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.dimmedUnless
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.theme.OmbType
@@ -101,8 +103,7 @@ internal fun LazyListScope.stepsPeriod(x: PeriodContext) {
         val c = Omb.colors
         val goal = x.vm.target(GoalKind.STEPS)
         val met = counted.count { (it.steps ?: 0) >= goal }
-        Column(
-            Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(20.dp),
+        TileCard(color = c.mintContainer, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FigureOf(formatInt(x.total { it.steps } ?: 0), stringResource(R.string.today_steps_lower), c.onMintContainer)
@@ -153,8 +154,7 @@ internal fun LazyListScope.heartPeriod(x: PeriodContext) {
         val avg = x.average { it.avgHr }
         val lo = counted.mapNotNull { it.minHr }.minOrNull()
         val hi = counted.mapNotNull { it.maxHr }.maxOrNull()
-        Column(
-            Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.roseContainer).padding(20.dp),
+        TileCard(color = c.roseContainer, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             FigureOf(
@@ -256,7 +256,7 @@ internal fun LazyListScope.spo2Period(x: PeriodContext) {
         val avg = x.average { it.avgSpo2 }
         val lowest = counted.filter { it.minSpo2 != null }.minByOrNull { it.minSpo2 ?: 100 }
         Row(
-            Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(20.dp),
+            Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.tile).padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -274,7 +274,7 @@ internal fun LazyListScope.spo2Period(x: PeriodContext) {
             }
             if (lowest?.minSpo2 != null) {
                 Column(
-                    Modifier.clip(RoundedCornerShape(20.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.ombSurface(c.surface, OmbShapes.inner).padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.End,
                 ) {
                     Text(stringResource(R.string.h_lowest), style = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold), color = c.text)
@@ -318,8 +318,7 @@ internal fun LazyListScope.caloriesPeriod(x: PeriodContext) {
         val c = Omb.colors
         val goal = x.vm.target(GoalKind.CALORIES)
         val met = counted.count { (it.activeKcal ?: 0) >= goal }
-        Column(
-            Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primary).padding(20.dp),
+        TileCard(color = c.primary, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.Top) {

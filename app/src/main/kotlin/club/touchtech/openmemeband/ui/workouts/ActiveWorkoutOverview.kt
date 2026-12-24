@@ -1,6 +1,5 @@
 package club.touchtech.openmemeband.ui.workouts
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,6 +33,7 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.text.NumberFormat
@@ -62,7 +61,7 @@ internal fun WorkoutMetrics(entries: List<GymEntry>, extra: List<Pair<String, St
             (stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, number(totals.externalKg))).takeIf { totals.externalKg > 0 },
             (stringResource(R.string.gym_measure_time) to gymClock(totals.durationSeconds)).takeIf { totals.durationSeconds > 0 })
     EqualHeightCards(metrics, maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
-        Column(modifier.clip(OmbShapes.inner).background(Omb.colors.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier.ombSurface(Omb.colors.surface, OmbShapes.inner).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, style = Omb.text.figureM, color = Omb.colors.text)
             Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
@@ -127,7 +126,7 @@ internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, on
             container = if (resting > 0) c.primaryContainer else c.surface, content = if (resting > 0) c.onPrimaryContainer else c.text,
             icon = R.drawable.ic_schedule, enabled = !busy)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surfaceContainer).padding(horizontal = 10.dp, vertical = 7.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(horizontal = 10.dp, vertical = 7.dp)) {
         if (maxWidth < (if (paused) 340.dp else 294.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 timer(Modifier.fillMaxWidth())

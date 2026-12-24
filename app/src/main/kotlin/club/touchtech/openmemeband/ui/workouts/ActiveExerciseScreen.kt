@@ -63,6 +63,7 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DetailCard
@@ -248,7 +249,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         }
         if (recorded.isNotEmpty()) {
             Text(stringResource(R.string.gym_recorded_sets_title), style = Omb.text.rowSub, color = c.textSecondary)
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(fieldSurface).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth().ombSurface(fieldSurface, OmbShapes.inner).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 recorded.forEach { set -> CompactSetRow(set, !busy && draft.pausedAt == null && set.actual != null) { editing = set } }
             }
         }
@@ -292,7 +293,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 Text(stringResource(R.string.gym_planned_sets_title), style = Omb.text.rowSub, color = c.textSecondary, modifier = Modifier.weight(1f))
                 if (future.size > 1) PillButton(stringResource(if (showingAllSets) R.string.gym_show_fewer_sets else R.string.gym_show_plan_sets), { showingAllSets = !showingAllSets }, style = PillStyle.TEXT)
             }
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(fieldSurface).padding(horizontal = 8.dp)) {
+            Column(Modifier.fillMaxWidth().ombSurface(fieldSurface, OmbShapes.inner).padding(horizontal = 8.dp)) {
                 (if (showingAllSets) future else future.take(1)).forEach { set -> CompactSetRow(set, !busy && draft.pausedAt == null && !draft.isPerforming && block.plannedRounds != null) { editing = set } }
             }
         }
@@ -331,7 +332,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                         }
                         expandedOrder(block, ref.exerciseId).forEachIndexed { index, (id, expanded) ->
                             if (expanded) {
-                                Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusCard).clip(OmbShapes.inner).background(c.surface).padding(12.dp),
+                                Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusCard).ombSurface(c.surface, OmbShapes.inner).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     exerciseEditor()
                                 }

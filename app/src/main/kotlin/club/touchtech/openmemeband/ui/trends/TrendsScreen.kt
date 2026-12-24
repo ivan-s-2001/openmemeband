@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,17 +68,19 @@ import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.TabHeader
-import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileHeading
 import club.touchtech.openmemeband.ui.components.corners
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Metric
 import club.touchtech.openmemeband.ui.nav.Route
-import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.localizedWeekdayLabel
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -341,10 +340,10 @@ private fun PersonalTrendCard(
     @DrawableRes icon: Int, title: String, figure: String, container: Color, on: Color,
     onClick: () -> Unit, details: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.group).background(container).clickable(onClick = onClick).padding(16.dp),
+    Column(Modifier.fillMaxWidth().ombSurface(container, OmbShapes.group).clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { TileTitle(icon, title, on) }
+            Box(Modifier.weight(1f)) { TileHeading(icon, title, on) }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = on, modifier = Modifier.size(20.dp))
         }
         Text(figure, style = Omb.text.cardTitle.copy(fontSize = 21.sp), color = on)
@@ -395,7 +394,7 @@ private fun periodLabel(start: LocalDate, end: LocalDate, today: LocalDate, loca
 @Composable
 private fun EmptyCard() {
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(R.string.trends_empty_title), style = Omb.text.cardTitle, color = Omb.colors.text)
@@ -473,7 +472,7 @@ private fun goalSentence(rows: List<GoalDays>, range: TrendRange): String {
 private fun GoalsCard(rows: List<GoalDays>, range: TrendRange) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primary).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.primary, OmbShapes.hero).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -536,13 +535,12 @@ private fun SleepTrendCard(t: Trends, scores: List<NightScore?>, goalHours: Int,
     val c = Omb.colors
     val on = c.onPrimaryContainer
     val nights = t.days.count { it.sleepMin != null }
-    Column(
-        Modifier.fillMaxWidth().chartCard(OmbShapes.tile).clip(OmbShapes.tile).background(c.primaryContainer).clickable(onClick = onClick).padding(18.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), chart = true, padding = 18.dp, onClick = onClick,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_bedtime, stringResource(R.string.trends_sleep_avg), on)
+                TileHeading(R.drawable.ic_bedtime, stringResource(R.string.trends_sleep_avg), on)
                 Text(
                     t.average { it.sleepMin }?.let { hm(it) } ?: stringResource(R.string.trends_none),
                     style = Omb.text.figureL.copy(fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.9).sp),
@@ -630,7 +628,7 @@ private fun AxisLabels(t: Trends, week: Boolean, locale: Locale, style: androidx
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             t.days.forEach {
                 Text(
-                    it.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                    localizedWeekdayLabel(it.date, locale),
                     style = style,
                     color = color,
                     textAlign = TextAlign.Center,
@@ -649,16 +647,6 @@ private fun AxisLabels(t: Trends, week: Boolean, locale: Locale, style: androidx
 // ------------------------------------------------------------------ Tiles
 
 @Composable
-private fun Tile(shape: Shape, container: Color, end: Boolean, modifier: Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxHeight().chartCard(shape).clip(shape).background(container).clickable(onClick = onClick).padding(16.dp),
-        horizontalAlignment = if (end) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
-}
-
-@Composable
 private fun TileMeta(text: String, color: Color, end: Boolean = false) {
     Text(text, style = Omb.text.meta, color = color, textAlign = if (end) TextAlign.End else TextAlign.Start)
 }
@@ -674,8 +662,8 @@ private fun StepsTile(t: Trends, goal: Int, modifier: Modifier, onClick: () -> U
     val numbers = NumberFormat.getIntegerInstance(locale)
     val week = t.range == TrendRange.WEEK
     val max = maxOf(goal, t.days.mapNotNull { it.steps }.maxOrNull() ?: 0).toFloat()
-    Tile(corners(32.dp, 32.dp, 64.dp, 32.dp), c.mintContainer, end = false, modifier, onClick) {
-        TileTitle(R.drawable.ic_directions_walk, stringResource(R.string.trends_steps), on)
+    TileCard(c.mintContainer, corners(32.dp, 32.dp, 64.dp, 32.dp), modifier, end = false, onClick = onClick, fillHeight = true, chart = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TileHeading(R.drawable.ic_directions_walk, stringResource(R.string.trends_steps), on)
         Text(t.average { it.steps }?.let { numbers.format(it) } ?: stringResource(R.string.trends_none), style = tileFigure, color = on)
         DayBars(
             values = t.days.map { it.steps },
@@ -707,8 +695,8 @@ private fun RestingTile(t: Trends, previous: Int?, modifier: Modifier, onClick: 
     val on = c.onRoseContainer
     val locale = uiLocale()
     val avg = t.average { it.restingHr }
-    Tile(corners(32.dp, 32.dp, 32.dp, 64.dp), c.roseContainer, end = true, modifier, onClick) {
-        TileTitle(R.drawable.ic_favorite, stringResource(R.string.trends_resting_hr), on)
+    TileCard(c.roseContainer, corners(32.dp, 32.dp, 32.dp, 64.dp), modifier, end = true, onClick = onClick, fillHeight = true, chart = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TileHeading(R.drawable.ic_favorite, stringResource(R.string.trends_resting_hr), on)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(avg?.toString() ?: stringResource(R.string.trends_none), style = tileFigure, color = on, modifier = Modifier.alignByBaseline())
             if (avg != null) Text(stringResource(R.string.trends_bpm), style = Omb.text.chip.copy(fontWeight = FontWeight.Bold), color = on, modifier = Modifier.alignByBaseline())
@@ -772,8 +760,8 @@ private fun StressTile(t: Trends, modifier: Modifier, onClick: () -> Unit) {
     val locale = uiLocale()
     val week = t.range == TrendRange.WEEK
     val max = maxOf(1, t.days.mapNotNull { it.avgStress }.maxOrNull() ?: 0).toFloat()
-    Tile(corners(32.dp, 64.dp, 32.dp, 32.dp), c.sunContainer, end = false, modifier, onClick) {
-        TileTitle(R.drawable.ic_bolt, stringResource(R.string.trends_stress), on)
+    TileCard(c.sunContainer, corners(32.dp, 64.dp, 32.dp, 32.dp), modifier, end = false, onClick = onClick, fillHeight = true, chart = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TileHeading(R.drawable.ic_bolt, stringResource(R.string.trends_stress), on)
         Text(t.average { it.avgStress }?.toString() ?: stringResource(R.string.trends_none), style = tileFigure, color = on)
         DayBars(
             values = t.days.map { it.avgStress },
@@ -798,8 +786,8 @@ private fun Spo2Tile(t: Trends, modifier: Modifier, onClick: () -> Unit) {
     val values = t.days.map { it.avgSpo2 }
     val present = values.filterNotNull()
     val lo = minOf(90, present.minOrNull() ?: 90)
-    Tile(corners(64.dp, 32.dp, 32.dp, 32.dp), c.surfaceContainer, end = true, modifier, onClick) {
-        TileTitle(R.drawable.ic_water_drop, stringResource(R.string.trends_spo2), iconTint = c.primary, labelColor = c.text)
+    TileCard(c.surfaceContainer, corners(64.dp, 32.dp, 32.dp, 32.dp), modifier, end = true, onClick = onClick, fillHeight = true, chart = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TileHeading(R.drawable.ic_water_drop, stringResource(R.string.trends_spo2), iconTint = c.primary, labelColor = c.text)
         Text(t.average { it.avgSpo2 }?.let { stringResource(R.string.trends_percent, it) } ?: stringResource(R.string.trends_none), style = tileFigure, color = c.text)
         DayBars(
             values = values,

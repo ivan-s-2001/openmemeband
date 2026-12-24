@@ -40,11 +40,13 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.protocol.features.AlarmRepeat
 import club.touchtech.openmemeband.protocol.features.BandAlarm
 import club.touchtech.openmemeband.ui.components.Footnote
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.OmbSwitch
 import club.touchtech.openmemeband.ui.components.OmbTimePickerDialog
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -239,8 +241,7 @@ private fun AlarmEditorSheet(alarm: BandAlarm, onSave: (BandAlarm) -> Unit, onDe
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Omb.colors.surfaceContainer)
+                .ombSurface(Omb.colors.surfaceContainer, OmbShapes.banner)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.set_pick_time)) { pickingTime = true }
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -267,8 +268,7 @@ private fun AlarmEditorSheet(alarm: BandAlarm, onSave: (BandAlarm) -> Unit, onDe
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Omb.colors.surfaceContainer)
+                .ombSurface(Omb.colors.surfaceContainer, OmbShapes.banner)
                 .clickable { smart = !smart }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

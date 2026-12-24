@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import club.touchtech.openmemeband.protocol.features.DayTime
 import club.touchtech.openmemeband.ui.alerts.TimeField
 import club.touchtech.openmemeband.ui.alerts.TimePickerDialog
 import club.touchtech.openmemeband.ui.alerts.clockText
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.theme.Omb
 
 /**
@@ -41,8 +41,7 @@ import club.touchtech.openmemeband.ui.theme.Omb
 internal fun AodCard(aod: AodSettings, onSave: (AodSettings) -> Unit) {
     val c = Omb.colors
     var picking by remember { mutableStateOf<Boolean?>(null) }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.primaryContainer).padding(18.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column {

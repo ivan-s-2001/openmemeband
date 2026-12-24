@@ -3,7 +3,6 @@ package club.touchtech.openmemeband.ui.update
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,6 +36,7 @@ import club.touchtech.openmemeband.ui.components.PermissionSheet
 import club.touchtech.openmemeband.ui.components.PermissionSpec
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.update.UpdateChannel
 import club.touchtech.openmemeband.update.UpdateError
@@ -190,7 +189,7 @@ private fun UpdatePromptDialog(
         },
     ) {
         Column(
-            Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surfaceContainer).padding(14.dp),
+            Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(stringResource(R.string.upd_whats_new).uppercase(), style = Omb.text.eyebrow, color = c.primary)

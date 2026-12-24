@@ -1,0 +1,18 @@
+# Shared Android components
+
+Both editions use the same Compose UI and theme. Prefer the actual component over repeating its appearance.
+
+| Pattern | Component |
+| --- | --- |
+| Root or pushed page | TabScreen, TabHeader, PushedScreen, OmbTopBar |
+| Navigable or static data tile | TileCard; TileTitle / TileHeading, TileChevron |
+| Chart with inner decorations | TileCard(chart = true), DetailCard |
+| Special row/box shape | ombSurface with OmbShapes tokens (keep the layout slot for meaningful differences) |
+| Side-by-side tiles | EqualHeightCards, equal height determined by the tallest card; wrap on narrow screens |
+| Settings and information rows | RowGroup, ListRow, NavRow, SwitchListRow |
+| Actions | PillButton, InfoButton, DeleteButton / DeleteIconButton |
+| Read-only status | InfoChip, StatusBanner |
+| Text/numeric input | FilledField with numericInput where applicable |
+| Calendar | RollingWeekStrip, DayStripRow, localizedWeekdayLabel |
+
+Use the same roles, shape tokens, typography, and actions across screens; use different slots and colors only for data hierarchy. For small controls and data graphics preserve their appropriate sizes. Never add a new hand-drawn copy of a shared component. Russian labels wrap; accessibility touch targets are retained. The static component guard runs in CI; emulator journeys cover real screens.

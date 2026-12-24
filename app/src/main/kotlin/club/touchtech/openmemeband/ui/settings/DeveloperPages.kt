@@ -1,14 +1,11 @@
 package club.touchtech.openmemeband.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,7 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,7 +31,10 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
+import club.touchtech.openmemeband.ui.components.numericInput
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -107,24 +106,12 @@ internal fun InspectorPage(setup: SetupViewModel = viewModel(), features: Featur
         item {
             SettingsCard(stringResource(R.string.settings_inspector_send)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = type,
-                        onValueChange = { type = it.filter(Char::isDigit).take(3) },
-                        label = { Text(stringResource(R.string.inspector_type)) },
-                        singleLine = true,
-                        shape = OmbShapes.small,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = subtype,
-                        onValueChange = { subtype = it.filter(Char::isDigit).take(3) },
-                        label = { Text(stringResource(R.string.inspector_subtype)) },
-                        singleLine = true,
-                        shape = OmbShapes.small,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
+                    FilledField(stringResource(R.string.inspector_type), type, { type = it },
+                        keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f),
+                        focusUnderlineOnly = true, inputTransformation = numericInput(3))
+                    FilledField(stringResource(R.string.inspector_subtype), subtype, { subtype = it },
+                        keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f),
+                        focusUnderlineOnly = true, inputTransformation = numericInput(3))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(
@@ -157,8 +144,7 @@ internal fun InspectorPage(setup: SetupViewModel = viewModel(), features: Featur
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(OmbShapes.inner)
-                            .background(Omb.colors.surface)
+                            .ombSurface(Omb.colors.surface, OmbShapes.inner)
                             .clickable { expanded = if (expanded == id) null else id }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {

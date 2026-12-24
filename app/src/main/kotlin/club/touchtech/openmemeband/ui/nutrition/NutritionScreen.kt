@@ -85,7 +85,6 @@ import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbDialog
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
@@ -95,6 +94,7 @@ import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
@@ -1140,7 +1140,7 @@ internal fun NutritionTargetsSection(vm: NutritionViewModel = viewModel()) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.nutrition_title))
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp),
+        TileCard(color = Omb.colors.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.nutrition_goals), style = Omb.text.cardTitle, color = Omb.colors.text)
             Text(targets.kcal?.let { stringResource(R.string.nutrition_kcal_value, fmt(it, 0)) } ?: "—",

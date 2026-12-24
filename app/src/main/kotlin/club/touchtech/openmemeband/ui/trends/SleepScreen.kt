@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -75,9 +74,10 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbTopBar
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
-import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.corners
 import club.touchtech.openmemeband.ui.components.dimmedUnless
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.health.SleepNight
@@ -299,8 +299,7 @@ private fun NapCards(naps: List<SleepNight>) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(OmbShapes.group)
-                    .background(c.surfaceContainer)
+                    .ombSurface(c.surfaceContainer, OmbShapes.group)
                     .then(if (hasDetails) Modifier.clickable { expanded = !expanded } else Modifier)
                     .animateContentSize()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -392,7 +391,7 @@ private fun SleepNight.minutes(stage: SleepStage): Int {
 @Composable
 private fun EmptySleep() {
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(R.string.h_no_sleep_title), style = Omb.text.cardTitle, color = Omb.colors.text)
@@ -433,7 +432,7 @@ private fun SleepHero(n: SleepNight, score: NightScore?, extras: List<SleepNight
     val asleep = s.asleepMin
     val extrasMin = extras.sumOf { it.session.asleepMin }
     Row(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.hero).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -528,8 +527,7 @@ private fun StageTimeline(n: SleepNight) {
         else -> looks.getValue(stage).color
     }
     val s = n.session
-    Column(
-        Modifier.fillMaxWidth().chartCard(OmbShapes.tile).clip(OmbShapes.tile).background(c.surfaceContainer).padding(18.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), chart = true, padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.sleep_stages_title), style = Omb.text.tileLabel, color = c.text)
@@ -678,8 +676,7 @@ private fun StageTiles(n: SleepNight) {
 private fun StageTile(look: StageLook, minutes: Int, pct: Int, fill: Float, shape: Shape, end: Boolean, modifier: Modifier) {
     val c = Omb.colors
     val on = c.onPrimaryContainer
-    Column(
-        modifier.fillMaxHeight().clip(shape).background(c.primaryContainer).padding(16.dp),
+    TileCard(color = c.primaryContainer, shape = shape, modifier = modifier, fillHeight = true,
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -730,7 +727,7 @@ private fun Vitals(s: HealthStore.Sleep) {
 private fun HrvStat(rmssd: Double, onInfo: () -> Unit) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(c.primaryContainer).padding(16.dp),
+        Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.group).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -750,7 +747,7 @@ private fun HrvStat(rmssd: Double, onInfo: () -> Unit) {
 @Composable
 private fun VitalTile(icon: Int, value: String, label: String, container: Color, content: Color, end: Boolean, modifier: Modifier) {
     Row(
-        modifier.fillMaxHeight().clip(OmbShapes.group).background(container).padding(16.dp),
+        modifier.fillMaxHeight().ombSurface(container, OmbShapes.group).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp, if (end) Alignment.End else Alignment.Start),
     ) {

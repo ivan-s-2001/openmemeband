@@ -1,6 +1,5 @@
 package club.touchtech.openmemeband.ui.workouts
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -55,6 +53,7 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -173,7 +172,7 @@ internal fun NumberField(label: String, value: String, change: (String) -> Unit,
     if (enabled) FilledField(label, value, { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
         modifier = modifier, keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, focusUnderlineOnly = true,
         container = container, imeAction = imeAction)
-    else Column(modifier.fillMaxWidth().clip(OmbShapes.small).background(container).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    else Column(modifier.fillMaxWidth().ombSurface(container, OmbShapes.small).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(label, style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = Omb.colors.textSecondary)
         Text(value.ifBlank { "—" }, Modifier.padding(top = 2.dp),
             style = Omb.text.body.copy(fontSize = 17.sp, fontWeight = Omb.text.rowTitle.fontWeight), color = Omb.colors.textSecondary)

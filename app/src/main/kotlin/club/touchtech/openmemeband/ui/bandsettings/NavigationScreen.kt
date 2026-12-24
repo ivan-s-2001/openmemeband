@@ -54,11 +54,13 @@ import club.touchtech.openmemeband.ui.band.JobCard
 import club.touchtech.openmemeband.ui.band.navUpdateAvailable
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.SwitchListRow
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -229,7 +231,7 @@ private fun AppGroup(app: BandApp, bundled: BundledApp?, enabled: Boolean, onUpd
 private fun PreviewCard(state: NavState, autoOpen: Boolean, canInstall: Boolean, busy: Boolean, onFix: () -> Unit) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.mintContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.mintContainer, OmbShapes.tile).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -294,7 +296,7 @@ private fun BandPreview() {
     val c = Omb.colors
     Box(Modifier.width(124.dp).height(200.dp).clip(RoundedCornerShape(44.dp)).background(c.text).padding(8.dp)) {
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(36.dp)).background(c.inverseSurface).padding(horizontal = 10.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().ombSurface(c.inverseSurface, OmbShapes.hero).padding(horizontal = 10.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -317,7 +319,7 @@ private fun ShowsCard() {
         R.string.bandsettings_nav_shows_phone, R.string.bandsettings_nav_shows_arrived,
     )
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.surfaceContainer).padding(16.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(R.string.bandsettings_nav_shows), style = Omb.text.rowTitle, color = c.text)

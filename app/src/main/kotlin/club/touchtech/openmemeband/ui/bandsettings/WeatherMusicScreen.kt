@@ -67,6 +67,7 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.SwitchListRow
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.features.PlaceSearch
 import club.touchtech.openmemeband.ui.nav.nav
@@ -297,8 +298,7 @@ private fun FeatureState.shown(celsius: Int): Int = if (fahrenheit) (celsius * 9
 private fun WeatherHero(s: FeatureState, snapshot: WeatherSnapshot?, error: String?) {
     val c = Omb.colors
     val snap = snapshot?.takeIf { it.place == s.weatherPlace }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.primary).padding(20.dp),
+    TileCard(color = c.primary, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -381,8 +381,7 @@ private fun MusicCard(
     onNext: () -> Unit,
 ) {
     val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.roseContainer).padding(18.dp),
+    TileCard(color = c.roseContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(

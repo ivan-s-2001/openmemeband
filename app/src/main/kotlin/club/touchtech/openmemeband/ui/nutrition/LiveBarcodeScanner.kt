@@ -21,7 +21,6 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -66,6 +64,7 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.settings.findActivity
 import club.touchtech.openmemeband.ui.theme.Omb
 import java.util.concurrent.Executors
@@ -102,7 +101,7 @@ internal fun LiveBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Uni
         !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
     } == true
 
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(12.dp),
+    Column(Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(if (qrMode) R.string.nutrition_share_scan else R.string.nutrition_scan_camera), Modifier.weight(1f), style = Omb.text.body, color = Omb.colors.text)
@@ -245,7 +244,7 @@ private fun BarcodePreview(onResult: (String) -> Unit, onError: () -> Unit, qrMo
             executor.shutdown()
         }
     }
-    Box(Modifier.fillMaxWidth().height(if (qrMode) 300.dp else 238.dp).clip(OmbShapes.inner).background(Color.Black)) {
+    Box(Modifier.fillMaxWidth().height(if (qrMode) 300.dp else 238.dp).ombSurface(Color.Black, OmbShapes.inner)) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
             val halfSide = minOf(size.width, size.height) * 0.4f

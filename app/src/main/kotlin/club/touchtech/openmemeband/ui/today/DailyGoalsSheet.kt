@@ -2,10 +2,8 @@ package club.touchtech.openmemeband.ui.today
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,11 +22,12 @@ import club.touchtech.openmemeband.features.DailyGoalsDraft
 import club.touchtech.openmemeband.features.GoalKind
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.numericInput
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.settings.parseActivityTarget
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -57,15 +56,9 @@ fun DailyGoalsSheet(vm: TodayViewModel, onDismiss: () -> Unit, onRecommendations
             val range = kind?.let { it.min..it.max } ?: (1..1440)
             val parsed = parseActivityTarget(input, previous, range)
             Text(stringResource(kind?.label ?: R.string.prof_moving), style = Omb.text.cardTitle, color = c.text)
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it.filter(Char::isDigit).take(6) },
-                label = { Text(stringResource(kind?.unitLabel ?: R.string.profile_minutes_per_day)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = OmbShapes.small,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            FilledField(stringResource(kind?.unitLabel ?: R.string.profile_minutes_per_day), input, { input = it },
+                keyboardType = KeyboardType.Number, focusUnderlineOnly = true,
+                inputTransformation = numericInput(6))
             Text(stringResource(R.string.profile_range, range.first, range.last), style = Omb.text.rowSub, color = c.textSecondary)
             PillButton(stringResource(R.string.goals_editor_done), {
                 parsed?.let { value ->

@@ -80,6 +80,7 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -276,7 +277,7 @@ private fun CodeThumb(code: BandCode?, size: Dp) {
 private fun InstallCard(bundled: BundledApp?, busy: Boolean, onInstall: () -> Unit) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.mintContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.mintContainer, OmbShapes.tile).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -298,7 +299,7 @@ private fun InstallCard(bundled: BundledApp?, busy: Boolean, onInstall: () -> Un
 private fun EmptyCard() {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(c.surfaceContainer).padding(horizontal = 24.dp, vertical = 32.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group).padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

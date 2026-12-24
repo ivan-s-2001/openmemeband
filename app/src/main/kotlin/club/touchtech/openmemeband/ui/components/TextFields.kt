@@ -1,5 +1,6 @@
 package club.touchtech.openmemeband.ui.components
 
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -36,4 +37,13 @@ fun rememberHoistedTextFieldState(value: String, onValueChange: (String) -> Unit
         }
     }
     return state
+}
+
+/** Shared input filter for bounded manual numeric fields; never rewrites the cursor after typing. */
+internal fun numericInput(maxLength: Int, decimal: Boolean = false): InputTransformation = InputTransformation {
+    for (i in length - 1 downTo 0) {
+        val c = asCharSequence()[i]
+        if (!c.isDigit() && !(decimal && c in ".,")) delete(i, i + 1)
+    }
+    if (length > maxLength) delete(maxLength, length)
 }

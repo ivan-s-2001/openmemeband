@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,12 +31,12 @@ import club.touchtech.openmemeband.health.BodyMeasurement
 import club.touchtech.openmemeband.health.RecordedBodyMeasurement
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.CardHeader
@@ -165,8 +164,7 @@ internal fun LazyListScope.bodyMetricContent(
 @Composable
 private fun WeightHero(reading: BodyMeasurement, onAdd: () -> Unit) {
     val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(20.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.body_metric_latest), style = Omb.text.cardTitle, color = c.onPrimaryContainer)

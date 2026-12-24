@@ -44,11 +44,13 @@ import club.touchtech.openmemeband.diagnostics.LogBook
 import club.touchtech.openmemeband.diagnostics.LogExport
 import club.touchtech.openmemeband.ui.components.Indicator
 import club.touchtech.openmemeband.ui.components.IndicatorDisc
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
@@ -151,7 +153,7 @@ internal fun ConnectionErrorsSheet(link: LinkState, attempts: Attempts, onFix: (
     OmbSheet(onDismiss) {
         if (current != null) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.roseContainer).padding(18.dp),
+                Modifier.fillMaxWidth().ombSurface(c.roseContainer, OmbShapes.group).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

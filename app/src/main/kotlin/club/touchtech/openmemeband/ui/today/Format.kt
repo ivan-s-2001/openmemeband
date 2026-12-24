@@ -77,8 +77,11 @@ fun readingTime(epochSeconds: Long, clock: Clock): String {
 
 /** Russian uses conventional two-letter labels. Other locales retain their native narrow forms. */
 internal fun localizedWeekdayLabel(day: LocalDate, locale: java.util.Locale): String =
-    if (locale.language == "ru") listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")[day.dayOfWeek.value - 1]
-    else day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale)
+    localizedWeekdayLabel(day.dayOfWeek, locale)
+
+internal fun localizedWeekdayLabel(day: java.time.DayOfWeek, locale: java.util.Locale): String =
+    if (locale.language == "ru") listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")[day.value - 1]
+    else day.getDisplayName(TextStyle.NARROW, locale)
 
 @Composable
 fun weekdayLetter(day: LocalDate): String = localizedWeekdayLabel(day, LocalConfiguration.current.locales[0])

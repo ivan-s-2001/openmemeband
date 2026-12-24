@@ -1,6 +1,5 @@
 package club.touchtech.openmemeband.ui.nutrition
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +33,8 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.SwitchListRow
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.Bar
@@ -161,7 +161,7 @@ internal fun NutritionInsightsScreen(end: LocalDate, onBack: () -> Unit, onDay: 
 private fun InsightAverage(summary: NutritionInsightSummary) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.hero).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.nutrition_insight_average), color = c.text, style = Omb.text.cardTitle)
@@ -197,8 +197,7 @@ private fun InsightChart(summary: NutritionInsightSummary) {
             NutritionDayStatus.NO_ENTRIES -> empty
         })
     }
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val label = stringResource(R.string.nutrition_insight_chart)
@@ -228,8 +227,7 @@ private fun insightStatusLabel(status: NutritionDayStatus): String = stringResou
 @Composable
 private fun InsightWeight(trend: NutritionWeightTrend?) {
     val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(R.string.nutrition_insight_weight), color = c.text, style = Omb.text.cardTitle)

@@ -41,8 +41,9 @@ import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.OmbShapes
-import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.dimmedUnless
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.theme.OmbType
@@ -78,8 +79,8 @@ private fun ArrowButton(@DrawableRes icon: Int, description: String, enabled: Bo
 /** A detail card: container colour, 28 dp corners, 18 dp padding. */
 @Composable
 fun DetailCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().chartCard(OmbShapes.group).clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(18.dp),
+    TileCard(color = Omb.colors.surfaceContainer, shape = OmbShapes.group, modifier = modifier.fillMaxWidth(),
+        chart = true, padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )
@@ -102,8 +103,7 @@ fun noteStyle() = Omb.text.rowSub.copy(fontWeight = FontWeight.Bold)
 @Composable
 fun StatCard(@DrawableRes icon: Int, label: String, value: String, end: Boolean, modifier: Modifier = Modifier, progress: Float? = null) {
     val c = Omb.colors
-    Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, shape = OmbShapes.banner, modifier = modifier,
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -145,7 +145,7 @@ fun SettingsLink(@DrawableRes icon: Int, title: String, subtitle: String, onClic
 fun SpotCard(title: String, time: String, value: String) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

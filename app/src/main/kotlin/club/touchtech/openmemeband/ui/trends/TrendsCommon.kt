@@ -44,6 +44,7 @@ import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.InfoButton
+import club.touchtech.openmemeband.ui.components.TileHeading
 import club.touchtech.openmemeband.ui.components.dimmedUnless
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -99,15 +100,6 @@ internal fun syncText(status: ActivitySyncer.Status, lower: Boolean): String {
     }
 }
 
-/** A tile's title: 18 dp icon and a 15/800 label. */
-@Composable
-internal fun TileTitle(@DrawableRes icon: Int, label: String, iconTint: Color, labelColor: Color = iconTint) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = iconTint)
-        Text(label, style = Omb.text.tileLabel, color = labelColor)
-    }
-}
-
 /**
  * A consistent two-line header for health metrics. The title and help action always
  * have their own row; the reading/status wrap independently at large font sizes.
@@ -120,7 +112,7 @@ internal fun MetricStatusHeader(@DrawableRes icon: Int, title: String, onInfo: (
     status: @Composable (() -> Unit)? = null, reading: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.weight(1f)) { TileTitle(icon, title, iconTint, foreground) }
+            Box(Modifier.weight(1f)) { TileHeading(icon, title, iconTint, foreground) }
             InfoButton(stringResource(R.string.info_about, infoTitle), supporting, onInfo)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),

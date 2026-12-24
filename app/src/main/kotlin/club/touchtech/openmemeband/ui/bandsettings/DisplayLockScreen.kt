@@ -47,9 +47,12 @@ import club.touchtech.openmemeband.ui.components.BandCard
 import club.touchtech.openmemeband.ui.components.BandState
 import club.touchtech.openmemeband.ui.components.BandStateRow
 import club.touchtech.openmemeband.ui.components.ListRow
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSwitch
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
@@ -185,8 +188,7 @@ fun DisplayLockScreen() {
 @Composable
 private fun RaiseCard(wake: RaiseToWakeSettings, onSave: (RaiseToWakeSettings) -> Unit, onPick: (Boolean) -> Unit) {
     val c = Omb.colors
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.primaryContainer).padding(18.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column {
@@ -227,7 +229,7 @@ private fun RaiseCard(wake: RaiseToWakeSettings, onSave: (RaiseToWakeSettings) -
 private fun LockCard(lock: OffWristLock, onChange: (Boolean) -> Unit) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.surfaceContainer).padding(16.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(

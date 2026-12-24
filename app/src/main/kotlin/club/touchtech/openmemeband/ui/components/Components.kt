@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -238,7 +237,7 @@ fun RowGroup(
     build: RowGroupScope.() -> Unit,
 ) {
     val scope = RowGroupScope().apply(build)
-    Column(modifier.fillMaxWidth().clip(shape).background(container)) {
+    Column(modifier.fillMaxWidth().ombSurface(container, shape)) {
         scope.rows.forEachIndexed { i, row ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(divider))
             row()
@@ -593,8 +592,7 @@ fun StatusBanner(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(OmbShapes.banner)
-            .background(bg)
+            .ombSurface(bg, OmbShapes.banner)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -623,7 +621,7 @@ enum class BandState { CONNECT_FIRST, LOADING, NOT_OFFERED, DIDNT_ANSWER }
 fun BandStateRow(state: BandState, title: String, subtitle: String?, action: String?, onAction: () -> Unit) {
     val c = Omb.colors
     Row(
-        Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surface).padding(12.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surface, OmbShapes.inner).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -651,7 +649,7 @@ fun BandStateRow(state: BandState, title: String, subtitle: String?, action: Str
 @Composable
 fun BandCard(title: String, modifier: Modifier = Modifier, where: String? = stringResource(R.string.stored_on_band), content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(16.dp),
+        modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

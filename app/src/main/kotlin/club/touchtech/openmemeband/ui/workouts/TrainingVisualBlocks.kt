@@ -26,6 +26,7 @@ import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.CardHeader
@@ -115,7 +116,7 @@ internal fun TrainingSetTile(row: WorkoutSetRow, modifier: Modifier = Modifier) 
         SetRowState.CURRENT -> c.onPrimaryContainer
         SetRowState.NEXT, SetRowState.SKIPPED -> c.textSecondary
     }
-    Column(modifier.clip(OmbShapes.inner).background(container).padding(horizontal = 8.dp, vertical = 7.dp),
+    Column(modifier.ombSurface(container, OmbShapes.inner).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(row.slot.round.toString(), style = Omb.text.meta, color = fg)

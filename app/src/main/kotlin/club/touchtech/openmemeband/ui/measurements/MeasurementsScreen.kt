@@ -1,21 +1,17 @@
 package club.touchtech.openmemeband.ui.measurements
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.delete
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -29,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +68,8 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.components.numericInput
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.devices.ScaleRegistration
 import club.touchtech.openmemeband.ui.devices.ScaleWeighingViewModel
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
@@ -287,7 +284,7 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
         } else {
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(16.dp),
+                    Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (rows.pressure.isNotEmpty()) {
@@ -450,22 +447,9 @@ private fun MeasurementEditor(body: Boolean, busy: Boolean, onDismiss: () -> Uni
 
 @Composable
 private fun MeasurementField(label: String, value: String, decimal: Boolean, onChange: (String) -> Unit) {
-    if (decimal) {
-        FilledField(label, value, onChange,
-            keyboardType = KeyboardType.Decimal, focusUnderlineOnly = true,
-            inputTransformation = InputTransformation {
-                for (i in length - 1 downTo 0) {
-                    if (asCharSequence()[i].let { !it.isDigit() && it != '.' && it != ',' }) delete(i, i + 1)
-                }
-                if (length > 10) delete(10, length)
-            })
-        return
-    }
-    OutlinedTextField(value = value, onValueChange = { input ->
-        onChange(input.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(10))
-    }, label = { Text(label) }, singleLine = true, shape = OmbShapes.small,
-        modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number))
+    FilledField(label, value, onChange,
+        keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
+        focusUnderlineOnly = true, inputTransformation = numericInput(10, decimal))
 }
 
 internal fun measurementDate(timestamp: Long): String = Instant.ofEpochSecond(timestamp)

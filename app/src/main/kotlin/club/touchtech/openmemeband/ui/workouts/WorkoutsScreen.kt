@@ -76,6 +76,7 @@ import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -374,7 +375,7 @@ private fun LiveCard(gps: PhoneGps.State) {
     val c = Omb.colors
     val sport = gps.sport?.let { SportCodes.byCode(it)?.name?.let { name -> localizedSportName(name) } } ?: stringResource(R.string.workouts_live_workout)
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primary).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.primary, OmbShapes.hero).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -574,7 +575,7 @@ private fun ExpandedCard(
         val route = extras?.route.orEmpty()
         if (route.size > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(width = 112.dp, height = 96.dp).clip(OmbShapes.inner).background(wash), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 112.dp, height = 96.dp).ombSurface(wash, OmbShapes.inner), contentAlignment = Alignment.Center) {
                     RouteDrawing(
                         route,
                         line = fg,
@@ -626,7 +627,7 @@ private fun ExpandedCard(
 private fun EmptyCard() {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(c.surfaceContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IconTile(R.drawable.ic_nav_workouts, size = 48.dp)

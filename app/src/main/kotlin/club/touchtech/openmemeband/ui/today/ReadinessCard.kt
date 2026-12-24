@@ -31,7 +31,7 @@ import club.touchtech.openmemeband.protocol.activity.FitnessFatigue
 import club.touchtech.openmemeband.protocol.activity.NightlyHrv
 import club.touchtech.openmemeband.protocol.activity.Readiness
 import club.touchtech.openmemeband.ui.components.InfoChip
-import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.theme.OmbType
@@ -52,8 +52,7 @@ fun ReadinessCard(r: ReadinessDay) {
     val score = r.score
     val title = stringResource(R.string.readiness_title)
     var showInfo by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(18.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         MetricStatusHeader(R.drawable.ic_self_improvement, title, { showInfo = true },

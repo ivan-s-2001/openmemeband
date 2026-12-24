@@ -39,9 +39,9 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.protocol.activity.SleepStage
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.ListRow
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.dimmedUnless
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -87,8 +87,7 @@ internal fun LazyListScope.sleepPeriod(
         val avgMin = data.average { it.asleepMin }
         val avgScore = data.average { it.score?.value }
         val met = counted.count { (it.asleepMin ?: 0) >= goalMin }
-        Column(
-            Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.primaryContainer).padding(20.dp),
+        TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -42,9 +41,9 @@ import club.touchtech.openmemeband.protocol.activity.Readiness
 import club.touchtech.openmemeband.protocol.activity.Training
 import club.touchtech.openmemeband.ui.components.ChartScrub
 import club.touchtech.openmemeband.ui.components.InfoButton
-import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.SectionTitle
-import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileHeading
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.ReadinessLevelChip
@@ -124,8 +123,7 @@ internal fun LazyListScope.trainingSection(t: Trends, training: TrainingPage, on
 
 @Composable
 private fun Card(container: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier.fillMaxWidth().chartCard(OmbShapes.tile).clip(OmbShapes.tile).background(container).padding(18.dp),
+    TileCard(color = container, modifier = modifier.fillMaxWidth(), chart = true, padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -317,7 +315,7 @@ private fun VitalityCard(t: Trends, days: List<Int?>, v: VitalitySnapshot, onInf
     Card(c.mintContainer) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_bolt, stringResource(R.string.trends_vitality_title), on)
+                TileHeading(R.drawable.ic_bolt, stringResource(R.string.trends_vitality_title), on)
                 Text(v.total?.toString() ?: stringResource(R.string.trends_none), style = tileFigure, color = on)
             }
             InfoButton(stringResource(R.string.info_about, infoTitle), on, onInfo)
@@ -397,12 +395,11 @@ private fun RecoveryTile(r: RecoverySnapshot, modifier: Modifier, onInfo: () -> 
     val on = c.onRoseContainer
     val locale = uiLocale()
     val title = stringResource(R.string.trends_recovery)
-    Column(
-        modifier.fillMaxHeight().clip(OmbShapes.tile).background(c.roseContainer).padding(16.dp),
+    TileCard(color = c.roseContainer, modifier = modifier.fillMaxHeight(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { TileTitle(R.drawable.ic_battery_charging, title, on) }
+            Box(Modifier.weight(1f)) { TileHeading(R.drawable.ic_battery_charging, title, on) }
             InfoButton(stringResource(R.string.info_about, title), on, onInfo)
         }
         Text(stringResource(R.string.trends_hours, r.hours), style = tileFigure, color = on)
@@ -424,12 +421,11 @@ private fun Vo2Tile(v: Vo2Snapshot, modifier: Modifier, onInfo: () -> Unit) {
     val c = Omb.colors
     val locale = uiLocale()
     val title = stringResource(R.string.trends_vo2)
-    Column(
-        modifier.fillMaxHeight().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, modifier = modifier.fillMaxHeight(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { TileTitle(R.drawable.ic_monitor_heart, title, iconTint = c.primary, labelColor = c.text) }
+            Box(Modifier.weight(1f)) { TileHeading(R.drawable.ic_monitor_heart, title, iconTint = c.primary, labelColor = c.text) }
             InfoButton(stringResource(R.string.info_about, title), c.textSecondary, onInfo)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

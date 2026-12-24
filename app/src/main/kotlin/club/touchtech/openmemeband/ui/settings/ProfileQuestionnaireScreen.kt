@@ -2,7 +2,6 @@ package club.touchtech.openmemeband.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +37,7 @@ import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.devices.ScaleRegistration
 import club.touchtech.openmemeband.ui.devices.ScaleWeighingViewModel
 import club.touchtech.openmemeband.ui.health.scaleHasPermissions
@@ -247,8 +246,7 @@ internal fun ProfileQuestionnaireScreen(vm: ProfileQuestionnaireViewModel = view
 private fun WizardChoice(title: String, subtitle: String? = null, selected: Boolean, onClick: () -> Unit) {
     val c = Omb.colors
     val fg = if (selected) c.onPrimaryContainer else c.text
-    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).clip(OmbShapes.tile)
-        .background(if (selected) c.primaryContainer else c.surfaceContainer)
+    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).ombSurface(if (selected) c.primaryContainer else c.surfaceContainer, OmbShapes.tile)
         .semantics { this.selected = selected }
         .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -264,7 +262,7 @@ private fun WizardChoice(title: String, subtitle: String? = null, selected: Bool
 private fun QuestionnaireReview(d: QuestionnaireDraft, today: LocalDate) {
     val c = Omb.colors
     val goal = d.preview(today)
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.hero).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.profile_plan_preview), style = Omb.text.cardTitle, color = c.onPrimaryContainer)
         if (goal.kcal != null) Text(stringResource(R.string.nutrition_kcal_value, fmt(requireNotNull(goal.kcal), 0)),
             style = Omb.text.figureL, color = c.onPrimaryContainer)

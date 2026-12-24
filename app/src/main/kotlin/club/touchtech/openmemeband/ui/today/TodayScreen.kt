@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +57,8 @@ import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
@@ -230,8 +231,7 @@ private fun BandButton(battery: Int?, connected: Boolean, onClick: () -> Unit) {
         Box(
             Modifier
                 .size(48.dp)
-                .clip(OmbShapes.small)
-                .background(c.primaryContainer)
+                .ombSurface(c.primaryContainer, OmbShapes.small)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
@@ -350,8 +350,7 @@ private fun GoalCard(progress: List<GoalProgress>, inputs: GoalInputs, workoutsL
     val known = progress.map { p -> p to inputs.observedGoal(p.goal.kind, workoutsLoaded) }
     val observed = known.count { it.second != null }
     val met = known.count { (p, value) -> value != null && p.met }
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -2,7 +2,6 @@ package club.touchtech.openmemeband.ui.components
 
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,7 +111,7 @@ fun OmbInfoDialog(
     ) {
         sections.forEach { section ->
             Column(
-                Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.surfaceContainer).padding(14.dp),
+                Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(section.heading.uppercase(), style = Omb.text.eyebrow, color = c.primary)

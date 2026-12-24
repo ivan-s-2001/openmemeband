@@ -46,7 +46,9 @@ import club.touchtech.openmemeband.protocol.activity.Training
 import club.touchtech.openmemeband.ui.components.Footnote
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PushedScreen
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.chartCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Bricolage
@@ -107,8 +109,7 @@ private fun Hero(w: HealthStore.Workout, sport: Sports.Sport) {
     val fg = c.onSunContainer
     val wash = c.surface.copy(alpha = if (c.isDark) 0.4f else 0.7f)
     val distance = w.shownDistance()
-    Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.sunContainer).padding(20.dp),
+    TileCard(color = c.sunContainer, modifier = Modifier.fillMaxWidth(), padding = 20.dp,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -149,7 +150,7 @@ private fun Hero(w: HealthStore.Workout, sport: Sports.Sport) {
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(18.dp),
+        Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -168,7 +169,7 @@ private fun RouteCard(w: HealthStore.Workout, route: List<HealthStore.Point>) {
     val c = Omb.colors
     Card {
         CardHead(stringResource(R.string.h_route), stringResource(if (w.phoneGps) R.string.workouts_gps_phone else R.string.workouts_gps_band))
-        Box(Modifier.fillMaxWidth().height(168.dp).clip(OmbShapes.inner).background(c.surface)) {
+        Box(Modifier.fillMaxWidth().height(168.dp).ombSurface(c.surface, OmbShapes.inner)) {
             RouteDrawing(
                 route,
                 line = c.primary,
@@ -193,7 +194,7 @@ private fun HeartCard(w: HealthStore.Workout, hr: List<Pair<Long, Int>>, zones: 
     val max = w.maxHr ?: hr.maxOf { it.second }
     val colors = zoneColors()
     Column(
-        Modifier.fillMaxWidth().chartCard(OmbShapes.group).clip(OmbShapes.group).background(c.surfaceContainer).padding(18.dp),
+        Modifier.fillMaxWidth().chartCard(OmbShapes.group).ombSurface(c.surfaceContainer, OmbShapes.group).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CardHead(label, stringResource(R.string.workouts_hr_avg_max, avg, max), R.drawable.ic_favorite, c.onRoseContainer)
@@ -327,7 +328,7 @@ private fun TrainingCard(w: HealthStore.Workout) {
 private fun MoreStats(w: HealthStore.Workout) {
     val stats = workoutStats(w, listOf(Stat.CADENCE, Stat.STEPS, Stat.STRIDE, Stat.ASCENT))
     if (stats.isEmpty()) return
-    Box(Modifier.fillMaxWidth().clip(OmbShapes.group).background(Omb.colors.surfaceContainer).padding(18.dp)) {
+    Box(Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.group).padding(18.dp)) {
         StatGrid(stats, columns = 3, labelColor = Omb.colors.textSecondary, valueColor = Omb.colors.text, rowGap = 14.dp)
     }
 }

@@ -1,7 +1,6 @@
 package club.touchtech.openmemeband.ui.settings
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,18 +9,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,8 +60,14 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileChevron
+import club.touchtech.openmemeband.ui.components.TileTitle
+import club.touchtech.openmemeband.ui.components.numericInput
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.measurements.WeightGoalEditor
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
@@ -79,7 +80,6 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DailyGoalsSheet
 import club.touchtech.openmemeband.ui.today.TodayViewModel
 import club.touchtech.openmemeband.ui.today.dayDataOf
-import club.touchtech.openmemeband.ui.today.unitLabel
 import club.touchtech.openmemeband.updater
 import java.time.Instant
 import java.time.LocalDate
@@ -121,11 +121,11 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
         if (asTab) item(key = "profile_header") { TabHeader(stringResource(R.string.profile_title)) }
         item(key = "profile_summary") {
             Column(
-                Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(20.dp),
+                Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.hero).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(44.dp).clip(OmbShapes.small).background(c.primary), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).ombSurface(c.primary, OmbShapes.small), contentAlignment = Alignment.Center) {
                         Icon(painterResource(if (asTab) R.drawable.ic_nav_profile else R.drawable.ic_accessibility), null, Modifier.size(24.dp), tint = c.onPrimary)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -216,15 +216,11 @@ private fun ProfileHeroMeasure(label: String, value: String, color: Color, modif
 @Composable
 private fun ProfileTile(@DrawableRes icon: Int, label: String, value: String, detail: String?,
     container: Color, foreground: Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.fillMaxHeight().clip(OmbShapes.tile).background(container)
-            .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    TileCard(color = container, modifier = modifier, fillHeight = true, onClick = onClick,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = foreground)
-            Text(label, style = Omb.text.tileLabel, color = foreground, modifier = Modifier.weight(1f))
-            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = foreground)
+            TileTitle(icon, label, foreground)
+            TileChevron(foreground)
         }
         Text(value, style = Omb.text.cardTitle, color = foreground)
         if (detail != null) Text(detail, style = Omb.text.meta, color = foreground)
@@ -272,7 +268,7 @@ internal fun ProfileBodyPage(features: FeaturesViewModel = viewModel(), nutritio
     val error = stringResource(R.string.lifestyle_error)
     PushedScreen(stringResource(R.string.profile_weight_nutrition), onBack = { navigator.back() }) {
         item {
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.mintContainer).padding(16.dp),
+            TileCard(color = Omb.colors.mintContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(directionLabel(g.bodyDirection), style = Omb.text.hero, color = Omb.colors.onMintContainer)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -455,7 +451,7 @@ internal fun ProfileEditorSheet(current: UserProfile?, onSave: (UserProfile) -> 
 
 @Composable
 private fun InnerGroupOnContainer(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(Omb.colors.surfaceContainer)) { content() }
+    Column(Modifier.fillMaxWidth().ombSurface(Omb.colors.surfaceContainer, OmbShapes.inner)) { content() }
 }
 
 @Composable
@@ -489,18 +485,9 @@ private fun <T> ChoicePillsOnSheet(options: List<Pair<T, String>>, selected: T, 
 
 @Composable
 private fun NumberField(label: String, value: String, modifier: Modifier = Modifier, decimal: Boolean = false, onChange: (String) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        OutlinedTextField(
-            value = value,
-            onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(7)) },
-            singleLine = true,
-            textStyle = Omb.text.rowTitle.copy(color = Omb.colors.text),
-            shape = OmbShapes.small,
-            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-        )
-    }
+    FilledField(label, value, onChange, modifier = modifier,
+        keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
+        focusUnderlineOnly = true, inputTransformation = numericInput(7, decimal))
 }
 
 @Composable
@@ -586,7 +573,7 @@ private fun BodyGoalEditor(current: HealthLifestyleGoals, profile: club.touchtec
         }
         preview?.let { targets ->
             val c = Omb.colors
-            Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer).padding(14.dp),
+            TileCard(color = c.mintContainer, modifier = Modifier.fillMaxWidth(), padding = 14.dp,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.profile_plan_preview), style = Omb.text.cardTitle, color = c.onMintContainer)
                 Text(stringResource(R.string.nutrition_kcal_value, fmtProfileNumber(requireNotNull(targets.kcal))), style = Omb.text.figureM,

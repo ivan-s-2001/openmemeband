@@ -37,6 +37,9 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileChevron
+import club.touchtech.openmemeband.ui.components.TileTitle
 import club.touchtech.openmemeband.ui.components.corners
 import club.touchtech.openmemeband.ui.lists.PickDateDialog
 import club.touchtech.openmemeband.ui.nav.Route
@@ -44,9 +47,6 @@ import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DayStripRow
-import club.touchtech.openmemeband.ui.today.Tile
-import club.touchtech.openmemeband.ui.today.TileChevron
-import club.touchtech.openmemeband.ui.today.TileTitle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -179,7 +179,7 @@ internal fun TrainingStartTiles(allowFree: Boolean, busy: Boolean, programCount:
             val open = if (isFree) free else programs
             val enabled = !busy || !isFree
             val title = stringResource(if (isFree) R.string.gym_start_free else R.string.gym_programs)
-            Tile(container, shape, modifier.alpha(if (enabled) 1f else .55f), end = end, onClick = open, enabled = enabled) {
+            TileCard(container, shape, modifier.alpha(if (enabled) 1f else .55f), end = end, fillHeight = true, verticalArrangement = Arrangement.spacedBy(8.dp), onClick = open, enabled = enabled) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (end) TileChevron(fg)
                     TileTitle(if (isFree) R.drawable.ic_play_arrow else R.drawable.ic_fitness_center, title, fg)

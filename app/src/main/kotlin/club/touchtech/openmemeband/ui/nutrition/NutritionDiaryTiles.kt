@@ -51,9 +51,11 @@ import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileChevron
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.TileChevron
 import club.touchtech.openmemeband.ui.today.Track
 
 /** Compact entry points, not another dashboard card. Visually small chips have
@@ -82,7 +84,7 @@ private fun KitchenShortcut(@DrawableRes icon: Int, title: String, container: Co
 @Composable
 private fun KitchenAction(@DrawableRes icon: Int, title: String, count: Int?, container: Color, fg: Color,
     modifier: Modifier, open: () -> Unit) {
-    Column(modifier.fillMaxHeight().clip(OmbShapes.inner).background(container).clickable(role = Role.Button, onClick = open)
+    Column(modifier.fillMaxHeight().ombSurface(container, OmbShapes.inner).clickable(role = Role.Button, onClick = open)
         .padding(horizontal = 4.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -104,14 +106,13 @@ internal fun NutritionTodayCard(total: Nutrients?, targets: NutritionTargets, on
     val fg = c.onPrimaryContainer
     val ratio = nutritionProgress(total?.kcal, goal)
     val remaining = diaryRemaining(total?.kcal, goal)
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer)
-        .padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 10.dp, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_diary_summary), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
             SummaryAction(R.drawable.ic_nav_trends, stringResource(R.string.nutrition_insight_title), c.textSecondary, onInsights)
             if (!setupProfile) SummaryAction(R.drawable.ic_edit, stringResource(R.string.nutrition_goals), c.textSecondary, onTargets)
         }
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(c.primaryContainer).padding(10.dp),
+        Column(Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.inner).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (total == null) {
                 Text("—", style = Omb.text.figureM, color = fg)
@@ -155,7 +156,7 @@ private fun DailyMacroCards(amount: Nutrients?, targets: NutritionTargets) {
         DailyMacro(stringResource(R.string.nutrition_carbs), amount?.carbs, targets.carbs, c.mintContainer, c.onMintContainer),
     )
     club.touchtech.openmemeband.ui.components.EqualHeightCards(macros, maxColumns = 3, minWidth = 82.dp, gap = 6.dp) { macro, modifier ->
-        Column(modifier.clip(OmbShapes.inner).background(macro.container).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier.ombSurface(macro.container, OmbShapes.inner).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(macro.label, style = Omb.text.meta, color = macro.foreground)
             val value = macro.amount?.let {
                 if (macro.target != null) stringResource(R.string.nutrition_compact_macro, fmt(it, 0), fmt(macro.target, 0))
@@ -223,7 +224,7 @@ internal fun NutritionWaterTile(water: Int?, goal: Int?, busy: Boolean, failed: 
     val remaining = if (water != null && goal != null) goal - water else null
     val progress = nutritionProgress(water?.toDouble(), goal?.toDouble())
     val toggleLabel = stringResource(if (expanded) R.string.nutrition_water_collapse else R.string.nutrition_water_expand)
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer)) {
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
             .clickable(role = Role.Button, onClickLabel = toggleLabel) { expanded = !expanded }
             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -323,7 +324,7 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
     val c = Omb.colors
     val allocated = plan.calories(dailyKcal)
     val visible = club.touchtech.openmemeband.protocol.nutrition.MealPlan.DEFAULT.visible(diary?.entries.orEmpty().map { it.meal })
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(10.dp),
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 10.dp,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.nutrition_diary_tab), style = Omb.text.cardTitle,
@@ -367,7 +368,7 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
 @Composable
 internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
     val c = Omb.colors
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.tile).padding(6.dp)) {
         if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 84f, LocalDensity.current.fontScale, 4f, 3) < 3) {
             Column {
                 MethodRow(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), c.primaryContainer, c.onPrimaryContainer, onBarcode)
@@ -400,7 +401,7 @@ internal fun NutritionPortionCard(amount: Nutrients?, title: String = stringReso
     energyGoal: Int? = null, digits: Int = 1, showExtras: Boolean = true) {
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
+        Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.hero).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, style = Omb.text.cardTitle, color = c.text)
@@ -419,7 +420,7 @@ internal fun NutritionPortionCard(amount: Nutrients?, title: String = stringReso
 @Composable
 internal fun NutritionStateCard(@DrawableRes icon: Int, title: String, description: String? = null) {
     val c = Omb.colors
-    Row(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(14.dp),
+    Row(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.tile).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconTile(icon, c.primaryContainer, c.onPrimaryContainer)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

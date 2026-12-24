@@ -94,7 +94,7 @@ fun PermissionSheetContent(spec: PermissionSpec, onAllow: () -> Unit, onLater: (
     }
     if (spec.reasons.isNotEmpty()) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer).padding(14.dp),
+            Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             spec.reasons.forEach { reason ->

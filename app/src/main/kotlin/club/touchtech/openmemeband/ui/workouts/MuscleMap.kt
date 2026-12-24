@@ -2,7 +2,6 @@ package club.touchtech.openmemeband.ui.workouts
 
 import android.graphics.Region
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import club.touchtech.openmemeband.training.MuscleSummary
 import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.attribution
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DetailCard
@@ -128,7 +128,7 @@ private fun MuscleMapFigure(summary: MuscleSummary, name: String, label: String,
     }
     val diagram = loaded?.getOrNull()
     val roles = summary.groups.associateBy { it.muscle }
-    Column(modifier.clip(OmbShapes.inner).background(c.surface).padding(horizontal = 3.dp, vertical = 7.dp),
+    Column(modifier.ombSurface(c.surface, OmbShapes.inner).padding(horizontal = 3.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (loaded?.isFailure == true) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {

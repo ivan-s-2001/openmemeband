@@ -60,8 +60,10 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.StatusBanner
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.Tone
 import club.touchtech.openmemeband.ui.components.corners
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
 import club.touchtech.openmemeband.ui.nav.nav
@@ -291,7 +293,7 @@ private fun DeviceCard(
     val name = bandModelName(info?.model ?: lastSeen.model, state.band?.name) ?: stringResource(R.string.band_your_band)
 
     Column(
-        Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.primaryContainer).padding(20.dp),
+        Modifier.fillMaxWidth().ombSurface(c.primaryContainer, OmbShapes.hero).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box {
@@ -465,8 +467,7 @@ private fun AlarmsTile(book: club.touchtech.openmemeband.features.AlarmBook?, co
     val next = book?.alarms?.mapNotNull { a -> a.nextRing(now)?.let { a to it } }?.minByOrNull { it.second }?.first
     val on = book?.alarms?.count { it.enabled } ?: 0
     val nextClock = next?.let { clockText(it.hour, it.minute, is24Hour(), locale()) }
-    Column(
-        modifier.clip(corners(28.dp, 56.dp, 28.dp, 28.dp)).background(c.sunContainer).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+    TileCard(color = c.sunContainer, shape = corners(28.dp, 56.dp, 28.dp, 28.dp), modifier = modifier, onClick = onClick,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -533,8 +534,7 @@ private fun FacesTile(
             appCount?.let { pluralStringResource(R.plurals.band_apps, it, it) },
         ).joinToString(" · ")
     }
-    Column(
-        modifier.clip(corners(56.dp, 28.dp, 28.dp, 28.dp)).background(c.roseContainer).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+    TileCard(color = c.roseContainer, shape = corners(56.dp, 28.dp, 28.dp, 28.dp), modifier = modifier, onClick = onClick,
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

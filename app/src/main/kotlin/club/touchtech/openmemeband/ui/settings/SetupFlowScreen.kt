@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -89,8 +88,10 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.corners
 import club.touchtech.openmemeband.ui.components.nearbyPermissionSpec
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.components.rememberHoistedTextFieldState
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.ImportStatus
@@ -299,8 +300,7 @@ private fun StepOne(state: SetupUiState, setup: SetupViewModel, totalSteps: Int,
         stringResource(R.string.settings_setup_choose_body),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.primaryContainer).padding(18.dp),
+        TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             StepHead("1", stringResource(R.string.settings_setup_pick_title), stringResource(R.string.settings_setup_pick_sub))
@@ -379,7 +379,7 @@ private fun DeviceGroup(title: String, devices: List<PairedDevice>, current: Str
             color = c.onPrimaryContainer,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+        Column(Modifier.fillMaxWidth().ombSurface(c.surface, OmbShapes.inner)) {
             devices.forEachIndexed { i, device ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.primaryContainer))
                 Row(
@@ -424,7 +424,7 @@ private fun StepTwo(state: SetupUiState, setup: SetupViewModel, totalSteps: Int,
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The paired band.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.surfaceContainer).padding(16.dp),
+            Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -467,7 +467,7 @@ private fun KeyHelpSheet(onDismiss: () -> Unit) {
     )
     OmbSheet(onDismiss) {
         Text(stringResource(R.string.settings_setup_help_sheet_title), style = Omb.text.sheetTitle, color = c.text)
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.group).background(c.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.group)) {
             steps.forEachIndexed { i, (title, body) ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.surface))
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -506,8 +506,7 @@ private fun KeyStep(state: SetupUiState, setup: SetupViewModel) {
     val validation = state.keyValidation
     val bad = validation is KeyValidation.NotHex || validation is KeyValidation.WrongLength
 
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(c.primaryContainer).padding(18.dp),
+    TileCard(color = c.primaryContainer, modifier = Modifier.fillMaxWidth(), padding = 18.dp,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         StepHead("2", stringResource(R.string.settings_setup_add_key), stringResource(R.string.settings_setup_key_format))
@@ -660,8 +659,7 @@ private fun HelpCard(title: String, body: String, actionHint: String? = null, on
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(c.sunContainer)
+            .ombSurface(c.sunContainer, OmbShapes.group)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -730,7 +728,7 @@ private fun ImportChoiceSheet(options: List<FoundKey>, onPick: (FoundKey) -> Uni
             Text(stringResource(R.string.import_choose_title), style = Omb.text.sheetTitle, color = c.text)
             Text(stringResource(R.string.import_choose_text), style = Omb.text.body, color = c.textSecondary)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner)) {
             options.forEachIndexed { i, option ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.surface))
                 Column(

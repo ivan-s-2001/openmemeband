@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,6 +31,7 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.Segmented
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DetailCard
@@ -130,7 +130,7 @@ internal fun GymExerciseMedia(exerciseId: String) {
                 playing = false; requested = false; loaded = false; failed = false; useVideo = next
             }, Modifier.fillMaxWidth(), equalWidth = true,
         )
-        Box(Modifier.fillMaxWidth().height(220.dp).clip(OmbShapes.inner).background(Omb.colors.surface),
+        Box(Modifier.fillMaxWidth().height(220.dp).ombSurface(Omb.colors.surface, OmbShapes.inner),
             contentAlignment = Alignment.Center) {
             if (useVideo && video != null && requested) {
                 AndroidView(

@@ -65,12 +65,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.BandNotificationListener
 import club.touchtech.openmemeband.protocol.features.CalendarSync
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.OmbTimePickerDialog
 import club.touchtech.openmemeband.ui.components.PermissionSheet
 import club.touchtech.openmemeband.ui.components.PermissionSpec
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.settings.MultiPermissionItem
 import club.touchtech.openmemeband.ui.settings.MultiPermissionSheet
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -442,7 +444,7 @@ private fun NotificationAccessSheet(onOpen: () -> Unit, onAppInfo: () -> Unit, o
             Text(stringResource(R.string.alerts_perm_na_body), style = Omb.text.body, color = c.textSecondary)
         }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer).padding(14.dp),
+            Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             listOf(R.string.alerts_perm_na_why1, R.string.alerts_perm_na_why2).forEach { reason ->
@@ -462,7 +464,7 @@ private fun NotificationAccessSheet(onOpen: () -> Unit, onAppInfo: () -> Unit, o
             Text(stringResource(R.string.alerts_perm_na_privacy), style = Omb.text.meta.copy(fontWeight = Omb.text.rowSub.fontWeight), color = c.textSecondary)
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sunContainer).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().ombSurface(c.sunContainer, OmbShapes.inner).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

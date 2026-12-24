@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -46,9 +45,11 @@ import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.City
 import club.touchtech.openmemeband.ui.components.DeleteIconButton
 import club.touchtech.openmemeband.ui.components.Footnote
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.components.rememberHoistedTextFieldState
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
@@ -139,8 +140,7 @@ private fun HomeClock(now: ZonedDateTime) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(36.dp))
-            .background(c.primary)
+            .ombSurface(c.primary, OmbShapes.hero)
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 22.dp),
         verticalAlignment = Alignment.Bottom,
     ) {

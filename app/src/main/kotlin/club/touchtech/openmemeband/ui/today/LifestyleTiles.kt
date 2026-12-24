@@ -1,6 +1,5 @@
 package club.touchtech.openmemeband.ui.today
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +18,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -41,8 +39,12 @@ import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.TileChevron
+import club.touchtech.openmemeband.ui.components.TileTitle
 import club.touchtech.openmemeband.ui.components.chartCard
 import club.touchtech.openmemeband.ui.components.corners
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.lists.ListsEntryViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -117,7 +119,7 @@ private fun WeightTile(readings: List<BodyMeasurement>, failed: Boolean, modifie
     val navigator = nav
     val last = readings.lastOrNull()
     val color = c.onPrimaryContainer
-    Tile(c.primaryContainer, corners(32.dp, 32.dp, 64.dp, 32.dp), modifier, onClick = { navigator.push(Route.BodyMeasurements) }) {
+    TileCard(c.primaryContainer, corners(32.dp, 32.dp, 64.dp, 32.dp), modifier, fillHeight = true, verticalArrangement = Arrangement.spacedBy(8.dp), onClick = { navigator.push(Route.BodyMeasurements) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TileTitle(R.drawable.ic_scale, stringResource(R.string.tile_weight), color)
             TileChevron(color)
@@ -143,7 +145,7 @@ private fun PressureTile(readings: List<BloodPressureMeasurement>, failed: Boole
     val navigator = nav
     val last = readings.lastOrNull()
     val color = c.onRoseContainer
-    Tile(c.roseContainer, corners(32.dp, 32.dp, 32.dp, 64.dp), modifier, end = true, onClick = { navigator.push(Route.BloodPressure) }) {
+    TileCard(c.roseContainer, corners(32.dp, 32.dp, 32.dp, 64.dp), modifier, end = true, fillHeight = true, verticalArrangement = Arrangement.spacedBy(8.dp), onClick = { navigator.push(Route.BloodPressure) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
             TileChevron(color)
             TileTitle(R.drawable.ic_monitor_heart, stringResource(R.string.tile_pressure), color)
@@ -174,7 +176,7 @@ internal fun CycleTodayTile(vm: ListsEntryViewModel = viewModel()) {
     val navigator = nav
     val c = Omb.colors
     Column(
-        Modifier.fillMaxWidth().chartCard(OmbShapes.tile).clip(OmbShapes.tile).background(c.roseContainer)
+        Modifier.fillMaxWidth().chartCard(OmbShapes.tile).ombSurface(c.roseContainer, OmbShapes.tile)
             .clickable(role = Role.Button) { navigator.push(Route.Cycle) }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -194,7 +196,7 @@ internal fun NutritionOverviewTile(data: LifestyleTileData, targets: NutritionTa
     val food = data.nutrition
     val energy = EnergyMeasure(food?.kcal, targets?.kcal)
     val water = EnergyMeasure(data.water?.toDouble(), targets?.waterMl?.toDouble())
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.mintContainer)
+    Column(Modifier.fillMaxWidth().ombSurface(c.mintContainer, OmbShapes.tile)
         .clickable(role = Role.Button, onClick = open).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TileTitle(R.drawable.ic_restaurant, stringResource(R.string.nutrition_diary_summary), fg)

@@ -68,6 +68,7 @@ import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.RowGroupScope
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.nearbyPermissionSpec
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
@@ -182,7 +183,7 @@ internal fun LazyListScope.settingsSection(@StringRes title: Int, build: RowGrou
 /** Rows inside a card, on the surface colour with hairlines between them. */
 @Composable
 internal fun InnerGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(OmbShapes.inner).background(Omb.colors.surface), content = content)
+    Column(Modifier.fillMaxWidth().ombSurface(Omb.colors.surface, OmbShapes.inner), content = content)
 }
 
 /** The hairline colour between inner rows; null means the container colour. */

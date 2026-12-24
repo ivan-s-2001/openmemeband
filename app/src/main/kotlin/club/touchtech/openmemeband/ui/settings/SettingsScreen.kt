@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -48,6 +47,7 @@ import club.touchtech.openmemeband.ui.components.PermissionSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.nav.Route
@@ -222,8 +222,7 @@ private fun ThemeOption(@DrawableRes icon: Int, label: String, on: Boolean, modi
         modifier
             .heightIn(min = 60.dp)
             .fillMaxHeight()
-            .clip(OmbShapes.inner)
-            .background(bg)
+            .ombSurface(bg, OmbShapes.inner)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = on }
             .padding(horizontal = 4.dp, vertical = 8.dp),

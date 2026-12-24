@@ -43,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.features.BandNotificationListener
 import club.touchtech.openmemeband.features.NotificationForwarder
+import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 
 /** One line of a [MultiPermissionSheet]. */
@@ -123,7 +125,7 @@ fun MultiPermissionSheet(
         val system = items.indices.filter { items[it].systemGranted != null }
         if (runtime.isNotEmpty()) {
             GroupTitle(stringResource(R.string.settings_perms_in_app))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer)) {
+            Column(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner)) {
                 runtime.forEachIndexed { n, i ->
                     if (n > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface))
                     val item = items[i]
@@ -143,7 +145,7 @@ fun MultiPermissionSheet(
             GroupTitle(stringResource(R.string.settings_perms_in_system))
             system.forEach { i ->
                 val item = items[i]
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surfaceContainer)) {
+                Box(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.banner)) {
                     PermRow(item, if (granted[i]) c.mintContainer else c.sunContainer, if (granted[i]) c.onMintContainer else c.onSunContainer, why = item.why) {
                         if (granted[i]) {
                             AllowedChip()

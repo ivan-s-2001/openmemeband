@@ -1,6 +1,5 @@
 package club.touchtech.openmemeband.ui.nutrition
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +69,8 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.components.TileCard
+import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -121,7 +121,7 @@ internal fun BatchListRow(batch: PreparedDish, onClick: () -> Unit) {
                     style = Omb.text.rowSub, color = if (hasStock) c.text else c.textSecondary)
                 if (hasStock) DishExpiryLine(batch.expiresOn, true)
             }
-            club.touchtech.openmemeband.ui.today.TileChevron(c.textSecondary)
+            club.touchtech.openmemeband.ui.components.TileChevron(c.textSecondary)
         }
         if (hasStock) Track((batch.remainingUnits.toDouble() / batch.cookedUnits).toFloat(),
             c.surface, c.primary, height = 5.dp)
@@ -407,7 +407,7 @@ private fun RecipeNotes(notes: String, collapsible: Boolean = false) {
                     icon = R.drawable.ic_event_note, onClick = { expanded = !expanded })
             }
         } else SectionTitle(stringResource(R.string.nutrition_recipe_notes))
-        if (expanded) Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(Omb.colors.surfaceContainer).padding(16.dp)) {
+        if (expanded) TileCard(color = Omb.colors.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
             Text(notes, style = Omb.text.body, color = Omb.colors.text)
         }
     }
@@ -668,7 +668,7 @@ internal fun PreparationEditor(template: RecipeTemplate, products: List<FoodProd
         PillButton(stringResource(R.string.nutrition_prepare_next), { weighing = true }, Modifier.fillMaxWidth(),
             enabled = complete && !busy, large = true)
     }) {
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(16.dp),
+        TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 16.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.nutrition_prepare_count, ingredients.size, included.size), style = Omb.text.cardTitle, color = c.text)
             Track(if (included.isEmpty()) 0f else ingredients.size.toFloat() / included.size, c.surface, c.primary, height = 6.dp)
@@ -809,7 +809,7 @@ internal fun BatchDetails(batch: PreparedDish, ingredients: List<BatchIngredient
             }
         }
     }) {
-        Column(Modifier.fillMaxWidth().clip(OmbShapes.hero).background(c.surfaceContainer).padding(14.dp),
+        Column(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.hero).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (hasStock) R.string.nutrition_stock_left else R.string.nutrition_batch_finished),
                 style = Omb.text.cardTitle, color = c.text)

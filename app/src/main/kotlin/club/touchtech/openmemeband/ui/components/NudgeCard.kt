@@ -46,8 +46,7 @@ fun NudgeCard(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(OmbShapes.banner)
-            .background(c.surfaceContainer)
+            .ombSurface(c.surfaceContainer, OmbShapes.banner)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -11,6 +11,7 @@ import club.touchtech.openmemeband.protocol.features.AlarmRepeat
 import club.touchtech.openmemeband.protocol.features.BandAlarm
 import club.touchtech.openmemeband.protocol.features.BandTask
 import club.touchtech.openmemeband.protocol.features.TaskRepeat
+import club.touchtech.openmemeband.ui.today.localizedWeekdayLabel
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -145,7 +146,7 @@ internal fun daysText(mask: Int, locale: Locale): String =
     DayOfWeek.entries.filter { mask and it.bit() != 0 }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) }
 
 /** One-letter day labels, Monday first, in the phone's language. */
-internal fun dayLetters(locale: Locale): List<String> = DayOfWeek.entries.map { it.getDisplayName(TextStyle.NARROW, locale) }
+internal fun dayLetters(locale: Locale): List<String> = DayOfWeek.entries.map { localizedWeekdayLabel(it, locale) }
 
 /** The next time a task's reminder fires at or after [now], or null if it has no time, or is past and doesn't repeat. */
 internal fun BandTask.nextFire(now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime? {
