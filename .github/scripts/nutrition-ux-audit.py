@@ -561,6 +561,35 @@ try:
     tap_row(TEST_PRODUCT, ("Choose product", "Выбрать продукт"))
     find("Choose product", "Выбрать продукт", seconds=15)
     assert_no_covered_tabs()
+    field = ("Find food", "Поиск")
+    # Real offline barcode lookup from the bundled SQLite snapshot, then a different
+    # query entered in two immediate keyboard events; no remote transport enabled.
+    fill(field, "4610093675007")
+    deadline = time.monotonic() + 25
+    while True:
+        tree = dump()
+        if any(n.get("class") == "android.widget.TextView" and "4610093675007" in n.get("text", "")
+               for n in tree.iter("node")):
+            break
+        if time.monotonic() >= deadline:
+            raise AssertionError("Offline bundled barcode result not visible")
+        time.sleep(.5)
+    save_step("product_offline_barcode")
+    tap("Clear search", "Очистить поиск", scroll=-3)
+    n = find(*field, field=True)
+    x, y = center(n)
+    shell("input", "tap", str(x), str(y))
+    shell("input", "text", "OMB_Audit_O")
+    shell("input", "text", "ats")
+    n = find(*field, field=True)
+    assert n.get("text") == TEST_PRODUCT, n.attrib
+    ime = shell("dumpsys", "input_method")
+    if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
+        back()
+    find(TEST_PRODUCT, scroll=4)
+    assert not any(n.get("class") == "android.widget.TextView" and "4610093675007" in n.get("text", "")
+                   for n in dump().iter("node")), "Previous barcode result persisted after query change"
+    save_step("product_rapid_input_latest_query")
     tap_row(TEST_PRODUCT, ("350", "kcal", "ккал"))
     find("Actual ingredient", "Фактический ингредиент", seconds=18)
     save_step("recipe_saved_product_selected")

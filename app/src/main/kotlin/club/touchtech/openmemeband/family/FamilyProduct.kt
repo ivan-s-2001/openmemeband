@@ -15,10 +15,12 @@ internal fun FoodProduct.customForFamily() = id > 0 && recipe == null && catalog
 /** Exact label and facts can be collapsed, but alternate facts under the same barcode remain separate. */
 internal fun combineFamilyProducts(local: List<FoodProduct>?, shared: List<FamilyProduct>): List<FoodProduct>? {
     if (local == null && shared.isEmpty()) return null
+    fun identity(food: FoodProduct): FoodProduct {
+        val content = food.familyContent()
+        return content.copy(barcode = content.barcode?.let { code -> code.trimStart('0').ifEmpty { code } })
+    }
     val result = local.orEmpty().toMutableList()
-    for (product in shared) if (result.none {
-            val content = it.familyContent()
-            content.copy(barcode = content.barcode?.let { code -> code.trimStart('0').ifEmpty { code } }) == product.food.copy(barcode = product.food.barcode?.let { code -> code.trimStart('0').ifEmpty { code } })
-        }) result += product.display()
+    val identities = result.mapTo(mutableSetOf(), ::identity)
+    for (product in shared) if (identities.add(identity(product.food))) result += product.display()
     return result
 }

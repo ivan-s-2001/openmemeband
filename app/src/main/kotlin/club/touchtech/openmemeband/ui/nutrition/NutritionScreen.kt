@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,11 +74,9 @@ import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.protocol.nutrition.PreparedDishEditBasis
 import club.touchtech.openmemeband.protocol.nutrition.RecipeTemplate
 import club.touchtech.openmemeband.protocol.nutrition.asRecipeEstimate
-import club.touchtech.openmemeband.protocol.nutrition.catalogMatchPriority
 import club.touchtech.openmemeband.protocol.nutrition.hasPlausibleNutritionMass
 import club.touchtech.openmemeband.protocol.nutrition.isFoodLookupBarcode
 import club.touchtech.openmemeband.protocol.nutrition.lookupBarcodeKey
-import club.touchtech.openmemeband.protocol.nutrition.matchingSavedCatalogProduct
 import club.touchtech.openmemeband.protocol.nutrition.nutritionName
 import club.touchtech.openmemeband.protocol.nutrition.rankSavedCatalogMatches
 import club.touchtech.openmemeband.protocol.nutrition.validGrams
@@ -116,6 +113,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -169,7 +167,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val familyGuest = familyState.role is FamilyRole.Guest
     val sharedRecipes = if (familyGuest) familyState.snapshot.recipes.size else 0
     val sharedBatches = if (familyGuest) familyState.snapshot.batches.count { it.remaining > 0 } else 0
-    val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
+    val activeBatches = remember(batches) { batches.orEmpty().filter { it.remainingUnits > 0 } }
     val targets = overview?.targets ?: NutritionTargets()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nutritionSettings by vm.settings.collectAsStateWithLifecycle()
@@ -225,28 +223,12 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
             )
         }
         if (failed) item { ErrorLine(true) }
-        item(key = "diary_header") {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.2f
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val openProducts = { begin(NutritionPanel.Pick(null, date)) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.nutrition_diary_tab)) }
-                        if (!compact) PillButton(stringResource(R.string.nutrition_library), openProducts,
-                            style = PillStyle.TONAL, icon = R.drawable.ic_search)
-                        NutritionImportAction { navigator.push(Route.NutritionImport) }
-                        IconButton(onClick = { begin(NutritionPanel.MealSettings) }) {
-                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.nutrition_meal_plan_title), tint = Omb.colors.primary)
-                        }
-                    }
-                    if (compact) PillButton(stringResource(R.string.nutrition_library), openProducts,
-                        Modifier.fillMaxWidth(), style = PillStyle.TONAL, icon = R.drawable.ic_search)
-                }
-            }
-        }
         item(key = "meals") {
             val plan = overview?.plan ?: MealPlan.DEFAULT
             NutritionJournal(diary, plan, targets.kcal.takeIf { overview?.hasPlan == true },
+                onProducts = { begin(NutritionPanel.Pick(null, date)) },
+                onImport = { navigator.push(Route.NutritionImport) },
+                onSettings = { begin(NutritionPanel.MealSettings) },
                 onOpen = { begin(NutritionPanel.MealDetail(it, date)) },
                 onAdd = {
                     begin(NutritionPanel.MealDetail(it, date))
@@ -276,7 +258,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val navigator = nav
     val flow: NutritionFlowViewModel = viewModel()
     val storedProducts by vm.products.collectAsStateWithLifecycle()
-    val localProducts = storedProducts?.filter { it.recipe == null }
+    val localProducts = remember(storedProducts) { storedProducts?.filter { it.recipe == null } }
     val recentIds by vm.recentProductIds.collectAsStateWithLifecycle()
     val preferences by vm.productPreferences.collectAsStateWithLifecycle()
     val lastPortions by vm.lastPortions.collectAsStateWithLifecycle()
@@ -292,8 +274,10 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
     val familyGuest = familyState.role is FamilyRole.Guest
-    val products = combineFamilyProducts(localProducts, familyState.snapshot.products)
-    val activeBatches = batches.orEmpty().filter { it.remainingUnits > 0 }
+    val products = remember(localProducts, familyState.snapshot.products) {
+        combineFamilyProducts(localProducts, familyState.snapshot.products)
+    }
+    val activeBatches = remember(batches) { batches.orEmpty().filter { it.remainingUnits > 0 } }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
     fun close() {
@@ -606,6 +590,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     var stickOnRecent by rememberSaveable { mutableStateOf(false) }
     var submittedTerm by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = scannerOpen) { scannerOpen = false }
+    // Start the bounded SQLite extraction/verification when the picker opens, not on the first keystroke.
+    LaunchedEffect(Unit) { OpenFoodFactsLookup.warmOfflineCatalog() }
 
     fun changeQuery(value: String) {
         scannerOpen = false
@@ -636,16 +622,18 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         lookupJob?.cancel()
         val id = ++requestId
         retrySeconds = 0
-        // Saved products already match this exact barcode: no duplicate network request.
-        if (products.orEmpty().any { sameBarcode(it.barcode, term) }) {
-            looking = false
-            online = null
-            return
-        }
         looking = true
         online = online?.takeIf { it.first == term }
         lookupJob = scope.launch {
             try {
+                // A saved exact barcode needs no network. Large saved libraries must not block IME.
+                val alreadySaved = if (isFoodLookupBarcode(term)) withContext(Dispatchers.Default) {
+                    products.orEmpty().any { sameBarcode(it.barcode, term) }
+                } else false
+                if (alreadySaved) {
+                    if (requestId == id) online = null
+                    return@launch
+                }
                 val answer = OpenFoodFactsLookup.search(term) { partial ->
                     if (requestId == id && query.trim() == term) online = term to partial
                 }
@@ -818,70 +806,80 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     val localProducts = products.orEmpty()
     val visible = remember(localProducts, recentOnly, favoritesOnly, recentIds, favoriteIds) {
         when {
-            recentOnly && recentIds != null -> recentIds.mapNotNull { id -> localProducts.firstOrNull { it.id == id } }
+            recentOnly && recentIds != null -> {
+                val byId = localProducts.filter { it.id > 0 }.associateBy { it.id }
+                recentIds.mapNotNull(byId::get)
+            }
             favoritesOnly && favoriteIds != null -> localProducts.filter { it.id in favoriteIds }
             else -> localProducts
         }
     }
     val localSearch = remember(visible, term) { mutableStateOf<List<FoodProduct>?>(visible.takeIf { term.isBlank() }) }
     LaunchedEffect(visible, term) {
-        if (term.isNotBlank()) localSearch.value = withContext(Dispatchers.Default) { rankSavedCatalogMatches(visible, term) }
+        if (term.isNotBlank()) {
+            delay(100)
+            localSearch.value = withContext(Dispatchers.Default) {
+                val context = coroutineContext
+                rankSavedCatalogMatches(visible, term) { context.ensureActive() }
+            }
+        }
     }
     val matches = localSearch.value.orEmpty()
-    fun savedKey(product: FoodProduct) = if (product.id > 0) "local:${product.id}" else "family:${product.catalogSourceId}"
     val result = online?.takeIf { !recentOnly && !favoritesOnly && it.first == term }?.second
     // The discoverable search button and keyboard action use the same explicit submit.
     // The local snapshot and cached matches never contact the network while typing.
     if ((products == null || localSearch.value == null || localCatalogPending) && !looking && result == null)
         Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub)
-    val rows = remember(result, matches, localProducts) {
-        val savedRows = matches.take(50)
-        val shownSaved = savedRows.mapTo(mutableSetOf(), ::savedKey)
-        val remote = (result as? FoodLookupResult.Matches)?.foods.orEmpty().map { draft ->
-            draft to matchingSavedCatalogProduct(localProducts, draft)
-        }
-        // Keep a saved identity once, but retain the matching provider label for relevance.
-        val remoteBySaved = remote.filter { it.second != null }.groupBy { savedKey(requireNotNull(it.second)) }
-        val local: List<Pair<CatalogFoodDraft?, FoodProduct?>> = savedRows.map {
-            remoteBySaved[savedKey(it)]?.firstOrNull()?.first to it
-        }
-        local + remote.filter { (_, saved) -> saved == null || shownSaved.add(savedKey(saved)) }
+    // Merge, deduplicate and rank in a cancellable background job. Never build a second
+    // expensive ranking on the UI thread after each provider update or keystroke.
+    var ranked by remember(term, recentOnly, favoritesOnly) {
+        mutableStateOf<List<FoodPickerRow>>(emptyList())
     }
-    // A single ranked native list, irrespective of how a product was found. An edited saved
-    // identity matched remotely retains that match's rank even if its display label changed.
-    val ranked = remember(term, rows, recentOnly, favoritesOnly) {
-        if (term.isBlank() || recentOnly || favoritesOnly) rows else rows.sortedByDescending { (draft, saved) ->
-            maxOf(saved?.let { catalogMatchPriority(term, it.name, it.brand, it.barcode) } ?: 0,
-                draft?.let { catalogMatchPriority(term, it.name, it.brand, it.barcode) } ?: 0)
+    var ranking by remember(term, recentOnly, favoritesOnly) { mutableStateOf(true) }
+    LaunchedEffect(term, matches, localProducts, result, recentOnly, favoritesOnly) {
+        ranking = true
+        ranked = withContext(Dispatchers.Default) {
+            val context = coroutineContext
+            foodPickerRows(term, matches, localProducts, (result as? FoodLookupResult.Matches)?.foods.orEmpty(),
+                recentOnly || favoritesOnly) { context.ensureActive() }
         }
+        ranking = false
     }
+    // NutritionPage has an outer scrolling list. Bound the number of composed result rows
+    // even for broad queries; users can expand the same list without losing the search.
+    var displayLimit by remember(term, recentOnly, favoritesOnly) { mutableIntStateOf(20) }
     if (ranked.isNotEmpty()) RowGroup {
-        for ((draft, saved) in ranked) row {
-            if (saved != null) {
-                SavedFoodResult(saved, { product ->
-                    if (draft != null && sameBarcode(product.barcode, draft.barcode) && onKnownCatalogChoose != null) {
-                        onKnownCatalogChoose(product, draft)
-                    } else onChoose(product)
-                }, addingToMeal = recentIds != null)
-            } else if (draft != null && onOnlineChoose != null) {
-                val detail = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
-                else foodResultFacts(draft.kcal, draft.protein, draft.fat, draft.carbs)
-                FoodResultRow(draft.name, draft.brand, draft.barcode, detail,
-                    catalogFoodQualityDetail(draft), recentIds != null) { onOnlineChoose(draft) }
+        for (entry in ranked.take(displayLimit)) row {
+            key(entry.key) {
+                val (draft, saved) = entry
+                if (saved != null) {
+                    SavedFoodResult(saved, { product ->
+                        if (draft != null && sameBarcode(product.barcode, draft.barcode) && onKnownCatalogChoose != null) {
+                            onKnownCatalogChoose(product, draft)
+                        } else onChoose(product)
+                    }, addingToMeal = recentIds != null)
+                } else if (draft != null && onOnlineChoose != null) {
+                    val detail = if (draft.possibleVolume) stringResource(R.string.nutrition_online_volume)
+                    else foodResultFacts(draft.kcal, draft.protein, draft.fat, draft.carbs)
+                    FoodResultRow(draft.name, draft.brand, draft.barcode, detail,
+                        catalogFoodQualityDetail(draft), recentIds != null) { onOnlineChoose(draft) }
+                }
             }
         }
     }
+    if (ranked.size > displayLimit) PillButton(stringResource(R.string.nutrition_history_more),
+        { displayLimit += 20 }, Modifier.fillMaxWidth(), style = PillStyle.TONAL)
     if (looking) Text(
         stringResource(R.string.nutrition_online_loading),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
-    if (recentOnly && matches.isEmpty() && localSearch.value != null) {
+    if (recentOnly && matches.isEmpty() && localSearch.value != null && !ranking) {
         Text(stringResource(if (term.isBlank()) R.string.nutrition_recent_empty else R.string.nutrition_recent_no_match),
             style = Omb.text.rowSub, color = Omb.colors.textSecondary)
     }
     if (matches.size > 50) Text(stringResource(R.string.nutrition_refine_search), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (favoritesOnly && matches.isEmpty() && localSearch.value != null) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && !localCatalogPending && localSearch.value != null) Text(
+    if (favoritesOnly && matches.isEmpty() && localSearch.value != null && !ranking) Text(stringResource(R.string.nutrition_favorites_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+    if (!recentOnly && !favoritesOnly && matches.isEmpty() && result == null && !looking && !localCatalogPending && localSearch.value != null && !ranking) Text(
         stringResource(when {
             term.isNotBlank() && term.all { it in '0'..'9' } && !isFoodLookupBarcode(term) -> R.string.nutrition_barcode_continue
             term.isNotBlank() && term.length < 3 -> R.string.nutrition_search_short_query
@@ -889,7 +887,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
         }),
         style = Omb.text.rowSub, color = Omb.colors.textSecondary,
     )
-    if (onOnlineChoose != null && result != null && !looking && submittedTerm == term) {
+    if (onOnlineChoose != null && result != null && !looking && !ranking && submittedTerm == term) {
         val hasMatches = ranked.isNotEmpty()
         val message = when (result) {
             FoodLookupResult.InvalidBarcode -> stringResource(R.string.nutrition_invalid_product_barcode)
