@@ -29,7 +29,6 @@ import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
-import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -58,18 +57,13 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     var seconds by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
-    val known = selected?.let { id -> state.exercises.firstOrNull { it.id == id } }
+    val catalog = remember(state.customExercises, excludedIds) { state.exercises.filterNot { it.id in excludedIds } }
+    val known = remember(selected, catalog) { selected?.let { id -> catalog.firstOrNull { it.id == id } } }
     // A selected exercise is the source of truth for units, including recent and user-defined rows.
     val measure = known?.measure ?: manualMeasure
-    val previous = known?.let { state.previousActual(it.id) }
-    val recent = state.recent()
-    val labels = state.exercises.filterNot { it.id in excludedIds }.map { ex -> ex to gymName(ex) }
-    val candidates = remember(name, labels, recent) {
-        labels.mapNotNull { (ex, label) -> gymSearchScore(name, ex.id, label)?.let { score -> Triple(ex, label, score) } }
-            .sortedWith(compareByDescending<Triple<GymExercise, String, Int>> { it.third }
-                .thenBy { recent.indexOf(it.first.id).takeIf { rank -> rank >= 0 } ?: Int.MAX_VALUE }.thenBy { it.second })
-            .take(if (name.isBlank()) 6 else 5)
-    }
+    val previous = remember(state, known) { known?.let { state.previousActual(it.id) } }
+    val recent = remember(state) { state.recent() }
+    val candidates = rememberGymMatches(rememberGymLabels(catalog), name, recent, if (name.isBlank()) 6 else 5).orEmpty()
     fun setInputs(value: GymValue?) {
         reps = value?.reps?.toString().orEmpty()
         mass = value?.grams?.let(::kg).orEmpty()
@@ -134,7 +128,7 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
             }
             if (known == null && candidates.isNotEmpty()) item {
                 RowGroup {
-                    candidates.forEach { (exercise, label, _) ->
+                    candidates.forEach { (exercise, label) ->
                         row {
                             TrainingExerciseRow(exercise, label, onClick = {
                                 selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure

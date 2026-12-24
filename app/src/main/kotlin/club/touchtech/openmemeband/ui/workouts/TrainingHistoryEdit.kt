@@ -26,7 +26,6 @@ import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymSlot
 import club.touchtech.openmemeband.training.GymState
-import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -111,14 +110,16 @@ internal fun TrainingHistoryEdit(original: GymSession, state: GymState, busy: Bo
 /** User-approved normalization changes the catalog definition only; recorded IDs, units and values remain unchanged. */
 @Composable
 internal fun NormalizeExerciseSheet(exercise: GymExercise, state: GymState, busy: Boolean, close: () -> Unit, save: (GymExercise) -> Unit) {
-    val matches = state.exercises.asSequence().filter { it.id != exercise.id && it.measure == exercise.measure && it.muscle != GymMuscle.UNKNOWN }.toList()
-        .map { it to gymName(it) }.mapNotNull { (item, label) -> gymSearchScore(exercise.customName.orEmpty(), item.id, label)?.let { Triple(item, label, it) } }
-        .sortedByDescending { it.third }.take(8)
+    val catalog = remember(state.customExercises, exercise) {
+        state.exercises.filter { it.id != exercise.id && it.measure == exercise.measure && it.muscle != GymMuscle.UNKNOWN }
+    }
+    val result = rememberGymMatches(rememberGymLabels(catalog), exercise.customName.orEmpty(), emptyList(), 8)
+    val matches = result.orEmpty()
     OmbSheet(onDismiss = close) {
         Text(gymName(exercise), style = Omb.text.sheetTitle, color = Omb.colors.text)
         Text(stringResource(R.string.gym_review_explanation), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         if (matches.isNotEmpty()) RowGroup {
-            matches.forEach { (candidate, label, _) ->
+            matches.forEach { (candidate, label) ->
                 row {
                     TrainingExerciseRow(candidate, label, enabled = !busy, onClick = {
                         save(exercise.copy(muscle = candidate.muscle, category = candidate.category, equipment = candidate.equipment,
@@ -128,7 +129,7 @@ internal fun NormalizeExerciseSheet(exercise: GymExercise, state: GymState, busy
                 }
             }
         }
-        if (matches.isEmpty()) Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (result != null && matches.isEmpty()) Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         PillButton(stringResource(R.string.gym_keep_original), { save(exercise.copy(reviewed = true)) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
     }
 }

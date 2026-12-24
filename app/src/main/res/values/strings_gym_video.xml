@@ -14,4 +14,6 @@
     <string name="gym_media_illustration">Illustration</string>
     <string name="gym_media_video_short">Video</string>
     <string name="gym_media_credits">Media sources</string>
+    <string name="gym_media_missing">No movement illustration or video is available for this exercise yet.</string>
+    <string name="gym_media_technique">Technique</string>
 </resources>
