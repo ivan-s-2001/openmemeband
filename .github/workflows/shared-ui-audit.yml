@@ -1,0 +1,77 @@
+name: Shared UI regression audit
+on:
+  push:
+    branches: ['audit/shared-ui']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: shared-ui-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.ref_name == 'audit/shared-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, nutrition]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          save-cache: 'false'
+      - name: Build debug APK (no release signing or updater)
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$EDITION" == nutrition ]]; then args+=(-PombNutritionOnly=true); fi
+          bash .github/scripts/gradle-ci.sh --no-configuration-cache "${args[@]}" :app:assembleDebug
+      - name: Verify Kotlin style and unit tests
+        if: matrix.edition == 'full'
+        run: |
+          python3 scripts/test_ui_components.py
+          bash .github/scripts/gradle-ci.sh --no-configuration-cache ktlintCheck :app:testDebugUnitTest :protocol:test
+      - name: Install SDK emulator
+        run: |
+          set -euo pipefail
+          sdkmanager --install emulator 'system-images;android-35;google_apis;x86_64'
+          test -e /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo no | avdmanager create avd --force --name omb_audit --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+      - name: Boot and exercise fresh isolated APK
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          mkdir -p audit-results
+          "$ANDROID_HOME/emulator/emulator" -avd omb_audit -no-window -no-audio -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 2048 -cores 2 -no-boot-anim >audit-results/emulator.log 2>&1 &
+          emu=$!
+          trap 'adb emu kill || true; kill "$emu" 2>/dev/null || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent 82
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          pkg=app.falseheat.openmemeband.debug
+          if [[ "$EDITION" == nutrition ]]; then
+            apk=app/build/nutrition/outputs/apk/debug/app-debug.apk
+            pkg=app.falseheat.openmemeband.nutrition.debug
+          fi
+          adb install -g "$apk"
+          python3 .github/scripts/shared-ui-audit.py --package "$pkg" --edition "$EDITION" --output audit-results
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-ui-audit-${{ matrix.edition }}
+          path: audit-results/
+          retention-days: 7
+          if-no-files-found: warn
