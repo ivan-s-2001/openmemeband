@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,11 +72,11 @@ internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: 
 /** Resolve localized labels only when catalog or locale changes, not for each keystroke. */
 @Composable
 internal fun rememberGymLabels(catalog: List<GymExercise>): List<Pair<GymExercise, String>> {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val configuration = LocalConfiguration.current
-    return remember(catalog, configuration) {
+    return remember(catalog, configuration, resources) {
         catalog.map { exercise ->
-            exercise to (exercise.canonicalName ?: exercise.customName ?: context.getString(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id)))
+            exercise to (exercise.canonicalName ?: exercise.customName ?: resources.getString(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id)))
         }
     }
 }
