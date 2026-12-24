@@ -117,25 +117,29 @@ internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, on
             Text(gymClock(seconds), style = Omb.text.figureM, color = if (resting > 0) c.primary else c.text)
         }
     }
-    val pause: @Composable (Modifier) -> Unit = { modifier ->
+    val pause: @Composable (Modifier, Boolean) -> Unit = { modifier, withIcon ->
         PillButton(stringResource(if (paused) R.string.gym_resume else R.string.gym_pause), onPause, modifier,
-            style = PillStyle.TONAL, container = c.surface, icon = if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause, enabled = !busy)
+            style = PillStyle.TONAL, container = c.surface, icon = if (!withIcon) null else if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause, enabled = !busy)
     }
-    val rest: @Composable (Modifier) -> Unit = { modifier ->
-        PillButton(stringResource(if (resting > 0) R.string.gym_rest_title else R.string.gym_rest_settings_short), onRest, modifier, style = PillStyle.TONAL,
+    val rest: @Composable (Modifier, Boolean) -> Unit = { modifier, withIcon ->
+        PillButton(stringResource(R.string.gym_rest_title), onRest, modifier, style = PillStyle.TONAL,
             container = if (resting > 0) c.primaryContainer else c.surface, content = if (resting > 0) c.onPrimaryContainer else c.text,
-            icon = R.drawable.ic_schedule, enabled = !busy)
+            icon = if (withIcon) R.drawable.ic_schedule else null, enabled = !busy)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        if (maxWidth < 430.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (maxWidth < 296.dp * fontScale) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 timer(Modifier.fillMaxWidth())
-                EqualHeightCards(listOf(true, false), maxColumns = 2, minWidth = 128.dp, gap = 8.dp) { isPause, modifier ->
-                    if (isPause) pause(modifier) else rest(modifier)
+                EqualHeightCards(if (paused) listOf(true) else listOf(true, false), maxColumns = 2, minWidth = 128.dp, gap = 8.dp) { isPause, modifier ->
+                    if (isPause) pause(modifier, true) else rest(modifier, true)
                 }
             }
         } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            timer(Modifier.weight(1f)); pause(Modifier.weight(1f)); rest(Modifier.weight(1f))
+            val withIcons = maxWidth >= 430.dp * fontScale
+            timer(Modifier.weight(1.25f))
+            pause(Modifier.weight(1f), withIcons)
+            if (!paused) rest(Modifier.weight(1f), withIcons)
         }
     }
 }
