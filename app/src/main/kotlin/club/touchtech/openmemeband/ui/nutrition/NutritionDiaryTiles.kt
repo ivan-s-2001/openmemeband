@@ -62,7 +62,7 @@ internal fun NutritionKitchenShortcuts(onRecipes: () -> Unit, onBatches: () -> U
     val c = Omb.colors
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        KitchenShortcut(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.roseContainer, c.onRoseContainer, onRecipes)
+        KitchenShortcut(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.violetContainer, c.onVioletContainer, onRecipes)
         KitchenShortcut(R.drawable.ic_restaurant, stringResource(R.string.nutrition_short_dishes), c.sunContainer, c.onSunContainer, onBatches)
         KitchenShortcut(R.drawable.ic_check, stringResource(R.string.nutrition_short_shopping), c.primaryContainer, c.onPrimaryContainer, onShopping)
         KitchenShortcut(R.drawable.ic_water_drop, stringResource(R.string.nutrition_water), c.mintContainer, c.onMintContainer, onWater)
@@ -78,19 +78,19 @@ private fun KitchenShortcut(@DrawableRes icon: Int, title: String, container: Co
     }
 }
 
+/** One action tile: the icon and the start of the label have identical anchors on every card.
+ * The carousel measures its tallest translated label and gives all actions that height. */
 @Composable
-private fun KitchenAction(@DrawableRes icon: Int, title: String, count: Int?, container: Color, fg: Color,
+private fun KitchenAction(@DrawableRes icon: Int, title: String, container: Color, fg: Color,
     modifier: Modifier, open: () -> Unit) {
     Column(modifier.fillMaxHeight().ombSurface(container, OmbShapes.inner).clickable(role = Role.Button, onClick = open)
-        .padding(horizontal = 6.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(fg.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), null, Modifier.size(20.dp), tint = fg)
-            }
-            if (count != null && count > 0) Text(count.toString(), color = fg, style = Omb.text.meta)
+        .padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(fg.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = fg)
         }
-        Text(title, style = Omb.text.rowSub, color = fg, textAlign = TextAlign.Center)
+        Text(title, style = Omb.text.chip, color = fg, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(), minLines = 2)
     }
 }
 
@@ -271,23 +271,23 @@ internal fun AddFoodMethods(
         // Three complete actions, with a sliver of the next to advertise horizontal scrolling.
         // On very narrow screens or with larger text, retain legible tile widths instead.
         val tileWidth = ((maxWidth - 24.dp) / 3).coerceAtLeast((86 * LocalDensity.current.fontScale).dp)
-        val modifier = Modifier.width(tileWidth).heightIn(min = 96.dp)
+        val modifier = Modifier.width(tileWidth).heightIn(min = 112.dp)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            KitchenAction(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), null,
+            KitchenAction(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short),
                 c.primaryContainer, c.onPrimaryContainer, modifier, onBarcode)
-            KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), null,
+            KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches),
                 c.sunContainer, c.onSunContainer, modifier, onBatch)
-            if (onTemplate != null) KitchenAction(R.drawable.ic_history, stringResource(R.string.nutrition_templates_short), null,
+            if (onTemplate != null) KitchenAction(R.drawable.ic_history, stringResource(R.string.nutrition_templates_short),
                 c.roseContainer, c.onRoseContainer, modifier, onTemplate)
-            KitchenAction(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), null,
-                c.surface, c.text, modifier, onRecipe)
-            if (onQuick != null) KitchenAction(R.drawable.ic_edit, stringResource(R.string.nutrition_quick_short), null,
-                c.surface, c.text, modifier, onQuick)
-            if (onManage != null) KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_manage_products), null,
-                c.surface, c.text, modifier, onManage)
+            KitchenAction(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes),
+                c.violetContainer, c.onVioletContainer, modifier, onRecipe)
+            if (onQuick != null) KitchenAction(R.drawable.ic_edit, stringResource(R.string.nutrition_quick_short),
+                c.mintContainer, c.onMintContainer, modifier, onQuick)
+            if (onManage != null) KitchenAction(R.drawable.ic_apps, stringResource(R.string.nutrition_manage_products),
+                c.peachContainer, c.onPeachContainer, modifier, onManage)
         }
     }
 }

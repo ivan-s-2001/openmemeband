@@ -47,6 +47,10 @@ data class OmbColors(
     val onMintContainer: Color,
     val roseContainer: Color,
     val onRoseContainer: Color,
+    val violetContainer: Color,
+    val onVioletContainer: Color,
+    val peachContainer: Color,
+    val onPeachContainer: Color,
     val error: Color,
     val isDark: Boolean,
 )
@@ -69,6 +73,10 @@ val LightOmbColors = OmbColors(
     onMintContainer = Color(0xFF002117),
     roseContainer = Color(0xFFFFD9E2),
     onRoseContainer = Color(0xFF3E0019),
+    violetContainer = Color(0xFFE9DDFB),
+    onVioletContainer = Color(0xFF351561),
+    peachContainer = Color(0xFFFFDCC7),
+    onPeachContainer = Color(0xFF4B210A),
     error = Color(0xFFBA1A1A),
     isDark = false,
 )
@@ -91,6 +99,10 @@ val DarkOmbColors = OmbColors(
     onMintContainer = Color(0xFFB8F0DA),
     roseContainer = Color(0xFF6E2440),
     onRoseContainer = Color(0xFFFFD9E2),
+    violetContainer = Color(0xFF493076),
+    onVioletContainer = Color(0xFFECDFFF),
+    peachContainer = Color(0xFF643419),
+    onPeachContainer = Color(0xFFFFDBC5),
     error = Color(0xFFFFB4AB),
     isDark = true,
 )

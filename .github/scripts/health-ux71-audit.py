@@ -386,7 +386,7 @@ def water_journey():
 
 def carousel_swipe():
     # The visible carousel action supplies the y coordinate; no guessed screen region.
-    node=find("Barcode","Prepared dishes","Saved meals","Recipes",seconds=10)
+    node=find("Barcode","Prepared dishes","Saved meals","Recipes","Штрихкод","Готовые блюда","Сохранённые приёмы","Рецепты","Быстрая запись","Мои продукты","Quick entry","My foods",seconds=10)
     y=center(node)[1]
     w,h=size()
     shell("input","swipe",str(int(w*.85)),str(y),str(int(w*.15)),str(y),"500")
@@ -397,13 +397,13 @@ def meal_journey():
     breakfast()
     tap("Add food","Add",scroll=3)
     initial=dump()
-    for label in ("Barcode","Prepared dishes","Saved meals"):
-        find(label)
+    first_positions = [rect(find(label))[1] for label in ("Barcode","Prepared dishes","Saved meals")]
+    assert max(first_positions)-min(first_positions)<=2,first_positions
     assert not any(match(n,("Basket","Enter macros","Manage products")) for n in initial.iter("node"))
     save_step("meal_first_three")
     carousel_swipe()
-    find("Quick entry")
-    find("My foods")
+    last_positions = [rect(find(label))[1] for label in ("Recipes","Quick entry","My foods")]
+    assert max(first_positions+last_positions)-min(first_positions+last_positions)<=2,(first_positions,last_positions)
     save_step("meal_actions_scroll")
     tap("Quick entry")
     find("Quick entry")
@@ -435,6 +435,22 @@ def meal_journey():
     find("OMB70_TEST_PRODUCT",scroll=5)
     find("OMB70_QUICK",scroll=5)
     save_step("meal_two_recorded")
+
+def meal_carousel_ru():
+    nutrition()
+    breakfast()
+    tap("Добавить продукт","Добавить",scroll=3)
+    y1=[rect(find(label))[1] for label in ("Штрихкод","Готовые блюда")]
+    save_step("meal_color_first_ru_large")
+    carousel_swipe()
+    # A narrow screen has two fully legible cards, so swipe again to the end.
+    if find("Мои продукты",optional=True,seconds=2) is None:
+        carousel_swipe()
+    y2=[rect(find(label))[1] for label in ("Быстрая запись","Мои продукты")]
+    assert max(y1+y2)-min(y1+y2)<=2,(y1,y2)
+    save_step("meal_color_last_ru_large")
+    back()
+    back()
 
 def component_journey():
     shell("am","start","-W","-n",f"{PACKAGE}/club.touchtech.openmemeband.UxAuditActivity","--ez","seed","true")
@@ -506,6 +522,7 @@ try:
     shell("settings","put","system","font_scale","1.5")
     launch();time.sleep(2)
     check_all(True)
+    meal_carousel_ru()
     component_journey()
     print("CHECKS",len(checks),checks,flush=True)
 finally:
