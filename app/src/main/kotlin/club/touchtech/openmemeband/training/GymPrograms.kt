@@ -57,10 +57,10 @@ internal fun GymDraft.nextBlock(afterId: String): GymBlock? {
  * last rounds become singles, so missing planned exercises are never synthesized as facts. */
 internal fun repeatBlocks(session: GymSession, nextId: () -> String): List<GymBlock> = buildList {
     val facts = session.entries.distinctBy { it.id }
-    fun single(entry: GymEntry, rest: Int?) {
+    fun single(entry: GymEntry) {
         val id = entry.slot.exerciseId
         val target = mapOf(id to entry.value)
-        add(GymBlock(nextId(), GymGroup.SINGLE, listOf(id), 1, target, rest, listOf(target), listOf(mapOf(id to entry.kind)),
+        add(GymBlock(nextId(), GymGroup.SINGLE, listOf(id), 1, target, listOf(target), listOf(mapOf(id to entry.kind)),
             mapOf(id to entry.exercise())))
     }
     session.blocks.forEach { block ->
@@ -70,7 +70,7 @@ internal fun repeatBlocks(session: GymSession, nextId: () -> String): List<GymBl
             complete.chunked(30).forEach { chunk ->
                 val targets = chunk.map { round -> round.associate { it.slot.exerciseId to it.value } }
                 val kinds = chunk.map { round -> round.associate { it.slot.exerciseId to it.kind } }
-                add(GymBlock(nextId(), block.group, block.exerciseIds, chunk.size, targets.first(), block.plannedRestSeconds,
+                add(GymBlock(nextId(), block.group, block.exerciseIds, chunk.size, targets.first(),
                     targets, kinds, block.exerciseIds.associateWith { id ->
                         chunk.first().first { it.slot.exerciseId == id }.exercise()
                     }))
@@ -81,12 +81,12 @@ internal fun repeatBlocks(session: GymSession, nextId: () -> String): List<GymBl
             if (round.map { it.slot.exerciseId } == block.exerciseIds) complete.add(round)
             else {
                 flush()
-                round.forEach { single(it, block.plannedRestSeconds) }
+                round.forEach { single(it) }
             }
         }
         flush()
     }
     // Preserve a legacy record even if its group metadata is missing.
     val known = session.blocks.map { it.id }.toSet()
-    facts.filterNot { it.slot.blockId in known }.forEach { single(it, null) }
+    facts.filterNot { it.slot.blockId in known }.forEach { single(it) }
 }

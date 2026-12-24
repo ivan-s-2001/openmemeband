@@ -9,7 +9,7 @@ class GymRegroupTest {
     private var serial = 0
     private fun GymState.act(action: GymAction, t: Long = 100) = applyAction(action, t * 1000) { "new-${serial++}" }
     private fun block(id: String, exercise: String, rounds: Int = 2) = GymBlock(id, GymGroup.SINGLE, listOf(exercise), rounds,
-        mapOf(exercise to GymValue.default(GymCatalog.get(exercise))), 90)
+        mapOf(exercise to GymValue.default(GymCatalog.get(exercise))))
 
     @Test fun mergeAndSplitPreserveOrderTargetsAndKinds() {
         val a = block("a", "squat").copy(roundTargets = listOf(mapOf("squat" to GymValue(10, 10000)), mapOf("squat" to GymValue(8, 20000))),
@@ -54,7 +54,7 @@ class GymRegroupTest {
     @Test fun liveGroupingNeverChangesRecordedFactsAndTypedRoundAdds() {
         var s = GymState().act(GymAction.Start).act(GymAction.AddSingles(listOf("squat", "crunch", "leg_curl"), 1))
         val first = s.draft!!.slot!!
-        s = s.act(GymAction.Record(first, GymValue(9, 10000)), 101).act(GymAction.SkipRest, 102)
+        s = s.act(GymAction.Record(first, GymValue(9, 10000)), 101)
         val original = s.draft!!.entries.single()
         assertEquals(s, s.act(GymAction.Regroup(s.draft!!.blocks.occurrences().toSet(), GymGroup.TRISET), 103))
         val pending = s.draft!!.blocks.drop(1).occurrences().toSet()

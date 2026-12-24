@@ -251,7 +251,7 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
         val value = requireNotNull(initial)
         if (fresh) createExercise(exercise)
         blocks = blocks + GymBlock(UUID.randomUUID().toString(), GymGroup.SINGLE, listOf(exercise.id), 1,
-            mapOf(exercise.id to value), 90, exerciseDefinitions = mapOf(exercise.id to exercise))
+            mapOf(exercise.id to value), exerciseDefinitions = mapOf(exercise.id to exercise))
         picking = false
     }
     blockMenu?.let { block ->
@@ -311,7 +311,6 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
 @Composable
 private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (GymBlock) -> Unit) {
     var rounds by rememberSaveable(block.id) { mutableStateOf(block.plannedRounds.toString()) }
-    var rest by rememberSaveable(block.id) { mutableStateOf((block.plannedRestSeconds ?: 90).toString()) }
     var targets by remember(block.id) { mutableStateOf(block.targets) }
     var kinds by remember(block.id) { mutableStateOf(block.exerciseIds.associateWith { block.kindFor(1, it) }) }
     var roundTargets by remember(block.id) { mutableStateOf(block.roundTargets) }
@@ -329,7 +328,6 @@ private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (Gy
         Text(groupLabel(block.group), style = Omb.text.sheetTitle, color = Omb.colors.text)
         if (targetId == null) {
             NumberField(stringResource(R.string.gym_rounds), rounds, { rounds = it }, Modifier.fillMaxWidth(), true)
-            NumberField(stringResource(R.string.gym_rest_seconds), rest, { rest = it }, Modifier.fillMaxWidth(), true)
             SectionTitle(stringResource(R.string.gym_targets))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (individual) {
@@ -357,16 +355,15 @@ private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (Gy
                 }
             }
             val validRounds = rounds.toIntOrNull()?.takeIf { it in 1..30 }
-            val validRest = rest.toIntOrNull()?.takeIf { it in 0..1200 }
             PillButton(stringResource(R.string.gym_save), {
-                if (validRounds != null && validRest != null) {
+                if (validRounds != null) {
                     val plannedValues = if (individual) values() else emptyList()
                     val plannedKinds = if (individual) types() else List(validRounds) { kinds }
-                    save(block.copy(plannedRounds = validRounds, targets = plannedValues.firstOrNull() ?: targets, plannedRestSeconds = validRest,
+                    save(block.copy(plannedRounds = validRounds, targets = plannedValues.firstOrNull() ?: targets,
                         roundTargets = plannedValues, roundKinds = plannedKinds, roundEnds = block.roundEnds.mapValues { (_, end) -> end.coerceAtMost(validRounds) }.filterValues { it >= 1 },
                         roundStarts = block.roundStarts.mapValues { (id, start) -> start.coerceAtMost((block.roundEnds[id] ?: validRounds).coerceAtMost(validRounds)) }))
                 }
-            }, Modifier.fillMaxWidth(), large = true, enabled = validRounds != null && validRest != null)
+            }, Modifier.fillMaxWidth(), large = true, enabled = validRounds != null)
         } else {
             val current = checkNotNull(targetId)
             Text(gymName(block.exercise(current)), style = Omb.text.cardTitle, color = Omb.colors.text)

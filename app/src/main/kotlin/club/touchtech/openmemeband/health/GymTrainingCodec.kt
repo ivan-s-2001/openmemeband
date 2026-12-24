@@ -55,8 +55,10 @@ internal fun readExercise(o: JSONObject): GymExercise {
 private fun GymValue.json() = JSONObject().put("reps", reps ?: JSONObject.NULL)
     .put("grams", grams ?: JSONObject.NULL).put("seconds", seconds ?: JSONObject.NULL)
 private fun readValue(o: JSONObject) = GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds"))
+
+// Legacy rest keys are neutral for backward compatibility; old timer values are intentionally ignored.
 internal fun GymBlock.json() = JSONObject().put("id", id).put("group", group.name).put("exercises", exerciseIds.asJson { it })
-    .put("rounds", plannedRounds ?: JSONObject.NULL).put("rest", plannedRestSeconds ?: JSONObject.NULL)
+    .put("rounds", plannedRounds ?: JSONObject.NULL).put("rest", 0)
     .put("targets", JSONObject().also { json -> targets.forEach { (id, value) -> json.put(id, value.json()) } })
     .put("round_targets", roundTargets.asJson { target -> JSONObject().also { json -> target.forEach { (id, value) -> json.put(id, value.json()) } } })
     .put("round_kinds", roundKinds.asJson { kinds -> JSONObject().also { json -> kinds.forEach { (id, kind) -> json.put(id, kind.name) } } })
@@ -68,7 +70,7 @@ internal fun readBlock(o: JSONObject): GymBlock {
     val targets = o.optJSONObject("targets")
     fun ints(key: String) = o.optJSONObject(key)?.let { map -> map.keys().asSequence().associateWith { map.getInt(it) } }.orEmpty()
     return GymBlock(o.getString("id"), GymGroup.valueOf(o.getString("group")), (0 until a.length()).map { a.getString(it) },
-        o.nullableInt("rounds"), targets?.keys()?.asSequence()?.associateWith { readValue(targets.getJSONObject(it)) }.orEmpty(), o.nullableInt("rest"),
+        o.nullableInt("rounds"), targets?.keys()?.asSequence()?.associateWith { readValue(targets.getJSONObject(it)) }.orEmpty(),
         o.optJSONArray("round_targets")?.objects()?.map { round -> round.keys().asSequence().associateWith { readValue(round.getJSONObject(it)) } }.orEmpty(),
         o.optJSONArray("round_kinds")?.objects()?.map { round -> round.keys().asSequence().associateWith { GymSetKind.valueOf(round.getString(it)) } }.orEmpty(),
         o.optJSONArray("definitions")?.objects()?.map(::readExercise)?.associateBy { it.id }.orEmpty(), ints("round_ends"), ints("round_starts"), o.optBoolean("free_flow"))
@@ -90,7 +92,7 @@ private fun slot(o: JSONObject) = GymSlot(o.getString("block"), o.getInt("round"
 internal fun GymDraft.json() = JSONObject().put("version", SCHEMA).put("id", id).put("start", startMillis)
     .put("blocks", blocks.asJson(GymBlock::json)).put("selected", selectedBlockId ?: JSONObject.NULL)
     .put("entries", entries.asJson(GymEntry::json)).put("paused", pausedAt ?: JSONObject.NULL).put("paused_ms", pausedMillis)
-    .put("rest_until", restUntil ?: JSONObject.NULL).put("rest_s", restSeconds).put("cardio_start", cardioStartedAt ?: JSONObject.NULL)
+    .put("rest_until", JSONObject.NULL).put("rest_s", 0).put("cardio_start", cardioStartedAt ?: JSONObject.NULL)
     .put("program", programName ?: JSONObject.NULL).put("appointment", appointmentId ?: JSONObject.NULL).put("program_id", programId ?: JSONObject.NULL)
     .put("strength_start", strengthStartedAt ?: JSONObject.NULL)
     .put("active_value", activeValue?.json() ?: JSONObject.NULL).put("active_kind", activeKind?.name ?: JSONObject.NULL)
@@ -100,7 +102,7 @@ internal fun readDraft(o: JSONObject): GymDraft {
     o.schema()
     return GymDraft(o.getString("id"), o.getLong("start"), o.getJSONArray("blocks").objects().map(::readBlock),
         o.nullableString("selected"), o.getJSONArray("entries").objects().map(::readEntry), o.nullableLong("paused"),
-        o.getLong("paused_ms"), o.nullableLong("rest_until"), o.getInt("rest_s"), o.nullableLong("cardio_start"), o.nullableString("program"), o.nullableString("appointment"), o.nullableLong("strength_start"), o.optJSONObject("active_value")?.let(::readValue),
+        o.getLong("paused_ms"), o.nullableLong("cardio_start"), o.nullableString("program"), o.nullableString("appointment"), o.nullableLong("strength_start"), o.optJSONObject("active_value")?.let(::readValue),
         o.nullableString("active_kind")?.let(GymSetKind::valueOf), o.optJSONObject("selected_slot")?.let(::slot),
         o.optJSONArray("skipped_slots")?.objects()?.map(::slot)?.toSet().orEmpty(), o.nullableString("program_id"), o.nullableInt("round_boundary"))
 }

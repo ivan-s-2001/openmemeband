@@ -6,9 +6,6 @@
     <string name="gym_add">Add exercise</string>
     <string name="gym_pause">Pause</string>
     <string name="gym_resume">Resume</string>
-    <string name="gym_rest_time">Rest · %1$s</string>
-    <string name="gym_skip_rest">Skip rest</string>
-    <string name="gym_default_rest">Rest after set · %1$d sec</string>
     <string name="gym_round">Set %1$d · %2$s</string>
     <string name="gym_cardio_start">Start timer</string>
     <string name="gym_cardio_elapsed">Cardio · %1$s</string>
@@ -78,9 +75,6 @@
     <string name="gym_set_next">Next</string>
     <string name="gym_blocks_title">Exercises</string>
     <string name="gym_block_meta">%1$s · Sets: %2$d</string>
-    <string name="gym_rest_title">Rest</string>
-    <string name="gym_minus_seconds">−15 s</string>
-    <string name="gym_plus_seconds">+15 s</string>
     <string name="gym_active_title">Workout in progress</string>
     <string name="gym_active_summary">Exercise groups: %1$d · Sets: %2$d</string>
     <string name="gym_resume_workout">Continue workout</string>
@@ -195,7 +189,6 @@
     <string name="gym_discard_program_changes">Discard unsaved changes?</string>
     <string name="gym_remove_program_confirm">Delete this program? Scheduled workouts and history will remain.</string>
     <string name="gym_rounds">Number of rounds</string>
-    <string name="gym_rest_seconds">Rest, seconds</string>
     <string name="gym_targets">Planned values</string>
     <string name="gym_schedule_date">Workout date</string>
     <string name="gym_schedule_weeks">Weeks (2–12)</string>
@@ -345,6 +338,5 @@
     <string name="gym_add_one_exercise">Add exercise</string>
     <string name="gym_search_pending">Finding exercises…</string>
     <string name="gym_add_without_values_hint">You can log the set later.</string>
-    <string name="gym_rest_settings_short">Rest settings</string>
     <string name="gym_complete_or_clear_values">Complete the values or clear the fields.</string>
 </resources>

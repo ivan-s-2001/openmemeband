@@ -15,7 +15,7 @@ class FastWorkoutTest {
     }
 
     @Test fun unequalCircuitAndExplicitOutOfOrderNeverRewritesFacts() {
-        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 2)).act(GymAction.SetRest(0))
+        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 2))
         val b = s.draft!!.blocks.single().id
         s = s.act(GymAction.ResizeExercise(b, "crunch", 1))
         val order = mutableListOf<String>()
@@ -27,7 +27,7 @@ class FastWorkoutTest {
     }
 
     @Test fun quickAddToPreviouslyRecordedGroupAndSkipRemainDistinctFromActuals() {
-        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids.take(2), 3)).act(GymAction.SetRest(0))
+        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids.take(2), 3))
         val b = s.draft!!.blocks.single().id
         s = s.log().log()
         val facts = s.draft!!.entries
@@ -79,7 +79,7 @@ class FastWorkoutTest {
 
     @Test fun freeWorkoutWaitsForExplicitRoundAndOnlyRecordedEntriesBecomeHistory() {
         val first = GymCatalog.get("squat")
-        var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(first, initial = GymValue(10, 10000))).act(GymAction.SetRest(0))
+        var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(first, initial = GymValue(10, 10000)))
         assertEquals(first.id, s.draft!!.slot!!.exerciseId)
         s = s.log()
         assertEquals(null, s.draft!!.slot)
@@ -92,7 +92,7 @@ class FastWorkoutTest {
         s = s.act(GymAction.Finish)
         assertEquals(1, s.history.single().entries.size)
         assertEquals(null, s.history.single().blocks.single().plannedRounds)
-        val group = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = true)).act(GymAction.SetRest(0))
+        val group = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = true))
         var g = group
         repeat(4) { g = g.log(100L + it) }
         assertEquals(ids, g.draft!!.entries.map { it.slot.exerciseId })
@@ -110,7 +110,7 @@ class FastWorkoutTest {
 
     @Test fun normalizePreservesOriginalNameAndPhysicalFacts() {
         val ex = CustomGymExercise.create("тяга блока верх", GymMuscle.UNKNOWN, GymMeasure.LOAD, "n")
-        var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(ex, initial = GymValue(12, 15000))).act(GymAction.SetRest(0)).log().act(GymAction.Finish)
+        var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(ex, initial = GymValue(12, 15000))).log().act(GymAction.Finish)
         val old = s.history.single().entries.single()
         s = s.act(GymAction.NormalizeExercise(ex.copy(muscle = GymMuscle.BACK, reviewed = true, originId = "lat_pulldown", canonicalName = "Тяга верхнего блока")))
         val actual = s.history.single().entries.single()
@@ -127,20 +127,19 @@ class FastWorkoutTest {
         assertEquals(null, gymSearchScore("абракадабра", "bike", "Велотренажер"))
     }
 
-    @Test fun explicitLogDuringRestKeepsFactAndDoesNotDoubleLog() {
+    @Test fun newRoundLogsImmediatelyAndDoesNotDoubleLog() {
         var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(GymCatalog.get("squat")))
         s = s.log(100)
-        assertTrue(s.draft!!.remainingRest(101000) > 0)
         s = s.act(GymAction.ContinueRound(s.draft!!.selectedBlockId!!, 1), 101)
         val slot = s.draft!!.slot!!
-        val event = GymAction.Record(slot, GymValue(12, 10000), allowDuringRest = true)
+        val event = GymAction.Record(slot, GymValue(12, 10000))
         s = s.act(event, 101)
         assertEquals(2, s.draft!!.entries.size)
         assertEquals(s, s.act(event, 102))
     }
 
     @Test fun eachFreeRoundWaitsEvenIfUnequalFutureRoundsAlreadyExist() {
-        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 4, freeFlow = true)).act(GymAction.SetRest(0))
+        var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids, 4, freeFlow = true))
         val b = s.draft!!.blocks.single().id
         s = s.act(GymAction.ResizeExercise(b, ids.first(), 3))
         repeat(4) { s = s.log(100L + it) }
@@ -172,7 +171,7 @@ class FastWorkoutTest {
         (1..5).forEach { count ->
             val ids = all.take(count)
             val group = if (count == 1) GymGroup.SINGLE else GymGroup.CIRCUIT
-            var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(group, ids, 1, freeFlow = true)).act(GymAction.SetRest(0))
+            var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(group, ids, 1, freeFlow = true))
             val block = s.draft!!.blocks.single().id
             s = s.log()
             val old = s.draft!!.entries

@@ -11,13 +11,11 @@ class GymTrainingTest {
     private fun start() = GymState().act(GymAction.Start, 100)
     private fun GymState.log(value: GymValue, seconds: Long) = act(GymAction.Record(draft!!.slot!!, value), seconds)
 
-    @Test fun freeTrainingRecordsActualValuesAndCorrectsDuringRestWithoutResettingTimer() {
+    @Test fun freeTrainingRecordsActualValuesAndCorrectsWithoutResettingPosition() {
         var state = start().act(GymAction.AddBlock(GymGroup.SINGLE, listOf("leg_extension")), 101)
         val slot = state.draft!!.slot!!
         state = state.log(GymValue(reps = 25, grams = 10000), 120)
-        assertEquals(90, state.draft!!.remainingRest(120000))
         state = state.act(GymAction.Correct(state.draft!!.entries.single().id, GymValue(reps = 20, grams = 12500)), 130)
-        assertEquals(80, state.draft!!.remainingRest(130000))
         assertEquals(GymValue(reps = 20, grams = 12500), state.draft!!.entries.single().value)
         val repeated = state.act(GymAction.Record(slot, GymValue(reps = 20, grams = 12500)), 220)
         assertEquals(state, repeated) // old button cannot accidentally log the next set
@@ -32,16 +30,13 @@ class GymTrainingTest {
         state = state.log(GymValue(25, 10000), 120)
         assertEquals("leg_curl", state.draft!!.slot!!.exerciseId)
         assertEquals(1, state.draft!!.slot!!.round)
-        assertEquals(0, state.draft!!.remainingRest(120000))
         assertEquals(1, state.draft!!.entries.size)
         state = state.log(GymValue(22, 10000), 140)
-        assertEquals(90, state.draft!!.remainingRest(140000))
         assertNull(state.draft!!.slot)
         state = state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 140)
         assertEquals("leg_extension", state.draft!!.slot!!.exerciseId)
         assertEquals(2, state.draft!!.slot!!.round)
-        assertEquals(state, state.log(GymValue(25, 10000), 141))
-        state = state.act(GymAction.SkipRest, 142).log(GymValue(25, 10000), 143)
+        state = state.log(GymValue(25, 10000), 143)
         assertEquals(3, state.draft!!.entries.size)
     }
 
@@ -56,20 +51,16 @@ class GymTrainingTest {
             assertNull(state.draft!!.slot)
             state = state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 130)
             assertEquals(2, state.draft!!.slot!!.round)
-            assertEquals(90, state.draft!!.remainingRest(130000))
         }
     }
 
-    @Test fun pausedRestTimerFreezesAndResumesWithoutLosingPosition() {
+    @Test fun pauseFreezesWorkoutClockAndResumesWithoutLosingPosition() {
         var state = start().act(GymAction.AddBlock(GymGroup.SINGLE, listOf("crunch")), 101).log(GymValue(reps = 20), 110)
         state = state.act(GymAction.TogglePause, 120)
-        assertEquals(80, state.draft!!.remainingRest(500000))
         assertEquals(20, state.draft!!.elapsedSeconds(500000))
         assertEquals(state, state.act(GymAction.ContinueRound(state.draft!!.selectedBlockId!!, 1), 500))
         state = state.act(GymAction.TogglePause, 500)
-        assertEquals(80, state.draft!!.remainingRest(500000))
-        state = state.act(GymAction.AdjustRest(-15), 501)
-        assertEquals(64, state.draft!!.remainingRest(501000))
+        assertEquals(20, state.draft!!.elapsedSeconds(500000))
         assertEquals(21, state.draft!!.elapsedSeconds(501000))
     }
 
@@ -83,7 +74,6 @@ class GymTrainingTest {
         assertEquals(state, state.act(GymAction.Finish, 310))
         state = state.log(GymValue(seconds = 125), 310)
         assertNull(state.draft!!.cardioStartedAt)
-        assertEquals(0, state.draft!!.remainingRest(310000))
         state = state.act(GymAction.Finish, 320)
         assertNull(state.draft)
         assertEquals(125, state.history.single().entries.single().value.seconds)
@@ -106,7 +96,7 @@ class GymTrainingTest {
         var state = start().act(GymAction.AddBlock(GymGroup.SUPERSET, listOf("squat", "leg_curl")), 101)
         val firstBlock = state.draft!!.selectedBlockId!!
         state = state.log(GymValue(25, 10000), 110).act(GymAction.AddBlock(GymGroup.SINGLE, listOf("crunch")), 111)
-        state = state.log(GymValue(reps = 20), 112).act(GymAction.SkipRest, 113)
+        state = state.log(GymValue(reps = 20), 112)
         state = state.act(GymAction.SelectBlock(firstBlock), 114)
         assertEquals("leg_curl", state.draft!!.slot!!.exerciseId)
         assertEquals(1, state.draft!!.slot!!.round)

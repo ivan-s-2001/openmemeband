@@ -50,7 +50,6 @@ internal fun regroupBlocks(blocks: List<GymBlock>, selected: Set<GymOccurrence>,
         }
         fun kinds(round: Int) = refs.associate { ref -> ref.exerciseId to owners.getValue(ref).kindFor(round, ref.exerciseId) }
         return GymBlock(id, kind, ids, rounds, if (rounds == null) emptyMap() else targets(1),
-            owners.values.first().plannedRestSeconds,
             rounds?.let { count -> List(count) { targets(it + 1) } }.orEmpty(),
             rounds?.let { count -> List(count) { kinds(it + 1) } }.orEmpty(), definitions,
             if (rounds == null) emptyMap() else refs.associate { it.exerciseId to checkNotNull(owners.getValue(it).finalRound(it.exerciseId)) },

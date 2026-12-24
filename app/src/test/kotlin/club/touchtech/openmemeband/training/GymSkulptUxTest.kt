@@ -17,14 +17,13 @@ class GymSkulptUxTest {
         assertEquals("squat", state.draft!!.slot!!.exerciseId)
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 10000), GymSetKind.WARMUP), 101)
         val first = state.draft!!.entries.first()
-        state = state.act(GymAction.ContinueRound(first.slot.blockId, 1), 102).act(GymAction.SkipRest, 102)
+        state = state.act(GymAction.ContinueRound(first.slot.blockId, 1), 102)
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(8, 20000), GymSetKind.FAILURE), 103)
         val last = state.draft!!.entries.last()
         assertEquals(state, state.act(GymAction.UndoLast(first.id)))
         state = state.act(GymAction.UndoLast(last.id))
         assertEquals(listOf(first), state.draft!!.entries)
         assertEquals(2, state.draft!!.slot!!.round)
-        assertEquals(0, state.draft!!.remainingRest(104000))
     }
 
     @Test fun repetitionBasesTargetsOnActualSetsIncludingIncompleteCircuitAndTypes() {
@@ -69,7 +68,7 @@ class GymSkulptUxTest {
     }
 
     @Test fun plannedRoundExtensionRepeatsLastTargetAndCorrectionKeepsType() {
-        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 2, mapOf("squat" to GymValue(15, 5000)), 0,
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 2, mapOf("squat" to GymValue(15, 5000)),
             listOf(mapOf("squat" to GymValue(15, 5000)), mapOf("squat" to GymValue(8, 15000))),
             listOf(mapOf("squat" to GymSetKind.WARMUP), mapOf("squat" to GymSetKind.WORKING)))
         val program = GymProgram("program", "Тест", listOf(block))
@@ -85,7 +84,7 @@ class GymSkulptUxTest {
     }
 
     @Test fun plannedWorkoutRequiresExplicitRoundExtensionBeforeRecordingExtraSet() {
-        val block = GymBlock("b", GymGroup.SINGLE, listOf("crunch"), 1, mapOf("crunch" to GymValue(10)), 0)
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("crunch"), 1, mapOf("crunch" to GymValue(10)))
         val plan = GymProgram("program", "Тест", listOf(block))
         var state = GymState(programs = listOf(plan)).act(GymAction.StartProgram(plan.id))
         val id = state.draft!!.blocks.single().id

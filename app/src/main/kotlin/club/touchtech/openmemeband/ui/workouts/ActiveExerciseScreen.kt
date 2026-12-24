@@ -128,8 +128,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }
     val valid = currentExercise?.let { value.validFor(it) } == true
     val main = exerciseMainAction(draft, ref, now)
-    val resting = draft.remainingRest(now)
-    var restSettings by rememberSaveable { mutableStateOf(false) }
     var choosingKind by rememberSaveable { mutableStateOf(false) }
     var setMenu by rememberSaveable { mutableStateOf(false) }
     var roundMenu by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +172,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val actionTitle = stringResource(when (main) {
         ExerciseMainAction.RESUME -> R.string.gym_resume
         ExerciseMainAction.GO_CURRENT -> R.string.gym_go_current
-        ExerciseMainAction.SKIP_REST -> R.string.gym_skip_rest
         ExerciseMainAction.SELECT -> R.string.gym_select_exercise
         ExerciseMainAction.START -> R.string.gym_start_set
         ExerciseMainAction.LOG -> R.string.gym_log
@@ -199,7 +196,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val isBoundary = main == ExerciseMainAction.CONTINUE || main == ExerciseMainAction.FINISH_BLOCK
     val canAdd = gymCanAdd(draft)
     val groupTarget = draft.selectedBlock?.takeIf { canAdd && it.plannedRounds != null && it.exerciseIds.size < 50 }
-    val canRegroup = canAdd && resting == 0 && refs.size > 1
+    val canRegroup = canAdd && refs.size > 1
     val canExtendPlan = canAdd && !isBoundary && !block.freeFlow && block.plannedRounds?.let { it < 30 } != false
     val addPlannedSetLabel = if (grouped) R.string.gym_add_member_set else R.string.gym_add_round
     val primaryAction: @Composable (Modifier) -> Unit = { modifier ->
@@ -209,11 +206,10 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             when (main) {
                 ExerciseMainAction.RESUME -> manual.act(GymAction.TogglePause)
                 ExerciseMainAction.GO_CURRENT -> activeRef?.let(::browse)
-                ExerciseMainAction.SKIP_REST -> manual.act(GymAction.SkipRest)
                 ExerciseMainAction.SELECT -> draft.nextPendingFor(block, ref.exerciseId)?.let { manual.act(GymAction.SelectSlot(it)) }
                 ExerciseMainAction.START -> current?.let { manual.act(GymAction.StartSet(it, value, kind)) { seconds = null } }
                 ExerciseMainAction.LOG -> current?.let {
-                    manual.act(GymAction.Record(it, value, kind, allowDuringRest = true)) {
+                    manual.act(GymAction.Record(it, value, kind)) {
                         manual.state.value?.draft?.slot?.ref()?.let(::browse)
                     }
                 }
@@ -286,7 +282,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             }
             if (current != null && !draft.isPerforming && draft.pausedAt == null) {
                 val prev = activeState.previousActual(exercise.id)
-                val timerAvailable = exercise.measure == GymMeasure.DURATION && resting == 0
+                val timerAvailable = exercise.measure == GymMeasure.DURATION
                 if (timerAvailable || (prev != null && prev != value)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (timerAvailable) PillButton(stringResource(R.string.gym_start_timer),
                         { manual.act(GymAction.StartSet(current, null, kind)) { seconds = null } }, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
@@ -338,7 +334,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }, footer = {
         if (!imeVisible) {
             addActions()
-            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) }, onRest = { restSettings = true })
+            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
         }
     }) {
         if (failed) item(key = "error") { TrainingReadError(manual::reload, busy) }
@@ -437,7 +433,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                     }
                 }
             }
-            if (expanded && canAdd && draft.entries.none { it.slot.blockId == block.id } && resting == 0) {
+            if (expanded && canAdd && draft.entries.none { it.slot.blockId == block.id }) {
                 DeleteButton(stringResource(R.string.gym_remove_workout_exercise), {
                     if (confirming) manual.act(GymAction.RemoveOccurrence(GymOccurrence(block.id, exercise.id))) { setMenu = false; manual.state.value?.draft?.activeExerciseRef()?.let(::browse) ?: run { expanded = false } }
                     else confirming = true
@@ -472,7 +468,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             }
         }
     }
-    if (restSettings) RestEditor(draft, now, manual, busy) { restSettings = false }
     if (choosingKind) OmbSheet(onDismiss = { choosingKind = false }) {
         Text(stringResource(R.string.gym_set_type), style = Omb.text.sheetTitle, color = Omb.colors.text)
         RowGroup {
@@ -620,7 +615,6 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     var prompted by rememberSaveable(draft?.id) { mutableStateOf(false) }
     var catalog by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
-    var restSettings by rememberSaveable { mutableStateOf(false) }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(draft?.id, draft?.pausedAt) {
         if (draft != null && !prompted && gymCanAdd(draft)) { prompted = true; adding = true }
@@ -630,7 +624,7 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     }, footer = {
         if (draft != null && !imeVisible) {
             if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_one_exercise), { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
-            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) }, onRest = { restSettings = true })
+            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
         }
     }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
@@ -654,5 +648,4 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
         DeleteButton(stringResource(R.string.gym_discard), { manual.act(GymAction.Discard) { discard = false } }, Modifier.fillMaxWidth(), confirmed = true, enabled = !busy)
         PillButton(stringResource(R.string.gym_cancel), { discard = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
     }
-    if (restSettings && draft != null) RestEditor(draft, now, manual, busy) { restSettings = false }
 }

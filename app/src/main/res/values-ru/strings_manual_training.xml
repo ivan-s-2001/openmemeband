@@ -6,9 +6,6 @@
     <string name="gym_add">Упражнение</string>
     <string name="gym_pause">Пауза</string>
     <string name="gym_resume">Продолжить</string>
-    <string name="gym_rest_time">Отдых · %1$s</string>
-    <string name="gym_skip_rest">Пропустить отдых</string>
-    <string name="gym_default_rest">Отдых после подхода · %1$d сек</string>
     <string name="gym_round">Подход %1$d · %2$s</string>
     <string name="gym_cardio_start">Запустить таймер</string>
     <string name="gym_cardio_elapsed">Кардио · %1$s</string>
@@ -78,9 +75,6 @@
     <string name="gym_set_next">Далее</string>
     <string name="gym_blocks_title">Упражнения</string>
     <string name="gym_block_meta">%1$s · Подходы: %2$d</string>
-    <string name="gym_rest_title">Отдых</string>
-    <string name="gym_minus_seconds">−15 с</string>
-    <string name="gym_plus_seconds">+15 с</string>
     <string name="gym_active_title">Тренировка в процессе</string>
     <string name="gym_active_summary">Группы: %1$d · Подходы: %2$d</string>
     <string name="gym_resume_workout">Продолжить тренировку</string>
@@ -195,7 +189,6 @@
     <string name="gym_discard_program_changes">Удалить несохранённые изменения?</string>
     <string name="gym_remove_program_confirm">Удалить программу? Расписание и история сохранятся.</string>
     <string name="gym_rounds">Количество подходов (кругов)</string>
-    <string name="gym_rest_seconds">Отдых, сек</string>
     <string name="gym_targets">Целевые значения</string>
     <string name="gym_schedule_date">Дата тренировки</string>
     <string name="gym_schedule_weeks">Недель (2–12)</string>
@@ -345,6 +338,5 @@
     <string name="gym_add_one_exercise">Добавить упражнение</string>
     <string name="gym_search_pending">Ищем упражнения…</string>
     <string name="gym_add_without_values_hint">Подход можно записать позже.</string>
-    <string name="gym_rest_settings_short">Настроить отдых</string>
     <string name="gym_complete_or_clear_values">Заполните показатели или очистите поля.</string>
 </resources>

@@ -1,6 +1,7 @@
 package club.touchtech.openmemeband.health
 
 import club.touchtech.openmemeband.training.CustomGymExercise
+import club.touchtech.openmemeband.training.GymAction
 import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymDraft
 import club.touchtech.openmemeband.training.GymEntry
@@ -12,8 +13,10 @@ import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymSlot
+import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.TrainingMuscle
+import club.touchtech.openmemeband.training.applyAction
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -29,15 +32,28 @@ class GymTrainingCodecTest {
         assertEquals(GymSetKind.WORKING, old.entries.single().kind)
         assertNull(old.blocks.first().plannedRounds)
         val oldDraft = readDraft(JSONObject("""{"version":1,"id":"s","start":1000,"blocks":$oldBlocks,"entries":$entries,
-            "selected":"a","paused":null,"paused_ms":0,"rest_until":null,"rest_s":90,"cardio_start":null}"""))
+            "selected":"a","paused":null,"paused_ms":0,"rest_until":999999999,"rest_s":90,"cardio_start":null}"""))
         assertNull(oldDraft.slot) // Legacy completed round waits for explicit continuation.
         assertNull(oldDraft.appointmentId)
+        assertEquals(0, oldDraft.json().getInt("rest_s"))
+        assertEquals(true, oldDraft.json().isNull("rest_until"))
         assertEquals(oldDraft, readDraft(JSONObject(oldDraft.json().toString())))
+    }
+
+    @Test fun legacyRunningRestCannotBlockTheNextRecordedSet() {
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 2, mapOf("squat" to GymValue(10, 5000)))
+        val first = GymEntry("first", GymSlot("b", 1, "squat"), GymValue(10, 5000), 1100)
+        val saved = GymDraft("draft", 1000, listOf(block), "b", listOf(first)).json()
+            .put("rest_until", 999999999L).put("rest_s", 1200)
+        val recovered = readDraft(saved)
+        val state = GymState(draft = recovered).applyAction(GymAction.Record(checkNotNull(recovered.slot), GymValue(12, 5000)), 1200) { "second" }
+        assertEquals(2, state.draft!!.entries.size)
+        assertEquals(0, state.draft!!.json().getInt("rest_s"))
     }
 
     @Test fun programAndSavedSessionPreserveCustomExerciseTargetsAndActuals() {
         val exercise = CustomGymExercise.create("Моя тяга", GymMuscle.BACK, GymMeasure.LOAD, "custom")
-        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 3, mapOf(exercise.id to GymValue(20, 5000)), 30,
+        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 3, mapOf(exercise.id to GymValue(20, 5000)),
             listOf(mapOf(exercise.id to GymValue(20, 5000)), mapOf(exercise.id to GymValue(12, 10000)), mapOf(exercise.id to GymValue(8, 15000))),
             listOf(mapOf(exercise.id to GymSetKind.WARMUP), mapOf(exercise.id to GymSetKind.WORKING), mapOf(exercise.id to GymSetKind.DROP)), mapOf(exercise.id to exercise))
         val program = GymProgram("p", "Спина", listOf(block))

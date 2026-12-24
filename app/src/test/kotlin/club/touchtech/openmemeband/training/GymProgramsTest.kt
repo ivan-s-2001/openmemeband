@@ -14,8 +14,8 @@ class GymProgramsTest {
     private val date = LocalDate.of(2026, 12, 23)
     private fun program(): GymProgram = GymProgram("plan", "Ноги и спина", listOf(
         GymBlock("a", GymGroup.SUPERSET, listOf("leg_extension", "leg_curl"), 2,
-            mapOf("leg_extension" to GymValue(20, 10000), "leg_curl" to GymValue(20, 15000)), 0),
-        GymBlock("b", GymGroup.SINGLE, listOf("crunch"), 1, mapOf("crunch" to GymValue(15)), 0),
+            mapOf("leg_extension" to GymValue(20, 10000), "leg_curl" to GymValue(20, 15000))),
+        GymBlock("b", GymGroup.SINGLE, listOf("crunch"), 1, mapOf("crunch" to GymValue(15))),
     ))
 
     @Test fun plannedSetsAdvanceWithoutChangingRealFactsAndFinishIsExplicit() {
@@ -92,7 +92,7 @@ class GymProgramsTest {
         assertFalse(state.appointmentComplete(appointment.id))
         assertEquals(state, state.act(action))
         assertEquals(state.history, reconcileTrainingHistory(before, state, action).history)
-        assertEquals(state.history, reconcileTrainingHistory(state, state.copy(history = emptyList()), GymAction.SetRest(30)).history)
+        assertEquals(state.history, reconcileTrainingHistory(state, state.copy(history = emptyList()), GymAction.TogglePause).history)
         val reopened = state.act(GymAction.Discard).act(GymAction.StartAppointment(appointment.id))
         assertEquals(appointment.id, reopened.draft?.appointmentId)
     }

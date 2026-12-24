@@ -101,7 +101,7 @@ class ActiveTrainingLogicTest {
         assertEquals(WorkoutMemberStatus.ROUND_RECORDED, status("squat"))
         assertEquals(WorkoutMemberStatus.CURRENT, status("leg_curl"))
         val second = state.draft!!.slot!!
-        state = state.act(GymAction.Record(second, GymValue(10, 5000), allowDuringRest = true), 102)
+        state = state.act(GymAction.Record(second, GymValue(10, 5000)), 102)
         assertEquals(1, state.draft!!.roundBoundary)
         assertEquals(WorkoutMemberStatus.ROUND_RECORDED, status("leg_curl"))
         state = state.act(GymAction.ContinueRound(first.blockId, 1), 103)
@@ -118,7 +118,7 @@ class ActiveTrainingLogicTest {
         val blockId = state.draft!!.selectedBlock!!.id
         repeat(3) { index ->
             val current = state.draft!!.slot!!
-            state = state.act(GymAction.Record(current, GymValue(10, 5000), allowDuringRest = true), 101L + index)
+            state = state.act(GymAction.Record(current, GymValue(10, 5000)), 101L + index)
         }
         val boundary = state.draft!!
         val block = boundary.selectedBlock!!
@@ -182,14 +182,14 @@ class ActiveTrainingLogicTest {
         assertEquals(listOf(WorkoutBlockStatus.ACTIVE, WorkoutBlockStatus.UPCOMING), state.draft!!.blocks.map { state.draft!!.blockStatus(it) })
         state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101)
         assertEquals(ExerciseRef(firstBlock.id, "leg_curl"), state.draft!!.activeExerciseRef())
-        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000), allowDuringRest = true), 102)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 102)
         assertEquals(WorkoutBlockStatus.ROUND_BOUNDARY, state.draft!!.blockStatus(firstBlock))
         assertEquals(ExerciseRef(firstBlock.id, "leg_curl"), state.draft!!.activeExerciseRef())
         assertEquals(null, state.draft!!.slot)
         state = state.act(GymAction.FinishBlock(firstBlock.id), 103)
         assertEquals(WorkoutBlockStatus.CLOSED, state.draft!!.blockStatus(firstBlock))
         assertEquals(ExerciseRef(nextBlock.id, "crunch"), state.draft!!.activeExerciseRef())
-        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(12), allowDuringRest = true), 104)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(12)), 104)
         state = state.act(GymAction.FinishBlock(nextBlock.id), 105)
         assertEquals(null, state.draft!!.activeExerciseRef())
         assertEquals(listOf(WorkoutBlockStatus.CLOSED, WorkoutBlockStatus.CLOSED), state.draft!!.blocks.map { state.draft!!.blockStatus(it) })

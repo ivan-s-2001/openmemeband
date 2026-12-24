@@ -38,7 +38,7 @@ internal fun GymDraft.rows(ref: ExerciseRef): List<WorkoutSetRow> {
     }
 }
 
-internal enum class ExerciseMainAction { RESUME, GO_CURRENT, SKIP_REST, SELECT, START, LOG, CONTINUE, FINISH_BLOCK, BACK }
+internal enum class ExerciseMainAction { RESUME, GO_CURRENT, SELECT, START, LOG, CONTINUE, FINISH_BLOCK, BACK }
 
 internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long): ExerciseMainAction {
     if (draft.pausedAt != null) return ExerciseMainAction.RESUME
