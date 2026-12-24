@@ -80,3 +80,42 @@ internal fun removeOccurrence(blocks: List<GymBlock>, ref: GymOccurrence): List<
         roundKinds = block.roundKinds.map { it - ref.exerciseId }, exerciseDefinitions = block.exerciseDefinitions - ref.exerciseId, roundEnds = block.roundEnds - ref.exerciseId, roundStarts = block.roundStarts - ref.exerciseId)
     return blocks.map { if (it.id == block.id) replacement else it }
 }
+
+/** A confirmed removal affects only this occurrence in the in-progress workout.
+ * Matching the confirmed fact IDs against the current transaction prevents stale dialogs from
+ * deleting newly recorded sets. Other members' facts, skips and the current cursor stay intact. */
+internal fun GymDraft.removeWorkoutOccurrence(ref: GymOccurrence, confirmedEntryIds: Set<String>?): GymDraft {
+    if (pausedAt != null || isPerforming) return this
+    val ownerIndex = blocks.indexOfFirst { it.id == ref.blockId && ref.exerciseId in it.exerciseIds }
+    if (ownerIndex < 0) return this
+    fun GymSlot.matches() = blockId == ref.blockId && exerciseId == ref.exerciseId
+    val recordedIds = entries.filter { it.slot.matches() }.mapTo(mutableSetOf()) { it.id }
+    if (confirmedEntryIds != null && confirmedEntryIds != recordedIds) return this
+    if (recordedIds.isNotEmpty() && confirmedEntryIds == null) return this
+    val remaining = removeOccurrence(blocks, ref)
+    val next = copy(blocks = remaining, entries = entries.filterNot { it.slot.matches() },
+        skippedSlots = skippedSlots.filterNot { it.matches() }.toSet(), selectedSlot = selectedSlot?.takeUnless { it.matches() })
+    if (selectedBlockId != ref.blockId) return next
+
+    // If the whole selected entity disappeared, continue from its old place in the feed,
+    // skipping completed entities and wrapping once just as FinishBlock does.
+    val replacement = next.selectedBlock
+    if (replacement == null) {
+        val following = (remaining.drop(ownerIndex) + remaining.take(ownerIndex)).firstOrNull { !next.completed(it) }
+        return next.copy(selectedBlockId = following?.id, selectedSlot = null, roundBoundary = null,
+            activeValue = null, activeKind = null)
+    }
+
+    val oldSlot = slot
+    val removedActive = oldSlot?.matches() == true
+    if (!removedActive) return next
+    val round = checkNotNull(oldSlot).round
+    val roundDone = replacement.exerciseIds.all { id ->
+        val key = GymSlot(replacement.id, round, id)
+        !replacement.contains(key) || key in next.skippedSlots || next.entries.any { it.slot == key }
+    }
+    // Removing the final pending member of a free-flow round is still a round boundary,
+    // not an implicit new round or an unexpected jump to another block.
+    return next.copy(selectedSlot = null, roundBoundary = round.takeIf { replacement.freeFlow && roundDone },
+        activeValue = null, activeKind = null)
+}

@@ -326,14 +326,14 @@
     <string name="gym_continue_round">Новый круг</string>
     <string name="gym_finish_group">Завершить суперсет</string>
     <string name="gym_finish_exercise">Завершить упражнение</string>
-    <string name="gym_finish_group_confirm">Завершить суперсет досрочно? Записанные подходы сохранятся.</string>
+    <string name="gym_finish_group_confirm">Завершить суперсет? Записанные подходы сохранятся.</string>
     <string name="gym_set_skipped">Пропущен</string>
     <string name="gym_all_sets">Все подходы</string>
     <string name="gym_create_superset_action">Создать суперсет</string>
     <string name="gym_add_superset_member_action">Добавить в суперсет</string>
     <string name="gym_return_round_summary">К итогу круга</string>
     <string name="gym_add_member_set">Добавить подход к упражнению</string>
-    <string name="gym_finish_exercise_confirm">Завершить упражнение досрочно? Записанные подходы сохранятся.</string>
+    <string name="gym_finish_exercise_confirm">Завершить упражнение? Записанные подходы сохранятся.</string>
     <string name="gym_finish_group_early">Завершить досрочно</string>
     <string name="gym_add_one_exercise">Добавить упражнение</string>
     <string name="gym_search_pending">Ищем упражнения…</string>
@@ -363,4 +363,8 @@
     <string name="gym_pace_value">%1$s / км</string>
     <string name="gym_order_exercises">Порядок упражнений</string>
     <string name="gym_block_actions">Действия блока</string>
+    <string name="gym_finish_pending_hint">Оставшиеся подходы будут пропущены.</string>
+    <string name="gym_remove_workout_exercise_confirm">Убрать «%1$s» из тренировки?</string>
+    <string name="gym_remove_workout_exercise_sets">Будут удалены записанные подходы: %1$d.</string>
+    <string name="gym_remove_workout_exercise_hint">Остальные упражнения и подходы сохранятся.</string>
 </resources>

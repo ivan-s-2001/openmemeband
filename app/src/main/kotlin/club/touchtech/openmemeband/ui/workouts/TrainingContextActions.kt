@@ -1,20 +1,27 @@
 package club.touchtech.openmemeband.ui.workouts
 
+import club.touchtech.openmemeband.training.GymBlock
 import club.touchtech.openmemeband.training.GymDraft
 
 /** These are visibility rules, not substitutes for the reducer's validation. */
 internal fun gymCanAdd(draft: GymDraft): Boolean = draft.pausedAt == null && !draft.isPerforming
 internal fun gymCanFinish(draft: GymDraft): Boolean = draft.entries.isNotEmpty() && !draft.isPerforming
 
-/** The next exercise belongs to the active editor, never to the end of workout history. */
-internal enum class WorkoutAddPlacement { ACTIVE_FORM, ROUND_DECISION, AFTER_SUMMARY, HIDDEN }
+/** One feed entity is either a whole exercise/superset or the next-exercise action.
+ * The insertion anchor is persisted workout selection, not the temporary expanded member. */
+internal sealed interface WorkoutFeedItem {
+    data class Block(val block: GymBlock) : WorkoutFeedItem
+    data object AddNext : WorkoutFeedItem
+}
 
-internal fun GymDraft.workoutAddPlacement(browsed: ExerciseRef?, expanded: Boolean): WorkoutAddPlacement {
-    if (!gymCanAdd(this)) return WorkoutAddPlacement.HIDDEN
-    val selected = selectedBlock ?: return WorkoutAddPlacement.AFTER_SUMMARY
-    if (!expanded || browsed?.blockId != selected.id) return WorkoutAddPlacement.HIDDEN
-    if (blockStatus(selected) == WorkoutBlockStatus.ROUND_BOUNDARY) return WorkoutAddPlacement.ROUND_DECISION
-    return if (slot?.ref() == browsed) WorkoutAddPlacement.ACTIVE_FORM else WorkoutAddPlacement.HIDDEN
+internal fun GymDraft.workoutFeedItems(): List<WorkoutFeedItem> = buildList {
+    val canAdd = gymCanAdd(this@workoutFeedItems)
+    val anchor = selectedBlock?.id ?: blocks.lastOrNull()?.id
+    if (canAdd && anchor == null) add(WorkoutFeedItem.AddNext)
+    for (block in blocks) {
+        add(WorkoutFeedItem.Block(block))
+        if (canAdd && block.id == anchor) add(WorkoutFeedItem.AddNext)
+    }
 }
 
 /** Group creation and adding a participant belong beside that block's title. */

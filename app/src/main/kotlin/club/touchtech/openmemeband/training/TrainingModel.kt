@@ -372,7 +372,7 @@ sealed interface GymAction {
     data class SaveSession(val session: GymSession) : GymAction
     data class RemoveSession(val id: String) : GymAction
     data class Regroup(val occurrences: Set<GymOccurrence>, val group: GymGroup?) : GymAction
-    data class RemoveOccurrence(val occurrence: GymOccurrence) : GymAction
+    data class RemoveOccurrence(val occurrence: GymOccurrence, val confirmedEntryIds: Set<String>? = null) : GymAction
     data class AddRound(val blockId: String, val exerciseId: String? = null, val kind: GymSetKind? = null) : GymAction
     data class SelectBlock(val id: String) : GymAction
     data class StartSet(val slot: GymSlot, val value: GymValue? = null, val kind: GymSetKind? = null) : GymAction
@@ -663,15 +663,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 ?: blocks.firstOrNull { !d.completed(it) }
             update(d.copy(blocks = blocks, selectedBlockId = next?.id, selectedSlot = null, roundBoundary = null))
         }
-        is GymAction.RemoveOccurrence -> {
-            if (d.pausedAt != null ||
-                d.isPerforming ||
-                d.entries.any { it.slot.blockId == action.occurrence.blockId } ||
-                d.skippedSlots.any { it.blockId == action.occurrence.blockId }) return this
-            val blocks = removeOccurrence(d.blocks, action.occurrence)
-            val next = blocks.firstOrNull { it.id == d.selectedBlockId && !d.completed(it) } ?: blocks.firstOrNull { !d.completed(it) }
-            update(d.copy(blocks = blocks, selectedBlockId = next?.id, selectedSlot = null, roundBoundary = null))
-        }
+        is GymAction.RemoveOccurrence -> update(d.removeWorkoutOccurrence(action.occurrence, action.confirmedEntryIds))
         is GymAction.AddRound -> {
             val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this
             val rounds = block.plannedRounds ?: return this

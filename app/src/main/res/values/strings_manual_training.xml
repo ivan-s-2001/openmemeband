@@ -326,14 +326,14 @@
     <string name="gym_continue_round">Next round</string>
     <string name="gym_finish_group">Finish superset</string>
     <string name="gym_finish_exercise">Finish exercise</string>
-    <string name="gym_finish_group_confirm">Finish the superset early? Logged sets will be saved.</string>
+    <string name="gym_finish_group_confirm">Finish the superset? Logged sets will be saved.</string>
     <string name="gym_set_skipped">Skipped</string>
     <string name="gym_all_sets">All sets</string>
     <string name="gym_create_superset_action">Create superset</string>
     <string name="gym_add_superset_member_action">Add to superset</string>
     <string name="gym_return_round_summary">Round summary</string>
     <string name="gym_add_member_set">Add set to exercise</string>
-    <string name="gym_finish_exercise_confirm">Finish the exercise early? Logged sets will be saved.</string>
+    <string name="gym_finish_exercise_confirm">Finish the exercise? Logged sets will be saved.</string>
     <string name="gym_finish_group_early">Finish early</string>
     <string name="gym_add_one_exercise">Add exercise</string>
     <string name="gym_search_pending">Finding exercises…</string>
@@ -363,4 +363,8 @@
     <string name="gym_pace_value">%1$s / km</string>
     <string name="gym_order_exercises">Exercise order</string>
     <string name="gym_block_actions">Block actions</string>
+    <string name="gym_finish_pending_hint">Remaining sets will be skipped.</string>
+    <string name="gym_remove_workout_exercise_confirm">Remove %1$s from this workout?</string>
+    <string name="gym_remove_workout_exercise_sets">Recorded sets to be deleted: %1$d.</string>
+    <string name="gym_remove_workout_exercise_hint">The other exercises and their sets will remain.</string>
 </resources>
