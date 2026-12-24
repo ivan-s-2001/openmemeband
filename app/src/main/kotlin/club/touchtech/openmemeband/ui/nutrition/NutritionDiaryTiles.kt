@@ -3,6 +3,7 @@ package club.touchtech.openmemeband.ui.nutrition
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,13 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,12 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.health.MAX_WATER_ML
-import club.touchtech.openmemeband.health.waterTotalAfterChange
 import club.touchtech.openmemeband.protocol.nutrition.Meal
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
@@ -47,7 +44,6 @@ import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
-import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -86,15 +82,15 @@ private fun KitchenShortcut(@DrawableRes icon: Int, title: String, container: Co
 private fun KitchenAction(@DrawableRes icon: Int, title: String, count: Int?, container: Color, fg: Color,
     modifier: Modifier, open: () -> Unit) {
     Column(modifier.fillMaxHeight().ombSurface(container, OmbShapes.inner).clickable(role = Role.Button, onClick = open)
-        .padding(horizontal = 4.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        .padding(horizontal = 6.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(CircleShape).background(fg.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), null, Modifier.size(17.dp), tint = fg)
+            Box(Modifier.size(36.dp).clip(CircleShape).background(fg.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(20.dp), tint = fg)
             }
             if (count != null && count > 0) Text(count.toString(), color = fg, style = Omb.text.meta)
         }
-        Text(title, style = Omb.text.meta, color = fg, textAlign = TextAlign.Center)
+        Text(title, style = Omb.text.rowSub, color = fg, textAlign = TextAlign.Center)
     }
 }
 
@@ -212,105 +208,6 @@ private fun MacroProgress(label: String, amount: Double?, target: Double?, accen
     }
 }
 
-/** Read the amount and remaining goal at a glance. Quick amounts are not the only permitted volumes. */
-@Composable
-internal fun WaterDayCard(water: Int?, goal: Int?, busy: Boolean, failed: Boolean,
-    onOpen: () -> Unit, onChange: (Int, () -> Unit) -> Unit, onCorrect: (Int, Int, () -> Unit) -> Unit,
-    onGoal: (() -> Unit)?) {
-    val c = Omb.colors
-    val fg = c.onMintContainer
-    var adding by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var correcting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val remaining = if (water != null && goal != null) goal - water else null
-    val progress = nutritionProgress(water?.toDouble(), goal?.toDouble())
-    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconTile(R.drawable.ic_water_drop, c.mintContainer, fg, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val amount = water?.let { stringResource(R.string.nutrition_water_ml, it) } ?: "—"
-                Text(amount, style = Omb.text.figureL, color = c.text)
-                if (goal != null && water != null) Text(stringResource(R.string.nutrition_compact_water, water, goal),
-                    style = Omb.text.rowSub, color = c.textSecondary)
-            }
-        }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (water == null) {
-                Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = c.textSecondary)
-            } else {
-                if (goal != null && progress != null && remaining != null) {
-                    Track(progress, c.mintContainer, fg, 7.dp)
-                    Text(when {
-                        remaining > 0 -> stringResource(R.string.nutrition_water_left, remaining)
-                        remaining == 0 -> stringResource(R.string.nutrition_water_goal_met)
-                        else -> stringResource(R.string.nutrition_water_goal_exceeded, -remaining)
-                    }, style = Omb.text.rowSub, color = c.textSecondary)
-                } else if (onGoal != null) {
-                    PillButton(stringResource(R.string.nutrition_water_set_goal), onGoal, style = PillStyle.TEXT)
-                } else Text(stringResource(R.string.nutrition_water_no_goal), style = Omb.text.rowSub, color = c.textSecondary)
-                val presets = listOf(250, 500, null)
-                club.touchtech.openmemeband.ui.components.EqualHeightCards(presets, maxColumns = 3, minWidth = 88.dp, gap = 6.dp) { amount, modifier ->
-                    PillButton(if (amount != null) stringResource(R.string.nutrition_water_quick, amount) else stringResource(R.string.nutrition_water_other),
-                        { if (amount != null) onChange(amount) {} else { onOpen(); adding = true } },
-                        modifier, style = PillStyle.TONAL, container = if (amount != null) c.mintContainer else c.surface,
-                        content = if (amount != null) fg else c.text,
-                        enabled = !busy && (if (amount != null) waterTotalAfterChange(water, amount) != null else water < MAX_WATER_ML))
-                }
-                if (!busy && water > 0) PillButton(stringResource(R.string.nutrition_water_correct), { onOpen(); correcting = true },
-                    style = PillStyle.TEXT, icon = R.drawable.ic_edit)
-                if (!adding && !correcting) ErrorLine(failed)
-            }
-        }
-    }
-    if (adding && water != null) WaterAddSheet(water, busy, failed, { if (!busy) adding = false }) { amount ->
-        onChange(amount) { adding = false }
-    }
-    if (correcting && water != null) WaterCorrectionSheet(water, busy, failed, { if (!busy) correcting = false }) { expected, total ->
-        onCorrect(expected, total) { correcting = false }
-    }
-}
-
-@Composable
-private fun WaterAddSheet(current: Int, busy: Boolean, failed: Boolean, dismiss: () -> Unit, change: (Int) -> Unit) {
-    val c = Omb.colors
-    var amount by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("250") }
-    val ml = amount.toIntOrNull()?.takeIf { it in 1..MAX_WATER_ML }
-    val result = ml?.let { waterTotalAfterChange(current, it) }
-    OmbSheet(dismiss) {
-        Text(stringResource(R.string.nutrition_water_add_title), style = Omb.text.sheetTitle, color = c.text)
-        club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(150, 200, 250, 330, 500, 1000), maxColumns = 3, minWidth = 82.dp, gap = 6.dp) { preset, modifier ->
-            PillButton(stringResource(R.string.nutrition_water_ml, preset), { amount = preset.toString() }, modifier,
-                style = if (ml == preset) PillStyle.FILLED else PillStyle.TONAL,
-                enabled = !busy && waterTotalAfterChange(current, preset) != null)
-        }
-        NutritionField(stringResource(R.string.nutrition_water_amount), amount, keyboard = KeyboardType.Number,
-            onChange = { amount = it.filter(Char::isDigit).take(5) })
-        if (result != null) Text(stringResource(R.string.nutrition_water_after, result), style = Omb.text.rowSub, color = c.textSecondary)
-        ErrorLine(failed)
-        PillButton(ml?.let { stringResource(R.string.nutrition_water_add_amount, it) } ?: stringResource(R.string.nutrition_add), { ml?.let(change) },
-            Modifier.fillMaxWidth(), large = true, enabled = !busy && result != null)
-    }
-}
-
-@Composable
-private fun WaterCorrectionSheet(current: Int, busy: Boolean, failed: Boolean, dismiss: () -> Unit, change: (Int, Int) -> Unit) {
-    val c = Omb.colors
-    val expected = androidx.compose.runtime.saveable.rememberSaveable { current }
-    var amount by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(expected.toString()) }
-    val total = amount.toIntOrNull()?.takeIf { it in 0..MAX_WATER_ML }
-    OmbSheet(dismiss) {
-        Text(stringResource(R.string.nutrition_water_correct), style = Omb.text.sheetTitle, color = c.text)
-        Text(stringResource(R.string.nutrition_water_current, current), style = Omb.text.rowSub, color = c.textSecondary)
-        NutritionField(stringResource(R.string.nutrition_water_total_field), amount, keyboard = KeyboardType.Number,
-            onChange = { amount = it.filter(Char::isDigit).take(5) })
-        if (current != expected) Text(stringResource(R.string.nutrition_water_changed), style = Omb.text.rowSub, color = c.error)
-        ErrorLine(failed)
-        PillButton(stringResource(R.string.nutrition_save), { total?.let { change(expected, it) } }, Modifier.fillMaxWidth(), large = true,
-            enabled = !busy && current == expected && total != null && total != current)
-    }
-}
-
 /** One summary row per planned or previously recorded meal. Food rows belong to its own page. */
 @Composable
 internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmemeband.protocol.nutrition.MealPlan,
@@ -359,35 +256,40 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
     }
 }
 
-/** Food-source shortcuts mirror the diary's compact kitchen group and semantic accents. */
+/** Common food sources first; swipe to reach less frequent actions without crowding the list. */
 @Composable
-internal fun AddFoodMethods(onBarcode: () -> Unit, onBatch: () -> Unit, onRecipe: () -> Unit) {
+internal fun AddFoodMethods(
+    onBarcode: () -> Unit,
+    onBatch: () -> Unit,
+    onRecipe: () -> Unit,
+    onTemplate: (() -> Unit)?,
+    onQuick: (() -> Unit)?,
+    onManage: (() -> Unit)?,
+) {
     val c = Omb.colors
     BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.tile).padding(6.dp)) {
-        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 84f, LocalDensity.current.fontScale, 4f, 3) < 3) {
-            Column {
-                MethodRow(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), c.primaryContainer, c.onPrimaryContainer, onBarcode)
-                MethodRow(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab), c.sunContainer, c.onSunContainer, onBatch)
-                MethodRow(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.roseContainer, c.onRoseContainer, onRecipe)
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                KitchenAction(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), null,
-                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onBarcode)
-                KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_stock_tab), null,
-                    c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatch)
-                KitchenAction(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), null,
-                    c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onRecipe)
-            }
+        // Three complete actions, with a sliver of the next to advertise horizontal scrolling.
+        // On very narrow screens or with larger text, retain legible tile widths instead.
+        val tileWidth = ((maxWidth - 24.dp) / 3).coerceAtLeast((86 * LocalDensity.current.fontScale).dp)
+        val modifier = Modifier.width(tileWidth).heightIn(min = 96.dp)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            KitchenAction(R.drawable.ic_barcode, stringResource(R.string.nutrition_scan_short), null,
+                c.primaryContainer, c.onPrimaryContainer, modifier, onBarcode)
+            KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), null,
+                c.sunContainer, c.onSunContainer, modifier, onBatch)
+            if (onTemplate != null) KitchenAction(R.drawable.ic_history, stringResource(R.string.nutrition_templates_short), null,
+                c.roseContainer, c.onRoseContainer, modifier, onTemplate)
+            KitchenAction(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), null,
+                c.surface, c.text, modifier, onRecipe)
+            if (onQuick != null) KitchenAction(R.drawable.ic_edit, stringResource(R.string.nutrition_quick_short), null,
+                c.surface, c.text, modifier, onQuick)
+            if (onManage != null) KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_manage_products), null,
+                c.surface, c.text, modifier, onManage)
         }
     }
-}
-
-@Composable
-private fun MethodRow(@DrawableRes icon: Int, title: String, container: Color, fg: Color, open: () -> Unit) {
-    ListRow(title, leading = { IconTile(icon, container, fg) }, onClick = open,
-        trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Omb.colors.textSecondary) })
 }
 
 /** Live portion values use the same unboxed macro row and neutral surface as the diary. */

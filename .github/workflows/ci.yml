@@ -77,6 +77,7 @@ jobs:
           python3 scripts/test_nutrition_extra_sqlite.py
           python3 scripts/test_manual_shopping_sqlite.py
           python3 scripts/test_ui_components.py
+          python3 scripts/test_water_diary_sqlite.py
 
       - name: Test and build
         run: bash .github/scripts/gradle-ci.sh --no-configuration-cache :protocol:test :app:testDebugUnitTest :app:assembleDebug

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="water_diary_log">История</string>
+    <string name="water_diary_empty">Пока нет записей</string>
+    <string name="water_diary_previous">Прежняя запись · без времени</string>
+    <string name="water_diary_recorded">Внесено %1$s</string>
+    <string name="water_edit_entry">Изменить запись</string>
+    <string name="water_delete_confirm">Удалить %1$d мл из дневника?</string>
+    <string name="water_edit_goal">Изменить цель</string>
+    <string name="water_daily_goal">Ежедневная цель</string>
+    <string name="water_dated_goal">Цель за день</string>
+    <string name="water_daily_goal_hint">На сегодня и следующие дни.</string>
+    <string name="water_dated_goal_hint">Только для выбранного дня.</string>
+    <string name="water_remove_goal">Убрать цель</string>
+    <string name="water_diary_total_after">Итог: %1$d мл</string>
+    <string name="water_goal_changed">Цель изменилась. Откройте редактор заново.</string>
+</resources>

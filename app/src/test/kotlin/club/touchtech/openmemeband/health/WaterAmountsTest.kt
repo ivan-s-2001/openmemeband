@@ -26,4 +26,15 @@ class WaterAmountsTest {
         assertNull(waterTotalAfterCorrection(333, 333, MAX_WATER_ML + 1))
         assertNull(waterTotalAfterCorrection(333, 333, 333))
     }
+
+    @Test fun entryCorrectionPreservesOtherAmounts() {
+        assertEquals(750, waterTotalAfterEntryEdit(500, 250, 500))
+        assertEquals(250, waterTotalAfterEntryEdit(500, 250, 0))
+        assertEquals(0, waterTotalAfterEntryEdit(333, 333, 0))
+        assertNull(waterTotalAfterEntryEdit(100, 101, 0))
+        assertNull(waterTotalAfterEntryEdit(MAX_WATER_ML, 250, 251))
+        assertNull(waterTotalAfterEntryEdit(500, 250, 250))
+        assertNull(waterTotalAfterEntryEdit(500, 250, -1))
+        assertNull(waterTotalAfterEntryEdit(500, 0, 100))
+    }
 }

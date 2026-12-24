@@ -78,4 +78,38 @@ class NutritionNavigationTest {
         assertEquals(NutritionPanel.MealDetail(Meal.SNACK_2, date), flow.current)
         assertFalse(flow.back())
     }
+
+    @Test
+    fun addingMoreKeepsFirstPortionStagedAndRemembersMealAndDate() {
+        val flow = NutritionFlowViewModel()
+        flow.open(NutritionPanel.MealDetail(Meal.BREAKFAST, date))
+        flow.push(NutritionPanel.Pick(Meal.BREAKFAST, date))
+        flow.push(NutritionPanel.Portion(food, Meal.BREAKFAST, date))
+        val first = MealBasketLine.Product(food, 125.0)
+        flow.continuePickingWith(first, Meal.LUNCH, date)
+        val basket = flow.current as NutritionPanel.Basket
+        assertEquals(Meal.LUNCH, basket.meal)
+        assertEquals(date, basket.date)
+        assertEquals(BasketStage.Browse, basket.session.stage)
+        assertEquals(listOf(first), basket.session.lines)
+        val second = MealBasketLine.Product(food, 50.0)
+        basket.session.put(second)
+        assertEquals(listOf(first, second), basket.session.lines)
+        assertTrue(flow.finishMeal(basket.meal, basket.date))
+        assertEquals(NutritionPanel.MealDetail(Meal.LUNCH, date), flow.current)
+        assertFalse(flow.back())
+    }
+
+    @Test
+    fun discardingAutomaticCollectionReturnsToOriginalMeal() {
+        val flow = NutritionFlowViewModel()
+        val detail = NutritionPanel.MealDetail(Meal.DINNER, date)
+        flow.open(detail)
+        flow.push(NutritionPanel.Pick(Meal.DINNER, date))
+        flow.push(NutritionPanel.Portion(food, Meal.DINNER, date))
+        flow.continuePickingWith(MealBasketLine.Product(food, 125.0), Meal.DINNER, date)
+        assertTrue(flow.back())
+        assertEquals(detail, flow.current)
+        assertFalse(flow.back())
+    }
 }

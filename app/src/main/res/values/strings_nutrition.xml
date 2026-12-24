@@ -220,10 +220,10 @@
     <string name="future_meal_remove_confirm">Remove %1$s from the plan?</string>
     <string name="nutrition_product_barcode_duplicate">Barcode already belongs to “%1$s”. Use the saved product or change the barcode.</string>
     <string name="nutrition_multi_add">Add several products</string>
-    <string name="nutrition_multi_short">Food basket</string>
-    <string name="nutrition_quick_short">Enter macros</string>
-    <string name="nutrition_templates_short">Templates</string>
-    <string name="nutrition_quick_macro">Quick nutrition entry</string>
+    <string name="nutrition_multi_short">Multiple foods</string>
+    <string name="nutrition_quick_short">Quick entry</string>
+    <string name="nutrition_templates_short">Saved meals</string>
+    <string name="nutrition_quick_macro">Quick entry</string>
     <string name="nutrition_quick_macro_default">Quick entry</string>
     <string name="nutrition_quick_macro_mass">Actual portion weight, g</string>
     <string name="nutrition_quick_macro_totals">Nutrition for the whole portion</string>
@@ -234,7 +234,7 @@
     <string name="nutrition_basket_record_count">Record · %1$d</string>
     <string name="nutrition_basket_limit">Maximum 128 items per meal.</string>
     <string name="nutrition_basket_changed">The dish or its remaining stock has changed. Remove it or choose again.</string>
-    <string name="nutrition_meal_templates">Meal templates</string>
+    <string name="nutrition_meal_templates">Saved meals</string>
     <string name="nutrition_template_save_current">Save this meal as a template</string>
     <string name="nutrition_template_empty">No meal templates yet</string>
     <string name="nutrition_template_summary">%1$d items · %2$s kcal</string>
@@ -259,5 +259,5 @@
     <string name="nutrition_measure_qr_switch">Include units (updated app required)</string>
     <string name="nutrition_short_dishes">Dishes</string>
     <string name="nutrition_short_shopping">Shopping</string>
-    <string name="nutrition_manage_products">Manage products</string>
+    <string name="nutrition_manage_products">My foods</string>
 </resources>

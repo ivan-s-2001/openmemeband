@@ -8,6 +8,7 @@
     <string name="nutrition_favorite">Add to favorites</string>
     <string name="nutrition_unfavorite">Remove from favorites</string>
     <string name="nutrition_favorites_empty">Tap the star on a saved product to add it here.</string>
+    <string name="nutrition_add_and_choose_more">Add and choose more</string>
     <string name="nutrition_add_another">Add and continue</string>
     <string name="nutrition_measure_g">g</string>
     <string name="nutrition_measure_serving">Serving</string>

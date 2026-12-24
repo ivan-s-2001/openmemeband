@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="water_diary_log">Water log</string>
+    <string name="water_diary_empty">No water logged</string>
+    <string name="water_diary_previous">Previous total · time not recorded</string>
+    <string name="water_diary_recorded">Logged %1$s</string>
+    <string name="water_edit_entry">Edit entry</string>
+    <string name="water_delete_confirm">Delete %1$d ml from the diary?</string>
+    <string name="water_edit_goal">Edit goal</string>
+    <string name="water_daily_goal">Daily goal</string>
+    <string name="water_dated_goal">Goal for this day</string>
+    <string name="water_daily_goal_hint">For today and future days.</string>
+    <string name="water_dated_goal_hint">Only changes the selected day.</string>
+    <string name="water_remove_goal">Remove goal</string>
+    <string name="water_diary_total_after">Total: %1$d ml</string>
+    <string name="water_goal_changed">Goal changed. Close and reopen this editor.</string>
+</resources>

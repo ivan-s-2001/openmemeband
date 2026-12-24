@@ -532,7 +532,9 @@ internal fun SQLiteDatabase.writeNutritionSettings(settings: NutritionSettings, 
 internal fun SQLiteDatabase.snapshotNutritionTargets(date: LocalDate, targets: NutritionTargets) {
     snapshotMealPlan(date)
     insertWithOnConflict("nutrition_day_targets", null, ContentValues().apply {
-        put("day", date.toString()); putTargets(targets)
+        put("day", date.toString())
+        // A stale meal/profile snapshot must not overwrite the independently edited water goal.
+        putTargets(if (date == LocalDate.now()) targets.copy(waterMl = waterGoalForDay(date)) else targets)
     }, if (date == LocalDate.now()) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_IGNORE)
 }
 
@@ -545,23 +547,3 @@ internal fun HealthStore.nutritionWater(date: LocalDate): Int =
     readableDatabase.rawQuery("SELECT ml FROM nutrition_water WHERE day = ?", arrayOf(date.toString())).use { c ->
         if (c.moveToFirst()) c.getInt(0) else 0
     }
-
-internal fun HealthStore.adjustNutritionWater(date: LocalDate, deltaMl: Int, targets: NutritionTargets) =
-    updateNutritionWater(date, targets) { current -> waterTotalAfterChange(current, deltaMl) }
-
-internal fun HealthStore.correctNutritionWater(date: LocalDate, expected: Int, total: Int, targets: NutritionTargets) =
-    updateNutritionWater(date, targets) { current -> waterTotalAfterCorrection(current, expected, total) }
-
-private fun HealthStore.updateNutritionWater(date: LocalDate, targets: NutritionTargets, change: (Int) -> Int?) {
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
-        val total = requireNotNull(change(nutritionWater(date)))
-        if (date == LocalDate.now()) db.snapshotNutritionTargets(date, targets)
-        db.insertWithOnConflict("nutrition_water", null, ContentValues().apply {
-            put("day", date.toString()); put("ml", total)
-        }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
-        db.setTransactionSuccessful()
-    } finally { db.endTransaction() }
-    notifyChanged()
-}

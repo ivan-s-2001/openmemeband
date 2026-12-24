@@ -8,6 +8,7 @@
     <string name="nutrition_favorite">В избранное</string>
     <string name="nutrition_unfavorite">Убрать из избранного</string>
     <string name="nutrition_favorites_empty">Нажмите звёздочку в карточке сохранённого продукта.</string>
+    <string name="nutrition_add_and_choose_more">Добавить и выбрать ещё</string>
     <string name="nutrition_add_another">Добавить ещё</string>
     <string name="nutrition_measure_g">г</string>
     <string name="nutrition_measure_serving">Порция</string>

@@ -11,16 +11,17 @@ import club.touchtech.openmemeband.health.HealthStore
 import club.touchtech.openmemeband.health.MealCopyLine
 import club.touchtech.openmemeband.health.MealCopySlot
 import club.touchtech.openmemeband.health.ProductPreferences
-import club.touchtech.openmemeband.health.adjustNutritionWater
+import club.touchtech.openmemeband.health.WaterEntry
+import club.touchtech.openmemeband.health.addWaterEntry
 import club.touchtech.openmemeband.health.consumePreparedDish
 import club.touchtech.openmemeband.health.copyNutritionEntries
 import club.touchtech.openmemeband.health.copyNutritionMeal
-import club.touchtech.openmemeband.health.correctNutritionWater
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
 import club.touchtech.openmemeband.health.deleteMealTemplate
 import club.touchtech.openmemeband.health.deletePreparedDish
 import club.touchtech.openmemeband.health.deleteRecipeTemplate
+import club.touchtech.openmemeband.health.editWaterEntry
 import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.health.lastNutritionPortions
 import club.touchtech.openmemeband.health.logMealBasket
@@ -43,6 +44,7 @@ import club.touchtech.openmemeband.health.nutritionWater
 import club.touchtech.openmemeband.health.recentNutritionProductIds
 import club.touchtech.openmemeband.health.recordedMealPlan
 import club.touchtech.openmemeband.health.removeNutritionEntry
+import club.touchtech.openmemeband.health.removeWaterEntry
 import club.touchtech.openmemeband.health.renameMealTemplate
 import club.touchtech.openmemeband.health.saveAndLogNutritionFood
 import club.touchtech.openmemeband.health.saveMealTemplateFromDiary
@@ -50,8 +52,10 @@ import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionProductPreferences
 import club.touchtech.openmemeband.health.saveNutritionSettings
 import club.touchtech.openmemeband.health.saveRecipeTemplate
+import club.touchtech.openmemeband.health.setWaterGoal
 import club.touchtech.openmemeband.health.updateNutritionEntry
 import club.touchtech.openmemeband.health.updatePreparedDish
+import club.touchtech.openmemeband.health.waterDiary
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.FoodProduct
 import club.touchtech.openmemeband.protocol.nutrition.Meal
@@ -166,11 +170,8 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             plan ?: MealPlan.DEFAULT, plan != null)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** A dated water screen observes only its own amount and historical/current goal. */
-    internal fun waterDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
-        store.nutritionWater(day) to
-            (if (day == LocalDate.now()) effective else store.nutritionDayTargets(day) ?: NutritionTargets()).waterMl
-    }.flowOn(Dispatchers.IO)
+    /** A dated water screen observes the goal and its individual records in one transaction. */
+    internal fun waterDay(day: LocalDate) = store.changes.map { store.waterDiary(day) }.flowOn(Dispatchers.IO)
 
     internal fun mealDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
         val recorded = store.recordedMealPlan(day)
@@ -257,13 +258,17 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
     fun remove(entry: FoodEntry, done: () -> Unit) =
         mutate({ store.removeNutritionEntry(entry.id) }) { done() }
 
-    fun adjustWater(day: LocalDate, deltaMl: Int, done: () -> Unit = {}) {
-        mutate({ store.adjustNutritionWater(day, deltaMl, effectiveTargets.value) }) { done() }
-    }
+    fun addWater(day: LocalDate, ml: Int, done: () -> Unit = {}) =
+        mutate({ store.addWaterEntry(day, ml, effectiveTargets.value) }) { done() }
 
-    fun correctWater(day: LocalDate, expected: Int, total: Int, done: () -> Unit = {}) {
-        mutate({ store.correctNutritionWater(day, expected, total, effectiveTargets.value) }) { done() }
-    }
+    internal fun editWater(day: LocalDate, entry: WaterEntry, ml: Int, done: () -> Unit = {}) =
+        mutate({ store.editWaterEntry(day, entry, ml, effectiveTargets.value) }) { done() }
+
+    internal fun removeWater(day: LocalDate, entry: WaterEntry, done: () -> Unit = {}) =
+        mutate({ store.removeWaterEntry(day, entry, effectiveTargets.value) }) { done() }
+
+    fun saveWaterGoal(day: LocalDate, expected: Int?, goal: Int?, done: () -> Unit = {}) =
+        mutate({ store.setWaterGoal(day, expected, goal, effectiveTargets.value) }) { done() }
 
     fun saveSettings(settings: NutritionSettings, done: () -> Unit) =
         mutate({ store.saveNutritionSettings(settings, profile.value.effective(settings)) }) { done() }

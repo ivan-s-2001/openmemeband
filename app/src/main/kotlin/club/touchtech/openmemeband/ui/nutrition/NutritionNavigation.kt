@@ -63,6 +63,13 @@ internal class NutritionFlowViewModel : ViewModel() {
         }
     }
 
+    /** Add more starts the same retained collection from the selected portion, without logging
+     * anything yet. Review is the only commit point for this collection. */
+    fun continuePickingWith(line: MealBasketLine, meal: Meal, date: LocalDate) {
+        val session = MealBasketSession(listOf(line)).apply { stage = BasketStage.Browse }
+        continueMeal(NutritionPanel.Basket(meal, date, session))
+    }
+
     fun clear() { history.clear() }
 }
 

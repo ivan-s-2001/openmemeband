@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -260,23 +259,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             vm.selectDate(day)
             back()
         }
-        is NutritionPanel.Water -> {
-            val state = remember(current.date) { vm.waterDay(current.date) }
-            val water by state.collectAsStateWithLifecycle(initialValue = null)
-            val profile by vm.profile.collectAsStateWithLifecycle()
-            val settings by vm.settings.collectAsStateWithLifecycle()
-            val incomplete = profile.input == null || (settings.mode == NutritionGoalMode.ESTIMATED && (profile.direction == null || profile.activity == null))
-            NutritionPage(stringResource(R.string.nutrition_water), ::back,
-                subtitle = current.date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
-                    .withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))) {
-                WaterDayCard(water?.first, water?.second, busy, failed, vm::clearError,
-                    onChange = { amount, done -> vm.adjustWater(current.date, amount, done) },
-                    onCorrect = { expected, total, done -> vm.correctWater(current.date, expected, total, done) },
-                    onGoal = if (current.date == LocalDate.now()) {
-                        { navigator.push(if (incomplete) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
-                    } else null)
-            }
-        }
+        is NutritionPanel.Water -> WaterDiaryPage(current.date, vm, ::back)
         NutritionPanel.Shopping -> ManualShoppingScreen(::back)
         is NutritionPanel.MealDetail -> {
             val state = remember(current.date) { vm.mealDay(current.date) }
@@ -314,10 +297,6 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
             subtitle = current.meal?.let { club.touchtech.openmemeband.ui.today.dayName(current.date) },
             actions = {
-                // Product management remains reachable in the food picker, not in the diary header.
-                if (current.meal != null) IconButton(onClick = { push(NutritionPanel.Pick(null, current.date)) }) {
-                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.nutrition_manage_products), tint = Omb.colors.primary)
-                }
                 IconButton(onClick = { push(NutritionPanel.Product(current.meal, current.date)) }) {
                     Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_new_food), tint = Omb.colors.primary)
                 }
@@ -337,19 +316,9 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 }
             }, barcodeMode = current.barcode, savedQuery = current.query,
                 recentIds = if (meal != null) recentIds else null,
-                extraActions = if (meal == null) null else {
-                    {
-                        club.touchtech.openmemeband.ui.components.EqualHeightCards(listOf(
-                            R.string.nutrition_multi_short to { push(NutritionPanel.Basket(meal, current.date)) },
-                            R.string.nutrition_quick_short to { push(NutritionPanel.QuickMacro(meal, current.date)) },
-                            R.string.nutrition_templates_short to { push(NutritionPanel.Templates(meal, current.date)) },
-                        ), maxColumns = if (LocalDensity.current.fontScale >= 1.35f) 1 else 3,
-                            minWidth = 94.dp, gap = 6.dp) { (label, action), modifier ->
-                            PillButton(stringResource(label), action, modifier, style = PillStyle.TONAL,
-                                container = Omb.colors.surfaceContainer)
-                        }
-                    }
-                },
+                onQuick = meal?.let { selected -> { push(NutritionPanel.QuickMacro(selected, current.date)) } },
+                onTemplates = meal?.let { selected -> { push(NutritionPanel.Templates(selected, current.date)) } },
+                onManage = meal?.let { { push(NutritionPanel.Pick(null, current.date)) } },
                 favoriteIds = preferences.filterValues { it.favorite }.keys,
                 onBatches = meal?.let { selected -> { push(NutritionPanel.PickBatch(selected, current.date)) } },
                 onRecipes = meal?.let { selected -> { push(NutritionPanel.Recipes(selected, current.date)) } },
@@ -390,9 +359,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             PortionSheet(current.food.name, current.food.facts, lastPortions[current.food.id] ?: 100.0, current.meal, busy, failed, ::back,
                 onSave = { grams, meal -> vm.log(current.food, current.date, meal, grams) { afterMeal(meal, current.date) } },
                 onSaveAnother = { grams, meal ->
-                    vm.log(current.food, current.date, meal, grams) {
-                        afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
-                    }
+                    flow.continuePickingWith(MealBasketLine.Product(current.food, grams), meal, current.date)
                 }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
                 preferences = pref, catalogDraft = current.draft, allowUnits = true, onPreferences = id?.let { foodId -> { value -> vm.saveProductPreferences(foodId, value) } },
                 onEditDetails = { replace(NutritionPanel.Product(current.meal, current.date, existing = current.food, draft = current.draft)) })
@@ -403,9 +370,8 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                 current.food.name, current.food.facts, 100.0, current.meal, busy, failed, ::back,
                 onSave = { grams, meal -> vm.saveAndLog(current.food, current.date, meal, grams, stagedPreferences) { afterMeal(meal, current.date) } },
                 onSaveAnother = { grams, meal ->
-                    vm.saveAndLog(current.food, current.date, meal, grams, stagedPreferences) {
-                        afterMeal(meal, current.date); push(NutritionPanel.Pick(meal, current.date))
-                    }
+                    flow.continuePickingWith(MealBasketLine.Product(current.food, grams, saveToCatalog = true,
+                        preferences = stagedPreferences), meal, current.date)
                 }, productBrand = current.food.brand, availableMeals = mealChoices(current.meal),
                 catalogDraft = current.draft, allowUnits = true, preferences = stagedPreferences,
                 onPreferences = { stagedPreferences = it },
@@ -543,7 +509,9 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
     recentIds: List<Long>? = null, favoriteIds: Set<Long>? = null,
     onBatches: (() -> Unit)? = null, onRecipes: (() -> Unit)? = null,
     onKnownCatalogChoose: ((FoodProduct, CatalogFoodDraft) -> Unit)? = null,
-    extraActions: (@Composable () -> Unit)? = null) {
+    onTemplates: (() -> Unit)? = null,
+    onQuick: (() -> Unit)? = null,
+    onManage: (() -> Unit)? = null) {
     val localQuery = remember(initialQuery) { mutableStateOf(initialQuery) }
     var query by (savedQuery ?: localQuery)
     var looking by remember { mutableStateOf(false) }
@@ -729,9 +697,8 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
             style = PillStyle.TONAL, icon = R.drawable.ic_search, container = Omb.colors.surfaceContainer)
     }
     if (!scannerOpen && !barcodeMode && query.isBlank() && onBatches != null && onRecipes != null) {
-        AddFoodMethods(::openScanner, onBatches, onRecipes)
+        AddFoodMethods(::openScanner, onBatches, onRecipes, onTemplates, onQuick, onManage)
     }
-    if (!scannerOpen && query.isBlank()) extraActions?.invoke()
     if (barcodeMode && !scannerOpen) {
         PillButton(stringResource(R.string.nutrition_scan_camera), ::openScanner, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_barcode, style = PillStyle.TONAL, enabled = !readingImage)
@@ -952,7 +919,7 @@ internal fun PortionSheet(name: String, facts: FoodFacts, initialGrams: Double, 
         ErrorLine(failed)
         PillButton(stringResource(if (onRemove == null) R.string.nutrition_add else R.string.nutrition_save), { parsed?.let { onSave(it, meal) } },
             Modifier.fillMaxWidth(), enabled = parsed != null && !busy, large = true)
-        if (onSaveAnother != null) PillButton(stringResource(R.string.nutrition_add_another), {
+        if (onSaveAnother != null) PillButton(stringResource(R.string.nutrition_add_and_choose_more), {
             parsed?.let { onSaveAnother(it, meal) }
         }, Modifier.fillMaxWidth(), enabled = parsed != null && !busy, style = PillStyle.TEXT)
     }) {
