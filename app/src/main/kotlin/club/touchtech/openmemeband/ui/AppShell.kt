@@ -434,6 +434,7 @@ fun AppShell(startOnSetup: Boolean) {
 @Composable
 private fun RouteScreen(route: Route) {
     when (route) {
+        is Route.Recap -> club.touchtech.openmemeband.ui.recap.RecapScreen(route.date)
         Route.Sleep -> SleepScreen()
         Route.BodyMeasurements -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = true)
         Route.BloodPressure -> club.touchtech.openmemeband.ui.measurements.MeasurementsScreen(body = false)

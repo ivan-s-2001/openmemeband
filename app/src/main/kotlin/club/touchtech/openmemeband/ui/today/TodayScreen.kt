@@ -138,6 +138,7 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
                         dayExtras?.readiness?.takeIf { it.hasHrv }?.let { ReadinessCard(it) }
                         HouseholdTiles(lifestyle)
                         NutritionOverviewTile(lifestyle, nutritionTargets) { navigator.openNutrition(date) }
+                        club.touchtech.openmemeband.ui.recap.RecapEntry(date)
                         if (isToday && club.touchtech.openmemeband.features.FeatureHub.cycleAllowed(settings)) CycleTodayTile()
                     }
                 }

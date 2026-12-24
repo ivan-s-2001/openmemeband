@@ -197,6 +197,7 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
         }
         if (!diary?.entries.isNullOrEmpty()) item(key = "nutrition_extra_coverage") { ExtraNutrientCoverageCard(diary?.entries.orEmpty()) }
         item(key = "diary_complete") { NutritionDayCompletionControl(date) }
+        if (BuildConfig.NUTRITION_ONLY) item(key = "recap") { club.touchtech.openmemeband.ui.recap.RecapEntry(date) }
         item(key = "kitchen_shortcuts") {
             NutritionKitchenShortcuts(
                 onRecipes = { begin(NutritionPanel.Recipes(null, date)) },

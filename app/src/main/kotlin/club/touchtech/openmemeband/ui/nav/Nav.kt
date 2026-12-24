@@ -41,6 +41,7 @@ enum class SettingsPage {
 /** Screens pushed over the tabs (no bottom bar). */
 sealed interface Route {
     // Health
+    data class Recap(val date: LocalDate = LocalDate.now()) : Route
     data object Sleep : Route
     data object BodyMeasurements : Route
     data object BloodPressure : Route
