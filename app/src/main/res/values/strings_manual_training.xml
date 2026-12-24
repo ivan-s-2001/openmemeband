@@ -339,4 +339,17 @@
     <string name="gym_search_pending">Finding exercises…</string>
     <string name="gym_add_without_values_hint">You can log the set later.</string>
     <string name="gym_complete_or_clear_values">Complete the values or clear the fields.</string>
+    <string name="gym_review_search">Find exercise</string>
+    <string name="gym_review_units_preserved">The recorded units stay unchanged. Progress is tracked separately.</string>
+    <string name="gym_review_match">Confirm exercise</string>
+    <string name="gym_review_title">Review exercises</string>
+    <string name="gym_review_batch">Review matches · %1$d</string>
+    <string name="gym_review_suggestion">Suggested: %1$s</string>
+    <string name="gym_review_confirm_batch">Confirm matches</string>
+    <string name="gym_metric_timed_exercises">Timed exercises</string>
+    <string name="gym_alias_title">My names</string>
+    <string name="gym_alias_add_hint">Add your own names</string>
+    <string name="gym_alias_line_hint">One name per line. Search will match any of them.</string>
+    <string name="gym_alias_defaults">Other catalogue names</string>
+    <string name="gym_exact_name_on_add">Will be added as: %1$s</string>
 </resources>

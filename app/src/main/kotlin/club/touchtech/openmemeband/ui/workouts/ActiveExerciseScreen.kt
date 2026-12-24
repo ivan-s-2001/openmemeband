@@ -574,7 +574,8 @@ private fun CompactWorkoutSummary(draft: GymDraft, bpm: Int?, expanded: Boolean,
             val metrics = listOfNotNull(
                 (stringResource(R.string.gym_reps) to totals.reps.toString()).takeIf { totals.reps > 0 },
                 (stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, formatter.format(totals.externalKg))).takeIf { totals.externalKg > 0 },
-                (stringResource(R.string.gym_measure_time) to gymClock(totals.durationSeconds)).takeIf { totals.durationSeconds > 0 },
+                (stringResource(R.string.gym_muscle_cardio) to gymClock(totals.cardioSeconds)).takeIf { totals.cardioSeconds > 0 },
+                (stringResource(R.string.gym_metric_timed_exercises) to gymClock(totals.otherTimedSeconds)).takeIf { totals.otherTimedSeconds > 0 },
             )
             metrics.forEach { (label, value) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -640,7 +641,7 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }, allowEmptyTarget = draft.programName == null && draft.appointmentId == null) { exercise, _, value ->
         manual.act(GymAction.QuickAdd(exercise, initial = value)) { adding = false }
     }
-    if (catalog && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { catalog = false }, onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
+    if (catalog && draft != null && state != null) PickExercises(state.exercises, state.recent(), aliases = state.exerciseAliases, onDismiss = { catalog = false }, onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
         manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null) else GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null)) { catalog = false }
     }
     if (discard) OmbSheet(onDismiss = { if (!busy) discard = false }) {

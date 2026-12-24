@@ -25,3 +25,15 @@ db.execute("DELETE FROM manual_training_library WHERE kind='program'")
 assert db.execute("SELECT payload FROM manual_training_library").fetchall() == [('snapshot',)]
 assert db.execute("SELECT COUNT(*) FROM manual_training_records").fetchone()[0] == 2
 print("Training library schema 16 migration, independent history and appointment snapshot: OK")
+
+# Personal aliases share the existing library table, but are never deleted by a program save.
+assert 'delete(LIBRARY, "kind IN (?, ?)", arrayOf("program", "appointment"))' in store
+assert 'delete(LIBRARY, "kind = ?", arrayOf("alias"))' in store
+db.execute("INSERT INTO manual_training_library VALUES ('alias:squat', 'alias', 'names')")
+db.execute("DELETE FROM manual_training_library WHERE kind IN ('program','appointment')")
+db.execute("INSERT INTO manual_training_library VALUES ('program:b', 'program', 'new plan')")
+assert db.execute("SELECT payload FROM manual_training_library WHERE kind='alias'").fetchone() == ('names',)
+db.execute("DELETE FROM manual_training_library WHERE kind='alias'")
+assert db.execute("SELECT payload FROM manual_training_library WHERE kind='program'").fetchone() == ('new plan',)
+assert db.execute("SELECT COUNT(*) FROM manual_training_records").fetchone()[0] == 2
+print("Personal exercise names, programs and history remain independent: OK")

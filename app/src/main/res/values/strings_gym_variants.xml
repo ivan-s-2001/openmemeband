@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gym_variant_single_arm_dumbbell_bench_press">Single-arm dumbbell bench press</string>
+    <string name="gym_variant_single_arm_incline_dumbbell_press">Single-arm incline dumbbell press</string>
+    <string name="gym_variant_dumbbell_floor_press">Dumbbell floor press</string>
+    <string name="gym_variant_machine_incline_chest_press">Incline machine chest press</string>
+    <string name="gym_variant_smith_machine_incline_press">Incline Smith machine press</string>
+    <string name="gym_variant_single_arm_lat_pulldown">Single-arm lat pulldown</string>
+    <string name="gym_variant_wide_grip_lat_pulldown">Wide-grip lat pulldown</string>
+    <string name="gym_variant_reverse_grip_lat_pulldown">Reverse-grip lat pulldown</string>
+    <string name="gym_variant_neutral_grip_seated_row">Neutral-grip seated cable row</string>
+    <string name="gym_variant_lying_leg_curl">Lying leg curl</string>
+    <string name="gym_variant_seated_leg_curl">Seated leg curl</string>
+    <string name="gym_variant_standing_single_leg_curl">Standing single-leg curl</string>
+    <string name="gym_variant_single_leg_extension">Single-leg extension</string>
+    <string name="gym_variant_single_leg_press">Single-leg press</string>
+    <string name="gym_variant_horizontal_leg_press">Horizontal leg press</string>
+    <string name="gym_variant_weighted_hyperextension">Weighted back extension</string>
+    <string name="gym_variant_machine_back_extension">Machine back extension</string>
+    <string name="gym_variant_machine_ab_crunch">Machine abdominal crunch</string>
+    <string name="gym_variant_seated_dumbbell_curl">Seated dumbbell curl</string>
+    <string name="gym_variant_single_arm_cable_pushdown">Single-arm cable pushdown</string>
+    <string name="gym_variant_rope_triceps_pushdown">Rope triceps pushdown</string>
+    <string name="gym_variant_high_cable_chest_fly">High cable chest fly</string>
+    <string name="gym_variant_low_cable_chest_fly">Low cable chest fly</string>
+    <string name="gym_variant_straight_arm_plank">High plank</string>
+</resources>

@@ -5,7 +5,7 @@ internal enum class GymMetric {
     MAX_LOAD, VOLUME, MEAN_LOAD, ESTIMATED_ONE_RM, REPS, MIN_ASSISTANCE, DURATION
 }
 internal data class GymMetricPoint(val sessionId: String, val timestamp: Long, val value: Double)
-internal data class GymTotals(val sets: Int, val exercises: Int, val reps: Long, val externalKg: Double, val durationSeconds: Long)
+internal data class GymTotals(val sets: Int, val exercises: Int, val reps: Long, val externalKg: Double, val durationSeconds: Long, val cardioSeconds: Long, val otherTimedSeconds: Long)
 
 internal fun metricsFor(exercise: GymExercise): List<GymMetric> = when (exercise.measure) {
     GymMeasure.LOAD -> listOf(GymMetric.MAX_LOAD, GymMetric.VOLUME, GymMetric.REPS, GymMetric.MEAN_LOAD, GymMetric.ESTIMATED_ONE_RM)
@@ -14,18 +14,28 @@ internal fun metricsFor(exercise: GymExercise): List<GymMetric> = when (exercise
     GymMeasure.DURATION -> listOf(GymMetric.DURATION)
 }
 
+/** Link only user-confirmed catalogue matches with identical tracking units. */
+internal fun GymExercise.progressIdentity(): Pair<String, GymMeasure> =
+    (originId?.takeIf { reviewed } ?: id) to measure
+
+internal fun GymEntry.matchesExercise(exercise: GymExercise): Boolean =
+    (slot.exerciseId == exercise.id && exercise().measure == exercise.measure) || exercise().progressIdentity() == exercise.progressIdentity()
+
 internal fun gymTotals(entries: List<GymEntry>): GymTotals {
-    val working = entries.distinctBy { it.id }.filter { it.kind != GymSetKind.WARMUP }
-    return GymTotals(working.size, working.map { it.slot.exerciseId }.distinct().size,
+    val facts = entries.distinctBy { it.id }
+    val working = facts.filter { it.kind != GymSetKind.WARMUP && it.exercise().category == GymCategory.STRENGTH }
+    val cardio = facts.filter { it.exercise().category == GymCategory.CARDIO }.sumOf { (it.value.seconds ?: 0).toLong() }
+    val otherTimed = facts.filter { it.exercise().category != GymCategory.CARDIO }.sumOf { (it.value.seconds ?: 0).toLong() }
+    return GymTotals(working.size, facts.map { it.exercise().progressIdentity() }.distinct().size,
         working.sumOf { (it.value.reps ?: 0).toLong() }, working.filter { it.exercise().measure == GymMeasure.LOAD }
             .sumOf { (it.value.grams ?: 0).toLong() * (it.value.reps ?: 0) } / 1000.0,
-        working.sumOf { (it.value.seconds ?: 0).toLong() })
+        cardio + otherTimed, cardio, otherTimed)
 }
 
 internal fun exerciseMetric(exercise: GymExercise, sessions: List<GymSession>, metric: GymMetric): List<GymMetricPoint> {
     require(metric in metricsFor(exercise))
     return sessions.mapNotNull { session ->
-        val sets = session.entries.distinctBy { it.id }.filter { it.slot.exerciseId == exercise.id && it.kind != GymSetKind.WARMUP }
+        val sets = session.entries.distinctBy { it.id }.filter { it.matchesExercise(exercise) && it.kind != GymSetKind.WARMUP }
         if (sets.isEmpty()) return@mapNotNull null
         val values = sets.map { it.value }
         val value = when (metric) {

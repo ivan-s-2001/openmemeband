@@ -339,4 +339,17 @@
     <string name="gym_search_pending">Ищем упражнения…</string>
     <string name="gym_add_without_values_hint">Подход можно записать позже.</string>
     <string name="gym_complete_or_clear_values">Заполните показатели или очистите поля.</string>
+    <string name="gym_review_search">Найти упражнение</string>
+    <string name="gym_review_units_preserved">Единицы старой записи сохранятся. Динамика считается отдельно.</string>
+    <string name="gym_review_match">Подтвердить упражнение</string>
+    <string name="gym_review_title">Уточнение упражнений</string>
+    <string name="gym_review_batch">Проверить совпадения · %1$d</string>
+    <string name="gym_review_suggestion">Похоже на: %1$s</string>
+    <string name="gym_review_confirm_batch">Подтвердить совпадения</string>
+    <string name="gym_metric_timed_exercises">Упражнения на время</string>
+    <string name="gym_alias_title">Мои названия</string>
+    <string name="gym_alias_add_hint">Добавить свои названия</string>
+    <string name="gym_alias_line_hint">По одному названию в строке. Поиск найдёт упражнение по любому из них.</string>
+    <string name="gym_alias_defaults">Другие названия в базе</string>
+    <string name="gym_exact_name_on_add">Добавится как: %1$s</string>
 </resources>

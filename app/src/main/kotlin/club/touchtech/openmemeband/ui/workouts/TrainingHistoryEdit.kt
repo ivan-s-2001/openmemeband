@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -34,6 +35,7 @@ import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
+import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import java.util.UUID
@@ -108,29 +110,41 @@ internal fun TrainingHistoryEdit(original: GymSession, state: GymState, busy: Bo
     }
 }
 
-/** User-approved normalization changes the catalog definition only; recorded IDs, units and values remain unchanged. */
+/** User-approved normalization changes metadata, never the recorded units, IDs or values. */
+internal fun matchedExercise(original: GymExercise, candidate: GymExercise, label: String): GymExercise =
+    original.copy(muscle = candidate.muscle, category = candidate.category, equipment = candidate.equipment,
+        primaryMuscles = candidate.primaryMuscles, secondaryMuscles = candidate.secondaryMuscles,
+        reviewed = true, originId = candidate.originId ?: candidate.id, canonicalName = label.take(100))
+
 @Composable
 internal fun NormalizeExerciseSheet(exercise: GymExercise, state: GymState, busy: Boolean, close: () -> Unit, save: (GymExercise) -> Unit) {
+    var query by rememberSaveable(exercise.id) { mutableStateOf(exercise.customName.orEmpty()) }
+    var selected by remember(exercise.id) { mutableStateOf<Pair<GymExercise, String>?>(null) }
     val catalog = remember(state.customExercises, exercise) {
-        state.exercises.filter { it.id != exercise.id && it.measure == exercise.measure && it.muscle != GymMuscle.UNKNOWN }
+        state.exercises.filter { it.id != exercise.id && it.originId != exercise.id && it.muscle != GymMuscle.UNKNOWN && (it.customName == null || it.reviewed) }
     }
-    val result = rememberGymMatches(rememberGymLabels(catalog), exercise.customName.orEmpty(), emptyList(), 8)
+    val result = rememberGymMatches(rememberGymLabels(catalog), query, emptyList(), 16, aliases = state.exerciseAliases)
     val matches = result.orEmpty()
     OmbSheet(onDismiss = close) {
         Text(gymName(exercise), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        FilledField(stringResource(R.string.gym_review_search), query, { query = it.take(100); selected = null }, focusUnderlineOnly = true)
         Text(stringResource(R.string.gym_review_explanation), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (result == null) Text(stringResource(R.string.gym_search_pending), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         if (matches.isNotEmpty()) RowGroup {
             matches.forEach { (candidate, label) ->
                 row {
-                    TrainingExerciseRow(candidate, label, enabled = !busy, onClick = {
-                        save(exercise.copy(muscle = candidate.muscle, category = candidate.category, equipment = candidate.equipment,
-                            primaryMuscles = candidate.primaryMuscles, secondaryMuscles = candidate.secondaryMuscles,
-                            reviewed = true, originId = candidate.originId ?: candidate.id, canonicalName = label.take(100)))
+                    TrainingExerciseRow(candidate, label, enabled = !busy, selected = selected?.first?.id == candidate.id, onClick = {
+                        selected = candidate to label
                     })
                 }
             }
         }
         if (result != null && matches.isEmpty()) Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-        PillButton(stringResource(R.string.gym_keep_original), { save(exercise.copy(reviewed = true)) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
+        val match = selected
+        if (match != null) {
+            if (match.first.measure != exercise.measure) Text(stringResource(R.string.gym_review_units_preserved), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            PillButton(stringResource(R.string.gym_review_match), { save(matchedExercise(exercise, match.first, match.second)) }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
+        }
+        PillButton(stringResource(R.string.gym_keep_original), { save(exercise.copy(reviewed = true)) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
     }
 }

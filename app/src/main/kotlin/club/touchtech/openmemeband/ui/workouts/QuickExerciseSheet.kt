@@ -26,6 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.CustomGymExercise
+import club.touchtech.openmemeband.training.GymExactNameIndex
 import club.touchtech.openmemeband.training.GymExercise
 import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
@@ -54,6 +55,7 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     var manualMeasure by rememberSaveable { mutableStateOf(GymMeasure.LOAD) }
+    var measureExplicit by rememberSaveable { mutableStateOf(false) }
     var reps by rememberSaveable { mutableStateOf("") }
     var mass by rememberSaveable { mutableStateOf("") }
     var seconds by rememberSaveable { mutableStateOf("") }
@@ -68,7 +70,9 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     val measure = known?.measure ?: manualMeasure
     val previous = remember(state, known) { known?.let { state.previousActual(it.id) } }
     val recent = remember(state) { state.recent() }
-    val matches = rememberGymMatches(rememberGymLabels(catalog), name, recent, if (name.isBlank()) 6 else 5)
+    val labels = rememberGymLabels(catalog)
+    val exactIndex = remember(labels, state.exerciseAliases) { GymExactNameIndex(labels, state.exerciseAliases) }
+    val matches = rememberGymMatches(labels, name, recent, if (name.isBlank()) 6 else 5, aliases = state.exerciseAliases)
     val candidates = matches.orEmpty()
     fun setInputs(value: GymValue?) {
         reps = value?.reps?.toString().orEmpty()
@@ -84,6 +88,8 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     val validationExercise = remember(known, measure) { known ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft") }
     val valid = pending.validFor(validationExercise)
     val emptyTarget = reps.isBlank() && mass.isBlank() && seconds.isBlank()
+    val exact = if (known == null) exactIndex.unique(name)
+        ?.takeIf { (candidate, _) -> candidate.measure == measure || (emptyTarget && !measureExplicit) } else null
     val allowed = name.isNotBlank() && (valid || (allowEmptyTarget && emptyTarget))
     val heading = when (excludedIds.size) {
         0 -> R.string.gym_add_one_exercise
@@ -106,9 +112,9 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
         }
         ActionPage(stringResource(heading), onDismiss, listState = listState, footer = {
             PillButton(stringResource(heading), {
-                val item = known ?: CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, measure)
+                val item = known ?: exact?.first ?: CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, measure)
                 keyboard?.hide()
-                onAdd(item, known == null, pending.takeIf { valid })
+                onAdd(item, known == null && exact == null, pending.takeIf { it.validFor(item) })
             }, Modifier.fillMaxWidth(), large = true, enabled = !busy && allowed)
         }) {
             item(key = "manual-name") {
@@ -119,6 +125,9 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
             }
             if (known == null && name.isNotBlank() && matches == null) item(key = "manual-search-pending") {
                 Text(stringResource(R.string.gym_search_pending), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+            }
+            if (exact != null) item {
+                Text(stringResource(R.string.gym_exact_name_on_add, exact.second), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
             if (known == null && candidates.isNotEmpty()) item {
                 SectionTitle(stringResource(if (name.isBlank() && candidates.all { it.first.id in recent }) R.string.gym_recent_exercises else if (name.isBlank()) R.string.gym_catalog else R.string.gym_optional_matches))
@@ -144,6 +153,7 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                     if (known != null) Text(gymMeasureLabel(measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                     else EqualHeightCards(GymMeasure.entries, maxColumns = 2, minWidth = 112.dp, gap = 6.dp) { option, modifier ->
                         PillButton(gymMeasureLabel(option), {
+                            measureExplicit = true
                             if (option != measure) {
                                 manualMeasure = option
                                 selected = null; selectedName = null

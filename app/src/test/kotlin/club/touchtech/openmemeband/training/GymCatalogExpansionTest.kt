@@ -28,6 +28,11 @@ class GymCatalogExpansionTest {
             assertNotNull(gymExpansionAliases[exercise.id])
             if (exercise.category == GymCategory.STRENGTH) assertTrue(exercise.primaryMuscles.isNotEmpty())
         }
+        assertEquals(24, gymVariants.size)
+        gymVariants.forEach { exercise ->
+            assertNotNull(gymVariantAliases[exercise.id])
+            assertTrue(exercise.primaryMuscles.isNotEmpty() && exercise.equipment.isNotEmpty())
+        }
         assertEquals(GymMeasure.ASSISTANCE, GymCatalog.get("assisted_squat").measure)
         assertEquals(GymMeasure.LOAD, GymCatalog.get("russian_twist").measure)
         assertEquals(GymMeasure.REPS, GymCatalog.get("bodyweight_russian_twist").measure)

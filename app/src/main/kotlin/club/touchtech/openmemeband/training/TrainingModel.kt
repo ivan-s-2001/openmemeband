@@ -118,7 +118,7 @@ object GymCatalog {
         val muscles = exerciseMuscles(exercise.id)
         exercise.copy(primaryMuscles = muscles?.primary.orEmpty(), secondaryMuscles = muscles?.secondary.orEmpty(),
             equipment = equipmentFor(exercise.id))
-    } + expandedGymExercises
+    } + expandedGymExercises + gymVariants
     private val byId = exercises.associateBy { it.id }
     fun get(id: String): GymExercise = requireNotNull(byId[id] ?: CustomGymExercise.decode(id))
 }
@@ -244,6 +244,7 @@ data class GymState(
     val draft: GymDraft? = null, val history: List<GymSession> = emptyList(),
     val programs: List<GymProgram> = emptyList(), val appointments: List<GymAppointment> = emptyList(),
     val customExercises: List<GymExercise> = emptyList(),
+    val exerciseAliases: Map<String, List<String>> = emptyMap(),
 ) {
     val exercises: List<GymExercise> get() = GymCatalog.exercises + customExercises.filterNot { it.archived }
     fun exercise(id: String): GymExercise = customExercises.firstOrNull { it.id == id }
@@ -266,7 +267,7 @@ data class GymState(
     fun previousActual(exerciseId: String): GymValue? {
         val measure = runCatching { exercise(exerciseId) }.getOrNull() ?: return null
         return (draft?.entries.orEmpty().asReversed().asSequence() + history.asSequence().flatMap { it.entries.asReversed().asSequence() })
-            .filter { it.slot.exerciseId == exerciseId && it.value.validFor(measure) }.maxByOrNull { it.atMillis }?.value
+            .filter { it.matchesExercise(measure) && it.value.validFor(measure) }.maxByOrNull { it.atMillis }?.value
     }
 
     fun previous(exerciseId: String): GymValue = previousActual(exerciseId) ?: GymValue.default(exercise(exerciseId))
@@ -283,7 +284,9 @@ sealed interface GymAction {
     data class RemoveAppointment(val id: String) : GymAction
     data class MoveAppointment(val id: String, val date: LocalDate) : GymAction
     data class SaveExercise(val exercise: GymExercise) : GymAction
+    data class SaveExerciseAliases(val exerciseId: String, val names: List<String>) : GymAction
     data class NormalizeExercise(val exercise: GymExercise) : GymAction
+    data class NormalizeExercises(val exercises: List<GymExercise>) : GymAction
     data class RemoveExercise(val id: String) : GymAction
     data class AddBlock(val group: GymGroup, val exercises: List<String>, val initialRounds: Int? = null, val freeFlow: Boolean = false) : GymAction
     data class AddSingles(val exercises: List<String>, val initialRounds: Int? = null, val freeFlow: Boolean = false) : GymAction
@@ -402,6 +405,16 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             require(previous == null || previous.measure == item.measure) { "Tracking is fixed for an exercise identity" }
             return copy(customExercises = customExercises.filterNot { it.id == item.id } + item)
         }
+        is GymAction.SaveExerciseAliases -> {
+            val item = runCatching { exercise(action.exerciseId) }.getOrNull() ?: return this
+            val key = item.originId?.takeIf { item.reviewed } ?: item.id
+            val names = cleanGymAliases(action.names)
+            return copy(exerciseAliases = if (names.isEmpty()) exerciseAliases - key else exerciseAliases + (key to names))
+        }
+        is GymAction.NormalizeExercises -> {
+            require(action.exercises.map { it.id }.distinct().size == action.exercises.size)
+            return action.exercises.fold(this) { current, item -> current.applyAction(GymAction.NormalizeExercise(item), now, nextId) }
+        }
         is GymAction.NormalizeExercise -> {
             val item = action.exercise
             val previous = customExercises.firstOrNull { it.id == item.id } ?: return this
@@ -417,7 +430,23 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                         if (item.id in block.exerciseIds) block.copy(exerciseDefinitions = block.exerciseDefinitions + (item.id to enrich(block.exercise(item.id)))) else block
                     })
             }
-            return copy(history = sessions, customExercises = customExercises.map { if (it.id == item.id) item else it })
+            fun enrichBlock(block: GymBlock): GymBlock =
+                if (item.id in block.exerciseIds) block.copy(exerciseDefinitions = block.exerciseDefinitions + (item.id to enrich(block.exercise(item.id)))) else block
+            val origin = item.originId
+            val aliases = if (origin != null) {
+                val original = checkNotNull(item.customName)
+                val names = cleanGymAliases(exerciseAliases[origin].orEmpty() + exerciseAliases[item.id].orEmpty() + original)
+                    .filter { gymSearchText(it) != gymSearchText(item.canonicalName.orEmpty()) }
+                val withoutOld = exerciseAliases - item.id
+                if (names.isEmpty()) withoutOld - origin else withoutOld + (origin to names)
+            } else exerciseAliases
+            return copy(history = sessions, customExercises = customExercises.map { if (it.id == item.id) item else it }, exerciseAliases = aliases,
+                draft = draft?.let { active ->
+                    active.copy(blocks = active.blocks.map(::enrichBlock),
+                        entries = active.entries.map { entry -> if (entry.slot.exerciseId == item.id) entry.copy(exerciseDefinition = enrich(entry.exercise())) else entry })
+                },
+                programs = programs.map { it.copy(blocks = it.blocks.map(::enrichBlock)) },
+                appointments = appointments.map { it.copy(program = it.program.copy(blocks = it.program.blocks.map(::enrichBlock))) })
         }
         is GymAction.RemoveExercise -> return copy(customExercises = customExercises.map {
             if (it.id == action.id) it.copy(archived = true) else it
@@ -434,7 +463,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
     return when (action) {
         GymAction.Start, is GymAction.StartProgram, is GymAction.RepeatSession, is GymAction.StartAppointment, is GymAction.SaveProgram,
         is GymAction.RemoveProgram, is GymAction.Schedule, is GymAction.RemoveAppointment, is GymAction.MoveAppointment, is GymAction.SaveExercise,
-        is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.RemoveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise -> this
+        is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.RemoveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise, is GymAction.NormalizeExercises, is GymAction.SaveExerciseAliases -> this
         is GymAction.AddBlock -> {
             require(d.pausedAt == null && !d.isPerforming)
             val block = newBlock(action.group, action.exercises.toList(), action.initialRounds, action.freeFlow)

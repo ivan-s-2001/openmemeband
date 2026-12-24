@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,9 +18,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.training.GymAction
+import club.touchtech.openmemeband.training.GymCatalog
 import club.touchtech.openmemeband.training.GymExercise
 import club.touchtech.openmemeband.training.GymMetric
 import club.touchtech.openmemeband.training.GymProgram
+import club.touchtech.openmemeband.training.GymSearchIndex
 import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.exerciseMetric
@@ -48,6 +51,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun metricLabel(metric: GymMetric) = stringResource(when (metric) {
@@ -148,15 +153,37 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
             !ex.archived &&
             session?.entries?.any { entry -> entry.slot.exerciseId == ex.id } == true
     }
+    val catalogLabels = rememberGymLabels(GymCatalog.exercises)
+    var proposed by remember(unresolved, catalogLabels, state?.exerciseAliases) { mutableStateOf<Map<String, Pair<GymExercise, String>>>(emptyMap()) }
+    var reviewingBatch by rememberSaveable(sessionId) { mutableStateOf(false) }
+    LaunchedEffect(unresolved, catalogLabels, state?.exerciseAliases) {
+        if (unresolved.isNotEmpty()) proposed = withContext(Dispatchers.Default) {
+            val indices = catalogLabels.groupBy { it.first.measure }.mapValues { GymSearchIndex(it.value, state?.exerciseAliases.orEmpty()) }
+            unresolved.mapNotNull { exercise ->
+                indices[exercise.measure]?.reviewSuggestion(exercise.customName.orEmpty())?.let { exercise.id to it }
+            }.toMap()
+        }
+    }
+    val batch = unresolved.mapNotNull { exercise -> proposed[exercise.id]?.let { exercise to it } }
     val programBlocks = remember(session) { session?.let { repeatBlocks(it) { UUID.randomUUID().toString() } }.orEmpty() }
     PushedScreen(stringResource(R.string.gym_history_item), onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (session != null) {
             item { TrainingSessionSummary(session) }
             if (unresolved.isNotEmpty()) item {
-                RowGroup {
-                    unresolved.forEach { exercise ->
-                        row { NavRow(gymName(exercise), stringResource(R.string.gym_review_unresolved), icon = R.drawable.ic_edit) { normalizing = exercise } }
+                DetailCard {
+                    Text(stringResource(R.string.gym_review_title), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    if (batch.isNotEmpty()) PillButton(stringResource(R.string.gym_review_batch, batch.size), { reviewingBatch = true },
+                        Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
+                    RowGroup {
+                        unresolved.forEach { exercise ->
+                            row {
+                                val suggestion = proposed[exercise.id]?.second
+                                NavRow(gymName(exercise),
+                                    if (suggestion == null) stringResource(R.string.gym_review_unresolved) else stringResource(R.string.gym_review_suggestion, suggestion),
+                                    icon = R.drawable.ic_edit) { normalizing = exercise }
+                            }
+                        }
                     }
                 }
             }
@@ -199,6 +226,18 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
     }
     if (editing && session != null && state != null) TrainingHistoryEdit(session, requireNotNull(state), busy, onDismiss = { editing = false }) { edited ->
         manual.act(GymAction.SaveSession(edited)) { editing = false }
+    }
+    if (reviewingBatch && batch.isNotEmpty()) OmbSheet(onDismiss = { if (!busy) reviewingBatch = false }) {
+        Text(stringResource(R.string.gym_review_batch, batch.size), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            batch.forEach { (original, match) ->
+                row { club.touchtech.openmemeband.ui.components.ListRow(gymName(original), match.second) }
+            }
+        }
+        PillButton(stringResource(R.string.gym_review_confirm_batch), {
+            val changes = batch.map { (original, match) -> matchedExercise(original, match.first, match.second) }
+            manual.act(GymAction.NormalizeExercises(changes)) { reviewingBatch = false }
+        }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
     }
     normalizing?.let { exercise ->
         if (state != null) NormalizeExerciseSheet(exercise, requireNotNull(state), busy, close = { normalizing = null }) { updated ->

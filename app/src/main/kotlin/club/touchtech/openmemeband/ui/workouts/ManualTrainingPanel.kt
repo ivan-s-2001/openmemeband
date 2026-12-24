@@ -66,7 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id))
+internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames[exercise.id] ?: gymVariantNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id))
 
 /** Resolve localized labels only when catalog or locale changes, not for each keystroke. */
 @Composable
@@ -75,17 +75,17 @@ internal fun rememberGymLabels(catalog: List<GymExercise>): List<Pair<GymExercis
     val configuration = LocalConfiguration.current
     return remember(catalog, configuration, resources) {
         catalog.map { exercise ->
-            exercise to (exercise.canonicalName ?: exercise.customName ?: resources.getString(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id)))
+            exercise to (exercise.canonicalName ?: exercise.customName ?: resources.getString(gymNames[exercise.id] ?: gymVariantNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id)))
         }
     }
 }
 
 /** Index on Default once per catalogue/filter and cancel superseded searches. Null = pending. */
 @Composable
-internal fun rememberGymMatches(labels: List<Pair<GymExercise, String>>, query: String, recent: List<String>, limit: Int = Int.MAX_VALUE): List<Pair<GymExercise, String>>? {
-    var index by remember(labels) { mutableStateOf<GymSearchIndex?>(null) }
-    LaunchedEffect(labels) {
-        index = withContext(Dispatchers.Default) { GymSearchIndex(labels) }
+internal fun rememberGymMatches(labels: List<Pair<GymExercise, String>>, query: String, recent: List<String>, limit: Int = Int.MAX_VALUE, aliases: Map<String, List<String>> = emptyMap()): List<Pair<GymExercise, String>>? {
+    var index by remember(labels, aliases) { mutableStateOf<GymSearchIndex?>(null) }
+    LaunchedEffect(labels, aliases) {
+        index = withContext(Dispatchers.Default) { GymSearchIndex(labels, aliases) }
     }
     val ready = index
     var result by remember(ready, query, recent, limit) { mutableStateOf<List<Pair<GymExercise, String>>?>(null) }
@@ -181,7 +181,7 @@ internal fun NumberField(label: String, value: String, change: (String) -> Unit,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onDismiss: () -> Unit, onCreate: ((GymExercise) -> Unit)? = null, maxSingles: Int = 50, onPick: (GymGroup, List<String>) -> Unit) {
+internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onDismiss: () -> Unit, onCreate: ((GymExercise) -> Unit)? = null, maxSingles: Int = 50, aliases: Map<String, List<String>> = emptyMap(), onPick: (GymGroup, List<String>) -> Unit) {
     var selected by remember { mutableStateOf(emptyList<String>()) }
     var query by rememberSaveable { mutableStateOf("") }
     var muscle by remember { mutableStateOf<GymMuscle?>(null) }
@@ -208,7 +208,7 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
     val filtered = remember(catalog, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) {
         catalog.filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }
     }
-    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent)
+    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent, aliases = aliases)
     val choices = matches.orEmpty()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, actions = {

@@ -9,8 +9,10 @@ import club.touchtech.openmemeband.training.GymProgram
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.TrainingInterval
 import club.touchtech.openmemeband.training.applyAction
+import club.touchtech.openmemeband.training.cleanGymAliases
 import club.touchtech.openmemeband.training.uniqueWorkoutDays
 import java.time.LocalDate
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Called by HealthStore on fresh creation and schema 6 upgrade.
@@ -49,7 +51,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         var changed = false
         db.beginTransaction()
         try {
-            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.NormalizeExercise || action is GymAction.QuickAdd || action is GymAction.AddToBlock || action is GymAction.SaveSession || action is GymAction.RemoveSession || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
+            val history = if ((action is GymAction.AddSingles && action.initialRounds != null) || (action is GymAction.AddBlock && action.initialRounds != null) || action is GymAction.SaveExercise || action is GymAction.NormalizeExercise || action is GymAction.NormalizeExercises || action is GymAction.QuickAdd || action is GymAction.AddToBlock || action is GymAction.SaveSession || action is GymAction.RemoveSession || action is GymAction.RepeatSession || action is GymAction.StartAppointment || action is GymAction.RemoveAppointment || action is GymAction.MoveAppointment) {
                 db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
                 }
@@ -69,6 +71,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
                     db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())
                 }
                 if (result.programs != current.programs || result.appointments != current.appointments) db.writeLibrary(result)
+                if (result.exerciseAliases != current.exerciseAliases) db.writeAliases(result.exerciseAliases)
                 result.customExercises.filter { item -> current.customExercises.none { it == item } }.forEach { db.writeTrainingExercise(it, now) }
                 changed = true
             }
@@ -84,21 +87,26 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         val programs = mutableListOf<GymProgram>()
         val appointments = mutableListOf<GymAppointment>()
         val exercises = trainingExercises()
+        val aliases = mutableMapOf<String, List<String>>()
         query(LIBRARY, arrayOf("kind", "payload"), null, null, null, null, null).use { c ->
             while (c.moveToNext()) {
                 val json = JSONObject(c.getString(1))
                 when (c.getString(0)) {
+                    "alias" -> {
+                        val names = json.getJSONArray("names")
+                        aliases[json.getString("exercise")] = cleanGymAliases((0 until names.length()).map(names::getString))
+                    }
                     "program" -> programs.add(readProgram(json))
                     "appointment" -> appointments.add(GymAppointment(json.getString("id"), LocalDate.parse(json.getString("date")),
                         readProgram(json.getJSONObject("program"))))
                 }
             }
         }
-        return GymState(programs = programs, appointments = appointments, customExercises = exercises)
+        return GymState(programs = programs, appointments = appointments, customExercises = exercises, exerciseAliases = aliases)
     }
 
     private fun SQLiteDatabase.writeLibrary(state: GymState) {
-        delete(LIBRARY, null, null)
+        delete(LIBRARY, "kind IN (?, ?)", arrayOf("program", "appointment"))
         fun put(kind: String, id: String, payload: JSONObject) {
             check(insertOrThrow(LIBRARY, null, ContentValues().apply {
                 put("id", "$kind:$id"); put("kind", kind); put("payload", payload.toString())
@@ -107,6 +115,17 @@ internal class ManualTrainingStore(private val health: HealthStore) {
         state.programs.forEach { put("program", it.id, it.json()) }
         state.appointments.forEach {
             put("appointment", it.id, JSONObject().put("id", it.id).put("date", it.date.toString()).put("program", it.program.json()))
+        }
+    }
+
+    private fun SQLiteDatabase.writeAliases(aliases: Map<String, List<String>>) {
+        delete(LIBRARY, "kind = ?", arrayOf("alias"))
+        aliases.forEach { (id, names) ->
+            check(insertOrThrow(LIBRARY, null, ContentValues().apply {
+                put("id", "alias:$id")
+                put("kind", "alias")
+                put("payload", JSONObject().put("exercise", id).put("names", JSONArray(names)).toString())
+            }) != -1L)
         }
     }
 

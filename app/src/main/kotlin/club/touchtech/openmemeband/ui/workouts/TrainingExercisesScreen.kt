@@ -30,6 +30,10 @@ import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymSource
 import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.attribution
+import club.touchtech.openmemeband.training.cleanGymAliases
+import club.touchtech.openmemeband.training.gymCatalogueAlternativeNames
+import club.touchtech.openmemeband.training.gymSearchText
+import club.touchtech.openmemeband.training.matchesExercise
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -205,7 +209,7 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
         catalog.filter { filteredExercise(it, group, specific, measure, ownership, category, equipment) }
     }
     val recent = remember(state) { state?.recent().orEmpty() }
-    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent)
+    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent, aliases = state?.exerciseAliases.orEmpty())
     val entries = matches.orEmpty()
     val recentEntries = remember(entries, recent) { entries.filter { it.first.id in recent }.sortedBy { recent.indexOf(it.first.id) } }
     PushedScreen(stringResource(R.string.gym_catalog_title), onBack = { n.back() }) {
@@ -374,10 +378,11 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
     val failed by manual.failed.collectAsStateWithLifecycle()
     val exercise = runCatching { state?.exercise(exerciseId) ?: GymCatalog.get(exerciseId) }.getOrNull()
     val title = if (exercise != null) gymName(exercise) else stringResource(R.string.gym_catalog_title)
-    val sessions = state?.history.orEmpty().filter { session -> session.entries.any { it.slot.exerciseId == exerciseId } }
+    val sessions = state?.history.orEmpty().filter { session -> session.entries.any { entry -> exercise != null && entry.matchesExercise(exercise) } }
         .sortedByDescending { it.startMillis }
     var remove by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
+    var editingAliases by rememberSaveable(exerciseId) { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
     PushedScreen(title, onBack = { n.back() }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
@@ -392,6 +397,14 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
                     }
                     if (exercise.canonicalName != null && exercise.customName != null) row {
                         ListRow(stringResource(R.string.gym_original_name, exercise.customName))
+                    }
+                    row {
+                        val key = exercise.originId?.takeIf { exercise.reviewed } ?: exercise.id
+                        val personal = state?.exerciseAliases?.get(key).orEmpty()
+                        NavRow(stringResource(R.string.gym_alias_title),
+                            if (personal.isEmpty()) stringResource(R.string.gym_alias_add_hint) else personal.take(2).joinToString(" · ") +
+                                if (personal.size > 2) " · +${personal.size - 2}" else "",
+                            icon = R.drawable.ic_edit, enabled = !busy) { editingAliases = true }
                     }
                 }
             }
@@ -428,7 +441,7 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
                         item(key = session.id) {
                             RowGroup {
                                 row { NavRow(dayName(session.startMillis / 1000), session.programName) { n.push(Route.TrainingSession(session.id)) } }
-                                session.entries.filter { it.slot.exerciseId == exerciseId }.forEach { entry ->
+                                session.entries.filter { it.matchesExercise(exercise) }.forEach { entry ->
                                     row { ListRow(stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) + " · " + setKindLabel(entry.kind)) }
                                 }
                             }
@@ -448,6 +461,12 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
             }
         }
     }
+    if (editingAliases && exercise != null && state != null) {
+        val key = exercise.originId?.takeIf { exercise.reviewed } ?: exercise.id
+        ExerciseAliasesSheet(exercise, state?.exerciseAliases?.get(key).orEmpty(), busy, { editingAliases = false }) { names ->
+            manual.act(GymAction.SaveExerciseAliases(exercise.id, names)) { editingAliases = false }
+        }
+    }
     if (edit && exercise != null) CreateExerciseSheet(busy, onDismiss = { edit = false }, initial = exercise) { updated ->
         manual.act(GymAction.SaveExercise(updated)) { edit = false; if (updated.id != exerciseId) n.push(Route.TrainingExercise(updated.id)) }
     }
@@ -456,5 +475,25 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
         DeleteButton(stringResource(R.string.gym_remove_exercise), { manual.act(GymAction.RemoveExercise(exerciseId)) { remove = false; n.back() } },
             Modifier.fillMaxWidth(), enabled = !busy, confirmed = true)
         PillButton(stringResource(R.string.gym_cancel), { remove = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
+    }
+}
+
+@Composable
+private fun ExerciseAliasesSheet(exercise: GymExercise, initial: List<String>, busy: Boolean, close: () -> Unit, save: (List<String>) -> Unit) {
+    var input by rememberSaveable(exercise.id) { mutableStateOf(initial.joinToString("\n")) }
+    val raw = input.lines().map(String::trim).filter(String::isNotBlank)
+    val names = cleanGymAliases(raw)
+    val title = gymName(exercise)
+    val defaults = gymCatalogueAlternativeNames(exercise.originId ?: exercise.id).filter { gymSearchText(it) != gymSearchText(title) }.take(8)
+    OmbSheet(onDismiss = { if (!busy) close() }) {
+        Text(title, style = Omb.text.sheetTitle, color = Omb.colors.text)
+        FilledField(stringResource(R.string.gym_alias_title), input, { input = it.take(10099) }, focusUnderlineOnly = true, multiline = true)
+        Text(stringResource(R.string.gym_alias_line_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        if (defaults.isNotEmpty()) {
+            Text(stringResource(R.string.gym_alias_defaults), style = Omb.text.cardTitle, color = Omb.colors.text)
+            Text(defaults.joinToString(" · "), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        }
+        PillButton(stringResource(R.string.gym_save), { save(names) }, Modifier.fillMaxWidth(), large = true,
+            enabled = !busy && raw.size <= 100 && raw.all { it.length <= 100 && gymSearchText(it).isNotBlank() })
     }
 }

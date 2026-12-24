@@ -67,6 +67,19 @@ class GymSkulptUxTest {
         assertEquals(3, gymTotals(entries).sets)
     }
 
+    @Test fun cardioAndTimedStrengthAreSeparateFromWorkingSetCount() {
+        val entries = listOf(
+            GymEntry("walk", GymSlot("a", 1, "treadmill"), GymValue(seconds = 600), 100, GymSetKind.WARMUP),
+            GymEntry("plank", GymSlot("b", 1, "plank"), GymValue(seconds = 45), 200),
+            GymEntry("squat", GymSlot("c", 1, "squat"), GymValue(10, 5000), 300))
+        val totals = gymTotals(entries)
+        assertEquals(2, totals.sets)
+        assertEquals(3, totals.exercises)
+        assertEquals(600L, totals.cardioSeconds)
+        assertEquals(45L, totals.otherTimedSeconds)
+        assertEquals(50.0, totals.externalKg, 1e-6)
+    }
+
     @Test fun plannedRoundExtensionRepeatsLastTargetAndCorrectionKeepsType() {
         val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 2, mapOf("squat" to GymValue(15, 5000)),
             listOf(mapOf("squat" to GymValue(15, 5000)), mapOf("squat" to GymValue(8, 15000))),
