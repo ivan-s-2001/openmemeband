@@ -147,16 +147,21 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val focusForm = remember { BringIntoViewRequester() }
     val focusBoundary = remember { BringIntoViewRequester() }
     val atRoundBoundary = main == ExerciseMainAction.CONTINUE || main == ExerciseMainAction.FINISH_BLOCK
+    val roundDecision = currentBlock?.takeIf { it.exerciseIds.size > 1 && draft.blockStatus(it) == WorkoutBlockStatus.ROUND_BOUNDARY }
+    // A round decision is a distinct UI state, even when activeRef still points at the last
+    // recorded participant. Explicit review is cleared on entering or leaving that decision.
+    var boundaryReviewId by rememberSaveable(draft.id, roundDecision?.id, roundDecision?.let { draft.displayRound(it) }) { mutableStateOf<String?>(null) }
     val focusedRound = current?.takeIf { it.ref() == ref }?.round
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Only bring a newly expanded participant into view, never on a timer tick or edit.
-    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded) {
+    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, boundaryReviewId) {
         if (!expanded) return@LaunchedEffect
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         if (layout.visibleItemsInfo.none { it.key == block.id }) listState.scrollToItem(draft.blocks.indexOfFirst { it.id == block.id }.coerceAtLeast(0) + 1 + if (failed) 1 else 0)
         withFrameNanos { }
         when {
-            atRoundBoundary -> focusBoundary.bringIntoView()
+            atRoundBoundary && boundaryReviewId == null -> focusBoundary.bringIntoView()
+            roundDecision?.id == block.id && boundaryReviewId == null -> Unit
             focusedRound != null -> focusForm.bringIntoView()
             else -> focusCard.bringIntoView()
         }
@@ -330,13 +335,16 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                             Text(stringResource(R.string.gym_superset), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
                             Text(stringResource(R.string.gym_group_round_compact, groupRound), style = Omb.text.rowSub, color = c.textSecondary)
                         }
-                        expandedOrder(block, ref.exerciseId).forEachIndexed { index, (id, expanded) ->
+                        expandedOrder(block, draft.expandedGroupMember(block, ref.exerciseId, boundaryReviewId)).forEachIndexed { index, (id, expanded) ->
                             if (expanded) {
                                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusCard).ombSurface(c.surface, OmbShapes.inner).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     exerciseEditor()
                                 }
-                            } else CompactWorkoutPartner(block, id, draft.blocks.takeWhile { it.id != block.id }.sumOf { it.exerciseIds.size } + index + 1, draft) { browse(ExerciseRef(block.id, id)) }
+                            } else CompactWorkoutPartner(block, id, draft.blocks.takeWhile { it.id != block.id }.sumOf { it.exerciseIds.size } + index + 1, draft) {
+                                if (roundDecision?.id == block.id) boundaryReviewId = id
+                                browse(ExerciseRef(block.id, id))
+                            }
                         }
                         if (isBoundary) Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusBoundary), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             primaryAction()

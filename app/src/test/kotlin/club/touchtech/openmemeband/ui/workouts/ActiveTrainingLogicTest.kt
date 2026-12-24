@@ -113,6 +113,46 @@ class ActiveTrainingLogicTest {
         assertEquals(2, state.draft!!.entries.size)
     }
 
+    @Test fun lastSupersetMemberCollapsesAtDecisionAndNewRoundOpensFirst() {
+        var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, listOf("squat", "leg_curl", "biceps_curl"), 1, freeFlow = true))
+        val blockId = state.draft!!.selectedBlock!!.id
+        repeat(3) { index ->
+            val current = state.draft!!.slot!!
+            state = state.act(GymAction.Record(current, GymValue(10, 5000), allowDuringRest = true), 101L + index)
+        }
+        val boundary = state.draft!!
+        val block = boundary.selectedBlock!!
+        val last = boundary.activeExerciseRef()!!
+        assertEquals(1, boundary.roundBoundary)
+        assertEquals("biceps_curl", last.exerciseId)
+        assertEquals(ExerciseMainAction.CONTINUE, exerciseMainAction(boundary, last, 103000))
+        assertEquals(block.exerciseIds.map { it to false }, expandedOrder(block, boundary.expandedGroupMember(block, last.exerciseId, null)))
+        assertEquals(listOf("leg_curl"), expandedOrder(block, boundary.expandedGroupMember(block, last.exerciseId, "leg_curl")).filter { it.second }.map { it.first })
+        assertEquals(3, boundary.entries.size)
+        assertEquals(null, boundary.slot)
+        state = state.act(GymAction.ContinueRound(blockId, 1), 104)
+        val next = state.draft!!
+        assertEquals(2, next.slot!!.round)
+        assertEquals("squat", next.slot!!.exerciseId)
+        assertEquals(listOf("squat"), expandedOrder(next.selectedBlock!!, next.expandedGroupMember(next.selectedBlock!!, "squat", null)).filter { it.second }.map { it.first })
+        assertEquals(3, next.entries.size)
+    }
+
+    @Test fun finalPlannedGroupAndSkippedFinalMemberUseTheSameCollapsedDecision() {
+        for (free in listOf(false, true)) {
+            var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.SUPERSET, listOf("squat", "leg_curl"), 1, freeFlow = free))
+            state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101)
+            state = state.act(GymAction.SkipSlot(state.draft!!.slot!!), 102)
+            val draft = state.draft!!
+            val block = draft.selectedBlock!!
+            assertEquals(WorkoutBlockStatus.ROUND_BOUNDARY, draft.blockStatus(block))
+            assertTrue(expandedOrder(block, draft.expandedGroupMember(block, "leg_curl", null)).none { it.second })
+            assertEquals(1, draft.entries.size)
+            assertEquals(1, draft.skippedSlots.size)
+            assertEquals(ExerciseMainAction.CONTINUE, exerciseMainAction(draft, ExerciseRef(block.id, "leg_curl"), 102000))
+        }
+    }
+
     @Test fun unequalPlanDoesNotMakeAnUnscheduledMemberCurrent() {
         val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 2, roundEnds = mapOf("squat" to 1))
         val a = club.touchtech.openmemeband.training.GymSlot("b", 1, "squat")

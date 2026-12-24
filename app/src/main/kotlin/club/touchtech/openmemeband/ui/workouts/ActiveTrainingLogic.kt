@@ -54,8 +54,15 @@ internal fun GymDraft.roundLimit(block: GymBlock): Int =
     block.plannedRounds ?: (entries.filter { it.slot.blockId == block.id }.maxOfOrNull { it.slot.round } ?: 1)
 
 /** Persisted block order is also screen order; only expansion changes. */
-internal fun expandedOrder(block: GymBlock, expandedId: String): List<Pair<String, Boolean>> =
+internal fun expandedOrder(block: GymBlock, expandedId: String?): List<Pair<String, Boolean>> =
     block.exerciseIds.map { it to (it == expandedId) }
+
+/** The block stays open at the explicit round decision, but all completed members collapse.
+ * A participant can be reopened for review without starting another round. */
+internal fun GymDraft.expandedGroupMember(block: GymBlock, preferredId: String, reviewId: String?): String? =
+    if (block.exerciseIds.size > 1 && blockStatus(block) == WorkoutBlockStatus.ROUND_BOUNDARY) {
+        reviewId?.takeIf { it in block.exerciseIds }
+    } else preferredId.takeIf { it in block.exerciseIds }
 
 /** Previous/next are browse-only; missing neighbors are not actionable controls. */
 internal fun exercisePageNavigation(refs: List<ExerciseRef>, ref: ExerciseRef): Pair<ExerciseRef?, ExerciseRef?> {
