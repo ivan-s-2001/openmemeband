@@ -274,14 +274,25 @@ def assert_selected(label):
     raise AssertionError(f"Not selected: {label}")
 
 def next_enabled(label):
-    nodes=[n for n in dump().iter("node") if n.get("content-desc")==label]
+    tree=dump()
+    parents={child:parent for parent in tree.iter("node") for child in list(parent)}
+    nodes=[n for n in tree.iter("node") if n.get("content-desc")==label]
     assert nodes, f"Missing next-week button {label}"
-    return any(n.get("enabled")=="true" for n in nodes)
+    for node in nodes:
+        # Compose may expose the icon as enabled while its enclosing button is disabled.
+        chain=[node]
+        while node in parents:
+            node=parents[node]
+            chain.append(node)
+            if node.get("clickable")=="true" or node.get("enabled")=="false":break
+        if not any(n.get("enabled")=="false" for n in chain):
+            if any(n.get("clickable")=="true" for n in chain):return True
+    return False
 
 def calendar_ru():
     find("Предыдущая неделя",scroll=-5)
     assert not next_enabled("Следующая неделя")
-    values=" ".join(n.get("text","") for n in dump().iter("node"))
+    values=" ".join(n.get("text","")+" "+n.get("content-desc","") for n in dump().iter("node"))
     assert all(day in values.split() for day in ("ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС")), values
     tap("Предыдущая неделя")
     assert next_enabled("Следующая неделя")
@@ -329,8 +340,10 @@ try:
     tap("Manage products")
     find("Products")
     save_step("product_management")
-    back()
-    back()
+    for _ in range(5):
+        if find(*(("Profile",) if args.edition=="nutrition" else ("Today",)), seconds=2, optional=True):
+            break
+        back()
     if args.edition=="nutrition":
         tap("Profile")
         find("Theme",scroll=12)
@@ -345,7 +358,7 @@ try:
         save_step("offline_manual_update")
         find("Data & backups",scroll=6)
         tap("Data & backups")
-        find("Back up","Restore",scroll=2)
+        find("Backup","Backup & restore","Back up","Restore",scroll=2)
         save_step("backup_route")
         back()
         find("Theme",scroll=-6)
