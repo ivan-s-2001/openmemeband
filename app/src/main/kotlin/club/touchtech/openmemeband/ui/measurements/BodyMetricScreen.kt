@@ -182,25 +182,17 @@ private fun BodyReferenceCard(latest: BodyMeasurement, age: Int?, height: Int?, 
     val c = Omb.colors
     val bmi = screeningBmi(latest.weightKg, age, height)
     DetailCard {
-        CardHeader(stringResource(R.string.body_analysis_title))
+        CardHeader(stringResource(R.string.body_analysis_title), trailing = {
+            ReferenceInfoButton(R.string.body_analysis_title, intArrayOf(R.string.assessment_bmi_limitations, R.string.body_analysis_resting_note))
+        })
         if (bmi != null) {
-            Text(stringResource(R.string.body_analysis_bmi), style = Omb.text.rowTitle, color = c.textSecondary)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(weightNumber(bmi.value), style = Omb.text.figureL, color = c.text)
-                Text(stringResource(when (bmi.category) {
-                    BmiCategory.UNDER -> R.string.body_analysis_under
-                    BmiCategory.REFERENCE -> R.string.body_analysis_reference
-                    BmiCategory.ABOVE -> R.string.body_analysis_above
-                    BmiCategory.HIGH -> R.string.body_analysis_high
-                }), style = Omb.text.body, color = c.textSecondary, modifier = Modifier.weight(1f))
-            }
+            BmiReadout(bmi.value)
             Text(stringResource(R.string.body_analysis_bmi_note), style = Omb.text.meta, color = c.textSecondary)
         } else {
             Text(stringResource(R.string.body_analysis_bmi_unavailable), style = Omb.text.rowSub, color = c.textSecondary)
         }
         restingEnergyEstimate(latest.weightKg, age, height, sex)?.let { resting ->
             Text(stringResource(R.string.body_analysis_resting_energy, resting), style = Omb.text.rowTitle, color = c.text)
-            Text(stringResource(R.string.body_analysis_resting_note), style = Omb.text.meta, color = c.textSecondary)
         }
     }
 }
@@ -209,7 +201,12 @@ private fun BodyReferenceCard(latest: BodyMeasurement, age: Int?, height: Int?, 
 private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasurement?) {
     val c = Omb.colors
     DetailCard {
-        CardHeader(stringResource(R.string.body_metric_composition))
+        CardHeader(stringResource(R.string.body_metric_composition), trailing = {
+            ReferenceInfoButton(R.string.body_metric_composition, intArrayOf(
+                R.string.body_analysis_lean_note, R.string.body_analysis_water_note, R.string.scale_estimate_note,
+                R.string.body_analysis_unsupported,
+            ))
+        })
         if (composition != null) {
             val fat = compositionMasses(composition)
             if (fat != null) {
@@ -221,20 +218,17 @@ private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasur
                     stringResource(R.string.body_metric_fat_pct), stringResource(R.string.body_metric_percentage, composition.bodyFatPercent!!),
                 )
                 Text(stringResource(R.string.body_analysis_lean, fat.fatFreeKg), style = Omb.text.rowTitle, color = c.text)
-                Text(stringResource(R.string.body_analysis_lean_note), style = Omb.text.meta, color = c.textSecondary)
+
                 legacyWaterPercent(composition)?.let { water ->
                     Text(stringResource(R.string.body_analysis_water, water), style = Omb.text.rowTitle, color = c.text)
-                    Text(stringResource(R.string.body_analysis_water_note), style = Omb.text.meta, color = c.textSecondary)
                 }
                 if (composition.timestamp != latest.timestamp) {
                     Text(stringResource(R.string.body_analysis_prior), style = Omb.text.meta, color = c.textSecondary)
                 }
-                if (composition.fatEstimate != null) Text(stringResource(R.string.scale_estimate_note), style = Omb.text.meta, color = c.textSecondary)
             }
         } else {
             Text(stringResource(R.string.body_analysis_no_composition), style = Omb.text.body, color = c.textSecondary)
         }
-        Text(stringResource(R.string.body_analysis_unsupported), style = Omb.text.meta, color = c.textSecondary)
     }
 }
 

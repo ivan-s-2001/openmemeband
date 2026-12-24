@@ -19,7 +19,7 @@
     <string name="profile_body_hint">Цель веса и обычная активность.</string>
     <string name="profile_edit_goal">Изменить цель</string>
     <string name="profile_pace_hint">0,01–1 кг в неделю. Для авторасчёта при изменении веса нужен темп.</string>
-    <string name="profile_activity_level_hint">Обычная неделя с тренировками: сидя — малоподвижная; лёгкие прогулки — лёгкая; много ходьбы — умеренная; тяжёлая работа — высокая. Тренировки не учитываются дважды.</string>
+    <string name="profile_activity_level_hint">Учитывайте обычную неделю с тренировками: сидите, гуляете, много ходите или физически работаете.</string>
     <string name="profile_activity_hint">Нажмите на цель для изменения.</string>
     <string name="profile_active_calories">Активные калории (ккал/день)</string>
     <string name="profile_distance">Дистанция (км/день)</string>

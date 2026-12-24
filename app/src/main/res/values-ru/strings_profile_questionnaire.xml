@@ -38,7 +38,7 @@
     <string name="profile_wizard_manual_hint">Ручные нормы доступны в настройках питания.</string>
     <string name="profile_wizard_review">Ваш план готов</string>
     <string name="profile_wizard_no_estimate">Автоматический расчёт калорий недоступен.</string>
-    <string name="profile_wizard_estimate_note">Расчёт для взрослых, не медицинское назначение. При беременности, диабете, болезнях почек и других особых состояниях необходимы индивидуальные нормы.</string>
+    <string name="profile_wizard_estimate_note">Расчёт для взрослых, не назначение. При беременности, диабете и болезнях почек нужны индивидуальные нормы.</string>
     <string name="profile_wizard_save_failed">Не удалось сохранить план. Проверьте текущий вес или попробуйте ещё раз.</string>
     <string name="profile_wizard_scale_privacy">Сейчас сохраняется только подтверждённый замер. Ответы анкеты — в конце.</string>
     <string name="profile_wizard_minor_goal">Цели изменения веса доступны с 20 лет. Для учёта без этой цели выберите поддержание.</string>

@@ -2,7 +2,7 @@
 <resources>
     <string name="profile_weight_nutrition">План веса и питания</string>
     <string name="profile_weight_nutrition_hint">Цель веса, активность и расчёт КБЖУ</string>
-    <string name="profile_loss_milestone_hint">Возможный первый ориентир — примерно на 5%% ниже текущего веса, а не один «идеальный» вес. Выбирайте его только если снижение веса вам подходит.</string>
+    <string name="profile_loss_milestone_hint">Если вам подходит снижение веса, начните с ориентира −5%%.</string>
     <string name="profile_apply_weight_milestone">Ориентир: %1$s кг</string>
     <string name="profile_cdc_pace">Ориентир CDC: 0,45–0,9 кг в неделю. Допустим и более медленный темп.</string>
     <string name="profile_cdc_source">CDC · Постепенное снижение веса</string>
@@ -24,8 +24,8 @@
     <string name="nutrition_healthy_diet_source">ВОЗ · Здоровое питание</string>
     <string name="nutrition_diabetes_title">Питание при диабете</string>
     <string name="nutrition_diabetes_subtitle">Метод тарелки ADA и планирование рациона</string>
-    <string name="nutrition_diabetes_plate">Метод тарелки: половина — некрахмалистые овощи, четверть — нежирный белок, четверть — качественные углеводные продукты. Универсального соотношения БЖУ при диабете нет, рекомендации подбираются индивидуально.</string>
-    <string name="nutrition_clinical_limit">При диабете, болезнях почек, беременности, восстановлении и других особых состояниях вместо общего расчёта используйте индивидуальные нормы, согласованные со специалистом.</string>
+    <string name="nutrition_diabetes_plate">½ овощи без крахмала · ¼ нежирный белок · ¼ углеводы. При диабете нормы индивидуальны.</string>
+    <string name="nutrition_clinical_limit">При диабете, болезнях почек, беременности или восстановлении согласуйте нормы с врачом.</string>
     <string name="nutrition_diabetes_guidelines">Клинические рекомендации · Минздрав РФ</string>
     <string name="nutrition_manual_clinical">Укажите подходящие вам индивидуальные нормы, включая назначенные специалистом. Автоматически лечебные нормы не выставляются.</string>
     <string name="profile_apply_suggested_plan">Принять план</string>

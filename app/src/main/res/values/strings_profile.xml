@@ -19,7 +19,7 @@
     <string name="profile_body_hint">Weight goal and usual activity.</string>
     <string name="profile_edit_goal">Edit goal</string>
     <string name="profile_pace_hint">0.01–1 kg per week. Weight-change calorie estimates need a pace.</string>
-    <string name="profile_activity_level_hint">Typical week including workouts: deskbound — sedentary; light walks — light; substantial walking — moderate; physical work — high. Workouts are not counted twice.</string>
+    <string name="profile_activity_level_hint">Count your usual week, including workouts: sitting, light walks, lots of walking or physical work.</string>
     <string name="profile_activity_hint">Tap a goal to edit it.</string>
     <string name="profile_active_calories">Active calories (kcal/day)</string>
     <string name="profile_distance">Distance (km/day)</string>

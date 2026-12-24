@@ -34,18 +34,18 @@
     <string name="body_metric_add">Add measurement</string>
     <string name="body_analysis_title">Body analysis</string>
     <string name="body_analysis_bmi">Body mass index (BMI)</string>
-    <string name="body_analysis_under">Below adult reference range</string>
-    <string name="body_analysis_reference">Within adult reference range</string>
-    <string name="body_analysis_above">Above adult reference range</string>
+    <string name="body_analysis_under">Below reference range</string>
+    <string name="body_analysis_reference">In reference range</string>
+    <string name="body_analysis_above">Above reference range</string>
     <string name="body_analysis_high">High BMI</string>
-    <string name="body_analysis_bmi_note">From adult height and weight. Not a diagnosis or fat measurement.</string>
-    <string name="body_analysis_bmi_unavailable">Requires adult age and height.</string>
+    <string name="body_analysis_bmi_note">Based on height and weight, not a diagnosis.</string>
+    <string name="body_analysis_bmi_unavailable">Add age and height in your profile.</string>
     <string name="body_analysis_lean">Fat-free mass: %1$.1f kg</string>
     <string name="body_analysis_lean_note">Includes water, bone, organs and muscle; not a separate muscle measurement.</string>
-    <string name="body_analysis_prior">Composition is from an earlier reading, not calculated from the latest weight.</string>
-    <string name="body_analysis_no_composition">Use a body composition scale or enter body fat.</string>
+    <string name="body_analysis_prior">From an earlier measurement.</string>
+    <string name="body_analysis_no_composition">Weigh in or enter body fat.</string>
     <string name="body_analysis_impedance">Electrical impedance: %1$.0f Ω</string>
-    <string name="body_analysis_resting_energy">Resting energy: %1$.0f kcal/day</string>
+    <string name="body_analysis_resting_energy">Estimated resting energy: %1$.0f kcal/day</string>
     <string name="body_analysis_resting_note">Mifflin–St Jeor estimate. Not a measurement or calorie target.</string>
     <string name="body_analysis_water">Estimated water: %1$.1f%%</string>
     <string name="body_analysis_water_note">Derived from the stored legacy scale fat estimate; not a hydration measurement.</string>
@@ -57,4 +57,9 @@
     <string name="body_future_correct">Correct date</string>
     <string name="body_history_more">More measurements</string>
     <string name="body_chart_sampled">Chart shows a representative sample of real readings, preserving extremes.</string>
+    <string name="reference_about">About %1$s</string>
+    <string name="reference_bmi_range">Adult reference: 18.5 to under 25</string>
+    <string name="reference_steps_short">7,000 steps is a guide, not a rule.</string>
+    <string name="reference_steps_coverage_note">The average excludes missing days and may include incomplete days.</string>
+    <string name="reference_steps_goal_note">Optional suggestion: up to 500 more than your average, capped at 7,000; not a medical formula.</string>
 </resources>
