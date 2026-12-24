@@ -42,6 +42,7 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.CalendarWeekLayout
 import club.touchtech.openmemeband.ui.today.DayStripRow
 import club.touchtech.openmemeband.ui.today.WeekNavigationRow
 import club.touchtech.openmemeband.ui.today.weekRange
@@ -56,7 +57,18 @@ internal fun TrainingCalendar(date: LocalDate, marks: Map<LocalDate, TrainingDay
     val c = Omb.colors
     val locale = LocalConfiguration.current.locales[0]
     var chooseDate by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    CalendarWeekLayout(navigation = {
+        val week = trainingWeek(date)
+        WeekNavigationRow(
+            range = weekRange(week.first(), week.last()),
+            chooseLabel = stringResource(R.string.gym_schedule_date),
+            selectedLabel = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            onChoose = { chooseDate = true },
+            previousLabel = stringResource(R.string.gym_week_previous), onPrevious = { select(date.minusWeeks(1)) },
+            nextLabel = stringResource(R.string.gym_week_next), onNext = { select(date.plusWeeks(1)) },
+            todayLabel = stringResource(R.string.nutrition_today), onToday = ({ select(today) }).takeIf { date != today },
+        )
+    }) {
         DayStripRow(trainingWeek(date), date, select,
             description = { day ->
                 val mark = marks[day]
@@ -72,16 +84,6 @@ internal fun TrainingCalendar(date: LocalDate, marks: Map<LocalDate, TrainingDay
                     if (mark?.completed == true) { if (on) c.mintContainer else c.onMintContainer } else muted,
                 )
             })
-        val week = trainingWeek(date)
-        WeekNavigationRow(
-            range = weekRange(week.first(), week.last()),
-            chooseLabel = stringResource(R.string.gym_schedule_date),
-            selectedLabel = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
-            onChoose = { chooseDate = true },
-            previousLabel = stringResource(R.string.gym_week_previous), onPrevious = { select(date.minusWeeks(1)) },
-            nextLabel = stringResource(R.string.gym_week_next), onNext = { select(date.plusWeeks(1)) },
-            todayLabel = stringResource(R.string.nutrition_today), onToday = ({ select(today) }).takeIf { date != today },
-        )
     }
     if (chooseDate) PickDateDialog(date, select, { chooseDate = false })
 }

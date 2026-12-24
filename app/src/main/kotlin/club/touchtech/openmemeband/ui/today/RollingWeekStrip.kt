@@ -67,7 +67,15 @@ internal fun RollingWeekStrip(selected: LocalDate, onSelect: (LocalDate) -> Unit
     val chooseLabel = stringResource(R.string.calendar_choose_date)
     val selectedLabel = selected.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
     var picking by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    CalendarWeekLayout(navigation = {
+        WeekNavigationRow(
+            range = weekRange(days.first(), days.last()),
+            chooseLabel = chooseLabel, selectedLabel = selectedLabel, onChoose = { picking = true },
+            previousLabel = previousLabel, onPrevious = previous, canPrevious = canPrevious,
+            nextLabel = nextLabel, onNext = next, canNext = canNext,
+            todayLabel = todayLabel, onToday = goToday.takeIf { selected != today },
+        )
+    }) {
         DayStripRow(days, selected, onSelect,
             modifier = Modifier.semantics {
                 customActions = buildList {
@@ -77,15 +85,17 @@ internal fun RollingWeekStrip(selected: LocalDate, onSelect: (LocalDate) -> Unit
                 }
             },
             description = description, dots = dots)
-        WeekNavigationRow(
-            range = weekRange(days.first(), days.last()),
-            chooseLabel = chooseLabel, selectedLabel = selectedLabel, onChoose = { picking = true },
-            previousLabel = previousLabel, onPrevious = previous, canPrevious = canPrevious,
-            nextLabel = nextLabel, onNext = next, canNext = canNext,
-            todayLabel = todayLabel, onToday = goToday.takeIf { selected != today },
-        )
     }
     if (picking) PickDateDialog(selected, onSelect, { picking = false }, earliest = earliest, latest = today)
+}
+
+/** Week range and controls always precede the date buttons in every calendar tab. */
+@Composable
+internal fun CalendarWeekLayout(navigation: @Composable () -> Unit, dates: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        navigation()
+        dates()
+    }
 }
 
 /** Localized full month for an ordinary week, compact dates across month boundaries. */

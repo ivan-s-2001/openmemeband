@@ -41,6 +41,7 @@ import club.touchtech.openmemeband.features.CallAlerts
 import club.touchtech.openmemeband.features.FeatureState
 import club.touchtech.openmemeband.features.NotificationForwarder
 import club.touchtech.openmemeband.features.QuickReplies
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -144,9 +145,9 @@ fun AlertsScreen() {
             }
             if (s.quietHours.enabled) {
                 row {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TimeField(stringResource(R.string.alerts_from), clockText(s.quietHours.startMinute), Modifier.weight(1f)) { picking = true }
-                        TimeField(stringResource(R.string.alerts_until), clockText(s.quietHours.endMinute), Modifier.weight(1f)) { picking = false }
+                    EqualHeightCards(listOf(true, false), modifier = Modifier.padding(16.dp), minWidth = 144.dp) { start, modifier ->
+                        TimeField(stringResource(if (start) R.string.alerts_from else R.string.alerts_until),
+                            clockText(if (start) s.quietHours.startMinute else s.quietHours.endMinute), modifier) { picking = start }
                     }
                 }
             }

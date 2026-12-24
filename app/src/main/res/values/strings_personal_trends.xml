@@ -7,8 +7,8 @@
     <string name="personal_trend_goal">Weight goal</string>
     <string name="personal_trend_weight">%1$s kg</string>
     <string name="personal_trend_weight_change">%1$s kg · 90 days</string>
-    <string name="personal_trend_fat">Fat: %1$s kg · %2$s%%</string>
-    <string name="personal_trend_fat_estimated">Estimated fat: %1$s kg · %2$s%%</string>
+    <string name="personal_trend_fat">Body fat: %1$s%%</string>
+    <string name="personal_trend_fat_estimated">Est. body fat: %1$s%%</string>
     <string name="personal_trend_pressure_value">%1$d/%2$d mmHg</string>
     <string name="personal_trend_readings">Measurements: %1$d</string>
     <string name="personal_trend_food_value">%1$d kcal/day</string>

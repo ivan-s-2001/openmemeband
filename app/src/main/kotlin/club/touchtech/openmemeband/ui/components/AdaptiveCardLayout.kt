@@ -12,3 +12,10 @@ internal fun adaptiveCardColumns(widthDp: Float, minCellDp: Float, fontScale: Fl
         count * minimum + (count - 1) * gapDp <= widthDp
     } ?: 1
 }
+
+/** Keep all seven days tappable. On phones use two balanced rows, not a squeezed last day. */
+internal fun repeatDayColumns(availableDp: Float, cellDp: Float = 48f): Int = when {
+    availableDp >= 7 * cellDp + 6 * 4 -> 7
+    availableDp >= 4 * cellDp + 3 * 4 -> 4
+    else -> ((availableDp + 4) / (cellDp + 4)).toInt().coerceIn(1, 3)
+}

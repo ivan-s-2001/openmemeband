@@ -28,17 +28,14 @@ internal fun compositionMasses(reading: BodyMeasurement): CompositionMasses? {
     return CompositionMasses(fat, reading.weightKg - fat, fat / reading.weightKg)
 }
 
-/**
- * Optional legacy community estimate derived solely from the stored fat estimate.
- * It cannot measure hydration. The pinned source has artificial clamps and a jump
- * above 65%; refuse outliers rather than fabricate a boundary result.
- */
-internal fun legacyWaterPercent(reading: BodyMeasurement): Double? {
-    if (reading.fatEstimate?.algorithm != LegacyScaleFatEstimator.ALGORITHM_ID) return null
-    val fat = reading.bodyFatPercent?.takeIf { it in 5.0..63.0 } ?: return null
-    val base = (100.0 - fat) * 0.7
-    val water = base * if (base <= 50.0) 1.02 else 0.98
-    return water.takeIf { it in 35.0..<65.0 && it <= 100.0 - fat }
+/** Derived only from the originally accepted local fat estimate and the stored input snapshot.
+ * No database backfill, current profile substitution or interpretation of unknown algorithms. */
+internal fun legacyComposition(reading: BodyMeasurement): LegacyScaleFatEstimator.Composition? {
+    val provenance = reading.fatEstimate?.takeIf { it.algorithm == LegacyScaleFatEstimator.ALGORITHM_ID } ?: return null
+    val percent = reading.bodyFatPercent ?: return null
+    val impedance = reading.impedanceOhms ?: return null
+    val input = LegacyScaleFatEstimator.Input(reading.weightKg, impedance, provenance.heightCm, provenance.ageYears, provenance.sex)
+    return LegacyScaleFatEstimator.additionalComposition(input, percent)
 }
 
 /** Mifflin–St Jeor 1990, PMID 2305711: estimated resting expenditure, not a daily calorie goal. */

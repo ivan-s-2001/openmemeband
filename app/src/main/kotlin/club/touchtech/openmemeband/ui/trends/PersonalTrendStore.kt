@@ -12,7 +12,7 @@ internal fun HealthStore.personalTrends(first: LocalDate, end: LocalDate, days: 
     // Body changes are slower and measurements need not happen every day.
     val bodyRows = bodyMeasurements(limit = 2000, beforeExclusive = to).asReversed().map { it.value }
     val body = dailyLatest(bodyRows, end.minusDays(89), end, zone) { it.timestamp }
-    val fat = bodyRows.lastOrNull { it.fatMassKg != null && it.timestamp >= end.minusDays(89).atStartOfDay(zone).toEpochSecond() }
+    val fat = bodyRows.lastOrNull { it.bodyFatPercent != null && it.timestamp >= end.minusDays(89).atStartOfDay(zone).toEpochSecond() }
     val pressure = bloodPressureMeasurements(limit = 2000, beforeExclusive = to).asReversed().map { it.value }
         .filter { it.timestamp >= first.atStartOfDay(zone).toEpochSecond() }
     val water = readableDatabase.rawQuery(

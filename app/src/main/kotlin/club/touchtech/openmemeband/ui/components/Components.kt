@@ -291,7 +291,7 @@ fun ListRow(
  * switches retain their conventional side placement. Height follows actual wrapped content.
  */
 @Composable
-private fun AdaptiveContentRow(
+internal fun AdaptiveContentRow(
     modifier: Modifier,
     leading: (@Composable () -> Unit)?,
     trailing: (@Composable RowScope.() -> Unit)?,
@@ -309,7 +309,9 @@ private fun AdaptiveContentRow(
         val gap = 12.dp.roundToPx()
         val loose = Constraints(maxWidth = width, maxHeight = constraints.maxHeight)
         val lead = children[0].measure(loose.copy(maxWidth = minOf(width, 64.dp.roundToPx())))
-        val tail = children[2].measure(loose.copy(maxWidth = minOf(width, 132.dp.roundToPx())))
+        // Do not truncate a wide trailing control to 132dp: measure its real width
+        // and move it below the label when needed. This also keeps steppers intact.
+        val tail = children[2].measure(loose)
         val leadExtent = if (lead.width > 0) lead.width + gap else 0
         val tailExtent = if (tail.width > 0) tail.width + gap else 0
         val stacked = shouldStackListAction(
@@ -501,7 +503,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Om
 
 /** Segments reserve room for full translated labels; long or enlarged labels switch to stacked rows. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false, trackColor: Color = Omb.colors.surfaceContainer) {
     if (options.isEmpty()) return
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -514,7 +516,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
         val equal = layout == SegmentLayout.EQUAL
         val stack = layout == SegmentLayout.STACKED
         val shape = if (stack) OmbShapes.banner else CircleShape
-        val track = Modifier.clip(shape).background(Omb.colors.surfaceContainer).padding(4.dp).selectableGroup()
+        val track = Modifier.clip(shape).background(trackColor).padding(4.dp).selectableGroup()
         if (stack) {
             Column(track.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 options.forEach { (value, label) ->

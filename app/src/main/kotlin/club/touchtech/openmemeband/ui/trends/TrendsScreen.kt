@@ -247,7 +247,7 @@ private fun PersonalTrendCards(
                 weightChange?.let { TileMeta(stringResource(R.string.personal_trend_weight_change, signed(it)), c.onMintContainer) }
                 fat?.let {
                     TileMeta(stringResource(if (it.fatEstimate != null) R.string.personal_trend_fat_estimated else R.string.personal_trend_fat,
-                        decimal(requireNotNull(it.fatMassKg)), decimal(requireNotNull(it.bodyFatPercent))), c.onMintContainer)
+                        decimal(requireNotNull(it.bodyFatPercent))), c.onMintContainer)
                     if (it.timestamp != body.timestamp) TileMeta(date(it.timestamp), c.onMintContainer)
                 }
             }

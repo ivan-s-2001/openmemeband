@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -46,11 +43,13 @@ import club.touchtech.openmemeband.ui.alerts.clockText
 import club.touchtech.openmemeband.ui.components.BandCard
 import club.touchtech.openmemeband.ui.components.BandState
 import club.touchtech.openmemeband.ui.components.BandStateRow
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSwitch
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
@@ -196,30 +195,15 @@ private fun RaiseCard(wake: RaiseToWakeSettings, onSave: (RaiseToWakeSettings) -
             Text(stringResource(R.string.bandsettings_raise_sub), style = Omb.text.rowSub, color = c.onPrimaryContainer)
         }
         val options = listOf(0 to R.string.set_raise_always, 1 to R.string.set_raise_scheduled, 2 to R.string.set_raise_off)
-        Row(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(c.surface).padding(4.dp)) {
-            options.forEach { (mode, label) ->
-                val on = mode == wake.mode
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(if (on) c.primary else c.surface)
-                        .clickable(role = Role.RadioButton) { if (!on) onSave(wake.copy(mode = mode)) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(label),
-                        style = if (on) Omb.text.chip else Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight),
-                        color = if (on) c.onPrimary else c.onPrimaryContainer,
-                    )
-                }
-            }
-        }
+        Segmented(
+            options.map { (mode, label) -> mode to stringResource(label) },
+            selected = wake.mode, onSelect = { if (wake.mode != it) onSave(wake.copy(mode = it)) },
+            modifier = Modifier.fillMaxWidth(), equalWidth = true, trackColor = c.surface,
+        )
         if (wake.mode == 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TimeField(stringResource(R.string.set_from), clockText(wake.start.hour * 60 + wake.start.minute), Modifier.weight(1f)) { onPick(true) }
-                TimeField(stringResource(R.string.set_until), clockText(wake.end.hour * 60 + wake.end.minute), Modifier.weight(1f)) { onPick(false) }
+            EqualHeightCards(listOf(true, false), minWidth = 144.dp) { start, modifier ->
+                TimeField(stringResource(if (start) R.string.set_from else R.string.set_until),
+                    clockText(if (start) wake.start.hour * 60 + wake.start.minute else wake.end.hour * 60 + wake.end.minute), modifier) { onPick(start) }
             }
         }
     }

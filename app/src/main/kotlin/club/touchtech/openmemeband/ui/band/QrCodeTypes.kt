@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -104,12 +105,12 @@ private fun typeColours(type: CodeType): Pair<Color, Color> {
 internal fun TypeBadge(type: CodeType, modifier: Modifier = Modifier) {
     val (bg, fg) = typeColours(type)
     Row(
-        modifier.height(22.dp).clip(CircleShape).background(if (type == CodeType.TEXT) Omb.colors.surface else bg).padding(horizontal = 8.dp),
+        modifier.heightIn(min = 22.dp).clip(CircleShape).background(if (type == CodeType.TEXT) Omb.colors.surface else bg).padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(painterResource(type.icon), null, Modifier.size(12.dp), tint = fg)
-        Text(stringResource(type.label), style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = fg, maxLines = 1)
+        Text(stringResource(type.label), style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = fg)
     }
 }
 
@@ -120,12 +121,12 @@ internal fun TypeChoice(type: CodeType, selected: Boolean, onClick: () -> Unit) 
     val (bg, fg) = typeColours(type)
     Row(
         Modifier
-            .height(40.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .then(if (selected) Modifier.background(if (type == CodeType.TEXT) c.primary else bg) else Modifier.border(BorderStroke(1.dp, c.textSecondary.copy(alpha = 0.4f)), CircleShape))
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -135,6 +136,6 @@ internal fun TypeChoice(type: CodeType, selected: Boolean, onClick: () -> Unit) 
             else -> fg
         }
         Icon(painterResource(type.icon), null, Modifier.size(16.dp), tint = tint)
-        Text(stringResource(type.label), style = Omb.text.chip, color = tint, maxLines = 1)
+        Text(stringResource(type.label), style = Omb.text.chip, color = tint)
     }
 }

@@ -29,4 +29,24 @@ class AdaptiveCardLayoutTest {
         // Chevron and simple icon actions keep their normal place.
         assertFalse(shouldStackListAction(256f, 52f, 36f, 180f, 60f))
     }
+
+    @Test fun sevenRepeatDaysNeverSqueezeTheLastDay() {
+        assertEquals(7, repeatDayColumns(360f))
+        assertEquals(4, repeatDayColumns(288f))
+        assertEquals(4, repeatDayColumns(270f, 64f))
+        assertEquals(3, repeatDayColumns(200f, 64f))
+        assertEquals(1, repeatDayColumns(90f))
+        for (width in 180..480) {
+            for (cell in listOf(48f, 64f)) {
+                val count = repeatDayColumns(width.toFloat(), cell)
+                assertTrue(count * cell + (count - 1) * 4 <= width)
+            }
+        }
+    }
+
+    @Test fun measuredStepperRetainsBothActionsAndItsLabel() {
+        assertTrue(shouldStackListAction(256f, 0f, 180f, 120f, 60f))
+        assertTrue(shouldStackListAction(300f, 56f, 144f, 120f, 60f))
+        assertFalse(shouldStackListAction(390f, 56f, 144f, 120f, 60f))
+    }
 }

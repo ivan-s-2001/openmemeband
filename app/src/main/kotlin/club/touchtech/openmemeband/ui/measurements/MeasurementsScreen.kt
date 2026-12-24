@@ -206,7 +206,21 @@ private fun rememberBodyChart(store: HealthStore, enabled: Boolean, range: BodyR
                         .minusDays(it - 1).atStartOfDay(zone).toEpochSecond()
                 } ?: 1L
                 val fat = metric != BodyMetric.WEIGHT
-                val bounds = store.bodyChartBounds(from, now, fat) ?: return@withContext BodyChartSnapshot(emptyList(), 0)
+                // Derived metrics can be absent even from a row with fat. Find actual metric
+                // endpoints with a bounded first pass, without loading the history into memory.
+                val bounds = if (metric.requiresLegacy) {
+                    var first: Long? = null
+                    var last: Long? = null
+                    store.forEachBodyPage(now, from, withFat = true) { row ->
+                        if (metric.value(row.value) != null) {
+                            first = row.value.timestamp
+                            if (last == null) last = row.value.timestamp
+                        }
+                        true
+                    }
+                    first?.let { it to requireNotNull(last) }
+                } else store.bodyChartBounds(from, now, fat)
+                if (bounds == null) return@withContext BodyChartSnapshot(emptyList(), 0)
                 val collector = BodyChartCollector(metric, bounds.first, bounds.second)
                 store.forEachBodyPage(now, from, fat) { collector.accept(it.value); true }
                 collector.finish()
@@ -348,13 +362,14 @@ fun MeasurementsScreen(body: Boolean, features: FeaturesViewModel = viewModel(),
                 Text(stringResource(R.string.lifestyle_weight_value, reading.weightKg), style = Omb.text.sheetTitle, color = Omb.colors.text)
                 Text(measurementDate(reading.timestamp) + " · " + sourceName(reading.source), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 reading.bodyFatPercent?.let { percent ->
-                    reading.fatMassKg?.let { mass ->
-                        Text(stringResource(R.string.body_metric_fat_summary, percent, mass), style = Omb.text.rowTitle, color = Omb.colors.text)
-                    }
+                    Text(stringResource(if (reading.fatEstimate != null) R.string.body_metric_fat_estimated_percent else R.string.body_metric_fat_recorded_percent, percent),
+                        style = Omb.text.rowTitle, color = Omb.colors.text)
                 }
                 compositionMasses(reading)?.let {
+                    Text(stringResource(R.string.body_analysis_fat_mass, it.fatKg), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                     Text(stringResource(R.string.body_analysis_lean, it.fatFreeKg), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 }
+                BodyExtraComposition(reading)
                 reading.impedanceOhms?.let {
                     Text(stringResource(R.string.body_analysis_impedance, it), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                 }

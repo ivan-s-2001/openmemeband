@@ -12,8 +12,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -146,9 +153,7 @@ internal fun LazyListScope.bodyMetricContent(
                     subtitle = listOfNotNull(
                         measurementDate(v.timestamp), sourceName(v.source),
                         v.bodyFatPercent?.let { percentage ->
-                            v.fatMassKg?.let { mass ->
-                                stringResource(if (v.fatEstimate != null) R.string.household_estimated_fat else R.string.body_metric_fat_summary, percentage, mass)
-                            }
+                            stringResource(if (v.fatEstimate != null) R.string.body_metric_fat_estimated_percent else R.string.body_metric_fat_recorded_percent, percentage)
                         },
                     ).joinToString(" · "),
                     onClick = { onDetails(record.id) },
@@ -202,7 +207,7 @@ private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasur
         CardHeader(stringResource(R.string.body_metric_composition), trailing = {
             ReferenceInfoButton(R.string.body_metric_composition, intArrayOf(
                 R.string.body_analysis_lean_note, R.string.body_analysis_water_note, R.string.scale_estimate_note,
-                R.string.body_analysis_unsupported,
+                R.string.body_analysis_bone_note, R.string.body_analysis_soft_lean_note, R.string.body_analysis_unsupported,
             ))
         })
         if (composition != null) {
@@ -212,14 +217,12 @@ private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasur
                 Text(measurementDay(composition.timestamp) + " · " + label, style = Omb.text.rowSub, color = c.textSecondary)
                 Track(fat.fraction.toFloat(), c.primaryContainer, c.primary, 9.dp, Modifier.fillMaxWidth())
                 BodyStatPair(
-                    stringResource(R.string.body_metric_fat_kg), stringResource(R.string.lifestyle_weight_value, fat.fatKg),
                     stringResource(R.string.body_metric_fat_pct), stringResource(R.string.body_metric_percentage, composition.bodyFatPercent!!),
+                    stringResource(R.string.body_metric_fat_kg), stringResource(R.string.lifestyle_weight_value, fat.fatKg),
                 )
                 Text(stringResource(R.string.body_analysis_lean, fat.fatFreeKg), style = Omb.text.rowTitle, color = c.text)
 
-                legacyWaterPercent(composition)?.let { water ->
-                    Text(stringResource(R.string.body_analysis_water, water), style = Omb.text.rowTitle, color = c.text)
-                }
+                BodyExtraComposition(composition)
                 if (composition.timestamp != latest.timestamp) {
                     Text(stringResource(R.string.body_analysis_prior), style = Omb.text.meta, color = c.textSecondary)
                 }
@@ -230,17 +233,46 @@ private fun BodyCompositionCard(latest: BodyMeasurement, composition: BodyMeasur
     }
 }
 
+/** Details are shared by the latest card and a historical observation. */
+@Composable
+internal fun BodyExtraComposition(reading: BodyMeasurement) {
+    val estimate = legacyComposition(reading) ?: return
+    val c = Omb.colors
+    estimate.waterPercent?.let {
+        BodyStatRow(stringResource(R.string.body_analysis_water_label), stringResource(R.string.body_metric_percentage, it))
+    }
+    estimate.boneMassKg?.let {
+        BodyStatRow(stringResource(R.string.body_analysis_bone_label), stringResource(R.string.lifestyle_weight_value, it))
+    }
+    estimate.softLeanMassKg?.let {
+        BodyStatRow(stringResource(R.string.body_analysis_soft_lean_label), stringResource(R.string.lifestyle_weight_value, it))
+    }
+    if (estimate.waterPercent != null || estimate.boneMassKg != null || estimate.softLeanMassKg != null) {
+        Text(stringResource(R.string.body_analysis_composition_approx), style = Omb.text.meta, color = c.textSecondary)
+    }
+}
+
 @Composable
 private fun BodyTrend(chart: BodyChartSnapshot?, metric: BodyMetric, onMetric: (BodyMetric) -> Unit) {
     val points = chart?.points.orEmpty()
     val c = Omb.colors
     DetailCard {
         CardHeader(stringResource(R.string.body_metric_trend))
-        Segmented(listOf(
-            BodyMetric.WEIGHT to stringResource(R.string.body_metric_weight),
-            BodyMetric.FAT_MASS to stringResource(R.string.body_metric_fat_kg),
-            BodyMetric.FAT_PERCENT to stringResource(R.string.body_metric_fat_pct),
-        ), metric, onMetric, modifier = Modifier.fillMaxWidth(), equalWidth = true)
+        // The default is weight. A consistent compact selector keeps the other indicators
+        // available without seven competing tabs or long Russian labels squeezing each other.
+        var choosing by remember { mutableStateOf(false) }
+        RowGroup {
+            row {
+                ListRow(metricLabel(metric), onClick = { choosing = true }, trailing = {
+                    Icon(painterResource(R.drawable.ic_expand_more), stringResource(R.string.body_metric_select), tint = c.textSecondary)
+                })
+                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }, containerColor = c.surfaceContainer) {
+                    BodyMetric.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(metricLabel(option)) }, onClick = { choosing = false; onMetric(option) })
+                    }
+                }
+            }
+        }
         if (chart == null) {
             Text(stringResource(R.string.body_metric_loading), style = Omb.text.rowSub, color = c.textSecondary)
         } else if (chart.failed) {
@@ -256,7 +288,7 @@ private fun BodyTrend(chart: BodyChartSnapshot?, metric: BodyMetric, onMetric: (
             BodyPointChart(points, metric)
             if (first.reading.timestamp < last.reading.timestamp) {
                 BodyStatPair(stringResource(R.string.body_metric_change),
-                    stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
+                    stringResource(if (metric.percent) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
                     stringResource(R.string.body_metric_readings), chart.count.toString())
             }
             if (chart.count > points.size) Text(stringResource(R.string.body_chart_sampled), style = Omb.text.meta, color = c.textSecondary)
@@ -359,8 +391,19 @@ private fun BodyPointChart(points: List<BodyMetricPoint>, metric: BodyMetric) {
 }
 
 @Composable
+private fun metricLabel(metric: BodyMetric): String = stringResource(when (metric) {
+    BodyMetric.WEIGHT -> R.string.body_metric_weight
+    BodyMetric.FAT_PERCENT -> R.string.body_metric_fat_pct
+    BodyMetric.FAT_MASS -> R.string.body_metric_fat_kg
+    BodyMetric.FAT_FREE_MASS -> R.string.body_metric_lean_kg
+    BodyMetric.WATER_PERCENT -> R.string.body_analysis_water_label
+    BodyMetric.BONE_MASS -> R.string.body_analysis_bone_label
+    BodyMetric.SOFT_LEAN_MASS -> R.string.body_analysis_soft_lean_label
+})
+
+@Composable
 private fun metricValue(metric: BodyMetric, value: Double): String =
-    stringResource(if (metric == BodyMetric.FAT_PERCENT) R.string.body_metric_percentage else R.string.lifestyle_weight_value, value)
+    stringResource(if (metric.percent) R.string.body_metric_percentage else R.string.lifestyle_weight_value, value)
 
 private fun weightNumber(value: Double): String = NumberFormat.getNumberInstance().apply {
     minimumFractionDigits = 1

@@ -55,6 +55,16 @@ class BodyMetricSeriesTest {
     }
 
     @Test
+    fun extraMetricsDoNotInventValuesForManualReadings() {
+        val first = BodyMeasurement(1, 80.0, 25.0)
+        val second = BodyMeasurement(2, 78.0)
+        assertEquals(listOf(60.0), bodyMetricPoints(listOf(first, second), BodyMetric.FAT_FREE_MASS).map { it.value })
+        assertEquals(emptyList<BodyMetricPoint>(), bodyMetricPoints(listOf(first, second), BodyMetric.WATER_PERCENT))
+        assertEquals(emptyList<BodyMetricPoint>(), bodyMetricPoints(listOf(first, second), BodyMetric.BONE_MASS))
+        assertEquals(emptyList<BodyMetricPoint>(), bodyMetricPoints(listOf(first, second), BodyMetric.SOFT_LEAN_MASS))
+    }
+
+    @Test
     fun simultaneousReadingsShareTimePositionWithoutInventingChronology() {
         val day = LocalDate.of(2026, 12, 22)
         val readings = listOf(reading(day, 100.0), reading(day, 99.5))

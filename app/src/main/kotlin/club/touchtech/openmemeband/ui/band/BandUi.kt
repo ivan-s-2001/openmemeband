@@ -11,9 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +63,7 @@ import club.touchtech.openmemeband.ui.components.PermissionSheet
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.nearbyPermissionSpec
+import club.touchtech.openmemeband.ui.components.repeatDayColumns
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.setup.SetupViewModel
@@ -209,12 +211,12 @@ internal fun ExtendedFab(text: String, @DrawableRes icon: Int, onClick: () -> Un
     val shape = RoundedCornerShape(18.dp)
     Row(
         modifier
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .shadow(6.dp, shape)
             .clip(shape)
             .background(Omb.colors.primary.copy(alpha = if (dimmed) 0.5f else 1f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 20.dp),
+            .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -241,12 +243,12 @@ internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier
-            .height(36.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .then(if (selected) Modifier.background(c.primary) else Modifier.border(BorderStroke(1.dp, c.textSecondary.copy(alpha = 0.4f)), shape))
             .clickable(role = Role.RadioButton) { onClick() }
             .semantics { this.selected = selected }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -263,28 +265,36 @@ internal fun DayCircles(mask: Int, locale: Locale, onToggle: (Int) -> Unit) {
     val c = Omb.colors
     val letters = dayLetters(locale)
     val names = java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        letters.forEachIndexed { i, letter ->
-            val bit = 1 shl i
-            val on = mask and bit != 0
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .then(if (on) Modifier.background(c.primaryContainer) else Modifier.border(BorderStroke(1.dp, c.textSecondary.copy(alpha = 0.4f)), CircleShape))
-                    .clickable(role = Role.Checkbox) { onToggle(bit) }
-                    .semantics {
-                        selected = on
-                        contentDescription = names[i]
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    letter,
-                    style = Omb.text.tileLabel.copy(fontWeight = if (on) Omb.text.tileLabel.fontWeight else Omb.text.meta.fontWeight),
-                    color = if (on) c.onPrimaryContainer else c.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        val cell = (32f * LocalDensity.current.fontScale).coerceAtLeast(48f).dp
+        val columns = repeatDayColumns(maxWidth.value, cell.value)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            letters.withIndex().chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                    group.forEach { (i, letter) ->
+                        val bit = 1 shl i
+                        val on = mask and bit != 0
+                        Box(
+                            Modifier
+                                .size(cell)
+                                .clip(CircleShape)
+                                .then(if (on) Modifier.background(c.primaryContainer) else Modifier.border(BorderStroke(1.dp, c.textSecondary.copy(alpha = 0.4f)), CircleShape))
+                                .clickable(role = Role.Checkbox) { onToggle(bit) }
+                                .semantics {
+                                    selected = on
+                                    contentDescription = names[i]
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                letter,
+                                style = Omb.text.tileLabel.copy(fontWeight = if (on) Omb.text.tileLabel.fontWeight else Omb.text.meta.fontWeight),
+                                color = if (on) c.onPrimaryContainer else c.textSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -2,10 +2,8 @@ package club.touchtech.openmemeband.ui.band
 
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,9 +51,12 @@ import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.protocol.features.RaiseToWakeSettings
 import club.touchtech.openmemeband.protocol.features.SettingKind
 import club.touchtech.openmemeband.ui.components.ConnectionBanner
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.Indicator
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
+import club.touchtech.openmemeband.ui.components.PillButton
+import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
@@ -362,24 +363,22 @@ private fun DeviceCard(
         }
         if (note != null) Text(note, style = Omb.text.rowSub, color = c.onPrimaryContainer)
         when (mode) {
-            CardMode.Connected -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardMode.Connected -> EqualHeightCards(listOf(true, false), minWidth = 142.dp) { primary, modifier ->
                 // Find band buzzes it until this is tapped again.
-                DeviceButton(
-                    stringResource(if (finding) R.string.band_find_stop else R.string.feat_find_band), R.drawable.ic_vibration, onFind, Modifier.weight(1f),
+                if (primary) DeviceButton(
+                    stringResource(if (finding) R.string.band_find_stop else R.string.feat_find_band), R.drawable.ic_vibration, onFind, modifier,
                     container = c.primary, content = c.onPrimary,
-                )
-                DeviceButton(stringResource(R.string.conn_disconnect), R.drawable.ic_link_off, onDisconnect, Modifier.weight(1f), outlined = true)
+                ) else DeviceButton(stringResource(R.string.conn_disconnect), R.drawable.ic_link_off, onDisconnect, modifier, outlined = true)
             }
             CardMode.Stopped -> DeviceButton(
                 stringResource(R.string.conn_connect), R.drawable.ic_refresh, onConnect, Modifier.fillMaxWidth(),
                 container = c.primary, content = c.onPrimary,
             )
-            is CardMode.Error -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DeviceButton(
-                    stringResource(fixLabel(mode.error)), R.drawable.ic_refresh, { onFix(mode.error) }, Modifier.weight(1f),
+            is CardMode.Error -> EqualHeightCards(listOf(true, false), minWidth = 142.dp) { primary, modifier ->
+                if (primary) DeviceButton(
+                    stringResource(fixLabel(mode.error)), R.drawable.ic_refresh, { onFix(mode.error) }, modifier,
                     container = c.primary, content = c.onPrimary,
-                )
-                DeviceButton(stringResource(R.string.band_why), R.drawable.ic_help_outline, onWhy, Modifier.weight(1f), outlined = true)
+                ) else DeviceButton(stringResource(R.string.band_why), R.drawable.ic_help_outline, onWhy, modifier, outlined = true)
             }
             CardMode.NotSetUp, CardMode.Busy -> Unit
         }
@@ -436,19 +435,12 @@ private fun DeviceButton(
     container: Color = Color.Transparent,
     content: Color = Omb.colors.onPrimaryContainer,
 ) {
-    Row(
-        modifier
-            .height(44.dp)
-            .clip(CircleShape)
-            .then(if (outlined) Modifier.border(BorderStroke(1.5.dp, content), CircleShape) else Modifier.background(container))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = content)
-        Text(text, style = Omb.text.chip, color = content, maxLines = 1)
-    }
+    PillButton(
+        text, onClick, modifier,
+        style = if (outlined) PillStyle.TONAL else PillStyle.FILLED,
+        icon = icon, container = if (outlined) Omb.colors.surface else container,
+        content = if (outlined) Omb.colors.text else content,
+    )
 }
 
 internal fun wornAs(mode: Int): Int = when (mode) {

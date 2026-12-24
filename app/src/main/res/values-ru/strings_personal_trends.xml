@@ -7,8 +7,8 @@
     <string name="personal_trend_goal">Цель по весу</string>
     <string name="personal_trend_weight">%1$s кг</string>
     <string name="personal_trend_weight_change">%1$s кг · 90 дней</string>
-    <string name="personal_trend_fat">Жир: %1$s кг · %2$s%%</string>
-    <string name="personal_trend_fat_estimated">Оценка жира: %1$s кг · %2$s%%</string>
+    <string name="personal_trend_fat">Доля жира: %1$s%%</string>
+    <string name="personal_trend_fat_estimated">Доля жира ≈ %1$s%%</string>
     <string name="personal_trend_pressure_value">%1$d/%2$d мм рт. ст.</string>
     <string name="personal_trend_readings">Измерений: %1$d</string>
     <string name="personal_trend_food_value">%1$d ккал/день</string>

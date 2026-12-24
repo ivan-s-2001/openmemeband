@@ -3,15 +3,14 @@ package club.touchtech.openmemeband.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,28 +42,28 @@ fun NudgeCard(
     onClick: (() -> Unit)? = null,
 ) {
     val c = Omb.colors
-    Row(
-        modifier
+    AdaptiveContentRow(
+        modifier = modifier
             .fillMaxWidth()
             .ombSurface(c.surfaceContainer, OmbShapes.banner)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = mark)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Omb.text.tileLabel, color = c.text)
-            if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary)
-        }
-        if (action != null) PillButton(action, onAction)
-        Icon(
-            painterResource(R.drawable.ic_close),
-            closeLabel,
-            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose).padding(6.dp),
-            tint = c.textSecondary,
-        )
-    }
+        leading = {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(22.dp), tint = mark)
+            }
+        },
+        center = {
+            Column {
+                Text(title, style = Omb.text.tileLabel, color = c.text)
+                if (subtitle != null) Text(subtitle, style = Omb.text.rowSub, color = c.textSecondary)
+            }
+        },
+        trailing = {
+            if (action != null) PillButton(action, onAction, Modifier.weight(1f, fill = false))
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_close), closeLabel, tint = c.textSecondary)
+            }
+        },
+    )
 }

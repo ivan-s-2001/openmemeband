@@ -3,17 +3,12 @@ package club.touchtech.openmemeband.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
@@ -21,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -31,9 +25,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -64,8 +55,8 @@ fun OmbSnackbar(data: SnackbarData) {
         if (ms > Int.MAX_VALUE) return@LaunchedEffect
         left.animateTo(0f, tween(ms.toInt(), easing = LinearEasing))
     }
-    Row(
-        Modifier
+    AdaptiveContentRow(
+        modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 translationX = drag.value
@@ -97,26 +88,17 @@ fun OmbSnackbar(data: SnackbarData) {
             }
             .heightIn(min = 48.dp)
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(data.visuals.message, style = Omb.text.body, color = c.inverseOnSurface, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
-        if (action != null) {
-            Box(
-                Modifier.clip(CircleShape).clickable(role = Role.Button) { data.performAction() }.padding(horizontal = 12.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(action, style = Omb.text.button, color = c.inversePrimary)
+        leading = null,
+        center = {
+            Text(data.visuals.message, style = Omb.text.body, color = c.inverseOnSurface, modifier = Modifier.padding(vertical = 6.dp))
+        },
+        trailing = {
+            if (action != null) PillButton(action, { data.performAction() }, Modifier.weight(1f, fill = false), style = PillStyle.TEXT, content = c.inversePrimary)
+            IconButton(onClick = { data.dismiss() }) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.snackbar_dismiss), tint = c.inverseOnSurface)
             }
-        }
-        val close = stringResource(R.string.snackbar_dismiss)
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { data.dismiss() }.semantics { contentDescription = close },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_close), null, Modifier.size(18.dp), tint = c.inverseOnSurface)
-        }
-    }
+        },
+    )
 }
 
 /** The time-left band: a light wash over the inverse surface. */

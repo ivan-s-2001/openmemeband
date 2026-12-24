@@ -27,8 +27,8 @@
     <string name="tile_weight">Вес</string>
     <string name="tile_pressure">Давление</string>
     <string name="tile_pressure_unit">мм рт. ст. · %1$s</string>
-    <string name="tile_fat_mass">Жир %1$.1f кг</string>
-    <string name="tile_fat_estimated">Жир ≈ %1$.1f кг</string>
+    <string name="tile_fat_mass">Жир %1$.1f%%</string>
+    <string name="tile_fat_estimated">Жир ≈ %1$.1f%%</string>
     <string name="tile_nutrition_water">Вода: %1$s</string>
     <string name="devices_data_section">Данные и резервные копии</string>
     <string name="devices_button_battery">Устройства · заряд браслета %1$d%%</string>

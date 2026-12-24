@@ -22,7 +22,7 @@ internal fun bodyChartAxis(values: List<Double>, metric: BodyMetric): BodyChartA
     val step = listOf(1.0, 2.0, 5.0, 10.0).first { it * magnitude >= raw } * magnitude
     val bottom = maxOf(0.0, floor((lo - pad) / step) * step)
     val ceiling = ceil((hi + pad) / step) * step
-    val top = if (metric == BodyMetric.FAT_PERCENT) minOf(100.0, ceiling) else ceiling
+    val top = if (metric.percent) minOf(100.0, ceiling) else ceiling
     return BodyChartAxis(bottom, top)
 }
 

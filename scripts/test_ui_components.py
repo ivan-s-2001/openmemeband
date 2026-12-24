@@ -18,6 +18,16 @@ for p in files:
         problems.append(f"{rel}: use shared FilledField")
     if p.name != "Format.kt" and "TextStyle.NARROW" in text:
         problems.append(f"{rel}: use localizedWeekdayLabel")
+# Calendar order has one owner; direct local date-row implementations drifted before.
+for rel in ("today/RollingWeekStrip.kt", "workouts/TrainingCalendar.kt"):
+    t = (root / rel).read_text()
+    if "CalendarWeekLayout(navigation = {" not in t:
+        problems.append(f"{rel}: use shared week layout")
+# These three screens used hard-sized copies that cut long Russian labels.
+for rel in ("alerts/AppRulesScreen.kt", "bandsettings/AodCard.kt", "bandsettings/DisplayLockScreen.kt"):
+    t = (root / rel).read_text()
+    if "Segmented(" not in t or "height(44.dp).clip(CircleShape)" in t:
+        problems.append(f"{rel}: use shared adaptive selector")
 assert not problems, "\n".join(problems)
 assert sum("fun TileCard(" in p.read_text() for p in files) == 1
 assert sum("fun FilledField(" in p.read_text() for p in files) == 1

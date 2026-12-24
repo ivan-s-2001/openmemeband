@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,10 +59,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.R
 import club.touchtech.openmemeband.protocol.rules.AppRule
 import club.touchtech.openmemeband.protocol.rules.NotificationRules
+import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
+import club.touchtech.openmemeband.ui.components.Segmented
 import club.touchtech.openmemeband.ui.components.SwitchListRow
 import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.features.FeaturesViewModel
@@ -219,45 +220,29 @@ private fun BuzzCard(rule: AppRule, edit: ((AppRule) -> AppRule) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.alerts_rules_cooldown), style = Omb.text.chip, color = c.text)
             val options = (COOLDOWNS + rule.cooldownSeconds).distinct().sorted()
-            Row(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(c.surface).padding(4.dp)) {
-                options.forEach { seconds ->
-                    val on = seconds == rule.cooldownSeconds
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(if (on) c.primary else c.surface)
-                            .clickable(role = Role.RadioButton) { edit { it.copy(cooldownSeconds = seconds) } },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (seconds == 0) stringResource(R.string.nr_off) else durationLabel(seconds),
-                            style = if (on) Omb.text.chip else Omb.text.chip.copy(fontWeight = Omb.text.meta.fontWeight),
-                            color = if (on) c.onPrimary else c.textSecondary,
-                        )
-                    }
-                }
-            }
+            Segmented(
+                options.map { it to if (it == 0) stringResource(R.string.nr_off) else durationLabel(it) },
+                selected = rule.cooldownSeconds, onSelect = { seconds -> edit { it.copy(cooldownSeconds = seconds) } },
+                modifier = Modifier.fillMaxWidth(), equalWidth = true, trackColor = c.surface,
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.alerts_rules_repeat), style = Omb.text.chip, color = c.text)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stepper(
+            EqualHeightCards(listOf(true, false), minWidth = 200.dp) { interval, modifier ->
+                if (interval) Stepper(
                     label = stringResource(R.string.alerts_rules_every),
                     value = stringResource(R.string.alerts_rules_minutes, every),
                     dimmed = !repeating,
                     onDown = { stepEvery(false) },
                     onUp = { stepEvery(true) },
-                    modifier = Modifier.weight(1f),
-                )
-                Stepper(
+                    modifier = modifier,
+                ) else Stepper(
                     label = stringResource(R.string.alerts_rules_up_to),
                     value = if (repeating) pluralStringResource(R.plurals.alerts_rules_times, rule.repeatTimes, rule.repeatTimes) else stringResource(R.string.nr_off),
                     dimmed = false,
                     onDown = { stepTimes(false) },
                     onUp = { stepTimes(true) },
-                    modifier = Modifier.weight(1f),
+                    modifier = modifier,
                 )
             }
         }
@@ -268,7 +253,7 @@ private fun BuzzCard(rule: AppRule, edit: ((AppRule) -> AppRule) -> Unit) {
 private fun Stepper(label: String, value: String, dimmed: Boolean, onDown: () -> Unit, onUp: () -> Unit, modifier: Modifier = Modifier) {
     val c = Omb.colors
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(horizontal = 6.dp),
+        modifier.heightIn(min = 60.dp).ombSurface(c.surface, OmbShapes.inner).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepButton(R.drawable.ic_remove, stringResource(R.string.alerts_rules_decrease), onDown)
@@ -282,7 +267,7 @@ private fun Stepper(label: String, value: String, dimmed: Boolean, onDown: () ->
 
 @Composable
 private fun StepButton(icon: Int, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), description, Modifier.size(18.dp), tint = Omb.colors.primary)
     }
 }

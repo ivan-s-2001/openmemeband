@@ -7,7 +7,7 @@
     <string name="body_metric_all">Всё</string>
     <string name="body_metric_trend">Динамика</string>
     <string name="body_metric_weight">Вес</string>
-    <string name="body_metric_fat_kg">Масса жира</string>
+    <string name="body_metric_fat_kg">Жировая масса</string>
     <string name="body_metric_fat_pct">Доля жира</string>
     <string name="body_metric_percentage">%1$.1f%%</string>
     <string name="body_metric_delta_kg">%1$+.1f кг</string>
@@ -49,7 +49,7 @@
     <string name="body_analysis_resting_note">Оценка Миффлина — Сан Жеора. Не измерение и не цель питания.</string>
     <string name="body_analysis_water">Оценка воды: %1$.1f%%</string>
     <string name="body_analysis_water_note">Расчёт из сохранённой оценки жира весов. Не измеряет обезвоживание.</string>
-    <string name="body_analysis_unsupported">Мышцы, кости, висцеральный жир и метаболический возраст не измеряются.</string>
+    <string name="body_analysis_unsupported">Весы напрямую не измеряют мышцы, кости, висцеральный жир и метаболический возраст. Последние два не рассчитываем.</string>
     <string name="body_chart_first">Первое</string>
     <string name="body_chart_last">Последнее</string>
     <string name="body_future_title">Измерения с будущей датой: %1$d</string>
@@ -62,4 +62,15 @@
     <string name="reference_steps_short">7 000 шагов — ориентир, не обязательная норма.</string>
     <string name="reference_steps_coverage_note">Дни без данных не входят в среднее. Записи могут быть неполными.</string>
     <string name="reference_steps_goal_note">Предлагаем до 500 шагов сверх среднего, не выше 7 000. Это ориентир, не медицинская формула.</string>
+    <string name="body_metric_select">Выбрать показатель</string>
+    <string name="body_metric_lean_kg">Безжировая масса</string>
+    <string name="body_metric_fat_recorded_percent">Доля жира: %1$.1f%%</string>
+    <string name="body_metric_fat_estimated_percent">Доля жира ≈ %1$.1f%%</string>
+    <string name="body_analysis_fat_mass">Жировая масса: %1$.1f кг</string>
+    <string name="body_analysis_water_label">Вода (оценка)</string>
+    <string name="body_analysis_bone_label">Костная масса (оценка)</string>
+    <string name="body_analysis_soft_lean_label">Мягкая безжировая масса (оценка)</string>
+    <string name="body_analysis_bone_note">Костная масса — приближённый расчёт. Не плотность костей.</string>
+    <string name="body_analysis_soft_lean_note">Мягкая безжировая масса — остаток без жира и оценочной костной массы. Включает органы, мышцы и воду.</string>
+    <string name="body_analysis_composition_approx">Расчёт по сохранённому биоимпедансу и профилю.</string>
 </resources>

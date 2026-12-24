@@ -159,7 +159,7 @@ private fun StepButton(@DrawableRes icon: Int, description: String, enabled: Boo
     val c = Omb.colors
     Box(
         Modifier
-            .size(36.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(c.surface.copy(alpha = if (enabled) 1f else 0.5f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

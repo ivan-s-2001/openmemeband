@@ -27,8 +27,8 @@
     <string name="tile_weight">Weight</string>
     <string name="tile_pressure">Pressure</string>
     <string name="tile_pressure_unit">mmHg · %1$s</string>
-    <string name="tile_fat_mass">Fat %1$.1f kg</string>
-    <string name="tile_fat_estimated">Est. fat %1$.1f kg</string>
+    <string name="tile_fat_mass">Body fat %1$.1f%%</string>
+    <string name="tile_fat_estimated">Est. body fat %1$.1f%%</string>
     <string name="tile_nutrition_water">Water: %1$s</string>
     <string name="devices_data_section">Data and backups</string>
     <string name="devices_button_battery">Devices · band battery %1$d%%</string>

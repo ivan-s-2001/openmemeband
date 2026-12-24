@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.CalendarContract
 import android.provider.Settings
-import android.text.format.DateFormat
 import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -263,16 +261,15 @@ fun TimeField(label: String, time: String, modifier: Modifier = Modifier, enable
     val c = Omb.colors
     Row(
         modifier
-            .height(60.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(c.surface)
+            .heightIn(min = 60.dp)
+            .ombSurface(c.surface, OmbShapes.inner)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(20.dp), tint = c.primary)
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(label, style = Omb.text.meta, color = c.textSecondary)
             Text(time, style = Omb.text.figureM, color = c.text)
         }

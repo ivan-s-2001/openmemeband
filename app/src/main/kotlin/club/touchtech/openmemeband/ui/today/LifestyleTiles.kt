@@ -131,7 +131,7 @@ private fun WeightTile(readings: List<BodyMeasurement>, failed: Boolean, modifie
         MetricSparkline(listOf(MetricSparkSeries(readings.map { it.timestamp to it.weightKg.toFloat() }, color)),
             stringResource(R.string.lifestyle_weight_trend), minRange = 1f)
         Spacer(Modifier.weight(1f))
-        val fat = last?.fatMassKg
+        val fat = last?.bodyFatPercent
         if (fat != null && last != null) Text(stringResource(if (last.fatEstimate != null) R.string.tile_fat_estimated else R.string.tile_fat_mass, fat),
             style = Omb.text.meta, color = color)
         Text(last?.let { readingDate(it.timestamp) } ?: stringResource(if (failed) R.string.lifestyle_error else R.string.today_no_readings),

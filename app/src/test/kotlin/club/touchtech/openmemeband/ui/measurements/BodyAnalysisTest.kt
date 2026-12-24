@@ -32,15 +32,20 @@ class BodyAnalysisTest {
     }
 
     @Test
-    fun waterRequiresKnownStoredProvenanceAndRejectsJumps() {
-        val known = FatEstimateInputs(LegacyScaleFatEstimator.ALGORITHM_ID, 180, 30, 1)
-        fun reading(fat: Double, provenance: FatEstimateInputs = known) =
-            BodyMeasurement(1, 80.0, fat, 450.0, MeasurementSource.BLE, fatEstimate = provenance)
-        assertNull(legacyWaterPercent(BodyMeasurement(1, 80.0, 25.0)))
-        assertNull(legacyWaterPercent(reading(25.0, known.copy(algorithm = "unknown"))))
-        assertEquals(51.45, legacyWaterPercent(reading(25.0))!!, 0.001)
-        assertNull(legacyWaterPercent(reading(5.0)))
-        assertNull(legacyWaterPercent(reading(63.0)))
+    fun extraCompositionUsesOnlyOriginalAcceptedEstimate() {
+        val known = FatEstimateInputs(LegacyScaleFatEstimator.ALGORITHM_ID, 182, 29, 1)
+        val input = LegacyScaleFatEstimator.Input(70.7, 442.0, 182, 29, 1)
+        val percent = requireNotNull(LegacyScaleFatEstimator.estimate(input)).fatPercent
+        val reading = BodyMeasurement(1, 70.7, percent, 442.0, MeasurementSource.BLE, fatEstimate = known)
+        val estimate = requireNotNull(legacyComposition(reading))
+        assertEquals(57.70969586, estimate.waterPercent!!, 0.000001)
+        assertEquals(3.02888360, estimate.boneMassKg!!, 0.000001)
+        assertEquals(56.44743560, estimate.softLeanMassKg!!, 0.000001)
+        assertNull(legacyComposition(BodyMeasurement(1, 70.7, percent)))
+        assertNull(legacyComposition(reading.copy(fatEstimate = null)))
+        assertNull(legacyComposition(reading.copy(fatEstimate = known.copy(algorithm = "unknown"))))
+        assertNull(legacyComposition(reading.copy(fatEstimate = known.copy(ageYears = 40))))
+        assertNull(legacyComposition(reading.copy(bodyFatPercent = percent + 3)))
     }
 
     @Test

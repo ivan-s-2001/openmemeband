@@ -62,13 +62,31 @@ The app records the algorithm version and input snapshot with each estimate,
 and lets the user keep just weight and impedance instead. Never use an
 impedance mode when the device's instructions contraindicate it.
 
-The body analysis screen can also show a water fraction derived from an existing
-legacy community fat estimate, without changing its stored input profile.
-The pinned source above (GetWaterPercentage) derives this number from fat
-percentage; it is not an independent measurement of hydration. We suppress
-outliers rather than reproduce the source's artificial saturation and high-value
-jump. No muscle, bone, visceral fat, metabolic age or protein estimate is
-inferred from these readings.
+The body analysis screen and optional trend selector show weight first, fat share
+(percent), fat mass and fat-free mass. Three additional model-based quantities are
+available only from the same **accepted** legacy community estimate and its saved
+profile snapshot and impedance: water fraction, estimated bone mass, and soft
+fat-free mass. Corresponding formulas are GetWaterPercentage, GetBoneMass and the
+residual in GetMuscleMass in the same pinned Apache-2.0 source. The stored fat
+percentage must agree with the original algorithm and inputs. Unknown algorithm,
+missing inputs, weight-only readings, and mismatches produce no extra estimates.
+There is no database migration or backfill; these read-time calculations don't
+change any measurement or silently substitute the current profile.
+
+These are not independent device measurements. Water is derived from fat share,
+not a hydration measurement. Bone mass is a community regression estimate, not
+principled bone mineral density; never infer bone health from it. The source
+calls its fat-free-minus-bone residual muscle mass; we use the more accurate
+label soft fat-free mass because it includes water and organs as well as muscle.
+We omit outliers at artificial clamps/jump thresholds and reject inconsistent
+mass sums. We do not present invented visceral fat, protein or metabolic age
+scores: their consumer heuristic has no independently supported reference scale.
+
+The distinction matters: [manufacturer FAQ](https://www.mi.com/uk/support/faq/details/KA-07496/)
+describes impedance combined with profile inputs to calculate additional outputs;
+[comparison of 15 consumer BIA devices](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404482/)
+found varying longitudinal and cross-sectional validity. Use estimates as
+non-medical observations under consistent weighing conditions, not diagnoses.
 
 A separate current-profile resting-energy display uses the adult
 [Mifflin–St Jeor prediction equation](https://pubmed.ncbi.nlm.nih.gov/2305711/).

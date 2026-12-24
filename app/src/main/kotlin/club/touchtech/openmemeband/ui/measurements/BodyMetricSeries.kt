@@ -7,13 +7,18 @@ import kotlin.math.abs
 
 internal enum class BodyRange(val days: Long?) { MONTH(30), QUARTER(90), YEAR(365), ALL(null) }
 
-internal enum class BodyMetric {
-    WEIGHT, FAT_MASS, FAT_PERCENT;
+internal enum class BodyMetric(val percent: Boolean = false, val requiresLegacy: Boolean = false) {
+    WEIGHT, FAT_PERCENT(percent = true), FAT_MASS, FAT_FREE_MASS,
+    WATER_PERCENT(percent = true, requiresLegacy = true), BONE_MASS(requiresLegacy = true), SOFT_LEAN_MASS(requiresLegacy = true);
 
     fun value(reading: BodyMeasurement): Double? = when (this) {
         WEIGHT -> reading.weightKg
-        FAT_MASS -> reading.fatMassKg
         FAT_PERCENT -> reading.bodyFatPercent
+        FAT_MASS -> reading.fatMassKg
+        FAT_FREE_MASS -> compositionMasses(reading)?.fatFreeKg
+        WATER_PERCENT -> legacyComposition(reading)?.waterPercent
+        BONE_MASS -> legacyComposition(reading)?.boneMassKg
+        SOFT_LEAN_MASS -> legacyComposition(reading)?.softLeanMassKg
     }
 }
 
