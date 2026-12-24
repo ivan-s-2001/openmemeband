@@ -74,7 +74,7 @@ class GymTrainingCodecTest {
         val draft = GymDraft("d", 100, listOf(block), "b", selectedSlot = selected, skippedSlots = setOf(first))
         val recovered = readDraft(JSONObject(draft.json().toString()))
         assertEquals(draft, recovered)
-        assertEquals(selected, recovered.slot)
+        assertEquals(GymSlot("b", 2, "squat"), recovered.slot)
         assertEquals(setOf(first), recovered.skippedSlots)
     }
 

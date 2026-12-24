@@ -367,4 +367,9 @@
     <string name="gym_remove_workout_exercise_confirm">Убрать «%1$s» из тренировки?</string>
     <string name="gym_remove_workout_exercise_sets">Будут удалены записанные подходы: %1$d.</string>
     <string name="gym_remove_workout_exercise_hint">Остальные упражнения и подходы сохранятся.</string>
+    <string name="gym_history_no_sets">Записанных подходов пока нет</string>
+    <string name="gym_remove_set">Удалить подход</string>
+    <string name="gym_remove_set_confirm">Удалить этот записанный подход?</string>
+    <string name="gym_remove_round">Удалить круг</string>
+    <string name="gym_remove_round_confirm">Удалить записи круга %1$d (%2$d подходов)?</string>
 </resources>

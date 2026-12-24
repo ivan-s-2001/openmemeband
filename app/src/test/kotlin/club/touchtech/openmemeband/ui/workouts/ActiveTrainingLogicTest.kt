@@ -50,6 +50,18 @@ class ActiveTrainingLogicTest {
         }
     }
 
+    @Test fun browsingWaitingPartnerCannotReplaceTheFirstPendingForm() {
+        var state = GymState().act(GymAction.Start)
+            .act(GymAction.AddBlock(GymGroup.SUPERSET, listOf("squat", "crunch"), 1, freeFlow = true))
+        val block = state.draft!!.selectedBlock!!
+        val later = ExerciseRef(block.id, "crunch")
+        assertEquals(ExerciseMainAction.GO_CURRENT, exerciseMainAction(state.draft!!, later, 100000))
+        assertEquals("squat", state.draft!!.expandedGroupMember(block, "crunch", null))
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)))
+        assertEquals("crunch", state.draft!!.expandedGroupMember(block, "squat", null))
+        assertEquals(ExerciseMainAction.GO_CURRENT, exerciseMainAction(state.draft!!, ExerciseRef(block.id, "squat"), 100000))
+    }
+
     @Test fun finishedLimitShowsFinishInsteadOfDeadContinueAction() {
         val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 30, freeFlow = true)
         val facts = (1..30).map { r -> club.touchtech.openmemeband.training.GymEntry("e$r", club.touchtech.openmemeband.training.GymSlot("b", r, "squat"), GymValue(10, 5000), r.toLong()) }
@@ -89,6 +101,17 @@ class ActiveTrainingLogicTest {
         assertEquals(listOf(1, 2, 3), workoutHistoryRows(rows, true, true).map { it.slot.round })
         assertEquals(listOf(1, 2, 3, 5), workoutHistoryRows(rows, false, false).map { it.slot.round })
         assertTrue(workoutHistoryRows(rows, true, true).all { it.actual != null })
+    }
+
+    @Test fun deletedEarlierFactsDoNotAppearAsSkippedHistoryInFreeFlow() {
+        val block = GymBlock("b", GymGroup.SINGLE, listOf("squat"), 3, freeFlow = true)
+        val deleted = club.touchtech.openmemeband.training.GymSlot("b", 1, "squat")
+        val kept = club.touchtech.openmemeband.training.GymEntry("kept", deleted.copy(round = 2), GymValue(10, 5000), 102)
+        val draft = club.touchtech.openmemeband.training.GymDraft("d", 100, listOf(block), "b", listOf(kept), skippedSlots = setOf(deleted))
+        val rows = draft.rows(ExerciseRef("b", "squat"))
+        assertEquals(listOf(2), workoutHistoryRows(rows, true, true).map { it.slot.round })
+        assertEquals(listOf(1, 2), workoutHistoryRows(rows, false, true).map { it.slot.round })
+        assertEquals(3, draft.slot!!.round)
     }
 
     @Test fun freeSupersetParticipantIsRecordedNotFinishedUntilGroupCloses() {

@@ -24,7 +24,13 @@ class GymProgramsTest {
         assertNotEquals("a", blocks.first().id)
         assertEquals(5, program().setCount)
         val actual = GymValue(17, 12000)
-        repeat(4) { state = state.act(GymAction.Record(state.draft!!.slot!!, actual), 101L + it) }
+        repeat(4) {
+            state.draft!!.roundBoundary?.let { round ->
+                assertNull(state.draft!!.slot)
+                state = state.act(GymAction.ContinueRound(blocks.first().id, round), 101L + it)
+            }
+            state = state.act(GymAction.Record(state.draft!!.slot!!, actual), 101L + it)
+        }
         assertNull(state.draft!!.slot)
         state = state.act(GymAction.FinishBlock(blocks.first().id), 109)
         assertEquals("crunch", state.draft!!.slot!!.exerciseId)

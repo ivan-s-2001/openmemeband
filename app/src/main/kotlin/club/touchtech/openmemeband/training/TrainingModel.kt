@@ -223,7 +223,7 @@ data class GymBlock(
         require(roundTargets.isEmpty() || roundTargets.size == plannedRounds)
         require(roundKinds.isEmpty() || roundKinds.size == plannedRounds)
         roundTargets.forEach { round ->
-            require(round.keys == exerciseIds.toSet())
+            require(if (freeFlow) round.keys.all { it in exerciseIds } else round.keys == exerciseIds.toSet())
             round.forEach { (id, value) -> require(value.validFor(exercise(id))) }
         }
         roundKinds.forEach { require(it.keys == exerciseIds.toSet()) }
@@ -236,6 +236,10 @@ data class GymBlock(
         (finalRound(slot.exerciseId)?.let { slot.round <= it } ?: true)
     fun exercise(id: String): GymExercise = exerciseDefinitions[id] ?: GymCatalog.get(id)
     fun targetFor(round: Int, id: String): GymValue? = roundTargets.getOrNull(round - 1)?.get(id) ?: targets[id]
+    internal fun targetRow(round: Int): Map<String, GymValue> = exerciseIds.mapNotNull { id ->
+        val value = targetFor(round, id) ?: GymValue.default(exercise(id)).takeUnless { freeFlow }
+        value?.let { id to it }
+    }.toMap()
     fun kindFor(round: Int, id: String): GymSetKind = roundKinds.getOrNull(round - 1)?.get(id) ?: GymSetKind.WORKING
 }
 data class GymEntry(val id: String, val slot: GymSlot, val value: GymValue, val atMillis: Long, val kind: GymSetKind = GymSetKind.WORKING,
@@ -281,7 +285,7 @@ data class GymDraft(
             .firstOrNull { block.contains(it) && it !in done }
     }
     val slot: GymSlot? get() = selectedBlock?.takeIf { roundBoundary == null }?.let { block ->
-        selectedSlot?.takeIf { block.contains(it) && it !in skippedSlots && entries.none { e -> e.slot == it } }
+        selectedSlot?.takeIf { (isPerforming || block.exerciseIds.size == 1) && block.contains(it) && it !in skippedSlots && entries.none { e -> e.slot == it } }
             ?: nextPending(block)
     }
     private fun effectiveNow(now: Long) = pausedAt ?: now
@@ -381,6 +385,8 @@ sealed interface GymAction {
     data class Record(val slot: GymSlot, val value: GymValue, val kind: GymSetKind = GymSetKind.WORKING) : GymAction
     data class Correct(val entryId: String, val value: GymValue, val kind: GymSetKind? = null) : GymAction
     data class UndoLast(val entryId: String) : GymAction
+    data class RemoveSet(val entryId: String) : GymAction
+    data class RemoveRound(val blockId: String, val round: Int, val confirmedEntryIds: Set<String>) : GymAction
     data class StartCardio(val slot: GymSlot) : GymAction
     data object CancelCardio : GymAction
     data object TogglePause : GymAction
@@ -526,6 +532,10 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
     }
     val d = draft ?: return this
     fun update(next: GymDraft) = copy(draft = next)
+    fun insertAfterSelected(added: List<GymBlock>): List<GymBlock> {
+        val anchor = d.blocks.indexOfFirst { it.id == d.selectedBlockId }
+        return if (anchor < 0) d.blocks + added else d.blocks.take(anchor + 1) + added + d.blocks.drop(anchor + 1)
+    }
     fun newBlock(group: GymGroup, ids: List<String>, rounds: Int?, freeFlow: Boolean = false): GymBlock =
         GymBlock(nextId(), group, ids, plannedRounds = rounds,
             targets = if (rounds == null) emptyMap() else if (freeFlow) ids.mapNotNull { id -> previousActual(id)?.let { id to it } }.toMap()
@@ -536,15 +546,15 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
         is GymAction.RemoveProgram, is GymAction.Schedule, is GymAction.RemoveAppointment, is GymAction.MoveAppointment, is GymAction.SaveExercise,
         is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.RemoveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise, is GymAction.NormalizeExercises, is GymAction.SaveExerciseAliases -> this
         is GymAction.AddBlock -> {
-            require(d.pausedAt == null && !d.isPerforming)
+            if (d.pausedAt != null || d.isPerforming) return this
             val block = newBlock(action.group, action.exercises.toList(), action.initialRounds, action.freeFlow)
-            update(d.copy(blocks = d.blocks + block, selectedBlockId = block.id, selectedSlot = null, roundBoundary = null))
+            update(d.copy(blocks = insertAfterSelected(listOf(block)), selectedBlockId = block.id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.AddSingles -> {
-            require(d.pausedAt == null && !d.isPerforming)
+            if (d.pausedAt != null || d.isPerforming) return this
             require(action.exercises.size in 1..50 && action.exercises.distinct().size == action.exercises.size)
             val added = action.exercises.map { newBlock(GymGroup.SINGLE, listOf(it), action.initialRounds, action.freeFlow) }
-            update(d.copy(blocks = d.blocks + added, selectedBlockId = added.first().id, selectedSlot = null, roundBoundary = null))
+            update(d.copy(blocks = insertAfterSelected(added), selectedBlockId = added.first().id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.AddToBlock -> {
             val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this
@@ -558,7 +568,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val initialTargets = if (block.freeFlow) additions.mapNotNull { id -> previousActual(id)?.let { id to it } }.toMap() else extra
             val updated = block.copy(group = GymGroup.CIRCUIT, exerciseIds = ids,
                 targets = block.targets + initialTargets, exerciseDefinitions = definitions,
-                roundTargets = block.roundTargets.map { it + extra },
+                roundTargets = block.roundTargets.map { it + initialTargets },
                 roundKinds = block.roundKinds.map { it + additions.associateWith { GymSetKind.WORKING } },
                 roundStarts = block.roundStarts + additions.associateWith { first })
             update(d.copy(blocks = d.blocks.map { if (it.id == block.id) updated else it },
@@ -570,6 +580,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 d.pausedAt != null ||
                 (d.roundBoundary != null && d.selectedBlockId == block.id) ||
                 !block.contains(action.slot) ||
+                (block.exerciseIds.size > 1 && d.nextPending(block) != action.slot) ||
                 d.entries.any { it.slot == action.slot } ||
                 action.slot in d.skippedSlots) return this
             update(d.copy(selectedBlockId = block.id, selectedSlot = action.slot, roundBoundary = null))
@@ -582,7 +593,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 val candidate = GymSlot(block.id, action.slot.round, id)
                 !block.contains(candidate) || candidate in skipped || d.entries.any { it.slot == candidate }
             }
-            update(d.copy(skippedSlots = skipped, selectedSlot = null, roundBoundary = action.slot.round.takeIf { block.freeFlow && roundDone }))
+            update(d.copy(skippedSlots = skipped, selectedSlot = null, roundBoundary = action.slot.round.takeIf { (block.freeFlow || block.exerciseIds.size > 1) && roundDone }))
         }
         is GymAction.ContinueRound -> {
             val block = d.selectedBlock?.takeIf { it.id == action.blockId } ?: return this
@@ -597,11 +608,12 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 val end = block.finalRound(id) ?: rounds
                 if (end == rounds) nextRound else end
             }
-            val targets = block.exerciseIds.associateWith { id ->
-                d.entries.lastOrNull { it.slot.blockId == block.id && it.slot.exerciseId == id }?.value
-                    ?: block.targetFor(rounds, id) ?: GymValue.default(block.exercise(id))
-            }
-            val targetRows = (1..rounds).map { r -> block.exerciseIds.associateWith { id -> block.targetFor(r, id) ?: GymValue.default(block.exercise(id)) } }
+            val targets = block.exerciseIds.mapNotNull { id ->
+                val prior = d.entries.lastOrNull { it.slot.blockId == block.id && it.slot.exerciseId == id }?.value
+                    ?: block.targetFor(rounds, id) ?: GymValue.default(block.exercise(id)).takeUnless { block.freeFlow }
+                prior?.let { id to it }
+            }.toMap()
+            val targetRows = (1..rounds).map { r -> block.targetRow(r) }
             val kindRows = (1..rounds).map { r -> block.exerciseIds.associateWith { id -> block.kindFor(r, id) } }
             val extended = block.copy(plannedRounds = nextRound, roundEnds = ends,
                 targets = block.targets.ifEmpty { targets }, roundTargets = targetRows + targets, roundKinds = kindRows + kindRows.last())
@@ -681,7 +693,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             update(d.copy(blocks = d.blocks.map { if (it.id == block.id) updated else it }, selectedBlockId = block.id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.SelectBlock -> {
-            require(!d.isPerforming && d.blocks.any { it.id == action.id })
+            if (d.isPerforming || d.pausedAt != null || d.blocks.none { it.id == action.id }) return this
             update(d.copy(selectedBlockId = action.id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.StartSet -> {
@@ -689,7 +701,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             if (d.slot != action.slot || d.pausedAt != null || d.isPerforming || d.completed(block)) return this
             val exercise = block.exercise(action.slot.exerciseId)
             require(action.value == null || if (exercise.measure.hasTime) action.value.validPartialFor(exercise) else action.value.validFor(exercise))
-            val started = d.copy(activeValue = action.value, activeKind = action.kind)
+            val started = d.copy(activeValue = action.value, activeKind = action.kind, selectedSlot = action.slot)
             if (exercise.measure.hasTime) update(started.copy(cardioStartedAt = now))
             else update(started.copy(strengthStartedAt = now))
         }
@@ -701,7 +713,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 d.entries.any { it.slot == action.slot } ||
                 (d.isPerforming && d.slot == action.slot)) return this
             require(action.value.validFor(block.exercise(action.slot.exerciseId)))
-            val values = (1..rounds).map { round -> block.exerciseIds.associateWith { id -> block.targetFor(round, id) ?: GymValue.default(block.exercise(id)) } }
+            val values = (1..rounds).map { round -> block.targetRow(round) }
             val types = (1..rounds).map { round -> block.exerciseIds.associateWith { id -> block.kindFor(round, id) } }
             val index = action.slot.round - 1
             update(d.copy(blocks = d.blocks.map {
@@ -723,7 +735,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
                 !block.contains(slot) || slot == action.slot || slot in d.skippedSlots || d.entries.any { it.slot == slot }
             }
             val recorded = d.copy(entries = d.entries + GymEntry(nextId(), action.slot, action.value, now, action.kind, exercise, d.workSeconds(now)),
-                cardioStartedAt = null, strengthStartedAt = null, activeValue = null, activeKind = null, selectedSlot = null, roundBoundary = action.slot.round.takeIf { block.freeFlow && completedRound })
+                cardioStartedAt = null, strengthStartedAt = null, activeValue = null, activeKind = null, selectedSlot = null, roundBoundary = action.slot.round.takeIf { (block.freeFlow || block.exerciseIds.size > 1) && completedRound })
             // Stay at the boundary. Recording a fact never creates a new set or selects another block.
             update(recorded)
         }
@@ -732,6 +744,11 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             require(action.value.validFor(entry.exercise()))
             update(d.copy(entries = d.entries.map { if (it.id == action.entryId) it.copy(value = action.value, kind = action.kind ?: it.kind) else it }))
         }
+        is GymAction.RemoveSet -> {
+            val entry = d.entries.firstOrNull { it.id == action.entryId } ?: return this
+            update(d.removeRecordedFacts(entry.slot.blockId, entry.slot.round, setOf(entry.id), wholeRound = false))
+        }
+        is GymAction.RemoveRound -> update(d.removeRecordedFacts(action.blockId, action.round, action.confirmedEntryIds, wholeRound = true))
         is GymAction.UndoLast -> {
             val last = d.entries.lastOrNull() ?: return this
             if (last.id != action.entryId || d.isPerforming || d.pausedAt != null) return this
@@ -743,7 +760,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             if (d.slot != action.slot || d.pausedAt != null || d.isPerforming) return this
             require(d.selectedBlock?.exercise(action.slot.exerciseId)?.measure?.hasTime == true)
             if (d.selectedBlock?.let { d.completed(it) } == true) return this
-            update(d.copy(cardioStartedAt = now))
+            update(d.copy(cardioStartedAt = now, selectedSlot = action.slot))
         }
         GymAction.CancelCardio -> update(d.copy(cardioStartedAt = null, activeValue = null, activeKind = null))
         GymAction.TogglePause, GymAction.ResumeLegacyPause -> if (d.pausedAt == null) {

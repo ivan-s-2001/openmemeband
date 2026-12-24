@@ -19,7 +19,11 @@ class FastWorkoutTest {
         val b = s.draft!!.blocks.single().id
         s = s.act(GymAction.ResizeExercise(b, "crunch", 1))
         val order = mutableListOf<String>()
-        repeat(7) { order += s.draft!!.slot!!.exerciseId; s = s.log(100L + it) }
+        repeat(7) {
+            s.draft!!.roundBoundary?.let { round -> s = s.act(GymAction.ContinueRound(b, round)) }
+            order += s.draft!!.slot!!.exerciseId
+            s = s.log(100L + it)
+        }
         assertEquals(ids + listOf("squat", "leg_curl", "biceps_curl"), order)
         assertEquals(7, s.draft!!.entries.size)
         assertTrue(s.draft!!.completed(s.draft!!.blocks.single()))
@@ -29,7 +33,7 @@ class FastWorkoutTest {
     @Test fun quickAddToPreviouslyRecordedGroupAndSkipRemainDistinctFromActuals() {
         var s = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, ids.take(2), 3))
         val b = s.draft!!.blocks.single().id
-        s = s.log().log()
+        s = s.log().log().act(GymAction.ContinueRound(b, 1))
         val facts = s.draft!!.entries
         val unknown = CustomGymExercise.create("Моё новое упражнение", GymMuscle.UNKNOWN, GymMeasure.REPS, "new-ex")
         s = s.act(GymAction.QuickAdd(unknown, b))
@@ -37,11 +41,11 @@ class FastWorkoutTest {
         assertEquals(2, block.firstRound(unknown.id))
         assertEquals(facts, s.draft!!.entries)
         val choice = GymSlot(b, 2, unknown.id)
-        s = s.act(GymAction.SelectSlot(choice)).log()
-        assertEquals(choice, s.draft!!.entries.last().slot)
+        assertEquals(s, s.act(GymAction.SelectSlot(choice)))
         assertEquals("squat", s.draft!!.slot!!.exerciseId)
         val skip = s.draft!!.slot!!
-        s = s.act(GymAction.SkipSlot(skip))
+        s = s.act(GymAction.SkipSlot(skip)).log().log()
+        assertEquals(choice, s.draft!!.entries.last().slot)
         assertTrue(skip in s.draft!!.skippedSlots)
         assertFalse(s.draft!!.entries.any { it.slot == skip })
         assertEquals(facts, s.draft!!.entries.take(2))

@@ -26,7 +26,7 @@ class GymBlockOrderTest {
         val reordered = state.act(GymAction.ReorderBlocks(ids, listOf(last.id, first.id, group.id)))
         val next = checkNotNull(reordered.draft)
         assertEquals(draft.copy(blocks = listOf(last, first, group)), next)
-        assertEquals(active, next.slot)
+        assertEquals(GymSlot(group.id, 2, "crunch"), next.slot)
         assertEquals(group.id, next.selectedBlockId)
         assertEquals(draft.entries, next.entries)
         assertEquals(draft.skippedSlots, next.skippedSlots)

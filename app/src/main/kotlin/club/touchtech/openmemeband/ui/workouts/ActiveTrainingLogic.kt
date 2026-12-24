@@ -48,7 +48,8 @@ internal fun exerciseMainAction(draft: GymDraft, browse: ExerciseRef, now: Long)
     if (current?.ref() == browse) return ExerciseMainAction.LOG
     if (draft.selectedBlockId == block.id && draft.roundBoundary != null) return if (draft.roundLimit(block) < 30 || draft.nextPending(block) != null)
         ExerciseMainAction.CONTINUE else ExerciseMainAction.FINISH_BLOCK
-    if (draft.nextPendingFor(block, browse.exerciseId) != null) return ExerciseMainAction.SELECT
+    if (block.exerciseIds.size > 1 && draft.selectedBlockId == block.id && current != null) return ExerciseMainAction.GO_CURRENT
+    if (draft.nextPendingFor(block, browse.exerciseId) != null || (block.exerciseIds.size > 1 && draft.nextPending(block) != null)) return ExerciseMainAction.SELECT
     if (draft.selectedBlockId == block.id && draft.completed(block)) return if (draft.roundLimit(block) < 30) ExerciseMainAction.CONTINUE else ExerciseMainAction.FINISH_BLOCK
     return if (current != null) ExerciseMainAction.GO_CURRENT else ExerciseMainAction.BACK
 }
@@ -65,7 +66,8 @@ internal fun expandedOrder(block: GymBlock, expandedId: String?): List<Pair<Stri
 internal fun GymDraft.expandedGroupMember(block: GymBlock, preferredId: String, reviewId: String?): String? =
     if (block.exerciseIds.size > 1 && blockStatus(block) == WorkoutBlockStatus.ROUND_BOUNDARY) {
         reviewId?.takeIf { it in block.exerciseIds }
-    } else preferredId.takeIf { it in block.exerciseIds }
+    } else if (block.exerciseIds.size > 1 && selectedBlockId == block.id) slot?.exerciseId
+    else preferredId.takeIf { it in block.exerciseIds }
 
 /** Previous/next are browse-only; missing neighbors are not actionable controls. */
 internal fun exercisePageNavigation(refs: List<ExerciseRef>, ref: ExerciseRef): Pair<ExerciseRef?, ExerciseRef?> {
@@ -76,7 +78,7 @@ internal fun exercisePageNavigation(refs: List<ExerciseRef>, ref: ExerciseRef): 
 
 /** Never display speculative free-flow sets, and keep every recorded set visible below the editor. */
 internal fun workoutHistoryRows(rows: List<WorkoutSetRow>, freeFlow: Boolean, all: Boolean): List<WorkoutSetRow> {
-    val actuals = rows.filter { it.actual != null || it.state == SetRowState.SKIPPED }
+    val actuals = rows.filter { it.actual != null || (!freeFlow && it.state == SetRowState.SKIPPED) }
     val future = rows.filter { it.state == SetRowState.NEXT && !freeFlow }
     return if (all) actuals + future else actuals + future.take(1)
 }

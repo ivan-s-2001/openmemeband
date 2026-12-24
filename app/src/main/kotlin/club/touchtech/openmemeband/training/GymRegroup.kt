@@ -45,15 +45,18 @@ internal fun regroupBlocks(blocks: List<GymBlock>, selected: Set<GymOccurrence>,
         val rounds = owners.values.mapNotNull { it.plannedRounds }.maxOrNull()
         val ids = refs.map { it.exerciseId }
         val definitions = refs.associate { it.exerciseId to owners.getValue(it).exercise(it.exerciseId) }
-        fun targets(round: Int) = refs.associate { ref ->
-            ref.exerciseId to (owners.getValue(ref).targetFor(round, ref.exerciseId) ?: GymValue.default(definitions.getValue(ref.exerciseId)))
-        }
+        val freeFlow = owners.values.all { it.freeFlow }
+        fun targets(round: Int) = refs.mapNotNull { ref ->
+            val value = owners.getValue(ref).targetFor(round, ref.exerciseId)
+                ?: GymValue.default(definitions.getValue(ref.exerciseId)).takeUnless { freeFlow }
+            value?.let { ref.exerciseId to it }
+        }.toMap()
         fun kinds(round: Int) = refs.associate { ref -> ref.exerciseId to owners.getValue(ref).kindFor(round, ref.exerciseId) }
         return GymBlock(id, kind, ids, rounds, if (rounds == null) emptyMap() else targets(1),
             rounds?.let { count -> List(count) { targets(it + 1) } }.orEmpty(),
             rounds?.let { count -> List(count) { kinds(it + 1) } }.orEmpty(), definitions,
             if (rounds == null) emptyMap() else refs.associate { it.exerciseId to checkNotNull(owners.getValue(it).finalRound(it.exerciseId)) },
-            if (rounds == null) emptyMap() else refs.associate { it.exerciseId to owners.getValue(it).firstRound(it.exerciseId) }, owners.values.all { it.freeFlow })
+            if (rounds == null) emptyMap() else refs.associate { it.exerciseId to owners.getValue(it).firstRound(it.exerciseId) }, freeFlow)
     }
     val first = ordered.first().blockId
     val result = mutableListOf<GymBlock>()
@@ -116,6 +119,6 @@ internal fun GymDraft.removeWorkoutOccurrence(ref: GymOccurrence, confirmedEntry
     }
     // Removing the final pending member of a free-flow round is still a round boundary,
     // not an implicit new round or an unexpected jump to another block.
-    return next.copy(selectedSlot = null, roundBoundary = round.takeIf { replacement.freeFlow && roundDone },
+    return next.copy(selectedSlot = null, roundBoundary = round.takeIf { (replacement.freeFlow || replacement.exerciseIds.size > 1) && roundDone },
         activeValue = null, activeKind = null)
 }

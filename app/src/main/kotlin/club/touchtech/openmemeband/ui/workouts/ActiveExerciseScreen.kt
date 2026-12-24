@@ -53,6 +53,7 @@ import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
+import club.touchtech.openmemeband.ui.components.OmbDialog
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -79,7 +80,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val activeState = requireNotNull(state)
     val refs = draft.exerciseRefs()
     val activeRef = draft.activeExerciseRef()
-    val firstRef = (initialRef?.takeIf { it in refs } ?: activeRef ?: refs.first())
+    val firstRef = activeRef ?: initialRef?.takeIf { it in refs } ?: refs.first()
     var blockId by rememberSaveable(draft.id) { mutableStateOf(firstRef.blockId) }
     var exerciseId by rememberSaveable(draft.id) { mutableStateOf(firstRef.exerciseId) }
     var expanded by rememberSaveable(draft.id) { mutableStateOf((initialRef != null && initialRef in refs) || activeRef != null) }
@@ -91,7 +92,8 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             lastActive = activeRef
         }
     }
-    val ref = ExerciseRef(blockId, exerciseId).takeIf { it in refs } ?: activeRef ?: refs.first()
+    val browsedRef = ExerciseRef(blockId, exerciseId).takeIf { it in refs } ?: activeRef ?: refs.first()
+    val ref = activeRef?.takeIf { it.blockId == browsedRef.blockId && (draft.selectedBlock?.exerciseIds?.size ?: 0) > 1 } ?: browsedRef
     val block = draft.blocks.first { it.id == ref.blockId }
     val exercise = runCatching { activeState.exercise(ref.exerciseId) }.getOrNull()?.takeIf { it.measure == block.exercise(ref.exerciseId).measure } ?: block.exercise(ref.exerciseId)
     val now = workoutNow(draft)
@@ -132,6 +134,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     var roundMenu by rememberSaveable { mutableStateOf(false) }
     var showingAllSets by rememberSaveable(ref.blockId, ref.exerciseId) { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSetRow?>(null) }
+    var reviewingMember by remember(draft.id) { mutableStateOf<ExerciseRef?>(null) }
     var addingGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     var addingStandalone by rememberSaveable { mutableStateOf(false) }
     var finishingWorkout by rememberSaveable { mutableStateOf(false) }
@@ -145,13 +148,10 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val focusBoundary = remember { BringIntoViewRequester() }
     val atRoundBoundary = main == ExerciseMainAction.CONTINUE || main == ExerciseMainAction.FINISH_BLOCK
     val roundDecision = currentBlock?.takeIf { it.exerciseIds.size > 1 && draft.blockStatus(it) == WorkoutBlockStatus.ROUND_BOUNDARY }
-    // A round decision is a distinct UI state, even when activeRef still points at the last
-    // recorded participant. Explicit review is cleared on entering or leaving that decision.
-    var boundaryReviewId by rememberSaveable(draft.id, roundDecision?.id, roundDecision?.let { draft.displayRound(it) }) { mutableStateOf<String?>(null) }
     val focusedRound = current?.takeIf { it.ref() == ref }?.round
     val feedItems = draft.workoutFeedItems()
     // Only bring a newly expanded participant into view, never on a timer tick or edit.
-    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, boundaryReviewId, draft.blocks.map { it.id }) {
+    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, draft.blocks.map { it.id }) {
         if (!expanded) return@LaunchedEffect
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         if (layout.visibleItemsInfo.none { it.key == block.id }) {
@@ -160,8 +160,8 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         }
         withFrameNanos { }
         when {
-            atRoundBoundary && boundaryReviewId == null -> focusBoundary.bringIntoView()
-            roundDecision?.id == block.id && boundaryReviewId == null -> Unit
+            atRoundBoundary -> focusBoundary.bringIntoView()
+            roundDecision?.id == block.id -> Unit
             focusedRound != null -> focusForm.bringIntoView()
             else -> focusCard.bringIntoView()
         }
@@ -186,7 +186,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val grouped = block.exerciseIds.size > 1
     val fieldSurface = if (grouped) c.surfaceContainer else c.surface
     val rows = draft.rows(ref)
-    val recorded = rows.filter { it.actual != null || it.state == SetRowState.SKIPPED }
+    val recorded = rows.filter { it.actual != null || (!block.freeFlow && it.state == SetRowState.SKIPPED) }
     val done = recorded.count { it.actual != null }
     val planned = if (block.freeFlow) null else block.finalRound(ref.exerciseId)?.let { it - block.firstRound(ref.exerciseId) + 1 }
     val currentSet = rows.firstOrNull { it.state == SetRowState.CURRENT }
@@ -206,7 +206,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             when (main) {
                 ExerciseMainAction.RESUME -> manual.act(GymAction.ResumeLegacyPause)
                 ExerciseMainAction.GO_CURRENT -> activeRef?.let(::browse)
-                ExerciseMainAction.SELECT -> draft.nextPendingFor(block, ref.exerciseId)?.let { manual.act(GymAction.SelectSlot(it)) }
+                ExerciseMainAction.SELECT -> (if (grouped) draft.nextPending(block) else draft.nextPendingFor(block, ref.exerciseId))?.let { manual.act(GymAction.SelectSlot(it)) }
                 ExerciseMainAction.START -> current?.let { manual.act(GymAction.StartSet(it, value, kind)) { seconds = null } }
                 ExerciseMainAction.LOG -> current?.let {
                     manual.act(GymAction.Record(it, value, kind)) {
@@ -266,7 +266,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         if (recorded.isNotEmpty()) {
             Text(stringResource(R.string.gym_recorded_sets_title), style = Omb.text.rowSub, color = c.textSecondary)
             Column(Modifier.fillMaxWidth().ombSurface(fieldSurface, OmbShapes.inner).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                recorded.forEach { set -> CompactSetRow(set, block.memberSetNumber(set.slot), !busy && draft.pausedAt == null && set.actual != null) { editing = set } }
+                recorded.forEach { set -> CompactSetRow(set, block.memberSetNumber(set.slot), !busy && gymCanAdd(draft) && set.actual != null) { editing = set } }
             }
         }
         if (currentSet != null) Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusForm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -313,9 +313,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         }
     }
     ActionPage(draft.programName ?: stringResource(R.string.gym_start_free), back, listState = listState, actions = {
-        if (activeRef != null && (!expanded || ref != activeRef || boundaryReviewId != null)) {
+        if (activeRef != null && (!expanded || ref != activeRef)) {
             val returnLabel = if (roundDecision != null) R.string.gym_return_round_summary else R.string.gym_go_current_short
-            PillButton(stringResource(returnLabel), { boundaryReviewId = null; browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
+            PillButton(stringResource(returnLabel), { browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
         } else PillButton(stringResource(R.string.gym_workout_actions), { workoutMenu = true }, style = PillStyle.TEXT, enabled = !busy)
     }, footer = {}) {
         if (failed) item(key = "error") { TrainingReadError(manual::reload, busy) }
@@ -328,7 +328,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             val listed = feedItem.block
             item(key = listed.id) {
                 if (!expanded || listed.id != ref.blockId) {
-                    CollapsedWorkoutBlock(draft, listed, onOpen = { id -> browse(ExerciseRef(listed.id, id)) })
+                    CollapsedWorkoutBlock(draft, listed, onOpen = { id -> browse(activeRef?.takeIf { it.blockId == listed.id } ?: ExerciseRef(listed.id, id)) })
                 } else {
                     if (grouped) DetailCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -343,15 +343,15 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                                 Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_block_actions), tint = c.textSecondary)
                             }
                         }
-                        expandedOrder(block, draft.expandedGroupMember(block, ref.exerciseId, boundaryReviewId.takeIf { it == ref.exerciseId })).forEachIndexed { index, (id, expanded) ->
+                        expandedOrder(block, draft.expandedGroupMember(block, ref.exerciseId, null)).forEachIndexed { index, (id, expanded) ->
                             if (expanded) {
                                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusCard).ombSurface(c.surface, OmbShapes.inner).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     exerciseEditor()
                                 }
                             } else CompactWorkoutPartner(block, id, draft.blocks.takeWhile { it.id != block.id }.sumOf { it.exerciseIds.size } + index + 1, draft) {
-                                if (roundDecision?.id == block.id) boundaryReviewId = id
-                                browse(ExerciseRef(block.id, id))
+                                if (draft.selectedBlockId == block.id) reviewingMember = ExerciseRef(block.id, id)
+                                else browse(ExerciseRef(block.id, id))
                             }
                         }
                         blockActions()
@@ -516,23 +516,76 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             }
         }
     }
+    reviewingMember?.let { review ->
+        val owner = draft.blocks.firstOrNull { it.id == review.blockId && review.exerciseId in it.exerciseIds }
+        if (owner != null) OmbSheet(onDismiss = { reviewingMember = null }) {
+            Text(gymName(owner.exercise(review.exerciseId)), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            val facts = draft.rows(review).filter { it.actual != null }
+            if (facts.isEmpty()) Text(stringResource(R.string.gym_history_no_sets), style = Omb.text.body, color = c.textSecondary)
+            facts.forEach { set ->
+                CompactSetRow(set, owner.memberSetNumber(set.slot), !busy && gymCanAdd(draft)) {
+                    reviewingMember = null
+                    editing = set
+                }
+            }
+            if (gymCanAdd(draft)) DeleteButton(stringResource(R.string.gym_remove_workout_exercise), {
+                reviewingMember = null
+                removingOccurrence = PendingWorkoutRemoval(GymOccurrence(review.blockId, review.exerciseId), facts.mapNotNull { it.actual?.id }.toSet())
+            }, Modifier.fillMaxWidth(), enabled = !busy)
+            PillButton(stringResource(R.string.gym_go_current_short), { reviewingMember = null; activeRef?.let(::browse) },
+                Modifier.fillMaxWidth(), style = PillStyle.TONAL)
+        }
+    }
     editing?.let { set ->
         OmbSheet(onDismiss = { editing = null }) {
             Text(stringResource(R.string.gym_round_only, (draft.blocks.firstOrNull { it.id == set.slot.blockId } ?: block).memberSetNumber(set.slot)), style = Omb.text.sheetTitle, color = Omb.colors.text)
             var picked by remember(set.slot) { mutableStateOf(set.kind) }
             var confirmUndo by remember(set.slot) { mutableStateOf(false) }
+            var confirmRound by remember(set.slot) { mutableStateOf<Set<String>?>(null) }
             SetKindSelector(picked, !busy) { picked = it }
             val editedExercise = set.actual?.exercise() ?: draft.blocks.firstOrNull { it.id == set.slot.blockId }?.exercise(set.slot.exerciseId) ?: exercise
             SetFields(editedExercise, set.actual?.value ?: set.target ?: activeState.previous(editedExercise.id), null, !busy,
                 stringResource(R.string.gym_save)) { updated ->
-                manual.act(set.actual?.let { GymAction.Correct(it.id, updated, picked) } ?: GymAction.SetPendingTarget(set.slot, updated, picked)) { editing = null }
+                manual.act(set.actual?.let { GymAction.Correct(it.id, updated, picked) } ?: GymAction.SetPendingTarget(set.slot, updated, picked)) { editing = null; manual.state.value?.draft?.activeExerciseRef()?.let(::browse) }
             }
             val actual = set.actual
-            if (actual != null && actual.id == draft.entries.lastOrNull()?.id && !draft.isPerforming && draft.pausedAt == null) {
-                if (confirmUndo) Text(stringResource(R.string.gym_undo_set_confirm), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                DeleteButton(stringResource(R.string.gym_undo_set), {
-                    if (confirmUndo) manual.act(GymAction.UndoLast(actual.id)) { editing = null } else confirmUndo = true
-                }, Modifier.fillMaxWidth(), confirmed = confirmUndo, enabled = !busy)
+            if (actual != null && draft.entries.any { it.id == actual.id } && gymCanAdd(draft)) {
+                DeleteButton(stringResource(R.string.gym_remove_set), { confirmUndo = true },
+                    Modifier.fillMaxWidth(), enabled = !busy)
+                if (confirmUndo) OmbDialog(
+                    onDismiss = { if (!busy) confirmUndo = false },
+                    confirmButton = {
+                        DeleteButton(stringResource(R.string.gym_remove_set), {
+                            manual.act(GymAction.RemoveSet(actual.id)) {
+                                confirmUndo = false
+                                editing = null
+                                manual.state.value?.draft?.activeExerciseRef()?.let(::browse)
+                            }
+                        }, confirmed = true, enabled = !busy && gymCanAdd(draft))
+                    },
+                    dismissButton = { PillButton(stringResource(R.string.gym_cancel), { confirmUndo = false }, style = PillStyle.TEXT, enabled = !busy) },
+                ) { Text(stringResource(R.string.gym_remove_set_confirm), style = Omb.text.body, color = c.text) }
+                val owner = draft.blocks.firstOrNull { it.id == set.slot.blockId }
+                if (owner != null && owner.exerciseIds.size > 1) {
+                    val roundIds = draft.entries.filter { it.slot.blockId == owner.id && it.slot.round == set.slot.round }.map { it.id }.toSet()
+                    DeleteButton(stringResource(R.string.gym_remove_round), { confirmRound = roundIds },
+                        Modifier.fillMaxWidth(), enabled = !busy)
+                    confirmRound?.let { expected ->
+                        OmbDialog(
+                            onDismiss = { if (!busy) confirmRound = null },
+                            confirmButton = {
+                                DeleteButton(stringResource(R.string.gym_remove_round), {
+                                    manual.act(GymAction.RemoveRound(owner.id, set.slot.round, expected)) {
+                                        confirmRound = null
+                                        editing = null
+                                        manual.state.value?.draft?.activeExerciseRef()?.let(::browse)
+                                    }
+                                }, confirmed = true, enabled = !busy && gymCanAdd(draft) && expected == roundIds)
+                            },
+                            dismissButton = { PillButton(stringResource(R.string.gym_cancel), { confirmRound = null }, style = PillStyle.TEXT, enabled = !busy) },
+                        ) { Text(stringResource(R.string.gym_remove_round_confirm, set.slot.round, expected.size), style = Omb.text.body, color = c.text) }
+                    }
+                }
             }
         }
     }

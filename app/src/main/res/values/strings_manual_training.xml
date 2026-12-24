@@ -367,4 +367,9 @@
     <string name="gym_remove_workout_exercise_confirm">Remove %1$s from this workout?</string>
     <string name="gym_remove_workout_exercise_sets">Recorded sets to be deleted: %1$d.</string>
     <string name="gym_remove_workout_exercise_hint">The other exercises and their sets will remain.</string>
+    <string name="gym_history_no_sets">No recorded sets yet</string>
+    <string name="gym_remove_set">Remove set</string>
+    <string name="gym_remove_set_confirm">Remove this recorded set?</string>
+    <string name="gym_remove_round">Remove round</string>
+    <string name="gym_remove_round_confirm">Remove recorded sets in round %1$d (%2$d sets)?</string>
 </resources>

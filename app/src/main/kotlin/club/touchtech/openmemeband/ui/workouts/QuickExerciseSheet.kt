@@ -141,7 +141,15 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                             TrainingExerciseRow(exercise, label, onClick = {
                                 if (!busy) {
                                     selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure; measureExplicit = false
-                                    setInputs(state.previousActual(exercise.id))
+                                    // Selecting the matching catalog name must not erase a set the user
+                                    // already typed. Only a genuinely empty form gets historical defaults.
+                                    if (emptyTarget) setInputs(state.previousActual(exercise.id))
+                                    else {
+                                        if (!exercise.measure.hasReps) reps = ""
+                                        if (!exercise.measure.hasMass || exercise.measure.assisted != measure.assisted) mass = ""
+                                        if (!exercise.measure.hasTime) seconds = ""
+                                        if (!exercise.measure.hasDistance) meters = ""
+                                    }
                                     focusTarget = true
                                 }
                             })
