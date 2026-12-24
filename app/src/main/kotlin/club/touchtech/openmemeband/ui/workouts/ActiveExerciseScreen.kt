@@ -716,13 +716,17 @@ private fun WorkoutOrderSheet(draft: GymDraft, busy: Boolean, close: () -> Unit,
         RowGroup {
             order.forEachIndexed { index, id ->
                 val block = blocksById[id] ?: return@forEachIndexed
-                val grouped = block.exerciseIds.size > 1
-                val title = if (grouped) stringResource(R.string.gym_superset) else gymName(block.exercise(block.exerciseIds.first()))
-                val subtitle = if (grouped) {
-                    val names = block.exerciseIds.take(3).map { gymName(block.exercise(it)) }
-                    (names + listOfNotNull((block.exerciseIds.size - names.size).takeIf { it > 0 }?.let { "+$it" })).joinToString(" · ")
-                } else null
                 row {
+                    // RowGroup's builder itself is not composable; resolve localized titles only inside the row.
+                    val grouped = block.exerciseIds.size > 1
+                    val title = if (grouped) stringResource(R.string.gym_superset) else gymName(block.exercise(block.exerciseIds.first()))
+                    val subtitle = if (grouped) {
+                        val names = mutableListOf<String>()
+                        for (exerciseId in block.exerciseIds.take(3)) names += gymName(block.exercise(exerciseId))
+                        val remaining = block.exerciseIds.size - names.size
+                        if (remaining > 0) names += "+$remaining"
+                        names.joinToString(" · ")
+                    } else null
                     ListRow("${index + 1}. $title", subtitle = subtitle, trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (index > 0) IconButton(onClick = { order = ArrayList(order).apply { add(index - 1, removeAt(index)) } }, enabled = canEdit) {
