@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_compact_today">День</string>
+    <string name="nav_compact_today">Дом</string>
     <string name="nav_compact_trends">График</string>
     <string name="nav_compact_sport">Спорт</string>
     <string name="nav_compact_food">Еда</string>

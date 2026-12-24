@@ -2,7 +2,7 @@
 <!-- Strings for the app shell and shared components (navigation, connection banners, state rows). -->
 <resources>
     <string name="nav_back">Back</string>
-    <string name="tab_today">Today</string>
+    <string name="tab_today">Home</string>
     <string name="tab_trends">Trends</string>
     <string name="tab_workouts">Workouts</string>
     <string name="stored_on_band">Stored on band</string>

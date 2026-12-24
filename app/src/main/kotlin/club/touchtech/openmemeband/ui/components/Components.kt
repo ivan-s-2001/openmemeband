@@ -121,8 +121,11 @@ fun TabScreen(
 /** The header of a tab root: big title, optional sync line, optional trailing control. */
 @Composable
 fun TabHeader(title: String, subtitle: String? = null, subtitleIcon: Int? = R.drawable.ic_sync, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Use the same breakpoint in every tab, not a title-dependent breakpoint: the date
+        // controls will stay on the same baseline even when "Тренировки" is much wider.
+        val stackActions = maxWidth < 400.dp && LocalDensity.current.fontScale >= 1.3f
+        val titleBlock: @Composable () -> Unit = {
             Text(title, style = Omb.text.screenTitle, color = Omb.colors.text, modifier = Modifier.semantics { heading() })
             if (subtitle != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -131,7 +134,14 @@ fun TabHeader(title: String, subtitle: String? = null, subtitleIcon: Int? = R.dr
                 }
             }
         }
-        trailing()
+        Column {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).align(Alignment.Top)) { titleBlock() }
+                if (!stackActions) trailing()
+            }
+            if (stackActions) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = trailing)
+        }
     }
 }
 

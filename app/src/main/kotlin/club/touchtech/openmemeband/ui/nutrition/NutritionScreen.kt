@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -46,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import club.touchtech.openmemeband.BuildConfig
 import club.touchtech.openmemeband.R
-import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.family.FAMILY_PRODUCT_SOURCE
 import club.touchtech.openmemeband.family.FamilyBatchRows
 import club.touchtech.openmemeband.family.FamilyManager
@@ -92,18 +90,16 @@ import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
 import club.touchtech.openmemeband.ui.components.Segmented
-import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.components.TileCard
 import club.touchtech.openmemeband.ui.health.HealthViewModel
 import club.touchtech.openmemeband.ui.lists.FilledField
 import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.SettingsPage
-import club.touchtech.openmemeband.ui.nav.Tab
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
-import club.touchtech.openmemeband.ui.today.DailyHeaderBar
+import club.touchtech.openmemeband.ui.today.HealthTabHeader
 import club.touchtech.openmemeband.ui.today.TodayViewModel
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -173,22 +169,11 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     }
 
     val content: LazyListScope.() -> Unit = {
-        item(key = "header") {
-            Column {
-                if (asTab) {
-                    if (BuildConfig.NUTRITION_ONLY) {
-                        TabHeader(stringResource(R.string.nutrition_title))
-                    } else {
-                        val battery by requireNotNull(todayVm).battery.collectAsStateWithLifecycle()
-                        val link by requireNotNull(todayVm).link.collectAsStateWithLifecycle()
-                        val sync by requireNotNull(health).sync.collectAsStateWithLifecycle()
-                        DailyHeaderBar(date, sync, battery, link is LinkState.Connected,
-                            { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
-                    }
-                    Box(Modifier.height(14.dp))
-                }
-                NutritionCalendar(date, calendarMarks, onSelect = vm::selectDate)
-            }
+        if (asTab) item(key = "header") {
+            HealthTabHeader(stringResource(R.string.nutrition_title), health, todayVm)
+        }
+        item(key = "calendar") {
+            NutritionCalendar(date, calendarMarks, onSelect = vm::selectDate)
         }
         item(key = "energy") {
             NutritionTodayCard(

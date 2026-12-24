@@ -73,7 +73,6 @@ import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.PushedScreen
 import club.touchtech.openmemeband.ui.components.RowGroup
 import club.touchtech.openmemeband.ui.components.SectionTitle
-import club.touchtech.openmemeband.ui.components.TabHeader
 import club.touchtech.openmemeband.ui.components.TabScreen
 import club.touchtech.openmemeband.ui.components.chartCard
 import club.touchtech.openmemeband.ui.components.ombSurface
@@ -82,6 +81,7 @@ import club.touchtech.openmemeband.ui.nav.Route
 import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
+import club.touchtech.openmemeband.ui.today.HealthTabHeader
 import club.touchtech.openmemeband.ui.today.LiveWatch
 import kotlinx.coroutines.delay
 
@@ -138,12 +138,8 @@ fun WorkoutsTab(
     val deviceWorkouts = weekWorkouts.orEmpty().filter { trainingDay(it.start * 1000) == date }.sortedByDescending { it.start }
     val plan = rememberTrainingPlanActions(date) { selectedDate = it.toString() }
     TabScreen {
-        item(key = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TabHeader(stringResource(R.string.tab_workouts))
-                TrainingCalendar(date, marks) { selectedDate = it.toString() }
-            }
-        }
+        item(key = "header") { HealthTabHeader(stringResource(R.string.tab_workouts), health) }
+        item(key = "calendar") { TrainingCalendar(date, marks) { selectedDate = it.toString() } }
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (draft != null) item(key = "active") {
             RowGroup {

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="nav_back">Назад</string>
-    <string name="tab_today">Сегодня</string>
+    <string name="tab_today">Главная</string>
     <string name="tab_trends">Динамика</string>
     <string name="tab_workouts">Тренировки</string>
     <string name="tab_band">Браслет</string>

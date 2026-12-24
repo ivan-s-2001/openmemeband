@@ -86,10 +86,8 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
     val navigator = nav
     val link by vm.link.collectAsStateWithLifecycle()
     val connected = link is LinkState.Connected
-    val battery by vm.battery.collectAsStateWithLifecycle()
     val day by health.day.collectAsStateWithLifecycle()
     val live by health.live.collectAsStateWithLifecycle()
-    val sync by health.sync.collectAsStateWithLifecycle()
     val strip by vm.strip.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     // Reuse the nutrition module's shared-profile calculation; do not estimate a second goal.
@@ -103,13 +101,12 @@ fun TodayTab(health: HealthViewModel = viewModel(), vm: TodayViewModel = viewMod
     LiveWatch(health, connected && day == today)
 
     TabScreen {
-        item(key = "header") {
+        item(key = "header") { HealthTabHeader(stringResource(R.string.tab_today), health, vm) }
+        item(key = "calendar") {
             Column {
-                DailyHeaderBar(day, sync, battery, connected, { navigator.push(Route.Settings) }) { navigator.select(Tab.DEVICES) }
-                Spacer14()
                 WeekStrip(strip, day, settings.dailyGoals, live) { health.shiftDay(ChronoUnit.DAYS.between(day, it)) }
-                UpdateCard(Modifier.padding(top = 14.dp))
-                if (showStarNudge) StarNudgeCard(onDone = vm::starNudgeDone, modifier = Modifier.padding(top = 14.dp))
+                UpdateCard(Modifier.padding(top = 12.dp))
+                if (showStarNudge) StarNudgeCard(onDone = vm::starNudgeDone, modifier = Modifier.padding(top = 12.dp))
             }
         }
         item(key = "days") {
@@ -156,9 +153,6 @@ private fun Modifier.fullBleed(gutter: Dp) = layout { measurable, constraints ->
     layout(placeable.width - extra, placeable.height) { placeable.place(-gutter.roundToPx(), 0) }
 }
 
-@Composable
-private fun Spacer14() = Box(Modifier.height(14.dp))
-
 /** Asks the band for live steps and heart rate while [on] and the app is in front. */
 @Composable
 fun LiveWatch(health: HealthViewModel, on: Boolean) {
@@ -170,24 +164,29 @@ fun LiveWatch(health: HealthViewModel, on: Boolean) {
     }
 }
 
-/** One exact day header shared by Today and the nutrition diary. */
+/** The shared health tab heading: same stable section title, optional wearable status and actions.
+ * Lite has no connected-watch status. The calendar is a separate TabScreen item, so it always uses
+ * the ordinary 12dp list rhythm rather than a screen-specific spacer. */
 @Composable
-internal fun DailyHeaderBar(
-    day: LocalDate,
-    sync: ActivitySyncer.Status,
-    battery: Int?,
-    connected: Boolean,
-    onSettings: () -> Unit,
-    onDevices: () -> Unit,
-) {
+internal fun HealthTabHeader(title: String, health: HealthViewModel?, today: TodayViewModel? = null) {
+    if (health == null || club.touchtech.openmemeband.BuildConfig.NUTRITION_ONLY) {
+        TabHeader(title)
+        return
+    }
+    val vm = today ?: viewModel<TodayViewModel>()
+    val navigator = nav
+    val link by vm.link.collectAsStateWithLifecycle()
+    val battery by vm.battery.collectAsStateWithLifecycle()
+    val sync by health.sync.collectAsStateWithLifecycle()
+    val connected = link is LinkState.Connected
     TabHeader(
-        title = dayTitle(day),
+        title = title,
         subtitle = syncLine(sync, connected),
         trailing = {
-            androidx.compose.material3.IconButton(onClick = onSettings) {
+            androidx.compose.material3.IconButton(onClick = { navigator.push(Route.Settings) }) {
                 Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = Omb.colors.text)
             }
-            BandButton(battery, connected, onDevices)
+            BandButton(battery, connected) { navigator.select(Tab.DEVICES) }
         },
     )
 }

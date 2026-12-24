@@ -46,17 +46,6 @@ fun rememberClock(): Clock {
     }
 }
 
-/** "Thursday" for a day this week, otherwise a short date. */
-@Composable
-fun dayTitle(day: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return if (!day.isBefore(LocalDate.now().minusDays(6))) {
-        day.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-    } else {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day)
-    }
-}
-
 /** "Today", "Yesterday" or "Mon 24 Nov" for detail screen subtitles. */
 @Composable
 fun dayName(day: LocalDate): String {
