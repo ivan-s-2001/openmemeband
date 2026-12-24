@@ -1,15 +1,12 @@
 package club.touchtech.openmemeband.ui.workouts
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +20,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
@@ -47,6 +43,8 @@ import club.touchtech.openmemeband.ui.nav.nav
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DayStripRow
+import club.touchtech.openmemeband.ui.today.WeekNavigationRow
+import club.touchtech.openmemeband.ui.today.weekRange
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -59,22 +57,6 @@ internal fun TrainingCalendar(date: LocalDate, marks: Map<LocalDate, TrainingDay
     val locale = LocalConfiguration.current.locales[0]
     var chooseDate by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { select(date.minusWeeks(1)) }) {
-                Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.gym_week_previous), tint = c.text)
-            }
-            val dateLabel = stringResource(R.string.gym_schedule_date)
-            Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = dateLabel) { chooseDate = true },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), style = Omb.text.cardTitle, color = c.text, textAlign = TextAlign.Center)
-            }
-            if (date != today) IconButton(onClick = { select(today) }) {
-                Icon(painterResource(R.drawable.ic_calendar_today), stringResource(R.string.gym_week_today), tint = c.text)
-            }
-            IconButton(onClick = { select(date.plusWeeks(1)) }) {
-                Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.gym_week_next), tint = c.text)
-            }
-        }
         DayStripRow(trainingWeek(date), date, select,
             description = { day ->
                 val mark = marks[day]
@@ -90,6 +72,16 @@ internal fun TrainingCalendar(date: LocalDate, marks: Map<LocalDate, TrainingDay
                     if (mark?.completed == true) { if (on) c.mintContainer else c.onMintContainer } else muted,
                 )
             })
+        val week = trainingWeek(date)
+        WeekNavigationRow(
+            range = weekRange(week.first(), week.last()),
+            chooseLabel = stringResource(R.string.gym_schedule_date),
+            selectedLabel = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            onChoose = { chooseDate = true },
+            previousLabel = stringResource(R.string.gym_week_previous), onPrevious = { select(date.minusWeeks(1)) },
+            nextLabel = stringResource(R.string.gym_week_next), onNext = { select(date.plusWeeks(1)) },
+            todayLabel = stringResource(R.string.nutrition_today), onToday = ({ select(today) }).takeIf { date != today },
+        )
     }
     if (chooseDate) PickDateDialog(date, select, { chooseDate = false })
 }

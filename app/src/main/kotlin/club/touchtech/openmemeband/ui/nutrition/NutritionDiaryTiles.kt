@@ -62,13 +62,14 @@ import club.touchtech.openmemeband.ui.today.Track
  * full-sized touch areas and can wrap without clipping Russian labels. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NutritionKitchenShortcuts(onRecipes: () -> Unit, onBatches: () -> Unit, onShopping: () -> Unit) {
+internal fun NutritionKitchenShortcuts(onRecipes: () -> Unit, onBatches: () -> Unit, onShopping: () -> Unit, onWater: () -> Unit) {
     val c = Omb.colors
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         KitchenShortcut(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.roseContainer, c.onRoseContainer, onRecipes)
         KitchenShortcut(R.drawable.ic_restaurant, stringResource(R.string.nutrition_short_dishes), c.sunContainer, c.onSunContainer, onBatches)
         KitchenShortcut(R.drawable.ic_check, stringResource(R.string.nutrition_short_shopping), c.primaryContainer, c.onPrimaryContainer, onShopping)
+        KitchenShortcut(R.drawable.ic_water_drop, stringResource(R.string.nutrition_water), c.mintContainer, c.onMintContainer, onWater)
     }
 }
 
@@ -213,35 +214,28 @@ private fun MacroProgress(label: String, amount: Double?, target: Double?, accen
 
 /** Read the amount and remaining goal at a glance. Quick amounts are not the only permitted volumes. */
 @Composable
-internal fun NutritionWaterTile(water: Int?, goal: Int?, busy: Boolean, failed: Boolean,
+internal fun WaterDayCard(water: Int?, goal: Int?, busy: Boolean, failed: Boolean,
     onOpen: () -> Unit, onChange: (Int, () -> Unit) -> Unit, onCorrect: (Int, Int, () -> Unit) -> Unit,
     onGoal: (() -> Unit)?) {
     val c = Omb.colors
     val fg = c.onMintContainer
-    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var adding by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var correcting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val remaining = if (water != null && goal != null) goal - water else null
     val progress = nutritionProgress(water?.toDouble(), goal?.toDouble())
-    val toggleLabel = stringResource(if (expanded) R.string.nutrition_water_collapse else R.string.nutrition_water_expand)
-    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClickLabel = toggleLabel) { expanded = !expanded }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconTile(R.drawable.ic_water_drop, c.mintContainer, fg, size = 32.dp)
-            Text(stringResource(R.string.nutrition_water), style = Omb.text.rowTitle, color = c.text, modifier = Modifier.weight(1f))
-            val amount = when {
-                water == null -> "—"
-                goal != null -> stringResource(R.string.nutrition_compact_water, water, goal)
-                else -> stringResource(R.string.nutrition_water_ml, water)
+    TileCard(color = c.surfaceContainer, modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconTile(R.drawable.ic_water_drop, c.mintContainer, fg, size = 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val amount = water?.let { stringResource(R.string.nutrition_water_ml, it) } ?: "—"
+                Text(amount, style = Omb.text.figureL, color = c.text)
+                if (goal != null && water != null) Text(stringResource(R.string.nutrition_compact_water, water, goal),
+                    style = Omb.text.rowSub, color = c.textSecondary)
             }
-            Text(amount, style = Omb.text.rowSub, color = c.textSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-            Icon(painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null,
-                Modifier.size(24.dp), tint = c.textSecondary)
         }
-        if (expanded) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (water == null) {
                 Text(stringResource(R.string.nutrition_loading), style = Omb.text.rowSub, color = c.textSecondary)
             } else {
@@ -265,6 +259,7 @@ internal fun NutritionWaterTile(water: Int?, goal: Int?, busy: Boolean, failed: 
                 }
                 if (!busy && water > 0) PillButton(stringResource(R.string.nutrition_water_correct), { onOpen(); correcting = true },
                     style = PillStyle.TEXT, icon = R.drawable.ic_edit)
+                if (!adding && !correcting) ErrorLine(failed)
             }
         }
     }

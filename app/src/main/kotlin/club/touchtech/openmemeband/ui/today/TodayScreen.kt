@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -315,12 +316,18 @@ internal fun DayStripRow(
             days.forEach { date ->
                 val on = date == selected
                 val label = description(date)
+                val isToday = date == LocalDate.now()
+                val todayLabel = stringResource(R.string.nutrition_today)
                 Column(
                     Modifier.width(cell)
                         .clip(CircleShape)
-                        .background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
+                        .background(when {
+                            on -> c.primary
+                            isToday -> c.surfaceContainer
+                            else -> androidx.compose.ui.graphics.Color.Transparent
+                        })
                         .clickable(role = Role.Tab) { onSelect(date) }
-                        .semantics { this.selected = on; if (label != null) contentDescription = label }
+                        .semantics { this.selected = on; if (label != null) contentDescription = label; if (isToday && !on) stateDescription = todayLabel }
                         .padding(top = 6.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),

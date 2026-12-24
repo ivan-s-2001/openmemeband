@@ -140,6 +140,7 @@ internal sealed interface NutritionPanel {
     data class EditBatch(val basis: PreparedDishEditBasis) : NutritionPanel
     data class BatchPortion(val id: Long, val meal: Meal, val date: LocalDate) : NutritionPanel
     data class Insights(val date: LocalDate) : NutritionPanel
+    data class Water(val date: LocalDate) : NutritionPanel
     data object Shopping : NutritionPanel
 }
 
@@ -162,8 +163,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nutritionSettings by vm.settings.collectAsStateWithLifecycle()
     val incompleteProfile = profile.input == null || (nutritionSettings.mode == NutritionGoalMode.ESTIMATED && (profile.direction == null || profile.activity == null))
-    val water = overview?.waterMl
-    val busy by vm.busy.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
     val diary = overview?.diary
 
@@ -191,13 +190,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 NutritionCalendar(date, calendarMarks, onSelect = vm::selectDate)
             }
         }
-        item(key = "kitchen_shortcuts") {
-            NutritionKitchenShortcuts(
-                onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
-                onBatches = { begin(NutritionPanel.Stock(date)) },
-                onShopping = { begin(NutritionPanel.Shopping) },
-            )
-        }
         item(key = "energy") {
             NutritionTodayCard(
                 diary?.total, targets,
@@ -219,18 +211,16 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     flow.push(NutritionPanel.Pick(it, date))
                 })
         }
-        item(key = "water") {
-            key(date) {
-                NutritionWaterTile(water, targets.waterMl, busy, failed, vm::clearError,
-                    onChange = { amount, done -> vm.adjustWater(date, amount, done) },
-                    onCorrect = { expected, total, done -> vm.correctWater(date, expected, total, done) },
-                    onGoal = if (date == LocalDate.now()) {
-                        { navigator.push(if (incompleteProfile) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
-                    } else null)
-            }
-        }
         if (!diary?.entries.isNullOrEmpty()) item(key = "nutrition_extra_coverage") { ExtraNutrientCoverageCard(diary?.entries.orEmpty()) }
         item(key = "diary_complete") { NutritionDayCompletionControl(date) }
+        item(key = "kitchen_shortcuts") {
+            NutritionKitchenShortcuts(
+                onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
+                onBatches = { begin(NutritionPanel.Stock(date)) },
+                onShopping = { begin(NutritionPanel.Shopping) },
+                onWater = { begin(NutritionPanel.Water(date)) },
+            )
+        }
     }
     if (asTab) TabScreen(content = content)
     else PushedScreen(stringResource(R.string.nutrition_title), onBack = { navigator.back() }, content = content)
@@ -284,6 +274,23 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
         is NutritionPanel.Insights -> NutritionInsightsScreen(current.date, ::back) { day ->
             vm.selectDate(day)
             back()
+        }
+        is NutritionPanel.Water -> {
+            val state = remember(current.date) { vm.waterDay(current.date) }
+            val water by state.collectAsStateWithLifecycle(initialValue = null)
+            val profile by vm.profile.collectAsStateWithLifecycle()
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val incomplete = profile.input == null || (settings.mode == NutritionGoalMode.ESTIMATED && (profile.direction == null || profile.activity == null))
+            NutritionPage(stringResource(R.string.nutrition_water), ::back,
+                subtitle = current.date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
+                    .withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))) {
+                WaterDayCard(water?.first, water?.second, busy, failed, vm::clearError,
+                    onChange = { amount, done -> vm.adjustWater(current.date, amount, done) },
+                    onCorrect = { expected, total, done -> vm.correctWater(current.date, expected, total, done) },
+                    onGoal = if (current.date == LocalDate.now()) {
+                        { navigator.push(if (incomplete) Route.ProfileQuestionnaire else Route.SettingsSub(SettingsPage.PROFILE_NUTRITION)) }
+                    } else null)
+            }
         }
         NutritionPanel.Shopping -> ManualShoppingScreen(::back)
         is NutritionPanel.MealDetail -> {

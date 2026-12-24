@@ -166,6 +166,12 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             plan ?: MealPlan.DEFAULT, plan != null)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** A dated water screen observes only its own amount and historical/current goal. */
+    internal fun waterDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
+        store.nutritionWater(day) to
+            (if (day == LocalDate.now()) effective else store.nutritionDayTargets(day) ?: NutritionTargets()).waterMl
+    }.flowOn(Dispatchers.IO)
+
     internal fun mealDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
         val recorded = store.recordedMealPlan(day)
         MealDayData(store.nutritionDay(day), recorded ?: MealPlan.DEFAULT,
