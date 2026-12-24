@@ -1,0 +1,82 @@
+name: Profile and calendar audit
+on:
+  push:
+    branches: ['audit/profile-inline']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: nutrition-profile-inline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.ref_name == 'audit/profile-inline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, nutrition]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          save-cache: 'false'
+      - name: Build isolated test APK (no production signing)
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$EDITION" == nutrition ]]; then
+            OMB_VERSION_NAME=0.0.67 OMB_VERSION_CODE=214 OMB_UPDATE_CHANNEL=stable bash .github/scripts/gradle-ci.sh --no-configuration-cache -PombNutritionOnly=true :app:assembleRelease
+            buildtools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/audit.jks" -storepass android -keypass android -alias audit -keyalg RSA -keysize 2048 -validity 10 -dname "CN=Isolated emulator test"
+            "$buildtools/zipalign" -P 16 -f 4 app/build/nutrition/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+            "$buildtools/apksigner" sign --ks "$RUNNER_TEMP/audit.jks" --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/test.apk" "$RUNNER_TEMP/aligned.apk"
+          else
+            bash .github/scripts/gradle-ci.sh --no-configuration-cache :app:assembleDebug
+          fi
+      - name: Verify Kotlin style and unit tests
+        if: matrix.edition == 'full'
+        run: bash .github/scripts/gradle-ci.sh --no-configuration-cache ktlintCheck :app:testDebugUnitTest :protocol:test
+      - name: Install SDK emulator
+        run: |
+          set -euo pipefail
+          sdkmanager --install emulator 'system-images;android-35;google_apis;x86_64'
+          test -e /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo no | avdmanager create avd --force --name omb_audit --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+      - name: Boot and exercise fresh isolated APK
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          mkdir -p audit-results
+          "$ANDROID_HOME/emulator/emulator" -avd omb_audit -no-window -no-audio -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 2048 -cores 2 -no-boot-anim >audit-results/emulator.log 2>&1 &
+          emu=$!
+          trap 'adb emu kill || true; kill "$emu" 2>/dev/null || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent 82
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          pkg=app.falseheat.openmemeband.debug
+          if [[ "$EDITION" == nutrition ]]; then
+            apk="$RUNNER_TEMP/test.apk"
+            pkg=app.falseheat.openmemeband.nutrition
+          fi
+          adb install -g "$apk"
+          python3 .github/scripts/nutrition-profile-inline.py --package "$pkg" --edition "$EDITION" --output audit-results
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nutrition-profile-inline-${{ matrix.edition }}
+          path: audit-results/
+          retention-days: 7
+          if-no-files-found: warn
