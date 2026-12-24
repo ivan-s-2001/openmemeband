@@ -3,10 +3,7 @@ package club.touchtech.openmemeband.ui.workouts
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,8 +95,14 @@ internal object GymTechniqueVideos {
 internal fun GymExerciseMedia(exerciseId: String) {
     val video = GymTechniqueVideos.get(exerciseId)
     val artwork = GymExerciseArtwork.hasPreview(exerciseId)
-    if (video == null && !artwork) return
-    var useVideo by remember(exerciseId) { mutableStateOf(video != null) }
+    if (video == null && !artwork) {
+        DetailCard {
+            Text(stringResource(R.string.gym_media_illustration), style = Omb.text.cardTitle, color = Omb.colors.text)
+            Text(stringResource(R.string.gym_media_missing), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+        }
+        return
+    }
+    var useVideo by remember(exerciseId) { mutableStateOf(!artwork && video != null) }
     var requested by remember(exerciseId) { mutableStateOf(false) }
     var playing by remember(exerciseId) { mutableStateOf(false) }
     var failed by remember(exerciseId) { mutableStateOf(false) }
@@ -108,14 +111,16 @@ internal fun GymExerciseMedia(exerciseId: String) {
     val uri = LocalUriHandler.current
     var credits by remember(exerciseId) { mutableStateOf(false) }
     LaunchedEffect(lifecycle) {
-        if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) playing = false
+        if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) { playing = false; requested = false; loaded = false }
     }
-    LaunchedEffect(requested, loaded) {
+    LaunchedEffect(requested, loaded, useVideo) {
         if (useVideo && video != null && requested && !loaded) {
             delay(15000)
             requested = false
             playing = false
             failed = true
+            loaded = false
+            if (artwork) useVideo = false
         }
     }
     DetailCard {
@@ -137,7 +142,9 @@ internal fun GymExerciseMedia(exerciseId: String) {
                             }
                             setOnCompletionListener { playing = false; seekTo(0) }
                             setOnErrorListener { _, _, _ ->
-                                failed = true; requested = false; playing = false; loaded = false; true
+                                failed = true; requested = false; playing = false; loaded = false
+                                if (artwork) useVideo = false
+                                true
                             }
                             setVideoURI(Uri.parse(video.url))
                         }
@@ -161,11 +168,11 @@ internal fun GymExerciseMedia(exerciseId: String) {
             stringResource(when {
                 useVideo && video != null && requested && !loaded -> R.string.gym_media_cancel_loading
                 playing -> R.string.gym_media_pause
-                failed -> R.string.gym_media_retry
+                failed && useVideo -> R.string.gym_media_retry
                 else -> R.string.gym_media_play
             }),
             {
-                if (requested && !loaded) { requested = false; playing = false } else if (playing) playing = false
+                if (requested && !loaded) { requested = false; playing = false; loaded = false } else if (playing) playing = false
                 else { failed = false; requested = useVideo && video != null; playing = true }
             }, Modifier.fillMaxWidth(), style = PillStyle.TONAL,
         )

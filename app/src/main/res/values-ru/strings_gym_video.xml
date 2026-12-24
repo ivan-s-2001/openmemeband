@@ -14,4 +14,6 @@
     <string name="gym_media_illustration">Иллюстрация</string>
     <string name="gym_media_video_short">Видео</string>
     <string name="gym_media_credits">Источники материалов</string>
+    <string name="gym_media_missing">Для этого упражнения пока нет иллюстрации или видео.</string>
+    <string name="gym_media_technique">Техника</string>
 </resources>

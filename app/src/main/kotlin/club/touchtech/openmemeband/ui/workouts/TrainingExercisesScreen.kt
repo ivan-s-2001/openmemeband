@@ -30,7 +30,6 @@ import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymSource
 import club.touchtech.openmemeband.training.TrainingMuscle
 import club.touchtech.openmemeband.training.attribution
-import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -201,14 +200,14 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
     var category by rememberSaveable { mutableStateOf<GymCategory?>(null) }
     var equipment by rememberSaveable { mutableStateOf<GymEquipment?>(null) }
     var create by rememberSaveable { mutableStateOf(false) }
-    val labels = (state?.exercises ?: GymCatalog.exercises).map { it to gymName(it) }
-    val entries = remember(labels, group, specific, measure, ownership, category, equipment, query) {
-        labels.filter { (exercise, _) -> filteredExercise(exercise, group, specific, measure, ownership, category, equipment) }
-            .mapNotNull { (exercise, name) -> gymSearchScore(query, exercise.id, name)?.let { Triple(exercise, name, it) } }
-            .sortedByDescending { it.third }.map { it.first to it.second }
+    val catalog = remember(state?.customExercises) { state?.exercises ?: GymCatalog.exercises }
+    val filtered = remember(catalog, group, specific, measure, ownership, category, equipment) {
+        catalog.filter { filteredExercise(it, group, specific, measure, ownership, category, equipment) }
     }
-    val recent = state?.recent().orEmpty()
-    val recentEntries = entries.filter { it.first.id in recent }.sortedBy { recent.indexOf(it.first.id) }
+    val recent = remember(state) { state?.recent().orEmpty() }
+    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent)
+    val entries = matches.orEmpty()
+    val recentEntries = remember(entries, recent) { entries.filter { it.first.id in recent }.sortedBy { recent.indexOf(it.first.id) } }
     PushedScreen(stringResource(R.string.gym_catalog_title), onBack = { n.back() }) {
         item { SearchField(query, { query = it }, placeholder = stringResource(R.string.gym_search)) }
         item { ExerciseGroupFilter(group, specific, measure, ownership, category, equipment) { g, m, track, own, c, e -> group = g; specific = m; measure = track; ownership = own; category = c; equipment = e } }
@@ -217,7 +216,7 @@ fun TrainingExercisesScreen(manual: ManualTrainingViewModel = viewModel()) {
                 icon = R.drawable.ic_add, style = PillStyle.TONAL, container = Omb.colors.surfaceContainer, enabled = state != null && !busy)
         }
         if (failed) item { TrainingReadError(manual::reload, busy) }
-        if (entries.isEmpty()) item {
+        if (matches != null && entries.isEmpty()) item {
             Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         } else {
             if (query.isBlank() && group == null && specific == null && measure == null && ownership == ExerciseOwnership.ALL && category == null && equipment == null && recentEntries.isNotEmpty()) item {

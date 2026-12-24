@@ -1,9 +1,13 @@
 package club.touchtech.openmemeband.training
 
 import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+private val gymSearchSeparators = Regex("[^\\p{L}\\p{N}]+")
 
 internal fun gymSearchText(value: String): String = value.lowercase(Locale.ROOT).replace('ё', 'е')
-    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    .replace(gymSearchSeparators, " ").trim()
 
 private val usefulAliases = mapOf(
     "squat" to "присед присяд присед штанга",
@@ -34,31 +38,52 @@ private fun editDistance(a: String, b: String): Int {
     return prev.last()
 }
 
-internal fun gymSearchScore(query: String, id: String, name: String): Int? {
-    val q = gymSearchText(query)
-    if (q.isEmpty()) return 0
-    val normalized = gymSearchText(name)
-    if (q == normalized) return 100
-    if (normalized.startsWith(q)) return 90
-    if (q in normalized) return 80
-    val aliases = gymExpansionAliases[id].orEmpty().map(::gymSearchText)
-    if (q in aliases) return 98
-    if (aliases.any { it.startsWith(q) }) return 88
-    if (aliases.any { q in it }) return 78
-    val words = gymSearchText(name + " " + id + " " + usefulAliases[id].orEmpty() + " " + aliases.joinToString(" ")).split(" ").filter { it.isNotBlank() }
-    val terms = q.split(" ")
-    var score = 0
-    for (term in terms) {
-        val best = words.maxOfOrNull { word ->
-            when {
-                term == word -> 12
-                word.startsWith(term) -> 10
-                term.length >= 4 && editDistance(term, word) <= if (term.length >= 7) 2 else 1 -> 5
-                else -> 0
-            }
-        } ?: 0
-        if (best == 0) return null
-        score += best
+internal class GymSearchDocument(id: String, name: String) {
+    private val normalized = gymSearchText(name)
+    private val aliases = gymExpansionAliases[id].orEmpty().map(::gymSearchText)
+    private val words = gymSearchText(name + " " + id + " " + usefulAliases[id].orEmpty() + " " + aliases.joinToString(" ")).split(" ").filter { it.isNotBlank() }
+
+    fun score(q: String): Int? {
+        if (q.isEmpty()) return 0
+        if (q == normalized) return 100
+        if (normalized.startsWith(q)) return 90
+        if (q in normalized) return 80
+        if (q in aliases) return 98
+        if (aliases.any { it.startsWith(q) }) return 88
+        if (aliases.any { q in it }) return 78
+        var score = 0
+        for (term in q.split(" ")) {
+            val best = words.maxOfOrNull { word ->
+                when {
+                    term == word -> 12
+                    word.startsWith(term) -> 10
+                    term.length >= 4 && kotlin.math.abs(term.length - word.length) <= (if (term.length >= 7) 2 else 1) &&
+                        editDistance(term, word) <= if (term.length >= 7) 2 else 1 -> 5
+                    else -> 0
+                }
+            } ?: 0
+            if (best == 0) return null
+            score += best
+        }
+        return score.coerceAtMost(70)
     }
-    return score.coerceAtMost(70)
+}
+
+internal fun gymSearchScore(query: String, id: String, name: String): Int? =
+    GymSearchDocument(id, name).score(gymSearchText(query))
+
+internal class GymSearchIndex(labels: List<Pair<GymExercise, String>>) {
+    private val source = labels.map { (exercise, label) -> Triple(exercise, label, GymSearchDocument(exercise.id, label)) }
+
+    suspend fun matches(query: String, recent: List<String>, limit: Int): List<Pair<GymExercise, String>> {
+        val normalized = gymSearchText(query)
+        val rank = recent.withIndex().associate { it.value to it.index }
+        val scored = source.mapNotNull { (exercise, label, document) ->
+            currentCoroutineContext().ensureActive()
+            document.score(normalized)?.let { Triple(exercise, label, it) }
+        }
+        return scored.sortedWith(compareByDescending<Triple<GymExercise, String, Int>> { it.third }
+            .thenBy { rank[it.first.id] ?: Int.MAX_VALUE }.thenBy { it.second })
+            .take(limit).map { it.first to it.second }
+    }
 }

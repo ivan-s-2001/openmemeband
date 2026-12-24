@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,11 +42,11 @@ import club.touchtech.openmemeband.training.GymExercise
 import club.touchtech.openmemeband.training.GymGroup
 import club.touchtech.openmemeband.training.GymMeasure
 import club.touchtech.openmemeband.training.GymMuscle
+import club.touchtech.openmemeband.training.GymSearchIndex
 import club.touchtech.openmemeband.training.GymSession
 import club.touchtech.openmemeband.training.GymSetKind
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.training.TrainingMuscle
-import club.touchtech.openmemeband.training.gymSearchScore
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.ActionPage
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
@@ -59,9 +62,42 @@ import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.DetailCard
 import java.math.BigDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun gymName(exercise: GymExercise): String = exercise.canonicalName ?: exercise.customName ?: stringResource(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id))
+
+/** Resolve localized labels only when catalog or locale changes, not for each keystroke. */
+@Composable
+internal fun rememberGymLabels(catalog: List<GymExercise>): List<Pair<GymExercise, String>> {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(catalog, configuration) {
+        catalog.map { exercise ->
+            exercise to (exercise.canonicalName ?: exercise.customName ?: context.getString(gymNames[exercise.id] ?: gymExpansionNames.getValue(exercise.id)))
+        }
+    }
+}
+
+/** Index on Default once per catalogue/filter and cancel superseded searches. Null = pending. */
+@Composable
+internal fun rememberGymMatches(labels: List<Pair<GymExercise, String>>, query: String, recent: List<String>, limit: Int = Int.MAX_VALUE): List<Pair<GymExercise, String>>? {
+    var index by remember(labels) { mutableStateOf<GymSearchIndex?>(null) }
+    LaunchedEffect(labels) {
+        index = withContext(Dispatchers.Default) { GymSearchIndex(labels) }
+    }
+    val ready = index
+    var result by remember(ready, query, recent, limit) { mutableStateOf<List<Pair<GymExercise, String>>?>(null) }
+    LaunchedEffect(ready, query, recent, limit) {
+        if (ready != null) {
+            if (query.isNotBlank()) delay(160)
+            result = withContext(Dispatchers.Default) { ready.matches(query, recent, limit) }
+        }
+    }
+    return result
+}
 
 @Composable
 internal fun groupLabel(group: GymGroup): String = stringResource(when (group) {
@@ -170,9 +206,11 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
         }
         return
     }
-    val choices = (recent.mapNotNull { id -> catalog.firstOrNull { it.id == id } } + catalog).distinctBy { it.id }
-        .filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }.map { it to gymName(it) }
-        .mapNotNull { (exercise, name) -> gymSearchScore(query, exercise.id, name)?.let { Triple(exercise, name, it) } }.sortedByDescending { it.third }.map { it.first to it.second }
+    val filtered = remember(catalog, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) {
+        catalog.filter { filteredExercise(it, muscle, specific, measureFilter, ownership, categoryFilter, equipmentFilter) }
+    }
+    val matches = rememberGymMatches(rememberGymLabels(filtered), query, recent)
+    val choices = matches.orEmpty()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, actions = {
             if (onCreate != null) IconButton(onClick = { creating = true }) {
@@ -193,7 +231,7 @@ internal fun PickExercises(catalog: List<GymExercise>, recent: List<String>, onD
                     muscle = g; specific = m; measureFilter = tracking; ownership = own; categoryFilter = c; equipmentFilter = e
                 }
             }
-            if (choices.isEmpty()) item { Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
+            if (matches != null && choices.isEmpty()) item { Text(stringResource(R.string.gym_catalog_empty), style = Omb.text.rowSub, color = Omb.colors.textSecondary) }
             choices.chunked(8).forEach { choicesGroup ->
                 item(key = choicesGroup.first().first.id) {
                     RowGroup {
