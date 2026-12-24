@@ -181,7 +181,7 @@ private fun WeightReferenceCard(reference: AdultWeightReference, profile: Health
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.assessment_weight), style = Omb.text.cardTitle, color = c.onPrimaryContainer, modifier = Modifier.weight(1f))
-            ReferenceInfoButton(R.string.body_analysis_bmi, intArrayOf(R.string.assessment_intro, R.string.assessment_bmi_limitations), c.onPrimaryContainer)
+            ReferenceInfoButton(R.string.body_analysis_bmi, intArrayOf(R.string.assessment_bmi_limitations, R.string.reference_bmi_context, R.string.assessment_intro), c.onPrimaryContainer)
         }
         BmiReadout(reference.bmi, c.onPrimaryContainer, c.onPrimaryContainer)
         Text(stringResource(R.string.body_analysis_bmi_note), style = Omb.text.meta, color = c.onPrimaryContainer)

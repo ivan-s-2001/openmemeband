@@ -20,7 +20,7 @@
     <string name="assessment_optional_milestone">Optional first milestone: %1$s kg (−5%%)</string>
     <string name="assessment_bmi_age">Adult reference starts at age 20.</string>
     <string name="assessment_bmi_missing">Add age, height and weight.</string>
-    <string name="assessment_bmi_limitations">BMI is a screening measure, not an ideal weight or measure of fat and muscle. The intervals are rounded for display; categories use unrounded values. BMI may not be appropriate during pregnancy or when body composition differs substantially.</string>
+    <string name="assessment_bmi_limitations">BMI uses height and weight. It does not measure fat or muscle, define an ideal weight or diagnose.</string>
     <string name="assessment_activity">Activity</string>
     <string name="assessment_who_adult">WHO weekly adult reference</string>
     <string name="assessment_who_moderate">150–300 min moderate</string>
@@ -45,4 +45,5 @@
     <string name="assessment_source_who">WHO · Physical activity</string>
     <string name="assessment_source_steps">2025 systematic review · Daily steps and health</string>
     <string name="assessment_steps_optional_goal">Try %1$d steps/day if comfortable.</string>
+    <string name="reference_bmi_context">Categories use the unrounded value. BMI may be misleading during pregnancy or with unusually high muscle mass.</string>
 </resources>

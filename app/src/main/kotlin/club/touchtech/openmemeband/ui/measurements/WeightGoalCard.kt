@@ -108,7 +108,7 @@ internal fun WeightGoalCard(goals: HealthLifestyleGoals, progress: WeightGoalPro
                     WeightEncouragement.MAINTAIN -> R.string.weight_goal_motivation_maintain
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(message), style = Omb.text.cardTitle, color = c.text)
+                    Text(stringResource(message), style = Omb.text.rowSub, color = c.textSecondary)
                     progress.nextMilestoneKg?.let {
                         Text(stringResource(R.string.weight_goal_next_milestone, it), style = Omb.text.rowSub, color = c.textSecondary)
                     }

@@ -183,7 +183,7 @@ private fun BodyReferenceCard(latest: BodyMeasurement, age: Int?, height: Int?, 
     val bmi = screeningBmi(latest.weightKg, age, height)
     DetailCard {
         CardHeader(stringResource(R.string.body_analysis_title), trailing = {
-            ReferenceInfoButton(R.string.body_analysis_title, intArrayOf(R.string.assessment_bmi_limitations, R.string.body_analysis_resting_note))
+            ReferenceInfoButton(R.string.body_analysis_title, intArrayOf(R.string.assessment_bmi_limitations, R.string.reference_bmi_context, R.string.body_analysis_resting_note))
         })
         if (bmi != null) {
             BmiReadout(bmi.value)
