@@ -369,7 +369,7 @@ private fun PlannedBlockEditor(block: GymBlock, onDismiss: () -> Unit, save: (Gy
             Text(gymName(block.exercise(current)), style = Omb.text.cardTitle, color = Omb.colors.text)
             key(current, index) {
                 var kind by rememberSaveable { mutableStateOf(shownKinds.getValue(current)) }
-                if (block.exercise(current).measure != club.touchtech.openmemeband.training.GymMeasure.DURATION) SetKindSelector(kind, true) { kind = it }
+                if (block.exercise(current).category == club.touchtech.openmemeband.training.GymCategory.STRENGTH) SetKindSelector(kind, true) { kind = it }
                 SetFields(block.exercise(current), shownTargets.getValue(current), null, true, stringResource(R.string.gym_save)) {
                     if (individual) {
                         roundTargets = values().mapIndexed { i, target -> if (i == index) target + (current to it) else target }

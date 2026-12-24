@@ -91,6 +91,17 @@ class GymTrainingCodecTest {
         assertEquals(1, restored.roundBoundary)
     }
 
+    @Test fun combinedDistanceDurationAndLoadSurviveStorage() {
+        val exercise = CustomGymExercise.create("Переноска", GymMuscle.UNKNOWN, GymMeasure.LOAD_TIME_DISTANCE, "carry")
+        val value = GymValue(4, 20000, 60, 100)
+        val block = GymBlock("b", GymGroup.SINGLE, listOf(exercise.id), 1, mapOf(exercise.id to value), exerciseDefinitions = mapOf(exercise.id to exercise))
+        val entry = GymEntry("e", GymSlot(block.id, 1, exercise.id), value, 1000, exerciseDefinition = exercise)
+        val draft = GymDraft("d", 100, listOf(block), block.id, listOf(entry))
+        assertEquals(draft, readDraft(JSONObject(draft.json().toString())))
+        val session = GymSession("d", 100, 2000, 1, listOf(block), listOf(entry))
+        assertEquals(session, readSession(JSONObject(session.json().toString())))
+    }
+
     @Test fun definitionRoundTripAndLegacyIdOnlyRow() {
         val legacy = "custom:legacy-1:CHEST:LOAD:VGVzdA"
         val decoded = readExercise(JSONObject().put("id", legacy))

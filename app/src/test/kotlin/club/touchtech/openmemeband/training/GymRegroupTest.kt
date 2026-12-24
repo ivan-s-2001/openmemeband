@@ -51,6 +51,29 @@ class GymRegroupTest {
         assertEquals(null, regroupIssue(uneven, uneven.occurrences().toSet(), GymGroup.CIRCUIT))
     }
 
+    @Test fun reorderingPreservesFactsAndContinuesInTheNewOrder() {
+        var state = GymState().act(GymAction.Start).act(GymAction.AddBlock(GymGroup.CIRCUIT, listOf("squat", "crunch", "leg_curl"), 1, freeFlow = true))
+        val block = state.draft!!.blocks.single()
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 101)
+        val facts = state.draft!!.entries
+        val order = listOf("leg_curl", "squat", "crunch")
+        assertEquals(state, state.act(GymAction.ReorderExercises(block.id, listOf("squat", "squat", "leg_curl")), 102))
+        state = state.act(GymAction.ReorderExercises(block.id, order), 103)
+        assertEquals(facts, state.draft!!.entries)
+        assertEquals(order, state.draft!!.blocks.single().exerciseIds)
+        assertEquals("leg_curl", state.draft!!.slot!!.exerciseId)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10, 5000)), 104)
+        assertEquals("crunch", state.draft!!.slot!!.exerciseId)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(10)), 105)
+        assertEquals(1, state.draft!!.roundBoundary)
+        state = state.act(GymAction.ReorderExercises(block.id, listOf("crunch", "leg_curl", "squat")), 106)
+        assertEquals(1, state.draft!!.roundBoundary)
+        state = state.act(GymAction.ContinueRound(block.id, 1), 107)
+        assertEquals("crunch", state.draft!!.slot!!.exerciseId)
+        state = state.act(GymAction.StartSet(state.draft!!.slot!!), 108)
+        assertEquals(state, state.act(GymAction.ReorderExercises(block.id, order), 109))
+    }
+
     @Test fun liveGroupingNeverChangesRecordedFactsAndTypedRoundAdds() {
         var s = GymState().act(GymAction.Start).act(GymAction.AddSingles(listOf("squat", "crunch", "leg_curl"), 1))
         val first = s.draft!!.slot!!

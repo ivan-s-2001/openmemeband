@@ -112,58 +112,28 @@ internal fun gymClock(seconds: Long): String {
 }
 
 @Composable
-internal fun valueLabel(value: GymValue): String = when {
-    value.seconds != null -> gymClock(value.seconds.toLong())
-    value.grams != null -> stringResource(R.string.gym_reps_kg, value.reps ?: 0, kg(value.grams))
-    else -> stringResource(R.string.gym_reps_value, value.reps ?: 0)
-}
+internal fun valueLabel(value: GymValue): String = buildList {
+    if (value.reps != null && value.grams != null) add(stringResource(R.string.gym_reps_kg, value.reps, kg(value.grams)))
+    else {
+        value.grams?.let { add(stringResource(R.string.gym_metric_kg, kg(it))) }
+        value.reps?.let { add(stringResource(R.string.gym_reps_value, it)) }
+    }
+    value.seconds?.let { add(gymClock(it.toLong())) }
+    value.distanceMeters?.let { add(stringResource(R.string.gym_distance_value, it)) }
+}.joinToString(" · ")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?, enabled: Boolean, saveLabel: String, onSave: (GymValue) -> Unit) {
     var reps by rememberSaveable { mutableStateOf(initial.reps?.toString().orEmpty()) }
     var mass by rememberSaveable { mutableStateOf(initial.grams?.let(::kg).orEmpty()) }
     var seconds by rememberSaveable { mutableStateOf<String?>(null) }
+    var meters by rememberSaveable { mutableStateOf(initial.distanceMeters?.toString().orEmpty()) }
     val duration = seconds ?: measured?.toString() ?: initial.seconds?.toString().orEmpty()
     val grams = remember(mass) { runCatching { BigDecimal(mass.replace(',', '.')).movePointRight(3).intValueExact() }.getOrNull() }
-    val value = when (exercise.measure) {
-        GymMeasure.LOAD, GymMeasure.ASSISTANCE -> GymValue(reps.toIntOrNull(), grams)
-        GymMeasure.REPS -> GymValue(reps.toIntOrNull())
-        GymMeasure.DURATION -> GymValue(seconds = duration.toIntOrNull())
-    }
-    if (exercise.measure == GymMeasure.DURATION) {
-        NumberField(stringResource(R.string.gym_seconds), duration, { seconds = it }, Modifier.fillMaxWidth(), enabled)
-        if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton("−60", { seconds = ((duration.toIntOrNull() ?: 60) - 60).coerceAtLeast(1).toString() }, style = PillStyle.TONAL, enabled = enabled)
-            PillButton("+60", { seconds = ((duration.toIntOrNull() ?: 0) + 60).coerceAtMost(86400).toString() }, style = PillStyle.TONAL, enabled = enabled)
-            if (measured != null && seconds != null) PillButton(stringResource(R.string.gym_use_timer), { seconds = null }, style = PillStyle.TEXT, enabled = enabled)
-        }
-    } else {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val fields = if (exercise.measure == GymMeasure.REPS) listOf(false) else listOf(false, true)
-            val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else fields.size
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
-                fields.forEach { weightField ->
-                    Column(Modifier.weight(1f).fillMaxRowHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (weightField) {
-                            NumberField(stringResource(if (exercise.measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                                mass, { mass = it }, Modifier.fillMaxWidth(), enabled, decimal = true)
-                            if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                PillButton("−2,5", { mass = kg(((grams ?: 0) - 2500).coerceAtLeast(0)) }, style = PillStyle.TONAL)
-                                PillButton("+2,5", { mass = kg(((grams ?: 0) + 2500).coerceAtMost(1_000_000)) }, style = PillStyle.TONAL)
-                            }
-                        } else {
-                            NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.fillMaxWidth(), enabled)
-                            if (enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                PillButton("−1", { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() }, style = PillStyle.TONAL)
-                                PillButton("+1", { reps = ((reps.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() }, style = PillStyle.TONAL)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val value = GymValue.forMeasure(exercise.measure, reps.toIntOrNull(), grams, duration.toIntOrNull(), meters.toIntOrNull())
+    GymValueFields(exercise.measure, reps, { reps = it }, mass, { mass = it }, duration, { seconds = it }, meters, { meters = it }, enabled)
+    if (exercise.measure.hasTime && measured != null && seconds != null) PillButton(stringResource(R.string.gym_use_timer), { seconds = null },
+        style = PillStyle.TONAL, enabled = enabled)
     PillButton(saveLabel, { onSave(value) }, Modifier.fillMaxWidth(), large = true, enabled = enabled && value.validFor(exercise))
 }
 

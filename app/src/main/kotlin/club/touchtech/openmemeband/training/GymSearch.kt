@@ -121,8 +121,9 @@ internal fun cleanGymAliases(values: List<String>): List<String> = values.map { 
 /** Exact matches can be linked on explicit Add, but fuzzy or broad terms need confirmation. */
 private val ambiguousGymNames = setOf("пресс", "сгибание ног", "разгибание ног", "жим", "тяга")
 
-internal class GymExactNameIndex(labels: List<Pair<GymExercise, String>>, personal: Map<String, List<String>>) {
-    private val byName = labels.flatMap { pair ->
+internal class GymExactNameIndex(labels: List<Pair<GymExercise, String>>, personal: Map<String, List<String>>, recent: List<String> = emptyList()) {
+    private val rank = recent.withIndex().associate { it.value to it.index }
+    private val byName = labels.sortedBy { rank[it.first.id] ?: Int.MAX_VALUE }.flatMap { pair ->
         val (exercise, label) = pair
         val key = exercise.originId?.takeIf { exercise.reviewed } ?: exercise.id
         val catalogueNames = (listOf(label) + gymCatalogueAlternativeNames(key)).map(::gymSearchText).filterNot { it in ambiguousGymNames }
@@ -131,7 +132,7 @@ internal class GymExactNameIndex(labels: List<Pair<GymExercise, String>>, person
     }.groupBy({ it.first }, { it.second })
 
     fun unique(query: String): Pair<GymExercise, String>? =
-        byName[gymSearchText(query)].orEmpty().distinctBy { it.first.progressIdentity() }.singleOrNull()
+        byName[gymSearchText(query)].orEmpty().distinctBy { it.first.canonicalIdentity() }.singleOrNull()
 }
 
 internal class GymSearchDocument(id: String, name: String, originalName: String? = null, personal: List<String> = emptyList()) {
@@ -214,7 +215,7 @@ internal class GymSearchIndex(labels: List<Pair<GymExercise, String>>, personal:
         }
         val sorted = scored.sortedWith(compareByDescending<Triple<GymExercise, String, Int>> { it.third }
             .thenBy { rank[it.first.id] ?: Int.MAX_VALUE }.thenBy { it.second })
-        val distinct = if (normalized.isEmpty()) sorted else sorted.distinctBy { it.first.progressIdentity() }
+        val distinct = if (normalized.isEmpty()) sorted else sorted.distinctBy { it.first.canonicalIdentity() }
         return distinct.take(limit).map { it.first to it.second }
     }
 }

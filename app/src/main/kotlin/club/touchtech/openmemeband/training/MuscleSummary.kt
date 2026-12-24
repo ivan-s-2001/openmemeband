@@ -115,7 +115,7 @@ internal fun muscleSummary(entries: List<GymEntry>): MuscleSummary {
         it.kind != GymSetKind.WARMUP &&
             exercise.category != GymCategory.CARDIO &&
             exercise.category != GymCategory.MOBILITY &&
-            (it.value.reps != null || (it.value.seconds != null && attribution(exercise) != null))
+            (it.value.reps != null || ((it.value.seconds != null || it.value.distanceMeters != null || it.value.grams != null) && attribution(exercise) != null))
     }
     val attributed = strength.map { attribution(it.exercise()) }
     val counts = TrainingMuscle.entries.map { muscle ->

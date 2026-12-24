@@ -33,7 +33,7 @@ import club.touchtech.openmemeband.training.attribution
 import club.touchtech.openmemeband.training.cleanGymAliases
 import club.touchtech.openmemeband.training.gymCatalogueAlternativeNames
 import club.touchtech.openmemeband.training.gymSearchText
-import club.touchtech.openmemeband.training.matchesExercise
+import club.touchtech.openmemeband.training.sameMovement
 import club.touchtech.openmemeband.ui.alerts.SearchField
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -64,12 +64,8 @@ internal fun gymMuscleLabel(muscle: GymMuscle): String = stringResource(when (mu
 })
 
 @Composable
-internal fun gymMeasureLabel(measure: GymMeasure): String = stringResource(when (measure) {
-    GymMeasure.LOAD -> R.string.gym_measure_load
-    GymMeasure.REPS -> R.string.gym_reps
-    GymMeasure.ASSISTANCE -> R.string.gym_measure_assist
-    GymMeasure.DURATION -> R.string.gym_measure_time
-})
+internal fun gymMeasureLabel(measure: GymMeasure): String =
+    measure.fields.sortedBy { it.ordinal }.map { gymDimensionLabel(it) }.joinToString(" · ")
 
 @Composable
 internal fun muscleSubtitle(exercise: GymExercise): String =
@@ -119,20 +115,7 @@ internal fun ExerciseGroupFilter(group: GymMuscle?, specific: TrainingMuscle?, m
                 }
             }
             SectionTitle(stringResource(R.string.gym_measure_title))
-            RowGroup {
-                row {
-                    ListRow(stringResource(R.string.gym_ownership_all), onClick = { tracking = null }, trailing = {
-                        if (tracking == null) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                    })
-                }
-                GymMeasure.entries.forEach { option ->
-                    row {
-                        ListRow(gymMeasureLabel(option), onClick = { tracking = option }, trailing = {
-                            if (tracking == option) Icon(painterResource(R.drawable.ic_check), null, tint = Omb.colors.primary)
-                        })
-                    }
-                }
-            }
+            GymMeasureSelector(tracking, { tracking = it }, allowEmpty = true)
             SectionTitle(stringResource(R.string.gym_category))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PillButton(stringResource(R.string.gym_ownership_all), { c = null }, style = if (c == null) PillStyle.FILLED else PillStyle.TONAL)
@@ -186,7 +169,7 @@ internal fun filteredExercise(exercise: GymExercise, group: GymMuscle?, specific
     (category == null || category == exercise.category) &&
         (equipment == null || equipment in exercise.equipment) &&
         (group == null || group == exercise.muscle) &&
-        (measure == null || measure == exercise.measure) &&
+        (measure == null || exercise.measure.fields.containsAll(measure.fields)) &&
         (ownership == ExerciseOwnership.ALL || (ownership == ExerciseOwnership.CUSTOM) == (exercise.source == GymSource.USER)) &&
         (specific == null || attribution(exercise)?.let { specific in it.primary || specific in it.secondary } == true)
 
@@ -319,11 +302,7 @@ internal fun CreateExerciseSheet(busy: Boolean, onDismiss: () -> Unit, initial: 
         SectionTitle(stringResource(R.string.gym_measure_title))
         if (editing && measure != null) {
             RowGroup { row { ListRow(gymMeasureLabel(checkNotNull(measure)), stringResource(R.string.gym_tracking_fixed)) } }
-        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GymMeasure.entries.forEach { option ->
-                PillButton(gymMeasureLabel(option), { measure = option }, style = if (measure == option) PillStyle.FILLED else PillStyle.TONAL)
-            }
-        }
+        } else GymMeasureSelector(measure, { measure = it }, enabled = !busy)
         RowGroup {
             row { NavRow(stringResource(R.string.gym_exercise_metadata), icon = R.drawable.ic_tune) { more = !more } }
         }
@@ -378,7 +357,7 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
     val failed by manual.failed.collectAsStateWithLifecycle()
     val exercise = runCatching { state?.exercise(exerciseId) ?: GymCatalog.get(exerciseId) }.getOrNull()
     val title = if (exercise != null) gymName(exercise) else stringResource(R.string.gym_catalog_title)
-    val sessions = state?.history.orEmpty().filter { session -> session.entries.any { entry -> exercise != null && entry.matchesExercise(exercise) } }
+    val sessions = state?.history.orEmpty().filter { session -> session.entries.any { entry -> exercise != null && entry.sameMovement(exercise) } }
         .sortedByDescending { it.startMillis }
     var remove by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
@@ -441,7 +420,7 @@ fun TrainingExerciseScreen(exerciseId: String, manual: ManualTrainingViewModel =
                         item(key = session.id) {
                             RowGroup {
                                 row { NavRow(dayName(session.startMillis / 1000), session.programName) { n.push(Route.TrainingSession(session.id)) } }
-                                session.entries.filter { it.matchesExercise(exercise) }.forEach { entry ->
+                                session.entries.filter { it.sameMovement(exercise) }.forEach { entry ->
                                     row { ListRow(stringResource(R.string.gym_set_value, entry.slot.round, valueLabel(entry.value)) + " · " + setKindLabel(entry.kind)) }
                                 }
                             }

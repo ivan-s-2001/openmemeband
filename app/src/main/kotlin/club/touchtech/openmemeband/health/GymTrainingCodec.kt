@@ -53,8 +53,8 @@ internal fun readExercise(o: JSONObject): GymExercise {
 }
 
 private fun GymValue.json() = JSONObject().put("reps", reps ?: JSONObject.NULL)
-    .put("grams", grams ?: JSONObject.NULL).put("seconds", seconds ?: JSONObject.NULL)
-private fun readValue(o: JSONObject) = GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds"))
+    .put("grams", grams ?: JSONObject.NULL).put("seconds", seconds ?: JSONObject.NULL).put("meters", distanceMeters ?: JSONObject.NULL)
+private fun readValue(o: JSONObject) = GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds"), o.nullableInt("meters"))
 
 // Legacy rest keys are neutral for backward compatibility; old timer values are intentionally ignored.
 internal fun GymBlock.json() = JSONObject().put("id", id).put("group", group.name).put("exercises", exerciseIds.asJson { it })
@@ -80,11 +80,11 @@ internal fun readProgram(o: JSONObject) = GymProgram(o.getString("id"), o.getStr
 private fun GymEntry.json() = JSONObject()
     .put("id", id).put("block", slot.blockId).put("round", slot.round).put("exercise", slot.exerciseId)
     .put("at", atMillis).put("reps", value.reps ?: JSONObject.NULL).put("grams", value.grams ?: JSONObject.NULL)
-    .put("seconds", value.seconds ?: JSONObject.NULL).put("kind", kind.name)
+    .put("seconds", value.seconds ?: JSONObject.NULL).put("meters", value.distanceMeters ?: JSONObject.NULL).put("kind", kind.name)
     .put("definition", exerciseDefinition?.json() ?: JSONObject.NULL)
     .put("work_seconds", workSeconds ?: JSONObject.NULL)
 private fun readEntry(o: JSONObject) = GymEntry(o.getString("id"), GymSlot(o.getString("block"), o.getInt("round"), o.getString("exercise")),
-    GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds")), o.getLong("at"),
+    GymValue(o.nullableInt("reps"), o.nullableInt("grams"), o.nullableInt("seconds"), o.nullableInt("meters")), o.getLong("at"),
     o.nullableString("kind")?.let(GymSetKind::valueOf) ?: GymSetKind.WORKING, o.optJSONObject("definition")?.let(::readExercise), o.nullableInt("work_seconds"))
 
 private fun GymSlot.json() = JSONObject().put("block", blockId).put("round", round).put("exercise", exerciseId)

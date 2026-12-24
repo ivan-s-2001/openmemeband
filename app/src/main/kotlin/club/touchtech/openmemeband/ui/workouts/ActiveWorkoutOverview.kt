@@ -41,11 +41,12 @@ private fun number(value: Double) = NumberFormat.getNumberInstance().apply { max
 @Composable
 internal fun WorkoutMetrics(entries: List<GymEntry>, extra: List<Pair<String, String>> = emptyList()) {
     val totals = remember(entries) { gymTotals(entries) }
-    val metrics = extra + listOf(stringResource(R.string.gym_metric_working_sets) to totals.sets.toString()) +
+    val metrics = extra + listOfNotNull((stringResource(R.string.gym_metric_working_sets) to totals.sets.toString()).takeIf { totals.sets > 0 }) +
         listOfNotNull((stringResource(R.string.gym_reps) to totals.reps.toString()).takeIf { totals.reps > 0 },
             (stringResource(R.string.gym_metric_volume) to stringResource(R.string.gym_metric_kg, number(totals.externalKg))).takeIf { totals.externalKg > 0 },
             (stringResource(R.string.gym_muscle_cardio) to gymClock(totals.cardioSeconds)).takeIf { totals.cardioSeconds > 0 },
-            (stringResource(R.string.gym_metric_timed_exercises) to gymClock(totals.otherTimedSeconds)).takeIf { totals.otherTimedSeconds > 0 })
+            (stringResource(R.string.gym_metric_timed_exercises) to gymClock(totals.otherTimedSeconds)).takeIf { totals.otherTimedSeconds > 0 },
+            (stringResource(R.string.gym_measure_distance) to stringResource(R.string.gym_distance_value, totals.distanceMeters)).takeIf { totals.distanceMeters > 0 })
     EqualHeightCards(metrics, maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->
         Column(modifier.ombSurface(Omb.colors.surface, OmbShapes.inner).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, style = Omb.text.figureM, color = Omb.colors.text)

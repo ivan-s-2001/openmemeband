@@ -4,7 +4,55 @@ import java.time.LocalDate
 import java.util.UUID
 
 /** Manual gym records are phone-side only; never synthesized into band-origin workout files. */
-enum class GymMeasure { LOAD, REPS, ASSISTANCE, DURATION }
+enum class GymDimension { REPS, WEIGHT, ASSISTANCE, TIME, DISTANCE }
+
+/** All nonempty combinations; added modes never change the meaning of legacy enum names. */
+enum class GymMeasure(vararg dimensions: GymDimension) {
+    LOAD(GymDimension.REPS, GymDimension.WEIGHT),
+    REPS(GymDimension.REPS),
+    ASSISTANCE(GymDimension.REPS, GymDimension.ASSISTANCE),
+    DURATION(GymDimension.TIME),
+    WEIGHT(GymDimension.WEIGHT),
+    DISTANCE(GymDimension.DISTANCE),
+    TIME_DISTANCE(GymDimension.TIME, GymDimension.DISTANCE),
+    REPS_TIME(GymDimension.REPS, GymDimension.TIME),
+    REPS_DISTANCE(GymDimension.REPS, GymDimension.DISTANCE),
+    REPS_TIME_DISTANCE(GymDimension.REPS, GymDimension.TIME, GymDimension.DISTANCE),
+    WEIGHT_TIME(GymDimension.WEIGHT, GymDimension.TIME),
+    WEIGHT_DISTANCE(GymDimension.WEIGHT, GymDimension.DISTANCE),
+    WEIGHT_TIME_DISTANCE(GymDimension.WEIGHT, GymDimension.TIME, GymDimension.DISTANCE),
+    LOAD_TIME(GymDimension.WEIGHT, GymDimension.REPS, GymDimension.TIME),
+    LOAD_DISTANCE(GymDimension.WEIGHT, GymDimension.REPS, GymDimension.DISTANCE),
+    LOAD_TIME_DISTANCE(GymDimension.WEIGHT, GymDimension.REPS, GymDimension.TIME, GymDimension.DISTANCE),
+    ASSISTANCE_ONLY(GymDimension.ASSISTANCE),
+    ASSISTANCE_TIME(GymDimension.ASSISTANCE, GymDimension.TIME),
+    ASSISTANCE_DISTANCE(GymDimension.ASSISTANCE, GymDimension.DISTANCE),
+    ASSISTANCE_TIME_DISTANCE(GymDimension.ASSISTANCE, GymDimension.TIME, GymDimension.DISTANCE),
+    ASSISTANCE_REPS_TIME(GymDimension.ASSISTANCE, GymDimension.REPS, GymDimension.TIME),
+    ASSISTANCE_REPS_DISTANCE(GymDimension.ASSISTANCE, GymDimension.REPS, GymDimension.DISTANCE),
+    ASSISTANCE_REPS_TIME_DISTANCE(GymDimension.ASSISTANCE, GymDimension.REPS, GymDimension.TIME, GymDimension.DISTANCE),
+    ;
+
+    val fields = dimensions.toSet()
+    val hasReps get() = GymDimension.REPS in fields
+    val hasWeight get() = GymDimension.WEIGHT in fields
+    val assisted get() = GymDimension.ASSISTANCE in fields
+    val hasMass get() = hasWeight || assisted
+    val hasTime get() = GymDimension.TIME in fields
+    val hasDistance get() = GymDimension.DISTANCE in fields
+
+    companion object {
+        fun toggle(measure: GymMeasure?, field: GymDimension): GymMeasure? {
+            val current = measure?.fields.orEmpty()
+            val next = if (field in current) current - field else when (field) {
+                GymDimension.WEIGHT -> current - GymDimension.ASSISTANCE + field
+                GymDimension.ASSISTANCE -> current - GymDimension.WEIGHT + field
+                else -> current + field
+            }
+            return entries.firstOrNull { it.fields == next }
+        }
+    }
+}
 enum class GymSetKind { WORKING, WARMUP, DROP, FAILURE }
 enum class GymMuscle { LEGS, BACK, CHEST, SHOULDERS, ARMS, CORE, CARDIO, UNKNOWN }
 enum class GymSource { BUILTIN, USER }
@@ -124,18 +172,28 @@ object GymCatalog {
 }
 
 /** Fixed base units: integer grams, repetitions, whole seconds; no floating-point mass storage. */
-data class GymValue(val reps: Int? = null, val grams: Int? = null, val seconds: Int? = null) {
-    fun validFor(exercise: GymExercise): Boolean = when (exercise.measure) {
-        GymMeasure.LOAD, GymMeasure.ASSISTANCE -> (reps ?: 0) in 1..999 && (grams ?: -1) in 0..1_000_000 && seconds == null
-        GymMeasure.REPS -> (reps ?: 0) in 1..999 && grams == null && seconds == null
-        GymMeasure.DURATION -> (seconds ?: 0) in 1..86_400 && reps == null && grams == null
+data class GymValue(val reps: Int? = null, val grams: Int? = null, val seconds: Int? = null, val distanceMeters: Int? = null) {
+    fun validFor(exercise: GymExercise): Boolean {
+        val measure = exercise.measure
+        return (if (measure.hasReps) (reps ?: 0) in 1..999 else reps == null) &&
+            (if (measure.hasMass) (grams ?: -1) in 0..1_000_000 else grams == null) &&
+            (if (measure.hasTime) (seconds ?: 0) in 1..86_400 else seconds == null) &&
+            (if (measure.hasDistance) (distanceMeters ?: 0) in 1..1_000_000 else distanceMeters == null)
     }
+
+    fun validPartialFor(exercise: GymExercise): Boolean {
+        if (forMeasure(exercise.measure, reps, grams, seconds, distanceMeters) != this) return false
+        val fallback = default(exercise)
+        return GymValue(reps ?: fallback.reps, grams ?: fallback.grams, seconds ?: fallback.seconds,
+            distanceMeters ?: fallback.distanceMeters).validFor(exercise)
+    }
+
     companion object {
-        fun default(exercise: GymExercise): GymValue = when (exercise.measure) {
-            GymMeasure.LOAD, GymMeasure.ASSISTANCE -> GymValue(reps = 10, grams = 0)
-            GymMeasure.REPS -> GymValue(reps = 10)
-            GymMeasure.DURATION -> GymValue(seconds = 300)
-        }
+        fun forMeasure(measure: GymMeasure, reps: Int?, grams: Int?, seconds: Int?, meters: Int?): GymValue =
+            GymValue(reps.takeIf { measure.hasReps }, grams.takeIf { measure.hasMass },
+                seconds.takeIf { measure.hasTime }, meters.takeIf { measure.hasDistance })
+
+        fun default(exercise: GymExercise): GymValue = forMeasure(exercise.measure, 10, 0, 300, 100)
     }
 }
 
@@ -270,6 +328,16 @@ data class GymState(
             .filter { it.matchesExercise(measure) && it.value.validFor(measure) }.maxByOrNull { it.atMillis }?.value
     }
 
+    fun measurementVariant(source: GymExercise, measure: GymMeasure, label: String): GymExercise {
+        if (source.measure == measure) return source
+        val origin = source.originId?.takeIf { source.reviewed } ?: source.id
+        val existing = exercises.firstOrNull { it.measure == measure && (it.id == origin || (it.originId == origin && (it.reviewed || it.canonicalName == label))) }
+        if (existing != null) return existing
+        return CustomGymExercise.create(label, source.muscle, measure).copy(category = source.category, equipment = source.equipment,
+            primaryMuscles = source.primaryMuscles, secondaryMuscles = source.secondaryMuscles, originId = origin,
+            reviewed = source.muscle != GymMuscle.UNKNOWN, canonicalName = label)
+    }
+
     fun previous(exerciseId: String): GymValue = previousActual(exerciseId) ?: GymValue.default(exercise(exerciseId))
 }
 
@@ -298,6 +366,7 @@ sealed interface GymAction {
     /** Round extension and closing are explicit, idempotent on stale taps. */
     data class ContinueRound(val blockId: String, val completedRound: Int) : GymAction
     data class FinishBlock(val blockId: String) : GymAction
+    data class ReorderExercises(val blockId: String, val ids: List<String>) : GymAction
     data class ResizeExercise(val blockId: String, val exerciseId: String, val rounds: Int) : GymAction
     data class SaveSession(val session: GymSession) : GymAction
     data class RemoveSession(val id: String) : GymAction
@@ -547,6 +616,15 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val next = closed.nextBlock(block.id)
             update(closed.copy(selectedBlockId = next?.id))
         }
+        is GymAction.ReorderExercises -> {
+            val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this
+            if (d.pausedAt != null || d.isPerforming || block.exerciseIds.size < 2 ||
+                action.ids.size != block.exerciseIds.size || action.ids.toSet() != block.exerciseIds.toSet() ||
+                action.ids == block.exerciseIds) return this
+            val updated = block.copy(exerciseIds = action.ids.toList())
+            update(d.copy(blocks = d.blocks.map { if (it.id == block.id) updated else it },
+                selectedSlot = d.selectedSlot.takeUnless { d.selectedBlockId == block.id }))
+        }
         is GymAction.ResizeExercise -> {
             val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this
             val rounds = block.plannedRounds ?: return this
@@ -606,9 +684,9 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val block = d.selectedBlock ?: return this
             if (d.slot != action.slot || d.pausedAt != null || d.isPerforming || d.completed(block)) return this
             val exercise = block.exercise(action.slot.exerciseId)
-            require(action.value == null || action.value.validFor(exercise))
+            require(action.value == null || if (exercise.measure.hasTime) action.value.validPartialFor(exercise) else action.value.validFor(exercise))
             val started = d.copy(activeValue = action.value, activeKind = action.kind)
-            if (exercise.measure == GymMeasure.DURATION) update(started.copy(cardioStartedAt = now))
+            if (exercise.measure.hasTime) update(started.copy(cardioStartedAt = now))
             else update(started.copy(strengthStartedAt = now))
         }
         is GymAction.CancelSet -> if (d.slot != action.slot) this else update(d.copy(strengthStartedAt = null, cardioStartedAt = null, activeValue = null, activeKind = null))
@@ -659,7 +737,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
         }
         is GymAction.StartCardio -> {
             if (d.slot != action.slot || d.pausedAt != null || d.isPerforming) return this
-            require(d.selectedBlock?.exercise(action.slot.exerciseId)?.measure == GymMeasure.DURATION)
+            require(d.selectedBlock?.exercise(action.slot.exerciseId)?.measure?.hasTime == true)
             if (d.selectedBlock?.let { d.completed(it) } == true) return this
             update(d.copy(cardioStartedAt = now))
         }

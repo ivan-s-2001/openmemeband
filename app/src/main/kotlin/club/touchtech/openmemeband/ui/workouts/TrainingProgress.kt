@@ -29,6 +29,7 @@ import club.touchtech.openmemeband.training.exerciseMetric
 import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.training.metricsFor
 import club.touchtech.openmemeband.training.repeatBlocks
+import club.touchtech.openmemeband.training.sameMovement
 import club.touchtech.openmemeband.ui.components.DeleteButton
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.NavRow
@@ -63,6 +64,8 @@ private fun metricLabel(metric: GymMetric) = stringResource(when (metric) {
     GymMetric.REPS -> R.string.gym_reps
     GymMetric.MIN_ASSISTANCE -> R.string.gym_metric_assistance
     GymMetric.DURATION -> R.string.gym_measure_time
+    GymMetric.DISTANCE -> R.string.gym_measure_distance
+    GymMetric.AVERAGE_PACE -> R.string.gym_metric_pace
 })
 
 private fun number(value: Double): String = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(value)
@@ -71,6 +74,8 @@ private fun number(value: Double): String = NumberFormat.getNumberInstance().app
 private fun metricValue(metric: GymMetric, value: Double): String = when (metric) {
     GymMetric.REPS -> stringResource(R.string.gym_reps_value, value.toLong())
     GymMetric.DURATION -> stringResource(R.string.gym_metric_minutes, number(value / 60.0))
+    GymMetric.DISTANCE -> stringResource(R.string.gym_distance_value, value.toLong())
+    GymMetric.AVERAGE_PACE -> stringResource(R.string.gym_pace_value, (if (value < 0) "−" else "") + gymClock(kotlin.math.abs(value).toLong()))
     else -> stringResource(R.string.gym_metric_kg, number(value))
 }
 
@@ -80,7 +85,9 @@ private fun shortDate(timestamp: Long): String = Instant.ofEpochMilli(timestamp)
 @Composable
 internal fun TrainingExerciseProgress(exercise: GymExercise, history: List<GymSession>) {
     val c = Omb.colors
-    val metrics = metricsFor(exercise)
+    val metrics = remember(exercise, history) {
+        (metricsFor(exercise) + history.flatMap { it.entries }.filter { it.sameMovement(exercise) }.flatMap { metricsFor(it.exercise()) }).distinct()
+    }
     val all = remember(exercise, history) { metrics.associateWith { exerciseMetric(exercise, history, it) } }
     val hasAny = all.values.any { it.isNotEmpty() }
     if (!hasAny) {
@@ -93,7 +100,7 @@ internal fun TrainingExerciseProgress(exercise: GymExercise, history: List<GymSe
             if (series.isNotEmpty()) DetailCard {
                 Text(metricLabel(metric), style = Omb.text.cardTitle, color = c.text)
                 val latest = series.last()
-                val best = if (metric == GymMetric.MIN_ASSISTANCE) series.minBy { it.value } else series.maxBy { it.value }
+                val best = if (metric == GymMetric.MIN_ASSISTANCE || metric == GymMetric.AVERAGE_PACE) series.minBy { it.value } else series.maxBy { it.value }
                 Text(metricValue(metric, latest.value), style = Omb.text.figureL, color = c.text)
                 EqualHeightCards(listOf(stringResource(R.string.gym_metric_best) to metricValue(metric, best.value),
                     stringResource(R.string.gym_metric_samples) to series.size.toString()), maxColumns = 2, minWidth = 128.dp) { (label, value), modifier ->

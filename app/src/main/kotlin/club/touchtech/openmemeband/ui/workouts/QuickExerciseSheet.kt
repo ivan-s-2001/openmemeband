@@ -1,9 +1,6 @@
 package club.touchtech.openmemeband.ui.workouts
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -17,7 +14,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -33,7 +29,6 @@ import club.touchtech.openmemeband.training.GymMuscle
 import club.touchtech.openmemeband.training.GymState
 import club.touchtech.openmemeband.training.GymValue
 import club.touchtech.openmemeband.ui.components.ActionPage
-import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.PillButton
 import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.RowGroup
@@ -59,6 +54,7 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     var reps by rememberSaveable { mutableStateOf("") }
     var mass by rememberSaveable { mutableStateOf("") }
     var seconds by rememberSaveable { mutableStateOf("") }
+    var meters by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val targetFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -67,29 +63,32 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     val catalog = remember(state.customExercises, excludedIds) { state.exercises.filterNot { it.id in excludedIds } }
     val known = remember(selected, catalog) { selected?.let { id -> catalog.firstOrNull { it.id == id } } }
     // A selected exercise is the source of truth for units, including recent and user-defined rows.
-    val measure = known?.measure ?: manualMeasure
-    val previous = remember(state, known) { known?.let { state.previousActual(it.id) } }
+    val measure = if (measureExplicit) manualMeasure else known?.measure ?: manualMeasure
+    val previous = remember(state, known, measure) { known?.takeIf { it.measure == measure }?.let { state.previousActual(it.id) } }
     val recent = remember(state) { state.recent() }
     val labels = rememberGymLabels(catalog)
-    val exactIndex = remember(labels, state.exerciseAliases) { GymExactNameIndex(labels, state.exerciseAliases) }
+    val exactIndex = remember(labels, state.exerciseAliases, recent) { GymExactNameIndex(labels, state.exerciseAliases, recent) }
     val matches = rememberGymMatches(labels, name, recent, if (name.isBlank()) 6 else 5, aliases = state.exerciseAliases)
     val candidates = matches.orEmpty()
+    val exactCandidate = if (known == null) exactIndex.unique(name) else null
+    LaunchedEffect(exactCandidate?.first?.id) {
+        if (!measureExplicit && reps.isBlank() && mass.isBlank() && seconds.isBlank() && meters.isBlank()) {
+            exactCandidate?.first?.measure?.let { manualMeasure = it }
+        }
+    }
     fun setInputs(value: GymValue?) {
         reps = value?.reps?.toString().orEmpty()
         mass = value?.grams?.let(::kg).orEmpty()
         seconds = value?.seconds?.toString().orEmpty()
+        meters = value?.distanceMeters?.toString().orEmpty()
     }
     val weight = remember(mass) { runCatching { BigDecimal(mass.replace(',', '.')).movePointRight(3).intValueExact() }.getOrNull() }
-    val pending = when (measure) {
-        GymMeasure.LOAD, GymMeasure.ASSISTANCE -> GymValue(reps.toIntOrNull(), weight)
-        GymMeasure.REPS -> GymValue(reps.toIntOrNull())
-        GymMeasure.DURATION -> GymValue(seconds = seconds.toIntOrNull())
-    }
-    val validationExercise = remember(known, measure) { known ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft") }
+    val pending = GymValue.forMeasure(measure, reps.toIntOrNull(), weight, seconds.toIntOrNull(), meters.toIntOrNull())
+    val validationExercise = remember(known, measure) { known?.takeIf { it.measure == measure } ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft") }
     val valid = pending.validFor(validationExercise)
-    val emptyTarget = reps.isBlank() && mass.isBlank() && seconds.isBlank()
-    val exact = if (known == null) exactIndex.unique(name)
-        ?.takeIf { (candidate, _) -> candidate.measure == measure || (emptyTarget && !measureExplicit) } else null
+    val emptyTarget = reps.isBlank() && mass.isBlank() && seconds.isBlank() && meters.isBlank()
+    val exact = if (known == null) exactCandidate
+        ?.takeIf { (candidate, _) -> candidate.measure == measure || measureExplicit || emptyTarget } else null
     val allowed = name.isNotBlank() && (valid || (allowEmptyTarget && emptyTarget))
     val heading = when (excludedIds.size) {
         0 -> R.string.gym_add_one_exercise
@@ -112,9 +111,12 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
         }
         ActionPage(stringResource(heading), onDismiss, listState = listState, footer = {
             PillButton(stringResource(heading), {
-                val item = known ?: exact?.first ?: CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, measure)
+                val source = known ?: exact?.first
+                val desired = if (measureExplicit || source == null || !emptyTarget) measure else source.measure
+                val item = if (source == null) CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, desired)
+                else state.measurementVariant(source, desired, selectedName ?: exact?.second ?: name.trim())
                 keyboard?.hide()
-                onAdd(item, known == null && exact == null, pending.takeIf { it.validFor(item) })
+                onAdd(item, item.customName != null && state.customExercises.none { it.id == item.id }, pending.takeIf { it.validFor(item) })
             }, Modifier.fillMaxWidth(), large = true, enabled = !busy && allowed)
         }) {
             item(key = "manual-name") {
@@ -138,7 +140,7 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                         row {
                             TrainingExerciseRow(exercise, label, onClick = {
                                 if (!busy) {
-                                    selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure
+                                    selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure; measureExplicit = false
                                     setInputs(state.previousActual(exercise.id))
                                     focusTarget = true
                                 }
@@ -150,28 +152,18 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
             item(key = "manual-measurement") {
                 DetailCard {
                     Text(stringResource(R.string.gym_measure_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    if (known != null) Text(gymMeasureLabel(measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                    else EqualHeightCards(GymMeasure.entries, maxColumns = 2, minWidth = 112.dp, gap = 6.dp) { option, modifier ->
-                        PillButton(gymMeasureLabel(option), {
+                    GymMeasureSelector(measure, { option ->
+                        if (option != null && option != measure) {
                             measureExplicit = true
-                            if (option != measure) {
-                                manualMeasure = option
-                                selected = null; selectedName = null
-                                setInputs(null)
-                            }
-                        }, modifier, style = if (option == measure) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else 2
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
-                            if (measure == GymMeasure.DURATION) NumberField(stringResource(R.string.gym_seconds), seconds, { seconds = it }, Modifier.fillMaxWidth(), !busy, container = Omb.colors.surface, fieldModifier = Modifier.focusRequester(targetFocus))
-                            else {
-                                if (measure != GymMeasure.REPS) NumberField(stringResource(if (measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                                    mass, { mass = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, decimal = true, imeAction = ImeAction.Next, container = Omb.colors.surface, fieldModifier = Modifier.focusRequester(targetFocus))
-                                NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, container = Omb.colors.surface, fieldModifier = if (measure == GymMeasure.REPS) Modifier.focusRequester(targetFocus) else Modifier)
-                            }
+                            manualMeasure = option
+                            if (!option.hasReps) reps = ""
+                            if (!option.hasMass || option.assisted != measure.assisted) mass = ""
+                            if (!option.hasTime) seconds = ""
+                            if (!option.hasDistance) meters = ""
                         }
-                    }
+                    }, enabled = !busy)
+                    GymValueFields(measure, reps, { reps = it }, mass, { mass = it }, seconds, { seconds = it },
+                        meters, { meters = it }, !busy, container = Omb.colors.surface, firstFocus = targetFocus)
                     if (allowEmptyTarget && emptyTarget) Text(stringResource(R.string.gym_add_without_values_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                     else if (allowEmptyTarget && !valid) Text(stringResource(R.string.gym_complete_or_clear_values), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
                     if (previous != null && pending != previous) {
@@ -192,21 +184,8 @@ internal fun FastValueFields(measure: GymMeasure, initial: GymValue, enabled: Bo
     var mass by rememberSaveable { mutableStateOf(initial.grams?.let(::kg).orEmpty()) }
     var seconds by rememberSaveable { mutableStateOf(initial.seconds?.toString().orEmpty()) }
     val weight = remember(mass) { runCatching { BigDecimal(mass.replace(',', '.')).movePointRight(3).intValueExact() }.getOrNull() }
-    val value = when (measure) {
-        GymMeasure.LOAD, GymMeasure.ASSISTANCE -> GymValue(reps.toIntOrNull(), weight)
-        GymMeasure.REPS -> GymValue(reps.toIntOrNull())
-        GymMeasure.DURATION -> GymValue(seconds = seconds.toIntOrNull())
-    }
+    var meters by rememberSaveable { mutableStateOf(initial.distanceMeters?.toString().orEmpty()) }
+    val value = GymValue.forMeasure(measure, reps.toIntOrNull(), weight, seconds.toIntOrNull(), meters.toIntOrNull())
     LaunchedEffect(value) { onValue(value) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else 2
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
-            if (measure == GymMeasure.DURATION) NumberField(stringResource(R.string.gym_seconds), seconds, { seconds = it }, Modifier.fillMaxWidth(), enabled)
-            else {
-                if (measure != GymMeasure.REPS) NumberField(stringResource(if (measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                    mass, { mass = it }, Modifier.weight(1f).fillMaxRowHeight(), enabled, decimal = true, imeAction = ImeAction.Next)
-                NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f).fillMaxRowHeight(), enabled)
-            }
-        }
-    }
+    GymValueFields(measure, reps, { reps = it }, mass, { mass = it }, seconds, { seconds = it }, meters, { meters = it }, enabled)
 }

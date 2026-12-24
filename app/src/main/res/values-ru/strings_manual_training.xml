@@ -352,4 +352,15 @@
     <string name="gym_alias_line_hint">По одному названию в строке. Поиск найдёт упражнение по любому из них.</string>
     <string name="gym_alias_defaults">Другие названия в базе</string>
     <string name="gym_exact_name_on_add">Добавится как: %1$s</string>
+    <string name="gym_measure_weight">Вес</string>
+    <string name="gym_measure_counterweight">Противовес</string>
+    <string name="gym_measure_distance">Дистанция</string>
+    <string name="gym_measure_choose">Выбрать параметры</string>
+    <string name="gym_measure_done">Готово</string>
+    <string name="gym_distance_input">Дистанция, м</string>
+    <string name="gym_distance_value">%1$d м</string>
+    <string name="gym_metric_pace">Средний темп</string>
+    <string name="gym_pace_value">%1$s / км</string>
+    <string name="gym_order_exercises">Порядок упражнений</string>
+    <string name="gym_block_actions">Действия блока</string>
 </resources>

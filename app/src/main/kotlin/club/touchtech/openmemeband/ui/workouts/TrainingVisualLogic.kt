@@ -21,7 +21,7 @@ internal fun plannedMuscleSummary(blocks: List<GymBlock>): club.touchtech.openme
             val attribution = club.touchtech.openmemeband.training.attribution(block.exercise(id))
             (block.firstRound(id)..(block.finalRound(id) ?: 0)).filter { round ->
                 block.kindFor(round, id) != club.touchtech.openmemeband.training.GymSetKind.WARMUP &&
-                    (block.exercise(id).measure != club.touchtech.openmemeband.training.GymMeasure.DURATION || attribution != null)
+                    (!block.exercise(id).measure.hasTime || attribution != null)
             }.map { attribution }
         }
     }

@@ -16,11 +16,10 @@ class GymCatalogExpansionTest {
             assertTrue(exercise.primaryMuscles.intersect(exercise.secondaryMuscles).isEmpty())
             assertTrue(GymValue.default(exercise).validFor(exercise))
             val value = GymValue.default(exercise)
-            when (exercise.measure) {
-                GymMeasure.LOAD, GymMeasure.ASSISTANCE -> assertTrue(value.grams != null && value.reps != null && value.seconds == null)
-                GymMeasure.REPS -> assertTrue(value.grams == null && value.reps != null && value.seconds == null)
-                GymMeasure.DURATION -> assertTrue(value.grams == null && value.reps == null && value.seconds != null)
-            }
+            assertEquals(exercise.measure.hasReps, value.reps != null)
+            assertEquals(exercise.measure.hasMass, value.grams != null)
+            assertEquals(exercise.measure.hasTime, value.seconds != null)
+            assertEquals(exercise.measure.hasDistance, value.distanceMeters != null)
         }
         expandedGymExercises.forEach { exercise ->
             assertTrue(exercise.equipment.isNotEmpty())

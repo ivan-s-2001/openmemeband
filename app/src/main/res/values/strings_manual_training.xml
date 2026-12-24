@@ -352,4 +352,15 @@
     <string name="gym_alias_line_hint">One name per line. Search will match any of them.</string>
     <string name="gym_alias_defaults">Other catalogue names</string>
     <string name="gym_exact_name_on_add">Will be added as: %1$s</string>
+    <string name="gym_measure_weight">Weight</string>
+    <string name="gym_measure_counterweight">Assistance</string>
+    <string name="gym_measure_distance">Distance</string>
+    <string name="gym_measure_choose">Choose measurements</string>
+    <string name="gym_measure_done">Done</string>
+    <string name="gym_distance_input">Distance, m</string>
+    <string name="gym_distance_value">%1$d m</string>
+    <string name="gym_metric_pace">Average pace</string>
+    <string name="gym_pace_value">%1$s / km</string>
+    <string name="gym_order_exercises">Exercise order</string>
+    <string name="gym_block_actions">Block actions</string>
 </resources>
