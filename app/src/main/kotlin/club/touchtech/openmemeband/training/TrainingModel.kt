@@ -438,7 +438,7 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
     fun newBlock(group: GymGroup, ids: List<String>, rounds: Int?, freeFlow: Boolean = false): GymBlock =
         GymBlock(nextId(), group, ids, plannedRounds = rounds,
             targets = if (rounds == null) emptyMap() else if (freeFlow) ids.mapNotNull { id -> previousActual(id)?.let { id to it } }.toMap()
-                else ids.associateWith { previous(it) },
+            else ids.associateWith { previous(it) },
             exerciseDefinitions = ids.associateWith { exercise(it) }, freeFlow = freeFlow)
     return when (action) {
         GymAction.Start, is GymAction.StartProgram, is GymAction.RepeatSession, is GymAction.StartAppointment, is GymAction.SaveProgram,

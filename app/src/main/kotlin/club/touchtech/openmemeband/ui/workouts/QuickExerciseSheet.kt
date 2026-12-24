@@ -170,7 +170,6 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
                     }
                 }
             }
-
         }
     }
 }

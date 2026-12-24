@@ -16,6 +16,7 @@ internal fun GymDraft.exerciseRefs(): List<ExerciseRef> = blocks.flatMap { block
     block.exerciseIds.map { ExerciseRef(block.id, it) }
 }
 internal fun GymSlot.ref() = ExerciseRef(blockId, exerciseId)
+
 /** A member added in round three still performs its first set, not its third. */
 internal fun GymBlock.memberSetNumber(slot: GymSlot): Int = (slot.round - firstRound(slot.exerciseId) + 1).coerceAtLeast(1)
 internal fun GymDraft.nextFor(block: GymBlock): GymSlot? = nextPending(block)
