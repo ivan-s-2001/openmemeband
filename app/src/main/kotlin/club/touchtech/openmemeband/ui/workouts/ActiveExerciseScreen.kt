@@ -316,13 +316,13 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             PillButton(stopLabel, ::requestStop, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
         }
     }
-    val addActions: @Composable () -> Unit = {
+    val addActions: @Composable (Boolean) -> Unit = { includeGroup ->
         if (canAdd) {
-            val actions = listOf(0) + if (groupTarget != null) listOf(1) else emptyList()
+            val actions = listOf(0) + if (includeGroup && groupTarget != null) listOf(1) else emptyList()
             EqualHeightCards(actions, maxColumns = 2, minWidth = 128.dp) { action, modifier ->
                 PillButton(stringResource(if (action == 0) R.string.gym_add_exercise_short else if ((groupTarget?.exerciseIds?.size ?: 0) > 1) R.string.gym_add_superset_member_action else R.string.gym_create_superset_action),
                     { if (action == 0) addingStandalone = true else addingGroupId = groupTarget?.id }, modifier,
-                    icon = R.drawable.ic_add, style = PillStyle.TONAL, container = c.surfaceContainer, enabled = !busy)
+                    icon = R.drawable.ic_add, style = PillStyle.TONAL, container = c.surface, enabled = !busy)
             }
         }
     }
@@ -333,7 +333,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         } else PillButton(stringResource(R.string.gym_workout_actions), { setMenu = true }, style = PillStyle.TEXT, enabled = !busy)
     }, footer = {
         if (!imeVisible) {
-            addActions()
             ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
         }
     }) {
@@ -360,15 +359,22 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                                 browse(ExerciseRef(block.id, id))
                             }
                         }
-                        blockActions()
+                        if (isBoundary) blockActions()
+                        if (draft.selectedBlockId == block.id) addActions(true)
+                        if (!isBoundary) blockActions()
                     } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DetailCard(Modifier.bringIntoViewRequester(focusCard)) {
                             exerciseEditor()
-                            blockActions()
+                            if (isBoundary) blockActions()
+                            if (draft.selectedBlockId == block.id) addActions(true)
+                            if (!isBoundary) blockActions()
                         }
                     }
                 }
             }
+        }
+        if (draft.selectedBlockId == null && canAdd) item(key = "add-next") {
+            DetailCard { addActions(false) }
         }
         if (gymCanFinish(draft)) item(key = "finish") {
             PillButton(stringResource(R.string.gym_finish_workout_explicit), { finishingWorkout = true }, Modifier.fillMaxWidth(),
@@ -624,7 +630,6 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
         if (draft != null) PillButton(stringResource(R.string.gym_discard), { discard = true }, style = PillStyle.TEXT, enabled = !busy)
     }, footer = {
         if (draft != null && !imeVisible) {
-            if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_one_exercise), { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
             ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
         }
     }) {
@@ -634,7 +639,10 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
         } else if (draft != null) item {
             DetailCard {
                 Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary)
-                if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_catalog), { catalog = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
+                if (gymCanAdd(draft)) {
+                    PillButton(stringResource(R.string.gym_add_one_exercise), { adding = true }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_add, enabled = !busy)
+                    PillButton(stringResource(R.string.gym_catalog), { catalog = true }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, enabled = !busy)
+                }
             }
         }
     }
