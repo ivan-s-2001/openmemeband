@@ -533,7 +533,7 @@ private fun StageTimeline(n: SleepNight) {
         Text(stringResource(R.string.sleep_stages_title), style = Omb.text.tileLabel, color = c.text)
         if (n.stages.isEmpty() || s.end <= s.start) {
             Text(stringResource(R.string.sleep_no_stages), style = Omb.text.rowSub, color = c.textSecondary)
-            return@Column
+            return@TileCard
         }
         val laneLabels = listOf(R.string.sleep_awake, R.string.sleep_rem, R.string.sleep_light, R.string.sleep_deep).map { stringResource(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
