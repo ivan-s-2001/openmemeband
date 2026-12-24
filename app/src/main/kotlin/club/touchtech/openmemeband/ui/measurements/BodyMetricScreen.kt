@@ -282,18 +282,22 @@ private fun BodyTrend(chart: BodyChartSnapshot?, metric: BodyMetric, onMetric: (
         } else {
             val first = points.first()
             val last = points.last()
-            if (points.size > 1) BodyStatPair(stringResource(R.string.body_chart_first), metricValue(metric, first.value),
+            val showsChange = bodyChartShowsChange(metric)
+            if (!showsChange) BodyStatPair(stringResource(R.string.body_chart_last), metricValue(metric, last.value),
+                stringResource(R.string.body_metric_readings), chart.count.toString())
+            else if (points.size > 1) BodyStatPair(stringResource(R.string.body_chart_first), metricValue(metric, first.value),
                 stringResource(R.string.body_chart_last), metricValue(metric, last.value))
             else BodyStatRow(stringResource(R.string.body_chart_last), metricValue(metric, last.value))
             BodyPointChart(points, metric)
-            if (first.reading.timestamp < last.reading.timestamp) {
+            if (showsChange && first.reading.timestamp < last.reading.timestamp) {
                 BodyStatPair(stringResource(R.string.body_metric_change),
                     stringResource(if (metric.percent) R.string.body_metric_delta_pct else R.string.body_metric_delta_kg, last.value - first.value),
                     stringResource(R.string.body_metric_readings), chart.count.toString())
             }
             if (chart.count > points.size) Text(stringResource(R.string.body_chart_sampled), style = Omb.text.meta, color = c.textSecondary)
-            if (chart.count == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
-            if (metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
+            if (!showsChange) Text(stringResource(R.string.body_metric_legacy_chart_note), style = Omb.text.meta, color = c.textSecondary)
+            else if (chart.count == 1) Text(stringResource(R.string.body_metric_no_trend), style = Omb.text.meta, color = c.textSecondary)
+            if (showsChange && metric != BodyMetric.WEIGHT && points.any { it.reading.fatEstimate != null }) {
                 Text(stringResource(R.string.body_metric_fat_chart_note), style = Omb.text.meta, color = c.textSecondary)
             }
         }
@@ -362,7 +366,7 @@ private fun BodyPointChart(points: List<BodyMetricPoint>, metric: BodyMetric) {
                         drawLine(c.textSecondary.copy(alpha = .4f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                     }
                     for (i in 1 until points.size) {
-                        if (bodyChartConnected(points[i - 1], points[i])) drawLine(accent, position(i - 1), position(i),
+                        if (bodyChartConnected(metric, points[i - 1], points[i])) drawLine(accent, position(i - 1), position(i),
                             strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
                     }
                     points.indices.forEach { i ->

@@ -23,4 +23,9 @@ class ResponsiveLabelsTest {
     @Test fun roomyScreenKeepsEqualSegments() {
         assertEquals(SegmentLayout.EQUAL, segmentLayout(480f, listOf(125f, 110f, 75f), true))
     }
+
+    @Test fun noSegmentSplitsAnIndivisibleRussianWord() {
+        assertEquals(SegmentLayout.STACKED, segmentLayout(288f, listOf(96f, 104f, 40f), true, listOf(96f, 104f, 40f)))
+        assertEquals(SegmentLayout.EQUAL, segmentLayout(384f, listOf(96f, 104f, 40f), true, listOf(96f, 104f, 40f)))
+    }
 }

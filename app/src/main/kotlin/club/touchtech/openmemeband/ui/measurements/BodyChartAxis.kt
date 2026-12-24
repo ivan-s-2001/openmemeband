@@ -26,6 +26,10 @@ internal fun bodyChartAxis(values: List<Double>, metric: BodyMetric): BodyChartA
     return BodyChartAxis(bottom, top)
 }
 
-/** Connect actual observations at their real time coordinates, even if weighing is infrequent. */
-internal fun bodyChartConnected(a: BodyMetricPoint, b: BodyMetricPoint): Boolean =
-    b.reading.timestamp > a.reading.timestamp
+/** These legacy-derived outputs have artificial discontinuities in their source formula.
+ * Do not interpret successive model outputs as a measured physiological change. */
+internal fun bodyChartShowsChange(metric: BodyMetric): Boolean = !metric.requiresLegacy
+
+/** Connect observations at real time coordinates only when comparison is appropriate. */
+internal fun bodyChartConnected(metric: BodyMetric, a: BodyMetricPoint, b: BodyMetricPoint): Boolean =
+    bodyChartShowsChange(metric) && b.reading.timestamp > a.reading.timestamp

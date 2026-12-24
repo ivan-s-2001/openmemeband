@@ -723,7 +723,7 @@ internal fun ProductList(products: List<FoodProduct>?, onChoose: (FoodProduct) -
                 retrySeconds = 0
                 submittedTerm = null
             }
-        }, Modifier.fillMaxWidth(), equalWidth = true)
+        }, Modifier.fillMaxWidth(), equalWidth = true, scrollWhenNarrow = true)
     }
     // Free typing filters saved products and cached/reference results immediately.
     // OFF's search API forbids search-as-you-type, including a delayed retry per typed prefix.

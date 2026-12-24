@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import club.touchtech.openmemeband.R
@@ -267,10 +269,23 @@ internal fun AddFoodMethods(
     onManage: (() -> Unit)?,
 ) {
     val c = Omb.colors
+    val labels = listOf(
+        stringResource(R.string.nutrition_scan_short),
+        stringResource(R.string.nutrition_batches),
+        stringResource(R.string.nutrition_templates_short),
+        stringResource(R.string.nutrition_recipes),
+        stringResource(R.string.nutrition_quick_short),
+        stringResource(R.string.nutrition_manage_products),
+    )
+    val density = LocalDensity.current
+    val measure = rememberTextMeasurer()
+    val style = Omb.text.chip
+    val longest = labels.flatMap { it.split(Regex("\\s+")) }.maxOf { word ->
+        with(density) { measure.measure(AnnotatedString(word), style = style, softWrap = false, maxLines = 1).size.width.toDp() }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.tile).padding(6.dp)) {
-        // Three complete actions, with a sliver of the next to advertise horizontal scrolling.
-        // On very narrow screens or with larger text, retain legible tile widths instead.
-        val tileWidth = ((maxWidth - 24.dp) / 3).coerceAtLeast((86 * LocalDensity.current.fontScale).dp)
+        // Three actions at a normal size. Large text may scroll, but never split a single Russian word.
+        val tileWidth = maxOf((maxWidth - 24.dp) / 3, (86 * density.fontScale).dp, longest + 18.dp).coerceAtMost(maxWidth)
         val modifier = Modifier.width(tileWidth).heightIn(min = 112.dp)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(androidx.compose.foundation.layout.IntrinsicSize.Min),

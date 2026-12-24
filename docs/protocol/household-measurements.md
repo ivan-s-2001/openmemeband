@@ -79,7 +79,10 @@ principled bone mineral density; never infer bone health from it. The source
 calls its fat-free-minus-bone residual muscle mass; we use the more accurate
 label soft fat-free mass because it includes water and organs as well as muscle.
 We omit outliers at artificial clamps/jump thresholds and reject inconsistent
-mass sums. We do not present invented visceral fat, protein or metabolic age
+mass sums. Internal discontinuities also exist: the water correction changes
+at 50% and the bone correction at 2.2 kg. The numerical source formula is
+preserved, but the three extra derived metrics use individual estimate points
+only, without connecting lines or computed trend change. We do not present invented visceral fat, protein or metabolic age
 scores: their consumer heuristic has no independently supported reference scale.
 
 The distinction matters: [manufacturer FAQ](https://www.mi.com/uk/support/faq/details/KA-07496/)
