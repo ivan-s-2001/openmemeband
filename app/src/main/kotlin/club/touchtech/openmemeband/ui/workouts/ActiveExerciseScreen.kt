@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -150,7 +148,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     // recorded participant. Explicit review is cleared on entering or leaving that decision.
     var boundaryReviewId by rememberSaveable(draft.id, roundDecision?.id, roundDecision?.let { draft.displayRound(it) }) { mutableStateOf<String?>(null) }
     val focusedRound = current?.takeIf { it.ref() == ref }?.round
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Only bring a newly expanded participant into view, never on a timer tick or edit.
     LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, boundaryReviewId) {
         if (!expanded) return@LaunchedEffect
@@ -204,7 +201,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         PillButton(actionTitle, {
             keyboard?.hide(); focusManager.clearFocus()
             when (main) {
-                ExerciseMainAction.RESUME -> manual.act(GymAction.TogglePause)
+                ExerciseMainAction.RESUME -> manual.act(GymAction.ResumeLegacyPause)
                 ExerciseMainAction.GO_CURRENT -> activeRef?.let(::browse)
                 ExerciseMainAction.SELECT -> draft.nextPendingFor(block, ref.exerciseId)?.let { manual.act(GymAction.SelectSlot(it)) }
                 ExerciseMainAction.START -> current?.let { manual.act(GymAction.StartSet(it, value, kind)) { seconds = null } }
@@ -331,13 +328,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             val returnLabel = if (roundDecision != null) R.string.gym_return_round_summary else R.string.gym_go_current_short
             PillButton(stringResource(returnLabel), { boundaryReviewId = null; browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
         } else PillButton(stringResource(R.string.gym_workout_actions), { setMenu = true }, style = PillStyle.TEXT, enabled = !busy)
-    }, footer = {
-        if (!imeVisible) {
-            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
-        }
-    }) {
+    }, footer = {}) {
         if (failed) item(key = "error") { TrainingReadError(manual::reload, busy) }
-        item(key = "summary") { CompactWorkoutSummary(draft, bpm.takeIf { !expanded }, summaryOpen, { summaryOpen = !summaryOpen }) }
+        item(key = "summary") { CompactWorkoutSummary(draft, now, bpm.takeIf { !expanded }, summaryOpen, { summaryOpen = !summaryOpen }) }
         draft.blocks.forEach { listed ->
             item(key = listed.id) {
                 if (!expanded || listed.id != ref.blockId) {
@@ -564,13 +557,14 @@ internal fun memberStatusLabel(status: WorkoutMemberStatus): Int = when (status)
 
 /** The top is an unobtrusive summary, never a second active-workout dashboard. */
 @Composable
-private fun CompactWorkoutSummary(draft: GymDraft, bpm: Int?, expanded: Boolean, toggle: () -> Unit) {
+private fun CompactWorkoutSummary(draft: GymDraft, now: Long, bpm: Int?, expanded: Boolean, toggle: () -> Unit) {
     val c = Omb.colors
     val totals = remember(draft.entries) { gymTotals(draft.entries) }
     DetailCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(stringResource(R.string.gym_unified_summary, draft.exerciseRefs().size, draft.entries.size), style = Omb.text.rowTitle, color = c.text)
+                Text(gymClock(draft.elapsedSeconds(now)), style = Omb.text.figureM, color = c.text)
+                Text(stringResource(R.string.gym_unified_summary, draft.exerciseRefs().size, draft.entries.size), style = Omb.text.rowSub, color = c.textSecondary)
                 if (bpm != null && bpm > 0) Text(stringResource(R.string.workouts_value_bpm, bpm), style = Omb.text.rowSub, color = c.primary)
             }
             PillButton(stringResource(if (expanded) R.string.gym_show_fewer_sets else R.string.gym_unified_totals), toggle, style = PillStyle.TEXT)
@@ -622,22 +616,18 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     var prompted by rememberSaveable(draft?.id) { mutableStateOf(false) }
     var catalog by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(draft?.id, draft?.pausedAt) {
         if (draft != null && !prompted && gymCanAdd(draft)) { prompted = true; adding = true }
     }
     ActionPage(draft?.programName ?: stringResource(R.string.gym_start_free), back, actions = {
         if (draft != null) PillButton(stringResource(R.string.gym_discard), { discard = true }, style = PillStyle.TEXT, enabled = !busy)
-    }, footer = {
-        if (draft != null && !imeVisible) {
-            ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) })
-        }
-    }) {
+    }, footer = {}) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (draft == null && state != null && !busy) item {
             DetailCard { PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true) }
         } else if (draft != null) item {
             DetailCard {
+                Text(gymClock(draft.elapsedSeconds(now)), style = Omb.text.figureM, color = Omb.colors.text)
                 Text(stringResource(R.string.gym_empty_workout), style = Omb.text.body, color = Omb.colors.textSecondary)
                 if (gymCanAdd(draft)) {
                     PillButton(stringResource(R.string.gym_add_one_exercise), { adding = true }, Modifier.fillMaxWidth(), large = true, icon = R.drawable.ic_add, enabled = !busy)

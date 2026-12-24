@@ -64,6 +64,18 @@ class GymTrainingTest {
         assertEquals(21, state.draft!!.elapsedSeconds(501000))
     }
 
+    @Test fun legacyPausedWorkoutResumesOnlyOnceWithoutChangingRecordedFacts() {
+        var state = start().act(GymAction.AddBlock(GymGroup.SINGLE, listOf("crunch")), 101)
+            .log(GymValue(reps = 20), 110)
+        state = state.act(GymAction.TogglePause, 120)
+        val facts = state.draft!!.entries
+        state = state.act(GymAction.ResumeLegacyPause, 500)
+        assertNull(state.draft!!.pausedAt)
+        assertEquals(20, state.draft!!.elapsedSeconds(500000))
+        assertEquals(facts, state.draft!!.entries)
+        assertEquals(state, state.act(GymAction.ResumeLegacyPause, 501))
+    }
+
     @Test fun cardioIsExplicitlyStartedAndActualDurationCanBeChanged() {
         var state = start().act(GymAction.AddBlock(GymGroup.SINGLE, listOf("treadmill")), 101)
         state = state.act(GymAction.StartCardio(state.draft!!.slot!!), 110)

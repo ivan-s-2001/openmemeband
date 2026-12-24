@@ -314,6 +314,7 @@ sealed interface GymAction {
     data class StartCardio(val slot: GymSlot) : GymAction
     data object CancelCardio : GymAction
     data object TogglePause : GymAction
+    data object ResumeLegacyPause : GymAction
     data object Finish : GymAction
     data object Discard : GymAction
 }
@@ -663,7 +664,9 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             update(d.copy(cardioStartedAt = now))
         }
         GymAction.CancelCardio -> update(d.copy(cardioStartedAt = null, activeValue = null, activeKind = null))
-        GymAction.TogglePause -> if (d.pausedAt == null) update(d.copy(pausedAt = now)) else {
+        GymAction.TogglePause, GymAction.ResumeLegacyPause -> if (d.pausedAt == null) {
+            if (action == GymAction.TogglePause) update(d.copy(pausedAt = now)) else this
+        } else {
             val shift = (now - d.pausedAt).coerceAtLeast(0)
             update(d.copy(pausedAt = null, pausedMillis = d.pausedMillis + shift,
                 cardioStartedAt = d.cardioStartedAt?.plus(shift), strengthStartedAt = d.strengthStartedAt?.plus(shift)))

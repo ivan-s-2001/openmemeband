@@ -2,15 +2,11 @@ package club.touchtech.openmemeband.ui.workouts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -22,8 +18,6 @@ import club.touchtech.openmemeband.training.GymEntry
 import club.touchtech.openmemeband.training.gymTotals
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.OmbShapes
-import club.touchtech.openmemeband.ui.components.PillButton
-import club.touchtech.openmemeband.ui.components.PillStyle
 import club.touchtech.openmemeband.ui.components.ombSurface
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -57,28 +51,5 @@ internal fun WorkoutMetrics(entries: List<GymEntry>, extra: List<Pair<String, St
             Text(value, style = Omb.text.figureM, color = Omb.colors.text)
             Text(label, style = Omb.text.rowSub, color = Omb.colors.textSecondary)
         }
-    }
-}
-
-/** Persistent concise controls, omitted while the keyboard occupies the lower screen. */
-@Composable
-internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, onPause: () -> Unit) {
-    val c = Omb.colors
-    val paused = draft.pausedAt != null
-    val work = draft.workSeconds(now)
-    val seconds = work?.toLong() ?: draft.elapsedSeconds(now)
-    val timerLabel = stringResource(when {
-        paused -> R.string.gym_pause
-        work != null -> R.string.gym_set_duration
-        else -> R.string.gym_workout_elapsed
-    })
-    Row(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(timerLabel, style = Omb.text.meta, color = c.textSecondary)
-            Text(gymClock(seconds), style = Omb.text.figureM, color = c.text)
-        }
-        PillButton(stringResource(if (paused) R.string.gym_resume else R.string.gym_pause), onPause, Modifier.weight(1f),
-            style = PillStyle.TONAL, container = c.surface, icon = if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause, enabled = !busy)
     }
 }

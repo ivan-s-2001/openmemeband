@@ -34,7 +34,8 @@ private const val TABLE = "manual_training_records"
 internal class ManualTrainingStore(private val health: HealthStore) {
     fun load(): GymState {
         val db = health.readableDatabase
-        val draft = readDraft(db)
+        val saved = readDraft(db)
+        val draft = if (saved?.pausedAt != null) apply(GymAction.ResumeLegacyPause, System.currentTimeMillis()).draft else saved
         val history = db.query(TABLE, arrayOf("payload"), "id != ?", arrayOf(DRAFT_ID), null, null, "updated_at DESC").use { cursor ->
             buildList { while (cursor.moveToNext()) add(readSession(JSONObject(cursor.getString(0)))) }
         }
