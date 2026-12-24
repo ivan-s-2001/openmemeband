@@ -442,9 +442,18 @@ def meal_carousel_ru():
     tap("Добавить продукт","Добавить",scroll=3)
     y1=[rect(find(label))[1] for label in ("Штрихкод","Готовые блюда")]
     save_step("meal_color_first_ru_large")
-    carousel_swipe()
-    # A narrow screen has two fully legible cards, so swipe again to the end.
-    if find("Мои продукты",optional=True,seconds=2) is None:
+    # Move one viewport, then record the middle cards before going to the end.
+    w,h=size()
+    y=center(find("Штрихкод","Готовые блюда"))[1]
+    shell("input","swipe",str(int(w*.84)),str(y),str(int(w*.16)),str(y),"500")
+    time.sleep(.5)
+    middle=[n for n in dump().iter("node") if match(n,("Сохранённые приёмы","Рецепты")) and rect(n)[2]-rect(n)[0]>30]
+    if middle:
+        assert all(abs(rect(n)[1]-y1[0])<=2 for n in middle)
+        save_step("meal_color_middle_ru_large")
+    for _ in range(3):
+        if find("Мои продукты",optional=True,seconds=2) is not None:
+            break
         carousel_swipe()
     y2=[rect(find(label))[1] for label in ("Быстрая запись","Мои продукты")]
     assert max(y1+y2)-min(y1+y2)<=2,(y1,y2)
@@ -466,13 +475,17 @@ def component_journey():
     find("29 дней")
     save_step("full_stepper_ru_large")
     names = ("понедельник","вторник","среда","четверг","пятница","суббота","воскресенье")
-    nodes = []
-    for name in names:
-        node = find(name,scroll=3)
-        nodes.append(node)
-    rects = [rect(n) for n in nodes]
-    for x1,y1,x2,y2 in rects:
-        assert x2-x1 >= 90 and y2-y1 >= 90,(rects,"48dp targets expected at density 2")
+    # A UIAutomator node can be present as an 11px sliver at the viewport edge.
+    # Scroll the whole row group into the viewport before measuring touch areas.
+    rects = []
+    for _ in range(5):
+        tree = dump()
+        nodes = [next((n for n in tree.iter("node") if match(n,(name,))), None) for name in names]
+        rects = [rect(n) for n in nodes if n is not None]
+        if len(rects) == 7 and all(x2-x1 >= 90 and y2-y1 >= 90 for x1,y1,x2,y2 in rects):
+            break
+        swipe("down",tree)
+    assert len(rects) == 7 and all(x2-x1 >= 90 and y2-y1 >= 90 for x1,y1,x2,y2 in rects),(rects,"48dp targets expected at density 2")
     tap("воскресенье",scroll=3)
     save_step("seven_weekdays_ru_large")
     tap("По расписанию",scroll=4)

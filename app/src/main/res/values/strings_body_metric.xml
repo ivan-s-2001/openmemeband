@@ -73,4 +73,5 @@
     <string name="body_analysis_bone_note">Bone mass is an approximate model output, not bone density.</string>
     <string name="body_analysis_soft_lean_note">Soft fat-free mass is the residual excluding fat and estimated bone mass. It includes organs, muscle and water.</string>
     <string name="body_analysis_composition_approx">Estimated from saved impedance and profile.</string>
+    <string name="body_metric_legacy_chart_note">Estimated points only. Formula thresholds can cause jumps that are not real changes.</string>
 </resources>

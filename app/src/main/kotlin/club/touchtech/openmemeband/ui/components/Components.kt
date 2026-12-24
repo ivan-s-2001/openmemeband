@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -503,7 +505,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int? = null, container: Color = Om
 
 /** Segments reserve room for full translated labels; long or enlarged labels switch to stacked rows. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false, trackColor: Color = Omb.colors.surfaceContainer) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false, trackColor: Color = Omb.colors.surfaceContainer, scrollWhenNarrow: Boolean = false) {
     if (options.isEmpty()) return
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -511,10 +513,16 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     val widths = options.map { (_, label) ->
         with(density) { measurer.measure(AnnotatedString(label), style = style, softWrap = false, maxLines = 1).size.width.toDp().value }
     }
+    val wordWidths = options.map { (_, label) ->
+        label.split(Regex("\\s+")).maxOf { word ->
+            with(density) { measurer.measure(AnnotatedString(word), style = style, softWrap = false, maxLines = 1).size.width.toDp().value }
+        }
+    }
     BoxWithConstraints(modifier) {
-        val layout = segmentLayout(maxWidth.value, widths, equalWidth)
+        val layout = segmentLayout(maxWidth.value, widths, equalWidth, wordWidths)
         val equal = layout == SegmentLayout.EQUAL
-        val stack = layout == SegmentLayout.STACKED
+        val scroll = scrollWhenNarrow && layout == SegmentLayout.STACKED
+        val stack = layout == SegmentLayout.STACKED && !scroll
         val shape = if (stack) OmbShapes.banner else CircleShape
         val track = Modifier.clip(shape).background(trackColor).padding(4.dp).selectableGroup()
         if (stack) {
@@ -524,7 +532,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 }
             }
         } else {
-            Row(track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(if (scroll) track.horizontalScroll(rememberScrollState()) else track, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 options.forEach { (value, label) ->
                     SegmentItem(value == selected, label, if (equal) Modifier.weight(1f) else Modifier,
                         if (equal) 8.dp else 18.dp) { onSelect(value) }

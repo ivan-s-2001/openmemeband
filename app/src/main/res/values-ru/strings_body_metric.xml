@@ -73,4 +73,5 @@
     <string name="body_analysis_bone_note">Костная масса — приближённый расчёт. Не плотность костей.</string>
     <string name="body_analysis_soft_lean_note">Мягкая безжировая масса — остаток без жира и оценочной костной массы. Включает органы, мышцы и воду.</string>
     <string name="body_analysis_composition_approx">Расчёт по сохранённому биоимпедансу и профилю.</string>
+    <string name="body_metric_legacy_chart_note">Расчётные точки. Пороги формулы могут давать скачки без реального изменения.</string>
 </resources>
