@@ -279,7 +279,6 @@ def next_enabled(label):
     nodes=[n for n in tree.iter("node") if n.get("content-desc")==label]
     assert nodes, f"Missing next-week button {label}"
     for node in nodes:
-        # Compose may expose the icon as enabled while its enclosing button is disabled.
         chain=[node]
         while node in parents:
             node=parents[node]
@@ -340,12 +339,16 @@ try:
     tap("Manage products")
     find("Products")
     save_step("product_management")
-    for _ in range(5):
-        if find(*(("Profile",) if args.edition=="nutrition" else ("Today",)), seconds=2, optional=True):
-            break
-        back()
+    # Product library is a nested panel. Exercise the visible toolbar rather than
+    # sending Android Back repeatedly, which can close the activity after leaving a route.
+    for _ in range(3):
+        if not tap("Back",optional=True,seconds=2): break
+    # Start independent profile/calendar journey from a known fresh root.
+    shell("am","force-stop",PACKAGE)
+    launch()
+    time.sleep(2)
     if args.edition=="nutrition":
-        tap("Profile")
+        tap("Profile","Me")
         find("Theme",scroll=12)
         tap("Dark")
         assert_selected("Dark")
