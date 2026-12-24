@@ -10,5 +10,5 @@
     <string name="energy_observation_full">The diary and weight trend cover the window.</string>
     <string name="energy_observation_need_weight">More weigh-ins are needed to see the trend.</string>
     <string name="energy_observation_need_days">Confirm completed days for a more representative record.</string>
-    <string name="energy_observation_limit">These are observations, not energy expenditure or a nutrition target. Diary accuracy and health context are unknown. Goals remain unchanged.</string>
+    <string name="energy_observation_limit">Diary accuracy is limited. Not an assessment of expenditure or health; goals are unchanged.</string>
 </resources>

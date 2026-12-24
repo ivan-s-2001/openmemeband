@@ -214,7 +214,7 @@
     <string name="h_trend_week">Week</string>
     <string name="h_trend_month">Month</string>
     <string name="h_import_title">Import from Mi Fitness</string>
-    <string name="h_import_body">Fills in history the band no longer has. Ask Xiaomi for a copy of your data at account.xiaomi.com → Privacy → Manage your data → Mi Fitness. You get one or more zips and a password by email. Pick the zips here; everything is read on this phone. Data synced from the band always wins over imported data. Routes aren\'t imported: the export only links to them on Xiaomi\'s servers.</string>
+    <string name="h_import_body">Restore history not on the band.\n1. account.xiaomi.com → Privacy → Manage your data → Mi Fitness.\n2. Receive ZIP files and password by email.\n3. Select the ZIPs.\nFiles stay on this phone. Band data takes priority; route data is not included.</string>
     <string name="h_import_choose">Choose export files</string>
     <string name="h_import_progress">%1$d records so far</string>
     <string name="h_import_password_title">Export password</string>

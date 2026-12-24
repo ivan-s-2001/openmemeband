@@ -34,7 +34,7 @@
     <string name="profile_accept_step_goal">Цель: %1$d шагов/день</string>
     <string name="profile_step_goal_matches">Эта цель уже установлена.</string>
     <string name="profile_custom_goals">Мои ежедневные цели</string>
-    <string name="profile_custom_goals_hint">Стартовые ориентиры, не медицинские нормы. Выбирайте посильные цели.</string>
+    <string name="profile_custom_goals_hint">Выбирайте посильные цели, это не медицинские нормы.</string>
     <string name="profile_target_with_unit">%1$d · %2$s</string>
     <string name="profile_minutes_per_day">мин/день</string>
     <string name="profile_nutrition_activity">Обычная активность для расчёта питания</string>

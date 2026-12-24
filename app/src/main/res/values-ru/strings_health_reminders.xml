@@ -59,6 +59,6 @@
     <string name="reminder_positive_training">Тренировки записаны минимум в два дня за неделю.</string>
     <string name="reminder_positive_steps">Сегодня вы достигли своей цели по шагам. Можно порадоваться этому!</string>
     <string name="reminder_training_review">Уточнение упражнений</string>
-    <string name="reminder_training_review_hint">Напомнить вечером, если в записанной тренировке есть неразмеченные упражнения.</string>
+    <string name="reminder_training_review_hint">Вечером, если остались неуточнённые упражнения.</string>
     <string name="reminder_training_review_notification">Ты записал тренировку. Давай уточним упражнения.</string>
 </resources>

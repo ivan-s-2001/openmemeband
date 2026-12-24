@@ -27,7 +27,7 @@
     <string name="nutrition_diabetes_plate">½ овощи без крахмала · ¼ нежирный белок · ¼ углеводы. При диабете нормы индивидуальны.</string>
     <string name="nutrition_clinical_limit">При диабете, болезнях почек, беременности или восстановлении согласуйте нормы с врачом.</string>
     <string name="nutrition_diabetes_guidelines">Клинические рекомендации · Минздрав РФ</string>
-    <string name="nutrition_manual_clinical">Укажите подходящие вам индивидуальные нормы, включая назначенные специалистом. Автоматически лечебные нормы не выставляются.</string>
+    <string name="nutrition_manual_clinical">Введите свои нормы, в том числе назначенные врачом. Лечебные нормы не рассчитываются.</string>
     <string name="profile_apply_suggested_plan">Принять план</string>
     <string name="profile_suggested_plan_values">Цель %1$s кг · темп %2$s кг/нед</string>
     <string name="profile_plan_preview">Расчёт питания по этому плану</string>

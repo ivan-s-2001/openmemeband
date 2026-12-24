@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +43,7 @@ import club.touchtech.openmemeband.bandManager
 import club.touchtech.openmemeband.data.LinkState
 import club.touchtech.openmemeband.health.ActivitySyncer
 import club.touchtech.openmemeband.ui.components.ChartScrub
+import club.touchtech.openmemeband.ui.components.InfoButton
 import club.touchtech.openmemeband.ui.components.dimmedUnless
 import club.touchtech.openmemeband.ui.theme.Omb
 import club.touchtech.openmemeband.ui.theme.OmbText as Text
@@ -101,6 +105,29 @@ internal fun TileTitle(@DrawableRes icon: Int, label: String, iconTint: Color, l
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(painterResource(icon), null, Modifier.size(18.dp), tint = iconTint)
         Text(label, style = Omb.text.tileLabel, color = labelColor)
+    }
+}
+
+/**
+ * A consistent two-line header for health metrics. The title and help action always
+ * have their own row; the reading/status wrap independently at large font sizes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MetricStatusHeader(@DrawableRes icon: Int, title: String, onInfo: () -> Unit,
+    infoTitle: String = title, foreground: Color = Omb.colors.text,
+    iconTint: Color = Omb.colors.primary, supporting: Color = Omb.colors.textSecondary,
+    status: @Composable (() -> Unit)? = null, reading: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { TileTitle(icon, title, iconTint, foreground) }
+            InfoButton(stringResource(R.string.info_about, infoTitle), supporting, onInfo)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            reading()
+            status?.invoke()
+        }
     }
 }
 

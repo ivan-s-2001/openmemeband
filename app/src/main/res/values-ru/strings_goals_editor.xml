@@ -1,12 +1,12 @@
 <resources>
     <string name="goals_editor_title">Кольца и цели</string>
-    <string name="goals_editor_hint">Нажмите для изменения, стрелка меняет порядок. Скрытые цели сохраняются.</string>
+    <string name="goals_editor_hint">Цель — изменить, стрелка — порядок. Скрытые цели сохраняются.</string>
     <string name="goals_editor_visible">На главной · %1$d из %2$d</string>
     <string name="goals_editor_other">Другие цели</string>
     <string name="goals_editor_done">Готово</string>
     <string name="goals_editor_move_up">Поднять: %1$s</string>
     <string name="goals_editor_add">Показать: %1$s</string>
-    <string name="goals_editor_limit">Чтобы добавить кольцо, уберите одно из выбранных.</string>
+    <string name="goals_editor_limit">Уберите одно кольцо, чтобы добавить другое.</string>
     <string name="goals_editor_profile_hint">Значения целей, выбор и порядок колец</string>
     <string name="goals_editor_recommendations">Рекомендации по активности</string>
 </resources>

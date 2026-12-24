@@ -27,7 +27,7 @@
     <string name="nutrition_diabetes_plate">½ non-starchy vegetables · ¼ lean protein · ¼ quality carbs. Diabetes targets are individual.</string>
     <string name="nutrition_clinical_limit">Diabetes, kidney disease, pregnancy or recovery? Use targets agreed with your clinician.</string>
     <string name="nutrition_diabetes_guidelines">Clinical guidance · Ministry of Health of Russia</string>
-    <string name="nutrition_manual_clinical">Enter the targets individually chosen for you, including recommendations from a healthcare professional. No automatic disease-specific values are used.</string>
+    <string name="nutrition_manual_clinical">Enter your own targets, including clinician advice. Medical targets are not calculated.</string>
     <string name="profile_apply_suggested_plan">Use suggested plan</string>
     <string name="profile_suggested_plan_values">Target %1$s kg · pace %2$s kg/week</string>
     <string name="profile_plan_preview">Estimated nutrition for this plan</string>

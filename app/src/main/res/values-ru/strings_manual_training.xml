@@ -91,7 +91,7 @@
     <string name="gym_own_history_empty">Здесь появятся завершённые тренировки.</string>
     <string name="gym_catalog_empty">Упражнения не найдены</string>
     <string name="gym_exercise_history_empty">Нет записанных подходов для этого упражнения.</string>
-    <string name="gym_manual_goal_hint">Это ваша цель на день. В этой версии учитываются только завершённые тренировки, записанные в приложении.</string>
+    <string name="gym_manual_goal_hint">Цель на день. Учитываются завершённые тренировки в приложении.</string>
     <string name="gym_daily_target">Тренировок в день: %1$d</string>
     <string name="gym_exercise_walking">Ходьба</string>
     <string name="gym_exercise_running">Бег</string>
@@ -327,7 +327,7 @@
     <string name="gym_catalog">Каталог упражнений</string>
     <string name="gym_use_previous">Повторить прошлый</string>
     <string name="gym_edit_history">Редактировать тренировку</string>
-    <string name="gym_review_explanation">Уточните упражнение или оставьте своё. Подходы и исходное название сохранятся.</string>
+    <string name="gym_review_explanation">Уточните название или оставьте своё. Подходы и исходная запись сохранятся.</string>
     <string name="gym_original_name">Записано: %1$s</string>
     <string name="gym_program_history">История программы</string>
     <string name="gym_continue_round">Новый круг</string>

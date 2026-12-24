@@ -20,7 +20,7 @@
     <string name="trends_never_synced">Not synced yet</string>
     <string name="trends_range">%1$s – %2$s</string>
     <string name="trends_empty_title">Nothing synced for these days</string>
-    <string name="trends_empty_body">Connect your band to sync.</string>
+    <string name="trends_empty_body">Add a record or sync your band.</string>
 
     <!-- Trends: goals card -->
     <string name="trends_goal_calories">Calories</string>
@@ -128,11 +128,11 @@
     <string name="trends_form_neutral">Steady</string>
     <string name="trends_form_building">Higher load</string>
     <string name="trends_form_overreaching">Heavy stretch</string>
-    <string name="trends_form_very_fresh_about">Recent load is well below your 6-week average.</string>
-    <string name="trends_form_fresh_about">Recent load is lighter than your 6-week average.</string>
-    <string name="trends_form_neutral_about">Recent load matches your 6-week average.</string>
-    <string name="trends_form_building_about">Recent load is higher than your 6-week average.</string>
-    <string name="trends_form_overreaching_about">Load is well above the 6-week average. Rest if tired.</string>
+    <string name="trends_form_very_fresh_about">Load is well below your usual level.</string>
+    <string name="trends_form_fresh_about">Load is below your usual level.</string>
+    <string name="trends_form_neutral_about">Load is close to your usual level.</string>
+    <string name="trends_form_building_about">Load is above your usual level.</string>
+    <string name="trends_form_overreaching_about">Load rose sharply. Rest if tired.</string>
     <plurals name="trends_form_pending">
         <item quantity="one">%1$d day of history · settles after %2$d</item>
         <item quantity="other">%1$d days of history · settles after %2$d</item>
@@ -161,20 +161,20 @@
     <string name="info_about">About %1$s</string>
     <string name="info_heading_what">What it is</string>
     <string name="info_heading_how">How to look at it</string>
-    <string name="info_hrv_what">Overnight HRV (RMSSD, in milliseconds) measures the tiny natural variations in time between heartbeats while you sleep, estimated from your band’s wrist pulse sensor.</string>
-    <string name="info_hrv_how">There is no universal “good” number — normal HRV varies widely from person to person (roughly 20 to 100+ ms) and shifts with age. Only compare against your own usual range, and watch multi-day trends rather than one night. A lower night is common after a late meal, poor sleep, travel, alcohol or a hard session, and usually bounces back on its own.</string>
-    <string name="info_form_what">Form compares two rolling averages of your workout load: Fitness (roughly the last 6 weeks) minus Fatigue (roughly the last week).</string>
-    <string name="info_form_how">A negative number is not bad — it simply means this week has been busier than your 6-week average, which is normal whenever you ramp up. A positive number means a lighter stretch or rest period. Use it as context alongside how your body actually feels, not as a grade.</string>
-    <string name="info_readiness_what">A 0–100 check-in combining your overnight HRV, sleep score, resting heart rate and recent training load, each compared against your own recent baseline.</string>
-    <string name="info_readiness_how">Treat it as a rough summary rather than a rule. Wrist sensors can be noisy and a single lower morning doesn’t mean you need to skip activity — always trust how you feel over a calculated score.</string>
-    <string name="info_load_what">Your band’s 7-day rolling total of workout load, estimated from heart rate and duration across your recorded workouts.</string>
-    <string name="info_load_how">The band labels the total relative to your recent weeks. Higher isn’t automatically better — steady load with recovery days is usually more sustainable than chasing big spikes.</string>
-    <string name="info_vitality_what">Your band’s 7-day rolling activity points earned from low, medium and high intensity movement, with a weekly target of 100.</string>
-    <string name="info_vitality_how">Points come from everyday movement as well as workouts, so normal walks and chores count too. It’s a gentle weekly rhythm guide, not something you need to max out every day.</string>
-    <string name="info_recovery_what">Your band’s estimate of how many hours until your body returns to baseline after recent workouts.</string>
-    <string name="info_recovery_how">It is only a rough estimate based on workout heart rate. You don’t have to stay completely still until it hits zero — easy movement, stretching or light sessions are usually fine.</string>
-    <string name="info_vo2_what">Your band’s estimate of aerobic capacity (maximum oxygen uptake), updated from outdoor runs and brisk walks with heart rate and pace.</string>
-    <string name="info_vo2_how">Wrist-based estimates can shift with heat, hills, fatigue or GPS noise. Look at changes over months rather than week-to-week numbers, and remember the age bands are only broad averages.</string>
+    <string name="info_hrv_what">HRV (RMSSD) is the variation in time between heartbeats during sleep, estimated in milliseconds by your band.</string>
+    <string name="info_hrv_how">Your usual range is personal. Watch several days. Sleep, travel, alcohol and exercise can affect HRV.</string>
+    <string name="info_form_what">Difference between your 6-week and 1-week load averages.</string>
+    <string name="info_form_how">Negative: this week is above average; positive: below. Check how you feel, too.</string>
+    <string name="info_readiness_what">A 0–100 estimate from sleep, HRV, resting pulse and load compared with your usual values.</string>
+    <string name="info_readiness_how">An estimate, not a rule. Wrist sensors can be wrong; how you feel matters.</string>
+    <string name="info_load_what">7-day training load, estimated from heart rate and workout duration.</string>
+    <string name="info_load_how">Compare weeks. Regular activity and rest are better than sudden spikes.</string>
+    <string name="info_vitality_what">Movement points over 7 days. The band’s weekly goal is 100.</string>
+    <string name="info_vitality_how">Walks, daily tasks and workouts count. No need to reach 100 every day.</string>
+    <string name="info_recovery_what">Estimated recovery time after exercise, based on your workout heart rate.</string>
+    <string name="info_recovery_how">A guide, not a restriction on movement. Choose activity based on how you feel.</string>
+    <string name="info_vo2_what">Estimated maximum oxygen uptake (VO₂ max) from outdoor pace and heart rate.</string>
+    <string name="info_vo2_how">Weather, hills, fatigue and GPS affect estimates. Watch trends over months.</string>
     <!-- Sleep screen: overnight HRV in ms -->
     <string name="sleep_hrv_value">%1$d ms</string>
     <string name="sleep_hrv">Overnight HRV</string>
