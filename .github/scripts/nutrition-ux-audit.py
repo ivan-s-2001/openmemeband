@@ -690,6 +690,10 @@ try:
         find("Lat pulldown", scroll=4)
         save_step("training_technique_preserves_draft")
         tap("Actions", "Действия")
+        # A populated workout first opens its action sheet (observed on API35).
+        # Select the actual destructive action before testing the confirmation.
+        if find("Discard this unfinished workout?", "Удалить незавершённую тренировку?", "Удалить черновик тренировки?", optional=True, seconds=2) is None:
+            tap("Discard draft", "Удалить черновик", scroll=3)
         find("Discard this unfinished workout?", "Удалить незавершённую тренировку?", "Удалить черновик тренировки?", scroll=3)
         save_step("training_discard_confirmation")
         tap("Discard draft", "Удалить черновик", scroll=3)
