@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -46,7 +48,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () -> Unit,
-    excludedIds: Set<String> = emptySet(), onAdd: (GymExercise, Boolean, GymValue) -> Unit) {
+    excludedIds: Set<String> = emptySet(), allowEmptyTarget: Boolean = false, onAdd: (GymExercise, Boolean, GymValue?) -> Unit) {
     // All fields belong to the stable dialog, not a lazy-list item's rememberSaveable key.
     var name by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -56,6 +58,9 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     var mass by rememberSaveable { mutableStateOf("") }
     var seconds by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val targetFocus = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    var focusTarget by remember { mutableStateOf(false) }
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
     val catalog = remember(state.customExercises, excludedIds) { state.exercises.filterNot { it.id in excludedIds } }
     val known = remember(selected, catalog) { selected?.let { id -> catalog.firstOrNull { it.id == id } } }
@@ -63,7 +68,8 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
     val measure = known?.measure ?: manualMeasure
     val previous = remember(state, known) { known?.let { state.previousActual(it.id) } }
     val recent = remember(state) { state.recent() }
-    val candidates = rememberGymMatches(rememberGymLabels(catalog), name, recent, if (name.isBlank()) 6 else 5).orEmpty()
+    val matches = rememberGymMatches(rememberGymLabels(catalog), name, recent, if (name.isBlank()) 6 else 5)
+    val candidates = matches.orEmpty()
     fun setInputs(value: GymValue?) {
         reps = value?.reps?.toString().orEmpty()
         mass = value?.grams?.let(::kg).orEmpty()
@@ -75,70 +81,96 @@ internal fun QuickExerciseSheet(state: GymState, busy: Boolean, onDismiss: () ->
         GymMeasure.REPS -> GymValue(reps.toIntOrNull())
         GymMeasure.DURATION -> GymValue(seconds = seconds.toIntOrNull())
     }
-    val allowed = name.isNotBlank() && pending.validFor(known ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft"))
+    val validationExercise = remember(known, measure) { known ?: CustomGymExercise.create("draft", GymMuscle.UNKNOWN, measure, "draft") }
+    val valid = pending.validFor(validationExercise)
+    val emptyTarget = reps.isBlank() && mass.isBlank() && seconds.isBlank()
+    val allowed = name.isNotBlank() && (valid || (allowEmptyTarget && emptyTarget))
+    val heading = when (excludedIds.size) {
+        0 -> R.string.gym_add_one_exercise
+        1 -> R.string.gym_create_superset_action
+        else -> R.string.gym_add_superset_member_action
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(Unit) {
             if (!focusedOnce) { delay(120); focusedOnce = true; focus.requestFocus(); keyboard?.show() }
         }
-        ActionPage(stringResource(R.string.gym_add_exercises), onDismiss, footer = {
-            PillButton(stringResource(R.string.gym_add_selected), {
+        LaunchedEffect(focusTarget, selected, busy) {
+            if (focusTarget && selected != null && !busy) {
+                listState.scrollToItem(1)
+                withFrameNanos { }
+                runCatching { targetFocus.requestFocus() }
+                keyboard?.show()
+                focusTarget = false
+            }
+        }
+        ActionPage(stringResource(heading), onDismiss, listState = listState, footer = {
+            PillButton(stringResource(heading), {
                 val item = known ?: CustomGymExercise.create(name.trim(), GymMuscle.UNKNOWN, measure)
                 keyboard?.hide()
-                onAdd(item, known == null, pending)
+                onAdd(item, known == null, pending.takeIf { valid })
             }, Modifier.fillMaxWidth(), large = true, enabled = !busy && allowed)
         }) {
             item(key = "manual-name") {
                 FilledField(stringResource(R.string.gym_exercise_free_name), name, {
                     name = it.take(100).filterNot(Char::isISOControl)
-                    if (selectedName != null && name != selectedName) { selected = null; selectedName = null }
-                }, focusUnderlineOnly = true, fieldModifier = Modifier.focusRequester(focus), imeAction = ImeAction.Next)
+                    if (selectedName != null && name != selectedName) { selected = null; selectedName = null; focusTarget = false }
+                }, focusUnderlineOnly = true, fieldModifier = Modifier.focusRequester(focus), imeAction = ImeAction.Next, autoCorrectEnabled = false)
             }
-            item(key = "manual-measurement") {
-                DetailCard {
-                    Text(stringResource(R.string.gym_measure_title), style = Omb.text.cardTitle, color = Omb.colors.text)
-                    EqualHeightCards(GymMeasure.entries, maxColumns = 2, minWidth = 112.dp, gap = 6.dp) { option, modifier ->
-                        PillButton(gymMeasureLabel(option), {
-                            if (option != measure) {
-                                manualMeasure = option
-                                selected = null; selectedName = null
-                                setInputs(null)
-                            }
-                        }, modifier, style = if (option == measure) PillStyle.FILLED else PillStyle.TONAL)
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else 2
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
-                            if (measure == GymMeasure.DURATION) NumberField(stringResource(R.string.gym_seconds), seconds, { seconds = it }, Modifier.fillMaxWidth(), !busy, container = Omb.colors.surface)
-                            else {
-                                if (measure != GymMeasure.REPS) NumberField(stringResource(if (measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
-                                    mass, { mass = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, decimal = true, imeAction = ImeAction.Next, container = Omb.colors.surface)
-                                NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, container = Omb.colors.surface)
-                            }
-                        }
-                    }
-                    if (previous != null) {
-                        Text(stringResource(R.string.gym_previous_value, valueLabel(previous)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
-                        PillButton(stringResource(R.string.gym_use_previous), { setInputs(previous) }, style = PillStyle.TONAL)
-                    }
-                }
+            if (known == null && name.isNotBlank() && matches == null) item(key = "manual-search-pending") {
+                Text(stringResource(R.string.gym_search_pending), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
             if (known == null && candidates.isNotEmpty()) item {
-                SectionTitle(stringResource(if (name.isBlank()) R.string.gym_recent_exercises else R.string.gym_optional_matches))
+                SectionTitle(stringResource(if (name.isBlank() && candidates.all { it.first.id in recent }) R.string.gym_recent_exercises else if (name.isBlank()) R.string.gym_catalog else R.string.gym_optional_matches))
             }
             if (known == null && candidates.isNotEmpty()) item {
                 RowGroup {
                     candidates.forEach { (exercise, label) ->
                         row {
                             TrainingExerciseRow(exercise, label, onClick = {
-                                selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure
-                                setInputs(state.previousActual(exercise.id))
-                                keyboard?.hide()
+                                if (!busy) {
+                                    selected = exercise.id; selectedName = label; name = label; manualMeasure = exercise.measure
+                                    setInputs(state.previousActual(exercise.id))
+                                    focusTarget = true
+                                }
                             })
                         }
                     }
                 }
             }
+            item(key = "manual-measurement") {
+                DetailCard {
+                    Text(stringResource(R.string.gym_measure_title), style = Omb.text.cardTitle, color = Omb.colors.text)
+                    if (known != null) Text(gymMeasureLabel(measure), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    else EqualHeightCards(GymMeasure.entries, maxColumns = 2, minWidth = 112.dp, gap = 6.dp) { option, modifier ->
+                        PillButton(gymMeasureLabel(option), {
+                            if (option != measure) {
+                                manualMeasure = option
+                                selected = null; selectedName = null
+                                setInputs(null)
+                            }
+                        }, modifier, style = if (option == measure) PillStyle.FILLED else PillStyle.TONAL, enabled = !busy)
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val columns = if (maxWidth < 248.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 1 else 2
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
+                            if (measure == GymMeasure.DURATION) NumberField(stringResource(R.string.gym_seconds), seconds, { seconds = it }, Modifier.fillMaxWidth(), !busy, container = Omb.colors.surface, fieldModifier = Modifier.focusRequester(targetFocus))
+                            else {
+                                if (measure != GymMeasure.REPS) NumberField(stringResource(if (measure == GymMeasure.ASSISTANCE) R.string.gym_assistance else R.string.gym_mass),
+                                    mass, { mass = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, decimal = true, imeAction = ImeAction.Next, container = Omb.colors.surface, fieldModifier = Modifier.focusRequester(targetFocus))
+                                NumberField(stringResource(R.string.gym_reps), reps, { reps = it }, Modifier.weight(1f).fillMaxRowHeight(), !busy, container = Omb.colors.surface, fieldModifier = if (measure == GymMeasure.REPS) Modifier.focusRequester(targetFocus) else Modifier)
+                            }
+                        }
+                    }
+                    if (allowEmptyTarget && emptyTarget) Text(stringResource(R.string.gym_add_without_values_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    else if (allowEmptyTarget && !valid) Text(stringResource(R.string.gym_complete_or_clear_values), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                    if (previous != null && pending != previous) {
+                        Text(stringResource(R.string.gym_previous_value, valueLabel(previous)), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
+                        PillButton(stringResource(R.string.gym_use_previous), { setInputs(previous) }, style = PillStyle.TONAL)
+                    }
+                }
+            }
+
         }
     }
 }

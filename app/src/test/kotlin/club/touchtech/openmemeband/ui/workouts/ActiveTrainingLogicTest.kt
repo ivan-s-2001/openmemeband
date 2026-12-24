@@ -153,6 +153,13 @@ class ActiveTrainingLogicTest {
         }
     }
 
+    @Test fun memberAddedInLaterRoundNumbersItsOwnSetsFromOne() {
+        val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 4, roundStarts = mapOf("leg_curl" to 3))
+        assertEquals(1, block.memberSetNumber(club.touchtech.openmemeband.training.GymSlot("b", 3, "leg_curl")))
+        assertEquals(2, block.memberSetNumber(club.touchtech.openmemeband.training.GymSlot("b", 4, "leg_curl")))
+        assertEquals(3, block.memberSetNumber(club.touchtech.openmemeband.training.GymSlot("b", 3, "squat")))
+    }
+
     @Test fun unequalPlanDoesNotMakeAnUnscheduledMemberCurrent() {
         val block = GymBlock("b", GymGroup.CIRCUIT, listOf("squat", "leg_curl"), 2, roundEnds = mapOf("squat" to 1))
         val a = club.touchtech.openmemeband.training.GymSlot("b", 1, "squat")

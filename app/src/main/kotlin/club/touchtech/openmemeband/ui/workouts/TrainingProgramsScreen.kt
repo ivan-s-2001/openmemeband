@@ -247,7 +247,8 @@ private fun ProgramEditor(original: GymProgram?, state: GymState, busy: Boolean,
             DeleteButton(stringResource(R.string.gym_remove_program), { removing = true }, Modifier.fillMaxWidth(), enabled = !busy)
         }
     }
-    if (picking) QuickExerciseSheet(state, busy, onDismiss = { picking = false }) { exercise, fresh, value ->
+    if (picking) QuickExerciseSheet(state, busy, onDismiss = { picking = false }) { exercise, fresh, initial ->
+        val value = requireNotNull(initial)
         if (fresh) createExercise(exercise)
         blocks = blocks + GymBlock(UUID.randomUUID().toString(), GymGroup.SINGLE, listOf(exercise.id), 1,
             mapOf(exercise.id to value), 90, exerciseDefinitions = mapOf(exercise.id to exercise))

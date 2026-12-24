@@ -292,7 +292,7 @@ sealed interface GymAction {
     data class NormalizeExercise(val exercise: GymExercise) : GymAction
     data class RemoveExercise(val id: String) : GymAction
     data class AddBlock(val group: GymGroup, val exercises: List<String>, val initialRounds: Int? = null, val freeFlow: Boolean = false) : GymAction
-    data class AddSingles(val exercises: List<String>, val initialRounds: Int? = null) : GymAction
+    data class AddSingles(val exercises: List<String>, val initialRounds: Int? = null, val freeFlow: Boolean = false) : GymAction
     data class QuickAdd(val exercise: GymExercise, val blockId: String? = null, val initial: GymValue? = null) : GymAction
     data class AddToBlock(val blockId: String, val exerciseIds: List<String>) : GymAction
     data class SelectSlot(val slot: GymSlot) : GymAction
@@ -374,17 +374,16 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             else require(existing.measure == item.measure)
             // New identity and workout addition are a single transaction.
             val withExercise = if (existing == null) copy(customExercises = customExercises + item) else this
-            val added = withExercise.applyAction(if (action.blockId == null) GymAction.AddSingles(listOf(item.id), 1)
+            val free = draft.programName == null && draft.appointmentId == null
+            val added = withExercise.applyAction(if (action.blockId == null) GymAction.AddSingles(listOf(item.id), 1, freeFlow = free)
             else GymAction.AddToBlock(action.blockId, listOf(item.id)), now, nextId)
             if (added.draft == draft) return this
             val block = added.draft?.selectedBlock ?: return this
             val slot = added.draft.nextPendingFor(block, item.id) ?: return added
             val initial = action.initial
-            val prospective = if (action.blockId == null && draft.programName == null && draft.appointmentId == null)
-                added.copy(draft = added.draft.copy(blocks = added.draft.blocks.map { if (it.id == block.id) it.copy(freeFlow = true) else it })) else added
-            val withTarget = if (initial == null) prospective else {
+            val withTarget = if (initial == null) added else {
                 require(initial.validFor(item))
-                prospective.applyAction(GymAction.SetPendingTarget(slot, initial, GymSetKind.WORKING), now, nextId)
+                added.applyAction(GymAction.SetPendingTarget(slot, initial, GymSetKind.WORKING), now, nextId)
             }
             return withTarget.applyAction(GymAction.SelectSlot(slot), now, nextId)
         }
@@ -436,23 +435,24 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
     }
     val d = draft ?: return this
     fun update(next: GymDraft) = copy(draft = next)
-    fun newBlock(group: GymGroup, ids: List<String>, rounds: Int?): GymBlock =
+    fun newBlock(group: GymGroup, ids: List<String>, rounds: Int?, freeFlow: Boolean = false): GymBlock =
         GymBlock(nextId(), group, ids, plannedRounds = rounds,
-            targets = if (rounds != null) ids.associateWith { previous(it) } else emptyMap(),
-            exerciseDefinitions = ids.associateWith { exercise(it) })
+            targets = if (rounds == null) emptyMap() else if (freeFlow) ids.mapNotNull { id -> previousActual(id)?.let { id to it } }.toMap()
+                else ids.associateWith { previous(it) },
+            exerciseDefinitions = ids.associateWith { exercise(it) }, freeFlow = freeFlow)
     return when (action) {
         GymAction.Start, is GymAction.StartProgram, is GymAction.RepeatSession, is GymAction.StartAppointment, is GymAction.SaveProgram,
         is GymAction.RemoveProgram, is GymAction.Schedule, is GymAction.RemoveAppointment, is GymAction.MoveAppointment, is GymAction.SaveExercise,
         is GymAction.RemoveExercise, is GymAction.SaveSession, is GymAction.RemoveSession, is GymAction.QuickAdd, is GymAction.NormalizeExercise -> this
         is GymAction.AddBlock -> {
             require(d.pausedAt == null && !d.isPerforming)
-            val block = newBlock(action.group, action.exercises.toList(), action.initialRounds).copy(freeFlow = action.freeFlow)
+            val block = newBlock(action.group, action.exercises.toList(), action.initialRounds, action.freeFlow)
             update(d.copy(blocks = d.blocks + block, selectedBlockId = block.id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.AddSingles -> {
             require(d.pausedAt == null && !d.isPerforming)
             require(action.exercises.size in 1..50 && action.exercises.distinct().size == action.exercises.size)
-            val added = action.exercises.map { newBlock(GymGroup.SINGLE, listOf(it), action.initialRounds) }
+            val added = action.exercises.map { newBlock(GymGroup.SINGLE, listOf(it), action.initialRounds, action.freeFlow) }
             update(d.copy(blocks = d.blocks + added, selectedBlockId = added.first().id, selectedSlot = null, roundBoundary = null))
         }
         is GymAction.AddToBlock -> {
@@ -464,8 +464,9 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val ids = block.exerciseIds + additions
             val definitions = block.exerciseDefinitions + additions.associateWith { exercise(it) }
             val extra = additions.associateWith { previous(it) }
+            val initialTargets = if (block.freeFlow) additions.mapNotNull { id -> previousActual(id)?.let { id to it } }.toMap() else extra
             val updated = block.copy(group = GymGroup.CIRCUIT, exerciseIds = ids,
-                targets = block.targets + extra, exerciseDefinitions = definitions,
+                targets = block.targets + initialTargets, exerciseDefinitions = definitions,
                 roundTargets = block.roundTargets.map { it + extra },
                 roundKinds = block.roundKinds.map { it + additions.associateWith { GymSetKind.WORKING } },
                 roundStarts = block.roundStarts + additions.associateWith { first })

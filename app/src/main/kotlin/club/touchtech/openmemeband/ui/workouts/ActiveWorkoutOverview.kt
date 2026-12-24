@@ -122,16 +122,16 @@ internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, on
             style = PillStyle.TONAL, container = c.surface, icon = if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause, enabled = !busy)
     }
     val rest: @Composable (Modifier) -> Unit = { modifier ->
-        PillButton(stringResource(R.string.gym_rest_title), onRest, modifier, style = PillStyle.TONAL,
+        PillButton(stringResource(if (resting > 0) R.string.gym_rest_title else R.string.gym_rest_settings_short), onRest, modifier, style = PillStyle.TONAL,
             container = if (resting > 0) c.primaryContainer else c.surface, content = if (resting > 0) c.onPrimaryContainer else c.text,
             icon = R.drawable.ic_schedule, enabled = !busy)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        if (maxWidth < (if (paused) 340.dp else 294.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+        if (maxWidth < 430.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 timer(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pause(Modifier.weight(1f)); rest(Modifier.weight(1f))
+                EqualHeightCards(listOf(true, false), maxColumns = 2, minWidth = 128.dp, gap = 8.dp) { isPause, modifier ->
+                    if (isPause) pause(modifier) else rest(modifier)
                 }
             }
         } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

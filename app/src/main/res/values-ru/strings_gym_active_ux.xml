@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gym_workout_actions">Действия</string>
-    <string name="gym_set_count_compact">Записано: %1$d</string>
+    <string name="gym_set_count_compact">Подходов: %1$d</string>
     <string name="gym_plan_progress_compact">Подходы: %1$d/%2$d</string>
     <string name="gym_start_timer">Запустить таймер</string>
     <string name="gym_prev_exercise_short">Предыдущее</string>

@@ -111,7 +111,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         }
     }
     val currentExercise = current?.let { currentBlock?.exercise(it.exerciseId) }
-    val initial = current?.let { draft.activeValue ?: currentBlock?.targetFor(it.round, it.exerciseId) ?: activeState.previous(it.exerciseId) }
+    val initial = current?.let { draft.activeValue ?: currentBlock?.targetFor(it.round, it.exerciseId) ?: if (currentBlock?.freeFlow == true) activeState.previousActual(it.exerciseId) else activeState.previous(it.exerciseId) }
     var reps by rememberSaveable(current?.blockId, current?.exerciseId, current?.round) { mutableStateOf(initial?.reps?.toString().orEmpty()) }
     var mass by rememberSaveable(current?.blockId, current?.exerciseId, current?.round) { mutableStateOf(initial?.grams?.let(::kg).orEmpty()) }
     var seconds by rememberSaveable(current?.blockId, current?.exerciseId, current?.round) { mutableStateOf<String?>(null) }
@@ -183,7 +183,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         ExerciseMainAction.BACK -> R.string.gym_to_workout
     })
     val stopLabel = stringResource(stopResource)
-    val canStop = draft.selectedBlockId == block.id
+    val canStop = draft.selectedBlockId == block.id && draft.pausedAt == null
     fun requestStop() {
         if (draft.isPerforming || (draft.roundBoundary == null && !draft.completed(block))) confirmingStop = true else finishGroup()
     }
@@ -260,12 +260,12 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         if (recorded.isNotEmpty()) {
             Text(stringResource(R.string.gym_recorded_sets_title), style = Omb.text.rowSub, color = c.textSecondary)
             Column(Modifier.fillMaxWidth().ombSurface(fieldSurface, OmbShapes.inner).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                recorded.forEach { set -> CompactSetRow(set, !busy && draft.pausedAt == null && set.actual != null) { editing = set } }
+                recorded.forEach { set -> CompactSetRow(set, block.memberSetNumber(set.slot), !busy && draft.pausedAt == null && set.actual != null) { editing = set } }
             }
         }
         if (currentSet != null) Column(Modifier.fillMaxWidth().bringIntoViewRequester(focusForm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.gym_round_only, currentSet.slot.round), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.gym_round_only, block.memberSetNumber(currentSet.slot)), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
                 PillButton(setKindLabel(kind), { choosingKind = true }, Modifier.widthIn(max = 152.dp), style = PillStyle.TONAL, container = fieldSurface,
                     enabled = !busy && draft.pausedAt == null)
             }
@@ -289,7 +289,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 val timerAvailable = exercise.measure == GymMeasure.DURATION && resting == 0
                 if (timerAvailable || (prev != null && prev != value)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (timerAvailable) PillButton(stringResource(R.string.gym_start_timer),
-                        { manual.act(GymAction.StartSet(current, value, kind)) { seconds = null } }, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy && valid)
+                        { manual.act(GymAction.StartSet(current, null, kind)) { seconds = null } }, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
                     if (prev != null && prev != value) PillButton(stringResource(R.string.gym_use_previous), {
                         reps = prev.reps?.toString().orEmpty(); mass = prev.grams?.let(::kg).orEmpty(); seconds = prev.seconds?.toString()
                     }, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
@@ -304,7 +304,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 if (future.size > 1) PillButton(stringResource(if (showingAllSets) R.string.gym_show_fewer_sets else R.string.gym_show_plan_sets), { showingAllSets = !showingAllSets }, style = PillStyle.TEXT)
             }
             Column(Modifier.fillMaxWidth().ombSurface(fieldSurface, OmbShapes.inner).padding(horizontal = 8.dp)) {
-                (if (showingAllSets) future else future.take(1)).forEach { set -> CompactSetRow(set, !busy && draft.pausedAt == null && !draft.isPerforming && block.plannedRounds != null) { editing = set } }
+                (if (showingAllSets) future else future.take(1)).forEach { set -> CompactSetRow(set, block.memberSetNumber(set.slot), !busy && draft.pausedAt == null && !draft.isPerforming && block.plannedRounds != null) { editing = set } }
             }
         }
     }
@@ -318,7 +318,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             }
         }
     }
-    ActionPage(draft.programName ?: stringResource(R.string.gym_title), back, listState = listState, actions = {
+    ActionPage(draft.programName ?: stringResource(R.string.gym_start_free), back, listState = listState, actions = {
         if (activeRef != null && (!expanded || ref != activeRef || boundaryReviewId != null)) {
             val returnLabel = if (roundDecision != null) R.string.gym_return_round_summary else R.string.gym_go_current_short
             PillButton(stringResource(returnLabel), { boundaryReviewId = null; browse(activeRef) }, style = PillStyle.TEXT, enabled = !busy)
@@ -377,7 +377,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         PillButton(stopLabel, { confirmingStop = false; finishGroup() }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
         PillButton(stringResource(R.string.gym_cancel), { confirmingStop = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT)
     }
-    if (addingStandalone) QuickExerciseSheet(activeState, busy, onDismiss = { addingStandalone = false }) { added, _, target ->
+    if (addingStandalone) QuickExerciseSheet(activeState, busy, onDismiss = { addingStandalone = false }, allowEmptyTarget = draft.programName == null && draft.appointmentId == null) { added, _, target ->
         manual.act(GymAction.QuickAdd(added, initial = target)) {
             addingStandalone = false
             manual.state.value?.draft?.slot?.ref()?.let(::browse)
@@ -385,7 +385,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }
     addingGroupId?.let { targetId ->
         draft.blocks.firstOrNull { it.id == targetId }?.let { target ->
-            QuickExerciseSheet(activeState, busy, onDismiss = { addingGroupId = null }, excludedIds = target.exerciseIds.toSet()) { added, _, targetValue ->
+            QuickExerciseSheet(activeState, busy, onDismiss = { addingGroupId = null }, excludedIds = target.exerciseIds.toSet(), allowEmptyTarget = target.freeFlow) { added, _, targetValue ->
                 manual.act(GymAction.QuickAdd(added, target.id, targetValue)) {
                     addingGroupId = null
                     manual.state.value?.draft?.activeExerciseRef()?.let(::browse)
@@ -440,7 +440,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         manual.act(GymAction.Regroup(selected, group)) { regrouping = false; manual.state.value?.draft?.activeExerciseRef()?.let(::browse) }
     }
     if (finishingWorkout) OmbSheet(onDismiss = { if (!busy) finishingWorkout = false }) {
-        Text(stringResource(if (draft.blocks.any { !it.freeFlow && !draft.completed(it) }) R.string.gym_finish_partial_confirm else R.string.gym_finish_workout_confirm), style = Omb.text.sheetTitle, color = c.text)
+        Text(stringResource(if (draft.blocks.any { !draft.completed(it) }) R.string.gym_finish_partial_confirm else R.string.gym_finish_workout_confirm), style = Omb.text.sheetTitle, color = c.text)
         Text(stringResource(R.string.gym_finish_workout_hint), style = Omb.text.body, color = c.textSecondary)
         PillButton(stringResource(R.string.gym_finish_workout_explicit), { manual.act(GymAction.Finish) { finishingWorkout = false } }, Modifier.fillMaxWidth(), large = true, enabled = !busy && gymCanFinish(draft))
         PillButton(stringResource(R.string.gym_cancel), { finishingWorkout = false }, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
@@ -477,7 +477,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }
     editing?.let { set ->
         OmbSheet(onDismiss = { editing = null }) {
-            Text(stringResource(R.string.gym_round_only, set.slot.round), style = Omb.text.sheetTitle, color = Omb.colors.text)
+            Text(stringResource(R.string.gym_round_only, (draft.blocks.firstOrNull { it.id == set.slot.blockId } ?: block).memberSetNumber(set.slot)), style = Omb.text.sheetTitle, color = Omb.colors.text)
             var picked by remember(set.slot) { mutableStateOf(set.kind) }
             var confirmUndo by remember(set.slot) { mutableStateOf(false) }
             SetKindSelector(picked, !busy) { picked = it }
@@ -499,7 +499,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
 
 /** Facts are readable and editable, but smaller and quieter than the current entry form. */
 @Composable
-private fun CompactSetRow(set: WorkoutSetRow, enabled: Boolean, edit: () -> Unit) {
+private fun CompactSetRow(set: WorkoutSetRow, number: Int, enabled: Boolean, edit: () -> Unit) {
     val c = Omb.colors
     val actual = set.actual != null
     val value = set.actual?.value ?: set.target
@@ -510,7 +510,7 @@ private fun CompactSetRow(set: WorkoutSetRow, enabled: Boolean, edit: () -> Unit
         Icon(painterResource(if (actual) R.drawable.ic_check else R.drawable.ic_schedule), null,
             modifier = Modifier.size(20.dp), tint = c.textSecondary)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.gym_round_only, set.slot.round), style = Omb.text.rowSub, color = c.textSecondary)
+            Text(stringResource(R.string.gym_round_only, number), style = Omb.text.rowSub, color = c.textSecondary)
             if (set.kind != GymSetKind.WORKING) Text(setKindLabel(set.kind), style = Omb.text.meta, color = c.textSecondary)
         }
         Text(title, style = Omb.text.rowTitle, color = if (actual) c.text else c.textSecondary, modifier = Modifier.weight(1f, fill = false))
@@ -614,12 +614,12 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     LaunchedEffect(draft?.id, draft?.pausedAt) {
         if (draft != null && !prompted && gymCanAdd(draft)) { prompted = true; adding = true }
     }
-    ActionPage(draft?.programName ?: stringResource(R.string.gym_title), back, actions = {
-        if (draft != null) PillButton(stringResource(R.string.gym_workout_actions), { discard = true }, style = PillStyle.TEXT, enabled = !busy)
+    ActionPage(draft?.programName ?: stringResource(R.string.gym_start_free), back, actions = {
+        if (draft != null) PillButton(stringResource(R.string.gym_discard), { discard = true }, style = PillStyle.TEXT, enabled = !busy)
     }, footer = {
         if (draft != null && !imeVisible) {
             ActiveWorkoutControls(draft, now, busy, onPause = { manual.act(GymAction.TogglePause) }, onRest = { restSettings = true })
-            if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_exercises), { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
+            if (gymCanAdd(draft)) PillButton(stringResource(R.string.gym_add_one_exercise), { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, enabled = !busy)
         }
     }) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
@@ -632,11 +632,11 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
             }
         }
     }
-    if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
+    if (adding && draft != null && state != null) QuickExerciseSheet(state, busy, onDismiss = { adding = false }, allowEmptyTarget = draft.programName == null && draft.appointmentId == null) { exercise, _, value ->
         manual.act(GymAction.QuickAdd(exercise, initial = value)) { adding = false }
     }
     if (catalog && draft != null && state != null) PickExercises(state.exercises, state.recent(), onDismiss = { catalog = false }, onCreate = { manual.act(GymAction.SaveExercise(it)) }) { group, ids ->
-        manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1) else GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null)) { catalog = false }
+        manual.act(if (group == GymGroup.SINGLE) GymAction.AddSingles(ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null) else GymAction.AddBlock(GymGroup.CIRCUIT, ids, 1, freeFlow = draft.programName == null && draft.appointmentId == null)) { catalog = false }
     }
     if (discard) OmbSheet(onDismiss = { if (!busy) discard = false }) {
         Text(stringResource(R.string.gym_discard_confirm), style = Omb.text.sheetTitle, color = Omb.colors.text)

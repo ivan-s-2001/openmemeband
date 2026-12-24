@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gym_group_round_compact">Круг %1$d</string>
-    <string name="gym_add_exercise_short">Упражнение</string>
+    <string name="gym_add_exercise_short">Добавить упражнение</string>
     <string name="gym_add_to_group_short">В суперсет</string>
     <string name="gym_recorded_sets_title">Записанные подходы</string>
     <string name="gym_planned_sets_title">Следующие по плану</string>

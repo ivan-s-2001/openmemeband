@@ -285,7 +285,7 @@
     <string name="gym_equipment">Оборудование</string>
     <string name="gym_exercise_notes">Заметки</string>
     <string name="gym_add_exercises">Добавить упражнения</string>
-    <string name="gym_finish_partial_confirm">Не все подходы выполнены. Завершить?</string>
+    <string name="gym_finish_partial_confirm">Есть незаписанные подходы. Завершить тренировку?</string>
     <string name="gym_plan_progress_label">По плану</string>
     <string name="gym_empty_workout">Добавьте упражнение, чтобы начать подход.</string>
     <string name="gym_go_current">К текущему упражнению</string>
@@ -342,4 +342,9 @@
     <string name="gym_add_member_set">Добавить подход к упражнению</string>
     <string name="gym_finish_exercise_confirm">Завершить упражнение досрочно? Записанные подходы сохранятся.</string>
     <string name="gym_finish_group_early">Завершить досрочно</string>
+    <string name="gym_add_one_exercise">Добавить упражнение</string>
+    <string name="gym_search_pending">Ищем упражнения…</string>
+    <string name="gym_add_without_values_hint">Подход можно записать позже.</string>
+    <string name="gym_rest_settings_short">Настроить отдых</string>
+    <string name="gym_complete_or_clear_values">Заполните показатели или очистите поля.</string>
 </resources>

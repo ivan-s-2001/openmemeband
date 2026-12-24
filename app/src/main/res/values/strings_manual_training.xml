@@ -285,7 +285,7 @@
     <string name="gym_equipment">Equipment</string>
     <string name="gym_exercise_notes">Notes</string>
     <string name="gym_add_exercises">Add exercises</string>
-    <string name="gym_finish_partial_confirm">Not all planned sets are done. Finish anyway?</string>
+    <string name="gym_finish_partial_confirm">Some sets are not logged. Finish workout?</string>
     <string name="gym_plan_progress_label">Planned sets</string>
     <string name="gym_empty_workout">Add an exercise to start your first set.</string>
     <string name="gym_go_current">Current exercise</string>
@@ -342,4 +342,9 @@
     <string name="gym_add_member_set">Add set to exercise</string>
     <string name="gym_finish_exercise_confirm">Finish the exercise early? Logged sets will be saved.</string>
     <string name="gym_finish_group_early">Finish early</string>
+    <string name="gym_add_one_exercise">Add exercise</string>
+    <string name="gym_search_pending">Finding exercises…</string>
+    <string name="gym_add_without_values_hint">You can log the set later.</string>
+    <string name="gym_rest_settings_short">Rest settings</string>
+    <string name="gym_complete_or_clear_values">Complete the values or clear the fields.</string>
 </resources>

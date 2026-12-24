@@ -92,7 +92,8 @@ internal fun TrainingHistoryEdit(original: GymSession, state: GymState, busy: Bo
                 } else Text(stringResource(R.string.gym_remove_last_history_set_hint), style = Omb.text.rowSub, color = Omb.colors.textSecondary)
             }
         }
-        if (adding) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, value ->
+        if (adding) QuickExerciseSheet(state, busy, onDismiss = { adding = false }) { exercise, _, initial ->
+            val value = requireNotNull(initial)
             val block = GymBlock(UUID.randomUUID().toString(), GymGroup.SINGLE, listOf(exercise.id), 1, mapOf(exercise.id to value),
                 exerciseDefinitions = mapOf(exercise.id to exercise))
             val entry = GymEntry(UUID.randomUUID().toString(), GymSlot(block.id, 1, exercise.id), value, original.endMillis, GymSetKind.WORKING, exercise)

@@ -47,6 +47,36 @@ class FastWorkoutTest {
         assertEquals(facts, s.draft!!.entries.take(2))
     }
 
+    @Test fun freeEntryCanBeAddedWithoutInventingAnInitialSetAndCatalogUsesFreeRounds() {
+        val exercise = CustomGymExercise.create("Новое движение", GymMuscle.UNKNOWN, GymMeasure.REPS, "blank")
+        var state = GymState().act(GymAction.Start).act(GymAction.QuickAdd(exercise))
+        val block = state.draft!!.selectedBlock!!
+        assertTrue(block.freeFlow)
+        assertEquals(null, block.targetFor(1, exercise.id))
+        assertTrue(state.draft!!.entries.isEmpty())
+        assertEquals(exercise.id, state.draft!!.slot!!.exerciseId)
+        state = state.act(GymAction.Record(state.draft!!.slot!!, GymValue(17)), 101)
+        assertEquals(GymValue(17), state.draft!!.entries.single().value)
+        val catalog = GymState().act(GymAction.Start).act(GymAction.AddSingles(listOf("squat", "crunch"), 1, freeFlow = true))
+        assertTrue(catalog.draft!!.blocks.all { it.freeFlow })
+        assertTrue(catalog.draft!!.blocks.all { it.targets.isEmpty() })
+        val recorded = catalog.act(GymAction.Record(catalog.draft!!.slot!!, GymValue(12, 10000)), 101)
+        assertEquals(1, recorded.draft!!.roundBoundary)
+        assertEquals(null, recorded.draft!!.slot)
+    }
+
+    @Test fun cardioTimerCanStartWithoutAPlannedDuration() {
+        var state = GymState().act(GymAction.Start).act(GymAction.QuickAdd(GymCatalog.get("treadmill")))
+        val slot = state.draft!!.slot!!
+        assertEquals(null, state.draft!!.selectedBlock!!.targetFor(1, slot.exerciseId))
+        state = state.act(GymAction.StartSet(slot, null, GymSetKind.WORKING), 101)
+        assertTrue(state.draft!!.isPerforming)
+        assertEquals(20, state.draft!!.cardioSeconds(121000))
+        state = state.act(GymAction.Record(slot, GymValue(seconds = 20)), 121)
+        assertEquals(20, state.draft!!.entries.single().value.seconds)
+        assertEquals(1, state.draft!!.roundBoundary)
+    }
+
     @Test fun freeWorkoutWaitsForExplicitRoundAndOnlyRecordedEntriesBecomeHistory() {
         val first = GymCatalog.get("squat")
         var s = GymState().act(GymAction.Start).act(GymAction.QuickAdd(first, initial = GymValue(10, 10000))).act(GymAction.SetRest(0))

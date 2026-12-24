@@ -168,10 +168,10 @@ internal fun SetFields(exercise: GymExercise, initial: GymValue, measured: Int?,
 }
 
 @Composable
-internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false, imeAction: ImeAction = ImeAction.Done, container: androidx.compose.ui.graphics.Color = Omb.colors.surfaceContainer) {
+internal fun NumberField(label: String, value: String, change: (String) -> Unit, modifier: Modifier, enabled: Boolean, decimal: Boolean = false, imeAction: ImeAction = ImeAction.Done, container: androidx.compose.ui.graphics.Color = Omb.colors.surfaceContainer, fieldModifier: Modifier = Modifier) {
     if (enabled) FilledField(label, value, { change(it.filter { c -> c.isDigit() || (decimal && c in ".,") }.take(8)) },
         modifier = modifier, keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, focusUnderlineOnly = true,
-        container = container, imeAction = imeAction)
+        container = container, imeAction = imeAction, fieldModifier = fieldModifier)
     else Column(modifier.fillMaxWidth().ombSurface(container, OmbShapes.small).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(label, style = Omb.text.meta.copy(fontWeight = Omb.text.chip.fontWeight), color = Omb.colors.textSecondary)
         Text(value.ifBlank { "—" }, Modifier.padding(top = 2.dp),

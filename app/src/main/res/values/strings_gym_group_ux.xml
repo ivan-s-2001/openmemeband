@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gym_group_round_compact">Round %1$d</string>
-    <string name="gym_add_exercise_short">Exercise</string>
+    <string name="gym_add_exercise_short">Add exercise</string>
     <string name="gym_add_to_group_short">To superset</string>
     <string name="gym_recorded_sets_title">Recorded sets</string>
     <string name="gym_planned_sets_title">Next planned sets</string>
