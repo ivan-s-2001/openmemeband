@@ -230,17 +230,17 @@
     <string name="readiness_reason_sleep">Sleep score was lower than usual</string>
     <string name="readiness_reason_resting_hr">Resting heart rate was slightly higher</string>
     <string name="readiness_reason_load">Recent training load has been higher</string>
-    <string name="readiness_reason_none">Inputs are near your recent baseline</string>
+    <string name="readiness_reason_none">All signals are close to usual.</string>
     <!-- Input chips: "HRV 48 ms · usual 52", "Resting HR 58 · usual 55" -->
     <string name="readiness_chip_hrv">HRV %1$d ms · usual %2$d</string>
     <string name="readiness_chip_sleep">Sleep score %1$d</string>
-    <string name="readiness_chip_resting_hr">Resting HR %1$d · usual %2$d</string>
+    <string name="readiness_chip_resting_hr">Resting pulse %1$d · usual %2$d</string>
     <string name="readiness_chip_form">Form: %1$s</string>
-    <string name="readiness_chip_recovery">Recovery %1$d h left</string>
+    <string name="readiness_chip_recovery">Recovery: %1$d h left</string>
     <!-- "Readiness starts after 14 nights of HRV (9 so far)" -->
     <plurals name="readiness_pending">
         <item quantity="one">Readiness starts after %2$d nights of HRV (%1$d so far)</item>
         <item quantity="other">Readiness starts after %2$d nights of HRV (%1$d so far)</item>
     </plurals>
-    <string name="readiness_no_hrv">No overnight HRV for this morning, so no score.</string>
+    <string name="readiness_no_hrv">No overnight HRV to calculate readiness.</string>
 </resources>

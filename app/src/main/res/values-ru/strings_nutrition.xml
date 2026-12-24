@@ -30,7 +30,7 @@
     <string name="nutrition_delete">Удалить</string>
     <string name="nutrition_product">Продукт</string>
     <string name="nutrition_batch_edit">Редактировать блюдо</string>
-    <string name="nutrition_batch_edit_history_hint">Записанные приёмы пищи сохранят прежние названия и КБЖУ. Пересчитается только оставшееся блюдо.</string>
+    <string name="nutrition_batch_edit_history_hint">Меняются только остаток и будущие порции. Дневник сохраняется.</string>
     <string name="nutrition_batch_already_used">Уже списано</string>
     <string name="nutrition_batch_edit_stale">Блюдо изменилось. Откройте редактор заново.</string>
     <string name="nutrition_batch_edit_minimum">Готовый вес не может быть меньше уже списанного.</string>
@@ -72,7 +72,7 @@
     <string name="nutrition_online_incomplete">Часть значений КБЖУ отсутствует</string>
     <string name="nutrition_online_volume">Возможны значения на 100 мл</string>
     <string name="nutrition_online_confirm">Сверьте КБЖУ на 100 г с этикеткой. Для жидкостей данные могут быть на 100 мл.</string>
-    <string name="nutrition_online_volume_warning">КБЖУ этого продукта может быть указано на 100 мл. Дневник использует граммы, поэтому введите проверенные значения на 100 г самостоятельно.</string>
+    <string name="nutrition_online_volume_warning">Возможно, КБЖУ указано на 100 мл. Сверьте этикетку, введите значения на 100 г.</string>
     <string name="nutrition_recipes">Рецепты</string>
     <string name="nutrition_batches">Готовые блюда</string>
     <string name="nutrition_batch_current_stock">Что есть сейчас</string>
@@ -124,7 +124,7 @@
     <string name="nutrition_estimate_optional">Необязательно — укажите название для подбора справочного значения</string>
     <string name="nutrition_estimate_remove">Убрать ориентир</string>
     <string name="nutrition_estimate_manual">Ввести КБЖУ вручную</string>
-    <string name="nutrition_estimate_missing_values">Не удалось проверить КБЖУ. Выберите другой продукт или укажите оценку вручную.</string>
+    <string name="nutrition_estimate_missing_values">Нет проверенных КБЖУ. Выберите другой продукт или введите оценку.</string>
     <string name="nutrition_estimate_partial">Оценки для %1$d из %2$d ингредиентов. Итог пока неполный.</string>
     <string name="nutrition_estimated_reference">Ориентир, не факт: %1$s на 100 г</string>
     <string name="nutrition_reference_confirm">Сверьте примерное КБЖУ с фактическим продуктом.</string>
@@ -189,7 +189,7 @@
     <string name="nutrition_weight_cooked">Вес готового блюда</string>
     <string name="nutrition_weight_used">Израсходовано из остатка</string>
     <string name="nutrition_cooked_total">Из %1$s г готового блюда</string>
-    <string name="nutrition_legacy_plan_missing">Для этого блюда исходный план не был сохранён. Показаны фактические ингредиенты.</string>
+    <string name="nutrition_legacy_plan_missing">План не сохранён. Показаны фактические ингредиенты.</string>
     <string name="nutrition_recipe_snapshot_name">Название рецепта на момент приготовления</string>
     <string name="nutrition_stock_left">Осталось</string>
     <string name="nutrition_recipe_active_count">Готовых блюд в наличии: %1$d</string>

@@ -91,7 +91,7 @@
     <string name="gym_own_history_empty">Your completed workouts will appear here.</string>
     <string name="gym_catalog_empty">No matching exercises</string>
     <string name="gym_exercise_history_empty">No recorded sets for this exercise yet.</string>
-    <string name="gym_manual_goal_hint">This is your own daily goal for completed workouts. Only recorded phone workouts count in this edition.</string>
+    <string name="gym_manual_goal_hint">Daily goal. Counts completed workouts recorded in the app.</string>
     <string name="gym_daily_target">Workouts per day: %1$d</string>
     <string name="gym_exercise_walking">Walking</string>
     <string name="gym_exercise_running">Running</string>
@@ -327,7 +327,7 @@
     <string name="gym_catalog">Exercise catalog</string>
     <string name="gym_use_previous">Repeat previous</string>
     <string name="gym_edit_history">Edit workout</string>
-    <string name="gym_review_explanation">Link to a known exercise or keep your original name. Recorded sets stay unchanged.</string>
+    <string name="gym_review_explanation">Match an exercise or keep your name. Sets and the original entry stay.</string>
     <string name="gym_original_name">Originally recorded: %1$s</string>
     <string name="gym_program_history">Program history</string>
     <string name="gym_continue_round">Next round</string>

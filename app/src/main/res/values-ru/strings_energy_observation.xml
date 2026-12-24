@@ -10,5 +10,5 @@
     <string name="energy_observation_full">Есть дневник за весь период и динамика веса.</string>
     <string name="energy_observation_need_weight">Нужно больше взвешиваний для динамики.</string>
     <string name="energy_observation_need_days">Отмечайте завершённые дни для полной картины.</string>
-    <string name="energy_observation_limit">Это наблюдения, а не расход энергии или норма питания. Точность дневника и состояние здоровья неизвестны. Цели не меняются.</string>
+    <string name="energy_observation_limit">Точность дневника ограничена. Расход и здоровье не оцениваются; цели не меняются.</string>
 </resources>

@@ -8,6 +8,6 @@
     <string name="dish_expiry_today">Срок по вашей отметке сегодня</string>
     <string name="dish_expiry_tomorrow">Срок по вашей отметке завтра</string>
     <string name="reminder_dish_expiry">Готовые блюда</string>
-    <string name="reminder_dish_expiry_hint">Однократно, когда заданный срок хранения подходит или прошёл и блюдо ещё осталось.</string>
+    <string name="reminder_dish_expiry_hint">Когда подходит или истекает срок хранения, если блюдо ещё есть.</string>
     <string name="reminder_dish_expiry_notification">Проверьте сроки хранения, которые вы задали готовым блюдам.</string>
 </resources>

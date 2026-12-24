@@ -30,7 +30,7 @@
     <string name="nutrition_delete">Delete</string>
     <string name="nutrition_product">Product</string>
     <string name="nutrition_batch_edit">Edit dish</string>
-    <string name="nutrition_batch_edit_history_hint">Previously logged meals keep their original names and nutrition. Only the remaining dish is recalculated.</string>
+    <string name="nutrition_batch_edit_history_hint">Only remaining stock and future portions change. Diary entries stay.</string>
     <string name="nutrition_batch_already_used">Already used</string>
     <string name="nutrition_batch_edit_stale">This dish changed. Reopen the editor.</string>
     <string name="nutrition_batch_edit_minimum">Cooked weight cannot be less than the amount already used.</string>
@@ -72,7 +72,7 @@
     <string name="nutrition_online_incomplete">Some nutrition values are missing</string>
     <string name="nutrition_online_volume">May use nutrition per 100 ml</string>
     <string name="nutrition_online_confirm">Check nutrients per 100 g against the label. Liquids may use 100 ml.</string>
-    <string name="nutrition_online_volume_warning">This product may list nutrition per 100 ml. The diary uses grams, so enter verified values per 100 g yourself.</string>
+    <string name="nutrition_online_volume_warning">Values may be per 100 ml. Check the label and enter per 100 g.</string>
     <string name="nutrition_recipes">Recipes</string>
     <string name="nutrition_batches">Prepared dishes</string>
     <string name="nutrition_batch_current_stock">What is available now</string>
@@ -124,7 +124,7 @@
     <string name="nutrition_estimate_optional">Optional — enter a name to get a reference value</string>
     <string name="nutrition_estimate_remove">Remove estimate</string>
     <string name="nutrition_estimate_manual">Enter estimated nutrition manually</string>
-    <string name="nutrition_estimate_missing_values">Could not verify the nutrition values. Choose another product or enter an estimate.</string>
+    <string name="nutrition_estimate_missing_values">No verified macros. Pick another product or enter an estimate.</string>
     <string name="nutrition_estimate_partial">Estimates for %1$d of %2$d ingredients; total not yet available.</string>
     <string name="nutrition_estimated_reference">Reference, not actual: %1$s per 100 g</string>
     <string name="nutrition_reference_confirm">Verify estimated nutrients against the actual product.</string>
@@ -189,7 +189,7 @@
     <string name="nutrition_weight_cooked">Cooked dish</string>
     <string name="nutrition_weight_used">Taken from stock</string>
     <string name="nutrition_cooked_total">Of %1$s g cooked</string>
-    <string name="nutrition_legacy_plan_missing">The recipe plan at cooking time was not saved for this dish. Only actual ingredients are shown.</string>
+    <string name="nutrition_legacy_plan_missing">No saved plan. Actual ingredients are shown.</string>
     <string name="nutrition_recipe_snapshot_name">Recipe name at cooking time</string>
     <string name="nutrition_stock_left">Remaining</string>
     <string name="nutrition_recipe_active_count">Available batches: %1$d</string>

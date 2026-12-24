@@ -34,7 +34,7 @@
     <string name="profile_accept_step_goal">Set goal: %1$d steps/day</string>
     <string name="profile_step_goal_matches">This target is already selected.</string>
     <string name="profile_custom_goals">My daily goals</string>
-    <string name="profile_custom_goals_hint">Starting points, not medical targets. Choose achievable goals.</string>
+    <string name="profile_custom_goals_hint">Choose achievable goals, not medical targets.</string>
     <string name="profile_target_with_unit">%1$d · %2$s</string>
     <string name="profile_minutes_per_day">minutes/day</string>
     <string name="profile_nutrition_activity">Usual activity for nutrition estimate</string>

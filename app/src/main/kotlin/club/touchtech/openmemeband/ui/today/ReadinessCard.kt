@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +30,6 @@ import club.touchtech.openmemeband.health.ReadinessDay
 import club.touchtech.openmemeband.protocol.activity.FitnessFatigue
 import club.touchtech.openmemeband.protocol.activity.NightlyHrv
 import club.touchtech.openmemeband.protocol.activity.Readiness
-import club.touchtech.openmemeband.ui.components.InfoButton
 import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.theme.Omb
@@ -42,6 +37,7 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.theme.OmbType
 import club.touchtech.openmemeband.ui.trends.MetricInfo
 import club.touchtech.openmemeband.ui.trends.MetricInfoDialog
+import club.touchtech.openmemeband.ui.trends.MetricStatusHeader
 import kotlin.math.roundToInt
 
 /**
@@ -60,18 +56,9 @@ fun ReadinessCard(r: ReadinessDay) {
         Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ic_self_improvement), null, Modifier.size(18.dp), tint = c.primary)
-                    Text(title, style = Omb.text.tileLabel, color = c.text)
-                }
-                if (score != null) Text(score.value.toString(), style = OmbType.figureXL, color = c.text)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (score != null) ReadinessLevelChip(score.level)
-                InfoButton(stringResource(R.string.info_about, title), c.textSecondary, onClick = { showInfo = true })
-            }
+        MetricStatusHeader(R.drawable.ic_self_improvement, title, { showInfo = true },
+            status = { score?.let { ReadinessLevelChip(it.level) } }) {
+            if (score != null) Text(score.value.toString(), style = OmbType.figureL, color = c.text)
         }
         if (score == null) {
             val text = if (r.hrvBaseline == null) {

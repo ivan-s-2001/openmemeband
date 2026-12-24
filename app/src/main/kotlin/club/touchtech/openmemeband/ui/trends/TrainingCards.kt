@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -156,15 +158,9 @@ private fun ReadinessTrendCard(t: Trends, r: ReadinessSnapshot, onInfo: () -> Un
     val score = r.latest.score ?: return
     val title = stringResource(R.string.readiness_title)
     Card(c.surfaceContainer) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_self_improvement, title, iconTint = c.primary, labelColor = c.text)
-                Text(score.value.toString(), style = tileFigure, color = c.text)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ReadinessLevelChip(score.level)
-                InfoButton(stringResource(R.string.info_about, title), c.textSecondary, onInfo)
-            }
+        MetricStatusHeader(R.drawable.ic_self_improvement, title, onInfo,
+            status = { ReadinessLevelChip(score.level) }) {
+            Text(score.value.toString(), style = tileFigure, color = c.text)
         }
         val colors = Readiness.Level.entries.associateWith { readinessColor(it) }
         if (r.days.count { it != null } > 1) {
@@ -180,7 +176,6 @@ private fun ReadinessTrendCard(t: Trends, r: ReadinessSnapshot, onInfo: () -> Un
         }
         Meta(dayWord(r.latest.date, locale) + (r.weekAvg?.let { " · " + stringResource(R.string.trends_readiness_week, it) } ?: ""), c.textSecondary)
         Meta(readinessReason(score.reason), c.text)
-        Meta(stringResource(R.string.trends_readiness_note), c.textSecondary)
     }
 }
 
@@ -192,15 +187,9 @@ private fun LoadCard(t: Trends, days: List<Int?>, load: LoadSnapshot, onInfo: ()
     val max = (days.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1).toFloat()
     val infoTitle = stringResource(R.string.trends_load_info_title)
     Card(c.surfaceContainer) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_fitness_center, stringResource(R.string.trends_load_title), iconTint = c.primary, labelColor = c.text)
-                Text(load.week?.toString() ?: stringResource(R.string.trends_none), style = tileFigure, color = c.text)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                loadLevelLabel(load.level)?.let { LevelChip(stringResource(it), c.primaryContainer, c.onPrimaryContainer) }
-                InfoButton(stringResource(R.string.info_about, infoTitle), c.textSecondary, onInfo)
-            }
+        MetricStatusHeader(R.drawable.ic_fitness_center, stringResource(R.string.trends_load_title), onInfo, infoTitle,
+            status = { loadLevelLabel(load.level)?.let { LevelChip(stringResource(it), c.primaryContainer, c.onPrimaryContainer) } }) {
+            Text(load.week?.toString() ?: stringResource(R.string.trends_none), style = tileFigure, color = c.text)
         }
         if (days.any { it != null }) {
             DayBars(
@@ -217,30 +206,26 @@ private fun LoadCard(t: Trends, days: List<Int?>, load: LoadSnapshot, onInfo: ()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FitnessCard(t: Trends, f: FitnessSnapshot, onInfo: () -> Unit) {
     val c = Omb.colors
     val fatigueColor = c.onSunContainer
     val title = stringResource(R.string.trends_form_title)
     Card(c.surfaceContainer) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_nav_trends, title, iconTint = c.primary, labelColor = c.text)
-                Text(if (f.form > 0) "+${f.form}" else f.form.toString(), style = tileFigure, color = c.text)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                f.zone?.let { z ->
-                    val (label, container, content) = when (z) {
-                        FitnessFatigue.Zone.FRESH_DETRAINING -> Triple(R.string.trends_form_very_fresh, c.surface, c.text)
-                        FitnessFatigue.Zone.FRESH -> Triple(R.string.trends_form_fresh, c.mintContainer, c.onMintContainer)
-                        FitnessFatigue.Zone.NEUTRAL -> Triple(R.string.trends_form_neutral, c.primaryContainer, c.onPrimaryContainer)
-                        FitnessFatigue.Zone.BUILDING -> Triple(R.string.trends_form_building, c.primaryContainer, c.onPrimaryContainer)
-                        FitnessFatigue.Zone.OVERREACHING -> Triple(R.string.trends_form_overreaching, c.sunContainer, c.onSunContainer)
-                    }
-                    LevelChip(stringResource(label), container, content)
+        MetricStatusHeader(R.drawable.ic_nav_trends, title, onInfo, status = {
+            f.zone?.let { z ->
+                val (label, container, content) = when (z) {
+                    FitnessFatigue.Zone.FRESH_DETRAINING -> Triple(R.string.trends_form_very_fresh, c.surface, c.text)
+                    FitnessFatigue.Zone.FRESH -> Triple(R.string.trends_form_fresh, c.mintContainer, c.onMintContainer)
+                    FitnessFatigue.Zone.NEUTRAL -> Triple(R.string.trends_form_neutral, c.primaryContainer, c.onPrimaryContainer)
+                    FitnessFatigue.Zone.BUILDING -> Triple(R.string.trends_form_building, c.primaryContainer, c.onPrimaryContainer)
+                    FitnessFatigue.Zone.OVERREACHING -> Triple(R.string.trends_form_overreaching, c.sunContainer, c.onSunContainer)
                 }
-                InfoButton(stringResource(R.string.info_about, title), c.textSecondary, onInfo)
+                LevelChip(stringResource(label), container, content)
             }
+        }) {
+            Text(if (f.form > 0) "+${f.form}" else f.form.toString(), style = tileFigure, color = c.text)
         }
         if (f.fitnessDays.count { it != null } > 1) {
             val n = f.fitnessDays.size
@@ -258,7 +243,7 @@ private fun FitnessCard(t: Trends, f: FitnessSnapshot, onInfo: () -> Unit) {
                 guide = c.textSecondary.copy(alpha = 0.5f),
             ) { TwoLines(f.fitnessDays, f.fatigueDays, c.primary, fatigueColor, c.textSecondary.copy(alpha = 0.14f), Modifier.fillMaxWidth().height(56.dp)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Legend(c.primary, stringResource(R.string.trends_form_fitness, f.fitness))
             Legend(fatigueColor, stringResource(R.string.trends_form_fatigue, f.fatigue))
         }
@@ -278,7 +263,6 @@ private fun FitnessCard(t: Trends, f: FitnessSnapshot, onInfo: () -> Unit) {
                 c.textSecondary,
             )
         }
-        Meta(stringResource(R.string.trends_form_note), c.textSecondary)
     }
 }
 
@@ -364,27 +348,18 @@ private fun HrvCard(t: Trends, h: HrvSnapshot, onInfo: () -> Unit) {
     val max = (h.days.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1).toFloat()
     val title = stringResource(R.string.trends_hrv_title)
     Card(c.surfaceContainer) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TileTitle(R.drawable.ic_monitor_heart, title, iconTint = c.primary, labelColor = c.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(h.last.toString(), style = tileFigure, color = c.text, modifier = Modifier.alignByBaseline())
-                    Text(
-                        stringResource(R.string.trends_hrv_unit),
-                        style = Omb.text.meta.copy(fontWeight = FontWeight.Bold),
-                        color = c.textSecondary,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
+        MetricStatusHeader(R.drawable.ic_monitor_heart, title, onInfo, status = {
+            when (h.position) {
+                NightlyHrv.Position.WITHIN -> LevelChip(stringResource(R.string.trends_hrv_within), c.primaryContainer, c.onPrimaryContainer)
+                NightlyHrv.Position.BELOW -> LevelChip(stringResource(R.string.trends_hrv_below), c.sunContainer, c.onSunContainer)
+                NightlyHrv.Position.ABOVE -> LevelChip(stringResource(R.string.trends_hrv_above), c.mintContainer, c.onMintContainer)
+                null -> Unit
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                when (h.position) {
-                    NightlyHrv.Position.WITHIN -> LevelChip(stringResource(R.string.trends_hrv_within), c.primaryContainer, c.onPrimaryContainer)
-                    NightlyHrv.Position.BELOW -> LevelChip(stringResource(R.string.trends_hrv_below), c.sunContainer, c.onSunContainer)
-                    NightlyHrv.Position.ABOVE -> LevelChip(stringResource(R.string.trends_hrv_above), c.mintContainer, c.onMintContainer)
-                    null -> Unit
-                }
-                InfoButton(stringResource(R.string.info_about, title), c.textSecondary, onInfo)
+        }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(h.last.toString(), style = tileFigure, color = c.text, modifier = Modifier.alignByBaseline())
+                Text(stringResource(R.string.trends_hrv_unit), style = Omb.text.meta, color = c.textSecondary,
+                    modifier = Modifier.alignByBaseline())
             }
         }
         if (h.days.count { it != null } > 1) {
@@ -413,7 +388,6 @@ private fun HrvCard(t: Trends, h: HrvSnapshot, onInfo: () -> Unit) {
                 c.textSecondary,
             )
         }
-        Meta(stringResource(R.string.trends_hrv_note), c.textSecondary)
     }
 }
 

@@ -8,6 +8,6 @@
     <string name="dish_expiry_today">Your date is today</string>
     <string name="dish_expiry_tomorrow">Your date is tomorrow</string>
     <string name="reminder_dish_expiry">Prepared dishes</string>
-    <string name="reminder_dish_expiry_hint">Once when a chosen storage date is approaching or has passed and some dish remains.</string>
+    <string name="reminder_dish_expiry_hint">When a dish with remaining stock is near or past its chosen date.</string>
     <string name="reminder_dish_expiry_notification">Check the dates you set for prepared dishes.</string>
 </resources>

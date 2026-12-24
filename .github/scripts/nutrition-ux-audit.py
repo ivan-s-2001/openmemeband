@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Real ADB smoke: a disposable emulator with a freshly installed debug APK only."""
 import argparse
+import datetime as dt
+import sqlite3
 import json
 import re
 import subprocess
@@ -210,6 +212,64 @@ def fill(labels, value):
     if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime or "mShowRequested=true" in ime:
         shell("input", "keyevent", "BACK")
     time.sleep(.3)
+
+def seed_wearable_history():
+    """Only our isolated full debug APK. Keep its previously logged synthetic data.
+    Copy/checkpoint the actual app SQLite schema and add deterministic wearable rows."""
+    assert args.edition == "full" and PACKAGE == ALLOWED["full"]
+    shell("am", "force-stop", PACKAGE)
+    assert not shell("pidof", PACKAGE, check=False)
+    local = OUT / "audit-wearable.sqlite"
+    for suffix in ("", "-wal"):
+        result = adb("exec-out", "run-as", PACKAGE, "cat", "databases/health.db"+suffix, check=False)
+        if suffix == "" or (result.returncode == 0 and result.stdout):
+            assert result.returncode == 0 and result.stdout
+            Path(str(local)+suffix).write_bytes(result.stdout)
+    conn = sqlite3.connect(local)
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    # All times in the emulator's local zone, not the real user's location.
+    offset = shell("date", "+%z")
+    tz = dt.timezone(dt.timedelta(minutes=(1 if offset[0] == "+" else -1)*(int(offset[1:3])*60+int(offset[3:5]))))
+    now = dt.datetime.fromtimestamp(int(shell("date", "+%s")), tz)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    offset_min = int(now.utcoffset().total_seconds() // 60)
+    for i in range(45, -1, -1):
+        day = midnight - dt.timedelta(days=i)
+        ts = int(day.timestamp())
+        load = 25 + i % 4 * 5 if i > 0 else 90
+        conn.execute("""INSERT OR REPLACE INTO summaries(ts,tz,steps,active_kcal,total_kcal,resting_hr,max_hr,min_hr,avg_hr,
+            avg_stress,max_stress,min_stress,standing_mask,max_spo2,min_spo2,avg_spo2,vitality_total,vitality_today,
+            load_day,load_week,load_level,recovery_hours,updated_at,vitality_low,vitality_medium,vitality_high)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (ts,offset_min,6250+i%5*250,400,2100,61+i%4,125,52,72,37,72,20,255,99,94,97,96,12,
+             load,240,4 if i == 0 else 2,12,ts+3600,6,4,2))
+        end = min(int((day+dt.timedelta(hours=6)).timestamp()),int(now.timestamp())-120)
+        start = end - 8*3600
+        conn.execute("""INSERT OR REPLACE INTO sleep(start,end_ts,tz,deep_min,light_min,rem_min,awake_min,
+             score,avg_hr,avg_spo2,is_nap,file,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             (start,end,offset_min,90,275,95,20,82,60,97,0,"synthetic-audit",3))
+        cursor = start
+        for stage,minutes in ((1,55),(2,90),(1,100),(3,95),(1,120),(0,20)):
+            finish = cursor+minutes*60
+            conn.execute("INSERT OR REPLACE INTO sleep_stages(session,start,end_ts,stage) VALUES(?,?,?,?)",(start,cursor,finish,stage))
+            cursor=finish
+        conn.execute("INSERT OR REPLACE INTO hrv(start,end_ts,tz,rmssd,windows,used,file) VALUES(?,?,?,?,?,?,?)",
+             (start,end,offset_min,32.0 if i == 0 else 51.0+i%5,12,12,"synthetic-audit"))
+    conn.execute("INSERT OR REPLACE INTO vo2max(ts,value,level) VALUES(?,?,?)",(int(now.timestamp())-1800,42,3))
+    conn.commit()
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.execute("PRAGMA journal_mode=DELETE")
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    conn.close()
+    # Device run-as writes to its own sandbox; never use root or real-phone data.
+    shell("run-as",PACKAGE,"rm","-f","databases/health.db-wal","databases/health.db-shm")
+    subprocess.run(ADB+["shell","-T",f"run-as {PACKAGE} sh -c 'cat > databases/health.db'"],
+                   input=local.read_bytes(),check=True,capture_output=True,timeout=60)
+    assert adb("exec-out","run-as",PACKAGE,"cat","databases/health.db").stdout == local.read_bytes()
+    # This file is a disposable synthetic fixture, not a release artifact.
+    local.unlink()
+    for suffix in ("-wal","-shm"):
+        Path(str(local)+suffix).unlink(missing_ok=True)
 
 def synthetic_meal_photo():
     # A disposable, non-personal colour grid, never a user photo.
@@ -805,6 +865,35 @@ try:
         back()
         nutrition()
     else:
+        nutrition()
+        seed_wearable_history()
+        shell("settings", "put", "system", "font_scale", "1.5")
+        shell("wm", "size", "640x1280")
+        shell("cmd", "uimode", "night", "yes")
+        shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "ru-RU")
+        launch()
+        tap("Сегодня")
+        find("Готовность", scroll=10, seconds=25)
+        save_step("full_narrow_home_readiness")
+        tap("Динамика")
+        find("Нагрузка · 7 дней", scroll=20, seconds=30)
+        find("Очень высокая", scroll=2)
+        save_step("full_narrow_training_load_status")
+        tap("О показателе: Тренировочная нагрузка", scroll=-4)
+        find("Нагрузка за 7 дней. Браслет учитывает пульс и длительность тренировок.", scroll=3)
+        save_step("full_narrow_training_load_help")
+        tap("ОК", "OK")
+        find("Форма", scroll=6)
+        save_step("full_narrow_form")
+        find("Ночная ВСР", scroll=8)
+        find("Ниже обычной", scroll=2)
+        save_step("full_narrow_hrv_status")
+        tap("О показателе: Ночная ВСР", scroll=-4)
+        find("ВСР (RMSSD) — разница интервалов между ударами сердца во сне. Браслет оценивает её в миллисекундах.", scroll=3)
+        save_step("full_narrow_hrv_help")
+        tap("ОК", "OK")
+        find("Восстановление", scroll=8)
+        save_step("full_narrow_recovery")
         nutrition()
     # Monkey is bounded to our package and emits no system keys; external activities forbidden.
     # Run last because randomized edits may change the disposable synthetic dataset.
