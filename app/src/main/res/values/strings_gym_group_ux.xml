@@ -12,4 +12,5 @@
     <string name="gym_member_waiting">Waiting for this round</string>
     <string name="gym_member_outside_round">No set in this round</string>
     <string name="gym_add_superset_short">Superset</string>
+    <string name="gym_order_blocks">Workout order</string>
 </resources>

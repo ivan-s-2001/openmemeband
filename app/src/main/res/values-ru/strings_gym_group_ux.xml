@@ -12,4 +12,5 @@
     <string name="gym_member_waiting">Ожидает подхода</string>
     <string name="gym_member_outside_round">Нет подхода в этом круге</string>
     <string name="gym_add_superset_short">Суперсет</string>
+    <string name="gym_order_blocks">Порядок тренировки</string>
 </resources>

@@ -367,6 +367,7 @@ sealed interface GymAction {
     data class ContinueRound(val blockId: String, val completedRound: Int) : GymAction
     data class FinishBlock(val blockId: String) : GymAction
     data class ReorderExercises(val blockId: String, val ids: List<String>) : GymAction
+    data class ReorderBlocks(val expectedIds: List<String>, val ids: List<String>) : GymAction
     data class ResizeExercise(val blockId: String, val exerciseId: String, val rounds: Int) : GymAction
     data class SaveSession(val session: GymSession) : GymAction
     data class RemoveSession(val id: String) : GymAction
@@ -624,6 +625,17 @@ fun GymState.applyAction(action: GymAction, now: Long, nextId: () -> String = { 
             val updated = block.copy(exerciseIds = action.ids.toList())
             update(d.copy(blocks = d.blocks.map { if (it.id == block.id) updated else it },
                 selectedSlot = d.selectedSlot.takeUnless { d.selectedBlockId == block.id }))
+        }
+        is GymAction.ReorderBlocks -> {
+            // Validate against the transaction's current order, including stale editors.
+            val currentIds = d.blocks.map { it.id }
+            if (d.pausedAt != null || d.isPerforming || currentIds.size < 2 ||
+                action.expectedIds != currentIds || action.ids == currentIds ||
+                action.ids.size != currentIds.size || action.ids.toSet() != currentIds.toSet()) return this
+            val byId = d.blocks.associateBy { it.id }
+            // Only reorder the existing block objects. Slot identities, facts, boundaries,
+            // skipped sets, and all planned targets remain byte-for-byte identical.
+            update(d.copy(blocks = action.ids.map(byId::getValue)))
         }
         is GymAction.ResizeExercise -> {
             val block = d.blocks.firstOrNull { it.id == action.blockId } ?: return this

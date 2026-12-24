@@ -126,6 +126,7 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     var setMenu by rememberSaveable { mutableStateOf(false) }
     var workoutMenu by rememberSaveable { mutableStateOf(false) }
     var reordering by rememberSaveable { mutableStateOf(false) }
+    var reorderingBlocks by rememberSaveable(draft.id) { mutableStateOf(false) }
     var roundMenu by rememberSaveable { mutableStateOf(false) }
     var showingAllSets by rememberSaveable(ref.blockId, ref.exerciseId) { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSetRow?>(null) }
@@ -146,11 +147,12 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     // recorded participant. Explicit review is cleared on entering or leaving that decision.
     var boundaryReviewId by rememberSaveable(draft.id, roundDecision?.id, roundDecision?.let { draft.displayRound(it) }) { mutableStateOf<String?>(null) }
     val focusedRound = current?.takeIf { it.ref() == ref }?.round
+    val addPlacement = draft.workoutAddPlacement(ref, expanded)
     // Only bring a newly expanded participant into view, never on a timer tick or edit.
-    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, boundaryReviewId) {
+    LaunchedEffect(ref.blockId, ref.exerciseId, focusedRound, atRoundBoundary, expanded, boundaryReviewId, draft.blocks.map { it.id }) {
         if (!expanded) return@LaunchedEffect
         val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
-        if (layout.visibleItemsInfo.none { it.key == block.id }) listState.scrollToItem(draft.blocks.indexOfFirst { it.id == block.id }.coerceAtLeast(0) + 1 + if (failed) 1 else 0)
+        if (layout.visibleItemsInfo.none { it.key == block.id }) listState.scrollToItem(draft.blocks.indexOfFirst { it.id == block.id }.coerceAtLeast(0) + 1 + (if (failed) 1 else 0) + (if (addPlacement == WorkoutAddPlacement.AFTER_SUMMARY) 1 else 0))
         withFrameNanos { }
         when {
             atRoundBoundary && boundaryReviewId == null -> focusBoundary.bringIntoView()
@@ -190,8 +192,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     val groupRound = draft.displayRound(block)
     val isBoundary = main == ExerciseMainAction.CONTINUE || main == ExerciseMainAction.FINISH_BLOCK
     val canAdd = gymCanAdd(draft)
-    val groupTarget = draft.selectedBlock?.takeIf { canAdd && it.plannedRounds != null && it.exerciseIds.size < 50 }
+    val groupTarget = draft.selectedBlock?.takeIf { draft.canAddMemberTo(it.id) }
     val canRegroup = canAdd && refs.size > 1
+    val canReorderBlocks = gymCanReorderBlocks(draft)
     val canExtendPlan = canAdd && !isBoundary && !block.freeFlow && block.plannedRounds?.let { it < 30 } != false
     val blockMenuAvailable = (grouped && canAdd) || exercise.customName != null ||
         (canAdd && canExtendPlan) || (current?.ref() == ref && draft.pausedAt == null) ||
@@ -229,6 +232,10 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
         Text(gymName(exercise), style = Omb.text.sheetTitle, color = c.text)
         GymExerciseMedia(artId)
     }
+    val addExercise: @Composable () -> Unit = {
+        PillButton(stringResource(R.string.gym_add_exercise_short), { addingStandalone = true }, Modifier.fillMaxWidth(),
+            icon = R.drawable.ic_add, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
+    }
     val exerciseEditor: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(OmbShapes.inner).clickable(role = Role.Button) { showTechnique = true },
@@ -244,6 +251,10 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
             if (!grouped && blockMenuAvailable) IconButton(onClick = { setMenu = true }, enabled = !busy) {
                 Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_block_actions), tint = c.textSecondary)
             }
+        }
+        if (!grouped && groupTarget?.id == block.id) {
+            PillButton(stringResource(R.string.gym_create_superset_action), { addingGroupId = block.id },
+                style = PillStyle.TEXT, icon = R.drawable.ic_add, enabled = !busy)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -283,7 +294,14 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                     }, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
                 }
             }
-            if (main != ExerciseMainAction.RESUME) primaryAction(Modifier.fillMaxWidth())
+            if (main != ExerciseMainAction.RESUME) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    primaryAction(Modifier.fillMaxWidth())
+                    if (canStop) PillButton(stopLabel, ::requestStop, Modifier.fillMaxWidth(),
+                        style = PillStyle.TEXT, enabled = !busy)
+                }
+            }
+            if (addPlacement == WorkoutAddPlacement.ACTIVE_FORM) addExercise()
         } else if (main != ExerciseMainAction.RESUME && main != ExerciseMainAction.BACK && main != ExerciseMainAction.GO_CURRENT && !isBoundary) primaryAction(Modifier.fillMaxWidth())
         val future = rows.filter { it.state == SetRowState.NEXT && !block.freeFlow }
         if (future.isNotEmpty()) {
@@ -304,18 +322,6 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                     else PillButton(stopLabel, ::requestStop, modifier, large = true, style = PillStyle.TONAL, container = fieldSurface, enabled = !busy)
                 }
             } else primaryAction(Modifier.fillMaxWidth())
-        } else if (canStop) {
-            PillButton(stopLabel, ::requestStop, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
-        }
-    }
-    val addActions: @Composable (Boolean) -> Unit = { includeGroup ->
-        if (canAdd) {
-            val actions = listOf(0) + if (includeGroup && groupTarget != null) listOf(1) else emptyList()
-            EqualHeightCards(actions, maxColumns = 2, minWidth = 128.dp) { action, modifier ->
-                PillButton(stringResource(if (action == 0) R.string.gym_add_exercise_short else if ((groupTarget?.exerciseIds?.size ?: 0) > 1) R.string.gym_add_superset_member_action else R.string.gym_create_superset_action),
-                    { if (action == 0) addingStandalone = true else addingGroupId = groupTarget?.id }, modifier,
-                    icon = R.drawable.ic_add, style = PillStyle.TONAL, container = c.surface, enabled = !busy)
-            }
         }
     }
     ActionPage(draft.programName ?: stringResource(R.string.gym_start_free), back, listState = listState, actions = {
@@ -326,6 +332,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }, footer = {}) {
         if (failed) item(key = "error") { TrainingReadError(manual::reload, busy) }
         item(key = "summary") { CompactWorkoutSummary(draft, now, bpm.takeIf { !expanded }, summaryOpen, { summaryOpen = !summaryOpen }) }
+        if (addPlacement == WorkoutAddPlacement.AFTER_SUMMARY) item(key = "add-next") {
+            DetailCard { addExercise() }
+        }
         draft.blocks.forEach { listed ->
             item(key = listed.id) {
                 if (!expanded || listed.id != ref.blockId) {
@@ -333,8 +342,13 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 } else {
                     if (grouped) DetailCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.gym_superset), style = Omb.text.cardTitle, color = c.text, modifier = Modifier.weight(1f))
-                            Text(stringResource(R.string.gym_group_round_compact, groupRound), style = Omb.text.rowSub, color = c.textSecondary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(stringResource(R.string.gym_superset), style = Omb.text.cardTitle, color = c.text)
+                                Text(stringResource(R.string.gym_group_round_compact, groupRound), style = Omb.text.rowSub, color = c.textSecondary)
+                            }
+                            if (groupTarget?.id == block.id) IconButton(onClick = { addingGroupId = block.id }, enabled = !busy) {
+                                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.gym_add_superset_member_action), tint = c.primary)
+                            }
                             if (blockMenuAvailable) IconButton(onClick = { setMenu = true }, enabled = !busy) {
                                 Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.gym_block_actions), tint = c.textSecondary)
                             }
@@ -351,21 +365,16 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                             }
                         }
                         if (isBoundary) blockActions()
-                        if (draft.selectedBlockId == block.id) addActions(true)
-                        if (!isBoundary) blockActions()
+                        if (addPlacement == WorkoutAddPlacement.ROUND_DECISION) addExercise()
                     } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DetailCard(Modifier.bringIntoViewRequester(focusCard)) {
                             exerciseEditor()
                             if (isBoundary) blockActions()
-                            if (draft.selectedBlockId == block.id) addActions(true)
-                            if (!isBoundary) blockActions()
+                            if (addPlacement == WorkoutAddPlacement.ROUND_DECISION) addExercise()
                         }
                     }
                 }
             }
-        }
-        if (draft.selectedBlockId == null && canAdd) item(key = "add-next") {
-            DetailCard { addActions(false) }
         }
         if (draft.selectedBlockId == null && gymCanFinish(draft)) item(key = "finish") {
             PillButton(stringResource(R.string.gym_finish_workout_explicit), { finishingWorkout = true }, Modifier.fillMaxWidth(),
@@ -404,8 +413,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
     }
     if (workoutMenu) OmbSheet(onDismiss = { workoutMenu = false }) {
         Text(stringResource(R.string.gym_workout_actions), style = Omb.text.sheetTitle, color = c.text)
-        if (gymCanFinish(draft) || canRegroup) RowGroup {
+        if (gymCanFinish(draft) || canRegroup || canReorderBlocks) RowGroup {
             if (gymCanFinish(draft)) row { NavRow(stringResource(R.string.gym_finish_workout_explicit), icon = R.drawable.ic_check) { workoutMenu = false; finishingWorkout = true } }
+            if (canReorderBlocks) row { NavRow(stringResource(R.string.gym_order_blocks), icon = R.drawable.ic_tune) { workoutMenu = false; reorderingBlocks = true } }
             if (canRegroup) row { NavRow(stringResource(R.string.gym_manage_groups), icon = R.drawable.ic_tune) { workoutMenu = false; regrouping = true } }
         }
         DeleteButton(stringResource(R.string.gym_discard), { workoutMenu = false; discardingWorkout = true }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -444,6 +454,9 @@ internal fun UnifiedActiveWorkout(initialRef: ExerciseRef?, state: GymState?, bu
                 }, Modifier.fillMaxWidth(), confirmed = confirming, enabled = !busy)
             }
         }
+    }
+    if (reorderingBlocks) WorkoutOrderSheet(draft, busy, { reorderingBlocks = false }) { expected, ids ->
+        manual.act(GymAction.ReorderBlocks(expected, ids)) { reorderingBlocks = false }
     }
     if (reordering && grouped) SupersetOrderSheet(block, busy, { reordering = false }) { ids ->
         manual.act(GymAction.ReorderExercises(block.id, ids)) {
@@ -688,5 +701,43 @@ private fun SupersetOrderSheet(block: GymBlock, busy: Boolean, close: () -> Unit
         }
         PillButton(stringResource(R.string.gym_save), { save(order.toList()) }, Modifier.fillMaxWidth(), large = true,
             enabled = !busy && order != block.exerciseIds)
+    }
+}
+
+/** A separate explicit editor moves whole workout entities, never their internal members or facts. */
+@Composable
+private fun WorkoutOrderSheet(draft: GymDraft, busy: Boolean, close: () -> Unit, save: (List<String>, List<String>) -> Unit) {
+    val original = draft.blocks.map { it.id }
+    var order by rememberSaveable(draft.id, original) { mutableStateOf(ArrayList(original)) }
+    val canEdit = !busy && gymCanReorderBlocks(draft)
+    val blocksById = draft.blocks.associateBy { it.id }
+    OmbSheet(onDismiss = { if (!busy) close() }) {
+        Text(stringResource(R.string.gym_order_blocks), style = Omb.text.sheetTitle, color = Omb.colors.text)
+        RowGroup {
+            order.forEachIndexed { index, id ->
+                val block = blocksById[id] ?: return@forEachIndexed
+                val grouped = block.exerciseIds.size > 1
+                val title = if (grouped) stringResource(R.string.gym_superset) else gymName(block.exercise(block.exerciseIds.first()))
+                val subtitle = if (grouped) {
+                    val names = block.exerciseIds.take(3).map { gymName(block.exercise(it)) }
+                    (names + listOfNotNull((block.exerciseIds.size - names.size).takeIf { it > 0 }?.let { "+$it" })).joinToString(" · ")
+                } else null
+                row {
+                    ListRow("${index + 1}. $title", subtitle = subtitle, trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (index > 0) IconButton(onClick = { order = ArrayList(order).apply { add(index - 1, removeAt(index)) } }, enabled = canEdit) {
+                                Icon(painterResource(R.drawable.ic_expand_less), stringResource(R.string.gym_move_up))
+                            }
+                            if (index < order.lastIndex) IconButton(onClick = { order = ArrayList(order).apply { add(index + 1, removeAt(index)) } }, enabled = canEdit) {
+                                Icon(painterResource(R.drawable.ic_expand_more), stringResource(R.string.gym_move_down))
+                            }
+                        }
+                    })
+                }
+            }
+        }
+        PillButton(stringResource(R.string.gym_save), { save(original, order.toList()) }, Modifier.fillMaxWidth(), large = true,
+            enabled = canEdit && order != original)
+        PillButton(stringResource(R.string.gym_cancel), close, Modifier.fillMaxWidth(), style = PillStyle.TEXT, enabled = !busy)
     }
 }
