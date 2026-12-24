@@ -257,4 +257,7 @@
     <string name="nutrition_measure_short_custom">ед.</string>
     <string name="nutrition_measure_local_note">В семье единицы настраиваются на каждом телефоне.</string>
     <string name="nutrition_measure_qr_switch">Включить единицы (нужно обновление приложения)</string>
+    <string name="nutrition_short_dishes">Блюда</string>
+    <string name="nutrition_short_shopping">Покупки</string>
+    <string name="nutrition_manage_products">Управление продуктами</string>
 </resources>

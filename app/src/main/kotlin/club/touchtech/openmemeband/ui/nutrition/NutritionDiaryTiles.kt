@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.protocol.nutrition.NutritionDay
 import club.touchtech.openmemeband.protocol.nutrition.NutritionTargets
 import club.touchtech.openmemeband.ui.components.IconTile
+import club.touchtech.openmemeband.ui.components.InfoChip
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.OmbShapes
 import club.touchtech.openmemeband.ui.components.OmbSheet
@@ -52,32 +56,26 @@ import club.touchtech.openmemeband.ui.theme.OmbText as Text
 import club.touchtech.openmemeband.ui.today.TileChevron
 import club.touchtech.openmemeband.ui.today.Track
 
-/** Kitchen shortcuts share a thin native surface instead of three competing dashboard tiles. */
+/** Compact entry points, not another dashboard card. Visually small chips have
+ * full-sized touch areas and can wrap without clipping Russian labels. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NutritionKitchenShortcuts(recipes: Int?, batches: Int?, onRecipes: () -> Unit, onBatches: () -> Unit,
-    onShopping: () -> Unit) {
+internal fun NutritionKitchenShortcuts(onRecipes: () -> Unit, onBatches: () -> Unit, onShopping: () -> Unit) {
     val c = Omb.colors
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(6.dp)) {
-        if (club.touchtech.openmemeband.ui.components.adaptiveCardColumns(maxWidth.value, 84f, LocalDensity.current.fontScale, 4f, 3) < 3) {
-            Column {
-                ListRow(stringResource(R.string.nutrition_recipes), recipes?.toString(), onClick = onRecipes,
-                    leading = { IconTile(R.drawable.ic_event_note, c.roseContainer, c.onRoseContainer) })
-                ListRow(stringResource(R.string.nutrition_batches), batches?.toString(), onClick = onBatches,
-                    leading = { IconTile(R.drawable.ic_restaurant, c.sunContainer, c.onSunContainer) })
-                ListRow(stringResource(R.string.manual_shopping_title), onClick = onShopping,
-                    leading = { IconTile(R.drawable.ic_check, c.primaryContainer, c.onPrimaryContainer) })
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                KitchenAction(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), recipes,
-                    c.roseContainer, c.onRoseContainer, Modifier.weight(1f), onRecipes)
-                KitchenAction(R.drawable.ic_restaurant, stringResource(R.string.nutrition_batches), batches,
-                    c.sunContainer, c.onSunContainer, Modifier.weight(1f), onBatches)
-                KitchenAction(R.drawable.ic_check, stringResource(R.string.manual_shopping_title), null,
-                    c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f), onShopping)
-            }
-        }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        KitchenShortcut(R.drawable.ic_event_note, stringResource(R.string.nutrition_recipes), c.roseContainer, c.onRoseContainer, onRecipes)
+        KitchenShortcut(R.drawable.ic_restaurant, stringResource(R.string.nutrition_short_dishes), c.sunContainer, c.onSunContainer, onBatches)
+        KitchenShortcut(R.drawable.ic_check, stringResource(R.string.nutrition_short_shopping), c.primaryContainer, c.onPrimaryContainer, onShopping)
+    }
+}
+
+@Composable
+private fun KitchenShortcut(@DrawableRes icon: Int, title: String, container: Color, fg: Color, onClick: () -> Unit) {
+    Box(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+        .clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        InfoChip(title, icon, container, fg)
     }
 }
 
@@ -320,27 +318,17 @@ private fun WaterCorrectionSheet(current: Int, busy: Boolean, failed: Boolean, d
 /** One summary row per planned or previously recorded meal. Food rows belong to its own page. */
 @Composable
 internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmemeband.protocol.nutrition.MealPlan,
-    dailyKcal: Double?, onProducts: () -> Unit, onImport: () -> Unit, onSettings: () -> Unit,
+    dailyKcal: Double?, onImport: () -> Unit,
     onOpen: (Meal) -> Unit, onAdd: (Meal) -> Unit) {
     val c = Omb.colors
     val allocated = plan.calories(dailyKcal)
-    val visible = plan.visible(diary?.entries.orEmpty().map { it.meal })
+    val visible = club.touchtech.openmemeband.protocol.nutrition.MealPlan.DEFAULT.visible(diary?.entries.orEmpty().map { it.meal })
     Column(Modifier.fillMaxWidth().clip(OmbShapes.tile).background(c.surfaceContainer).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.15f
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.nutrition_diary_tab), style = Omb.text.cardTitle,
-                        color = c.text, modifier = Modifier.weight(1f))
-                    if (!compact) PillButton(stringResource(R.string.nutrition_library), onProducts,
-                        style = PillStyle.TONAL, container = c.surface, icon = R.drawable.ic_search)
-                    SummaryAction(R.drawable.ic_qr_code, stringResource(R.string.nutrition_share_import), c.textSecondary, onImport)
-                    SummaryAction(R.drawable.ic_settings, stringResource(R.string.nutrition_meal_plan_title), c.textSecondary, onSettings)
-                }
-                if (compact) PillButton(stringResource(R.string.nutrition_library), onProducts,
-                    Modifier.fillMaxWidth(), style = PillStyle.TONAL, container = c.surface, icon = R.drawable.ic_search)
-            }
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.nutrition_diary_tab), style = Omb.text.cardTitle,
+                color = c.text, modifier = Modifier.weight(1f))
+            SummaryAction(R.drawable.ic_qr_code, stringResource(R.string.nutrition_share_import), c.textSecondary, onImport)
         }
         RowGroup(container = c.surface, divider = c.surfaceContainer, shape = OmbShapes.inner) {
             for (meal in visible) row {
@@ -350,13 +338,13 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
                     Meal.DINNER -> Triple(R.drawable.ic_bedtime, c.primaryContainer, c.onPrimaryContainer)
                     else -> Triple(R.drawable.ic_local_fire, c.roseContainer, c.onRoseContainer)
                 }
-                val enabled = meal in plan.weights
+                val enabled = meal in club.touchtech.openmemeband.protocol.nutrition.MealPlan.DEFAULT.weights
                 val summary = diary?.mealTotal(meal)?.let { mealCounter(it.kcal, allocated[meal]) }
                     ?: stringResource(R.string.nutrition_loading)
                 Column {
                     ListRow(
                         title = mealLabel(meal),
-                        subtitle = if (enabled) summary else summary + " · " + stringResource(R.string.nutrition_meal_unplanned),
+                        subtitle = summary,
                         leading = { IconTile(icon, container, foreground) },
                         onClick = { onOpen(meal) },
                         trailing = {
@@ -367,7 +355,7 @@ internal fun NutritionJournal(diary: NutritionDay?, plan: club.touchtech.openmem
                         },
                     )
                     val fraction = nutritionProgress(diary?.mealTotal(meal)?.kcal, allocated[meal]?.toDouble())
-                    if (fraction != null && enabled) Track(fraction, container, foreground.copy(alpha = .8f), 5.dp,
+                    if (fraction != null) Track(fraction, container, foreground.copy(alpha = .8f), 5.dp,
                         Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
                 }
             }

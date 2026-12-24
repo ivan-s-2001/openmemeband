@@ -51,9 +51,6 @@ internal fun updatesHubSummary(state: UpdateState, channel: UpdateChannel): Stri
 @Composable
 internal fun UpdatesPage() {
     val navigator = nav
-    val updater = LocalContext.current.updater
-    val auto by updater.autoCheck.collectAsStateWithLifecycle()
-
     PushedScreen(stringResource(R.string.upd_section), onBack = { navigator.back() }) {
         settingsSection(R.string.settings_upd_section_version) {
             row { UpdateStatusRow() }
@@ -69,14 +66,20 @@ internal fun UpdatesPage() {
         }
 
         settingsSection(R.string.settings_upd_section_auto) {
-            row {
-                SettingsSwitchRow(
-                    stringResource(R.string.upd_auto_title),
-                    stringResource(R.string.upd_auto_sub),
-                    auto,
-                    icon = R.drawable.ic_refresh,
-                ) { updater.setAutoCheck(it) }
-            }
+            row { UpdateAutoCheckRow() }
         }
     }
+}
+
+/** Same switch and preference in the full app's updates page and the lite profile. */
+@Composable
+internal fun UpdateAutoCheckRow() {
+    val updater = LocalContext.current.updater
+    val auto by updater.autoCheck.collectAsStateWithLifecycle()
+    SettingsSwitchRow(
+        stringResource(R.string.upd_auto_title),
+        stringResource(R.string.upd_auto_sub),
+        auto,
+        icon = R.drawable.ic_refresh,
+    ) { updater.setAutoCheck(it) }
 }

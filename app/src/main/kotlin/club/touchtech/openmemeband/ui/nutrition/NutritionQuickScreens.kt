@@ -38,6 +38,7 @@ import club.touchtech.openmemeband.health.canTransferDiaryEntry
 import club.touchtech.openmemeband.health.measureGrams
 import club.touchtech.openmemeband.protocol.nutrition.FoodEntry
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.ui.components.EqualHeightCards
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
@@ -62,7 +63,7 @@ internal fun TransferDiaryPage(entry: FoodEntry, vm: NutritionViewModel, busy: B
     var copying by remember { mutableStateOf(false) }
     val destinationFlow = remember(day) { vm.mealDay(day) }
     val destination by destinationFlow.collectAsStateWithLifecycle(initialValue = null)
-    val available = destination?.takeIf { it.diary.date == day }?.let { it.plan.visible(listOf(entry.meal)) }.orEmpty()
+    val available = destination?.takeIf { it.diary.date == day }?.let { MealPlan.DEFAULT.visible(listOf(entry.meal)) }.orEmpty()
     val valid = canTransferDiaryEntry(entry, day, meal, LocalDate.now()) && meal in available
     NutritionPage(stringResource(R.string.nutrition_transfer_title), back, subtitle = entry.name, footer = {
         ErrorLine(failed)

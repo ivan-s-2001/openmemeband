@@ -37,7 +37,9 @@ private fun SQLiteDatabase.mealPlan(date: LocalDate? = null): MealPlan? {
     return result.takeIf { it.isNotEmpty() }?.let(::MealPlan)
 }
 
-internal fun HealthStore.currentMealPlan(): MealPlan = readableDatabase.mealPlan() ?: MealPlan.DEFAULT
+/** The diary now uses four fixed meals. Retain the old table and dated snapshots
+ * for backup compatibility; previous diary entries are never rewritten. */
+internal fun HealthStore.currentMealPlan(): MealPlan = MealPlan.DEFAULT
 
 /** Old diary days without a real meal-plan snapshot have no per-meal calorie goal. */
 internal fun HealthStore.recordedMealPlan(date: LocalDate): MealPlan? =
@@ -46,30 +48,13 @@ internal fun HealthStore.recordedMealPlan(date: LocalDate): MealPlan? =
 internal fun SQLiteDatabase.snapshotMealPlan(date: LocalDate) {
     val today = date == LocalDate.now()
     if (!today) return
-    // Only the actual configured plan for today is snapshotted. A historical edit must not
+    // Only the current fixed plan for today is snapshotted. A historical edit must not
     // create a fictional meal-level plan for the past.
-    val plan = mealPlan() ?: MealPlan.DEFAULT
+    val plan = MealPlan.DEFAULT
     delete("nutrition_day_meal_plan", "day = ?", arrayOf(date.toString()))
     for ((meal, weight) in plan.weights) {
         insertOrThrow("nutrition_day_meal_plan", null, ContentValues().apply {
             put("day", date.toString()); put("meal", meal.name); put("weight", weight)
         })
     }
-}
-
-internal fun HealthStore.saveMealPlan(plan: MealPlan) {
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
-        db.delete("nutrition_meal_plan", null, null)
-        for ((meal, weight) in plan.weights) {
-            db.insertOrThrow("nutrition_meal_plan", null, ContentValues().apply {
-                put("meal", meal.name); put("weight", weight)
-            })
-        }
-        // Today's visible plan changes immediately; previous days are immutable.
-        db.snapshotMealPlan(LocalDate.now())
-        db.setTransactionSuccessful()
-    } finally { db.endTransaction() }
-    notifyChanged()
 }

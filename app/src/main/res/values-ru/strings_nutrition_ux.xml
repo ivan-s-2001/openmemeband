@@ -6,4 +6,5 @@
     <string name="nutrition_product_need_core">Укажите КБЖУ. Если на этикетке указан ноль, введите 0.</string>
     <string name="nutrition_product_check_values">Проверьте значения КБЖУ и дополнительных веществ на 100 г.</string>
     <string name="nutrition_product_range">Допустимо от 0 до %1$s</string>
+    <string name="calendar_choose_date">Выбрать дату</string>
 </resources>

@@ -6,4 +6,5 @@
     <string name="nutrition_product_need_core">Enter calories, protein, fat and carbs. If the label says zero, enter 0.</string>
     <string name="nutrition_product_check_values">Check the amounts per 100 g and optional nutrients.</string>
     <string name="nutrition_product_range">Enter a value between 0 and %1$s</string>
+    <string name="calendar_choose_date">Choose date</string>
 </resources>

@@ -121,7 +121,6 @@ internal sealed interface NutritionPanel {
     data class MealDetail(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class CopyMeal(val meal: Meal, val date: LocalDate) : NutritionPanel
     data class TransferEntry(val entry: FoodEntry) : NutritionPanel
-    data object MealSettings : NutritionPanel
     data class Basket(val meal: Meal, val date: LocalDate, val session: MealBasketSession = MealBasketSession()) : NutritionPanel
     data class QuickMacro(val meal: Meal, val date: LocalDate, val operation: java.util.UUID = java.util.UUID.randomUUID()) : NutritionPanel
     data class Templates(val meal: Meal, val date: LocalDate) : NutritionPanel
@@ -159,15 +158,6 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
     val stored by vm.dailyOverview.collectAsStateWithLifecycle()
     val overview = stored?.takeIf { it.diary.date == date }
     val calendarMarks by vm.calendarMarks.collectAsStateWithLifecycle()
-    val templates by vm.templates.collectAsStateWithLifecycle()
-    val batches by vm.batches.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val family = remember { FamilyManager.get(context) }
-    val familyState by family.state.collectAsStateWithLifecycle()
-    val familyGuest = familyState.role is FamilyRole.Guest
-    val sharedRecipes = if (familyGuest) familyState.snapshot.recipes.size else 0
-    val sharedBatches = if (familyGuest) familyState.snapshot.batches.count { it.remaining > 0 } else 0
-    val activeBatches = remember(batches) { batches.orEmpty().filter { it.remainingUnits > 0 } }
     val targets = overview?.targets ?: NutritionTargets()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nutritionSettings by vm.settings.collectAsStateWithLifecycle()
@@ -198,11 +188,15 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                     }
                     Box(Modifier.height(14.dp))
                 }
-                NutritionCalendar(
-                    date, calendarMarks,
-                    onSelect = vm::selectDate, onPrevious = { vm.shift(-7) }, onNext = { vm.shift(7) }, onToday = vm::today,
-                )
+                NutritionCalendar(date, calendarMarks, onSelect = vm::selectDate)
             }
+        }
+        item(key = "kitchen_shortcuts") {
+            NutritionKitchenShortcuts(
+                onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
+                onBatches = { begin(NutritionPanel.Stock(date)) },
+                onShopping = { begin(NutritionPanel.Shopping) },
+            )
         }
         item(key = "energy") {
             NutritionTodayCard(
@@ -214,21 +208,11 @@ fun NutritionScreen(initialDate: LocalDate? = null, asTab: Boolean = false, vm: 
                 setupProfile = incompleteProfile && date == LocalDate.now(),
             )
         }
-        item(key = "kitchen_shortcuts") {
-            NutritionKitchenShortcuts(
-                recipes = templates?.let { it.size + sharedRecipes }, batches = batches?.let { activeBatches.size + sharedBatches },
-                onRecipes = { begin(NutritionPanel.Recipes(null, date)) },
-                onBatches = { begin(NutritionPanel.Stock(date)) },
-                onShopping = { begin(NutritionPanel.Shopping) },
-            )
-        }
         if (failed) item { ErrorLine(true) }
         item(key = "meals") {
             val plan = overview?.plan ?: MealPlan.DEFAULT
             NutritionJournal(diary, plan, targets.kcal.takeIf { overview?.hasPlan == true },
-                onProducts = { begin(NutritionPanel.Pick(null, date)) },
                 onImport = { navigator.push(Route.NutritionImport) },
-                onSettings = { begin(NutritionPanel.MealSettings) },
                 onOpen = { begin(NutritionPanel.MealDetail(it, date)) },
                 onAdd = {
                     begin(NutritionPanel.MealDetail(it, date))
@@ -265,11 +249,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
     val templates by vm.templates.collectAsStateWithLifecycle()
     val batches by vm.batches.collectAsStateWithLifecycle()
     val familyTargets by vm.effectiveTargets.collectAsStateWithLifecycle()
-    val currentPlan by vm.mealPlan.collectAsStateWithLifecycle()
-    val planDay by vm.dailyOverview.collectAsStateWithLifecycle()
-    val selectedDate by vm.date.collectAsStateWithLifecycle()
-    val activePlan = planDay?.takeIf { it.diary.date == selectedDate }?.plan
-        ?: if (selectedDate == LocalDate.now()) currentPlan else MealPlan.DEFAULT
+    val activePlan = MealPlan.DEFAULT
     val context = LocalContext.current
     val family = remember { FamilyManager.get(context) }
     val familyState by family.state.collectAsStateWithLifecycle()
@@ -306,9 +286,6 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             back()
         }
         NutritionPanel.Shopping -> ManualShoppingScreen(::back)
-        NutritionPanel.MealSettings -> MealPlanEditor(currentPlan, familyTargets.kcal, busy, failed, ::back) { plan ->
-            vm.saveMealPlan(plan) { backAfterSave() }
-        }
         is NutritionPanel.MealDetail -> {
             val state = remember(current.date) { vm.mealDay(current.date) }
             val data by state.collectAsStateWithLifecycle(initialValue = null)
@@ -345,6 +322,10 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
             current.meal?.let { mealLabel(it) } ?: stringResource(R.string.nutrition_library), ::back,
             subtitle = current.meal?.let { club.touchtech.openmemeband.ui.today.dayName(current.date) },
             actions = {
+                // Product management remains reachable in the food picker, not in the diary header.
+                if (current.meal != null) IconButton(onClick = { push(NutritionPanel.Pick(null, current.date)) }) {
+                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.nutrition_manage_products), tint = Omb.colors.primary)
+                }
                 IconButton(onClick = { push(NutritionPanel.Product(current.meal, current.date)) }) {
                     Icon(painterResource(R.drawable.ic_add), stringResource(R.string.nutrition_new_food), tint = Omb.colors.primary)
                 }
@@ -511,7 +492,7 @@ fun NutritionFlowScreen(vm: NutritionViewModel = viewModel()) {
                     onRecipe = recipe?.let { template ->
                         { push(NutritionPanel.RecipeDetails(template.id, null, current.date)) }
                     },
-                    onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal.takeIf { it in activePlan.weights } ?: activePlan.enabled.first(), current.date)) },
+                    onLog = { meal -> push(NutritionPanel.BatchPortion(batch.id, meal.takeIf { it in activePlan.weights } ?: Meal.SNACK, current.date)) },
                     consume = { grams, done -> vm.consumeBatch(batch.id, grams, done) },
                     finish = { done -> vm.finishBatch(batch.id, done) },
                     onDelete = { closed -> vm.deleteBatch(batch.id) { closed(); backAfterSave() } })

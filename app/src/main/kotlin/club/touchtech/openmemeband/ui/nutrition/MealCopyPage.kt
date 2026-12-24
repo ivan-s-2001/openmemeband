@@ -17,6 +17,7 @@ import club.touchtech.openmemeband.health.MealCopySlot
 import club.touchtech.openmemeband.health.canCopyMeal
 import club.touchtech.openmemeband.health.uncopiedMealLines
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.ui.components.ListRow
 import club.touchtech.openmemeband.ui.components.NavRow
 import club.touchtech.openmemeband.ui.components.PillButton
@@ -42,7 +43,7 @@ internal fun MealCopyPage(day: LocalDate, meal: Meal, vm: NutritionViewModel,
     val observed by anchorFlow.collectAsStateWithLifecycle(initialValue = null)
     val data = observed?.takeIf { it.diary.date == day }
     val anchorEntries = data?.diary?.meal(meal).orEmpty()
-    val canInto = data != null && meal in data.plan.weights && !day.isAfter(today)
+    val canInto = data != null && meal in MealPlan.DEFAULT.weights && !day.isAfter(today)
     val canOut = anchorEntries.isNotEmpty() && !day.isAfter(today)
     var direction by remember(anchor) { mutableStateOf<CopyDirection?>(null) }
     val activeDirection = direction
@@ -67,7 +68,6 @@ internal fun MealCopyPage(day: LocalDate, meal: Meal, vm: NutritionViewModel,
 
     val copyingInto = activeDirection == CopyDirection.INTO
     val initialOtherDay = if (copyingInto) day.minusDays(1)
-    else if (day == today && data?.plan?.enabled?.none { it != meal } == true) day.minusDays(1)
     else today
     var otherDay by remember(anchor, activeDirection) { mutableStateOf(initialOtherDay.coerceAtMost(today)) }
     var requestedMeal by remember(anchor, activeDirection) { mutableStateOf(meal) }
@@ -76,7 +76,7 @@ internal fun MealCopyPage(day: LocalDate, meal: Meal, vm: NutritionViewModel,
     val otherData = otherObserved?.takeIf { it.diary.date == otherDay }
     val availableMeals = otherData?.let {
         val choices = if (copyingInto) Meal.entries.filter { candidate -> it.diary.meal(candidate).isNotEmpty() }
-        else it.plan.enabled
+        else MealPlan.DEFAULT.enabled
         choices.filter { candidate ->
             val other = MealCopySlot(otherDay, candidate)
             canCopyMeal(anchor, other, today)

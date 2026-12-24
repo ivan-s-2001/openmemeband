@@ -18,7 +18,6 @@ import club.touchtech.openmemeband.health.copyNutritionMeal
 import club.touchtech.openmemeband.health.correctNutritionWater
 import club.touchtech.openmemeband.health.createPreparedDish
 import club.touchtech.openmemeband.health.currentHealthProfile
-import club.touchtech.openmemeband.health.currentMealPlan
 import club.touchtech.openmemeband.health.deleteMealTemplate
 import club.touchtech.openmemeband.health.deletePreparedDish
 import club.touchtech.openmemeband.health.deleteRecipeTemplate
@@ -46,7 +45,6 @@ import club.touchtech.openmemeband.health.recordedMealPlan
 import club.touchtech.openmemeband.health.removeNutritionEntry
 import club.touchtech.openmemeband.health.renameMealTemplate
 import club.touchtech.openmemeband.health.saveAndLogNutritionFood
-import club.touchtech.openmemeband.health.saveMealPlan
 import club.touchtech.openmemeband.health.saveMealTemplateFromDiary
 import club.touchtech.openmemeband.health.saveNutritionFood
 import club.touchtech.openmemeband.health.saveNutritionProductPreferences
@@ -168,17 +166,12 @@ class NutritionViewModel(application: Application) : AndroidViewModel(applicatio
             plan ?: MealPlan.DEFAULT, plan != null)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val mealPlan: StateFlow<MealPlan> = store.changes.map { store.currentMealPlan() }
-        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MealPlan.DEFAULT)
-
     internal fun mealDay(day: LocalDate) = combine(store.changes, effectiveTargets) { _, effective ->
         val recorded = store.recordedMealPlan(day)
         MealDayData(store.nutritionDay(day), recorded ?: MealPlan.DEFAULT,
             if (day == LocalDate.now()) effective else store.nutritionDayTargets(day) ?: NutritionTargets(),
             recorded != null)
     }.flowOn(Dispatchers.IO)
-
-    internal fun saveMealPlan(plan: MealPlan, done: () -> Unit) = mutate({ store.saveMealPlan(plan) }) { done() }
 
     private val _busy = MutableStateFlow(false)
     val busy = _busy.asStateFlow()

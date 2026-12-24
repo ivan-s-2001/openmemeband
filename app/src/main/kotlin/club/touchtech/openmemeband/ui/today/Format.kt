@@ -75,9 +75,13 @@ fun readingTime(epochSeconds: Long, clock: Clock): String {
     return stringResource(R.string.today_reading_at, dayName(date), clock.at(epochSeconds))
 }
 
-/** One-letter weekday labels in the phone's language. */
+/** Russian uses conventional two-letter labels. Other locales retain their native narrow forms. */
+internal fun localizedWeekdayLabel(day: LocalDate, locale: java.util.Locale): String =
+    if (locale.language == "ru") listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")[day.dayOfWeek.value - 1]
+    else day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale)
+
 @Composable
-fun weekdayLetter(day: LocalDate): String = day.dayOfWeek.getDisplayName(TextStyle.NARROW, LocalConfiguration.current.locales[0])
+fun weekdayLetter(day: LocalDate): String = localizedWeekdayLabel(day, LocalConfiguration.current.locales[0])
 
 /** "24–30 Nov", or "29 Sep – 5 Oct" across months, in the phone's language. */
 @Composable

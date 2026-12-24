@@ -310,7 +310,7 @@ internal fun HealthStore.logMealBasket(operation: java.util.UUID, lines: List<Me
             db.setTransactionSuccessful()
             return emptyList()
         }
-        require(meal in (recordedMealPlan(day) ?: MealPlan.DEFAULT).weights)
+        require(meal in MealPlan.DEFAULT.weights)
         if (day == LocalDate.now()) db.snapshotNutritionTargets(day, targets)
         val known = nutritionFoods().filter { it.recipe == null }.toMutableList()
         val added = mutableListOf<FoodProduct>()
@@ -389,8 +389,7 @@ internal fun HealthStore.copyNutritionMeal(source: MealCopySlot, destination: Me
     val db = writableDatabase
     db.beginTransaction()
     try {
-        val plan = recordedMealPlan(destination.day) ?: MealPlan.DEFAULT
-        require(destination.meal in plan.weights)
+        require(destination.meal in MealPlan.DEFAULT.weights)
         validateMealCopySource(lines, nutritionDay(source.day).meal(source.meal))
         val pending = uncopiedMealLines(lines, nutritionDay(destination.day).meal(destination.meal))
         if (pending.isNotEmpty()) {

@@ -257,4 +257,7 @@
     <string name="nutrition_measure_short_custom">unit</string>
     <string name="nutrition_measure_local_note">Units are set individually on each family device.</string>
     <string name="nutrition_measure_qr_switch">Include units (updated app required)</string>
+    <string name="nutrition_short_dishes">Dishes</string>
+    <string name="nutrition_short_shopping">Shopping</string>
+    <string name="nutrition_manage_products">Manage products</string>
 </resources>

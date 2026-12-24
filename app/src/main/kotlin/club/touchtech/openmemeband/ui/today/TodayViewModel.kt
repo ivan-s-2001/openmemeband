@@ -24,7 +24,6 @@ import club.touchtech.openmemeband.ui.health.SleepNight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -157,11 +156,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun start(d: LocalDate) = d.atStartOfDay(zone).toEpochSecond()
 
-    private fun stripEnd(day: LocalDate): LocalDate {
-        val today = LocalDate.now()
-        val back = ChronoUnit.DAYS.between(day, today).coerceAtLeast(0)
-        return today.minusDays(back / 7 * 7)
-    }
+    private fun stripEnd(day: LocalDate): LocalDate = rollingWeekEnd(day, LocalDate.now())
 
     private fun loadStrip(end: LocalDate): List<StripDay> {
         val first = end.minusDays(6)

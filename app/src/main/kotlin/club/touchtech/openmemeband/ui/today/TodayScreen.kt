@@ -266,10 +266,10 @@ private fun WeekStrip(
 ) {
     val c = Omb.colors
     val today = LocalDate.now()
-    val days = strip ?: (6L downTo 0L).map { StripDay(today.minusDays(it), GoalInputs.EMPTY) }
-    val dates = days.map { it.date }
-    DayStripRow(dates, selected, onSelect, dots = { date, on ->
-        val inputs = days.first { it.date == date }.inputs
+    val dates = rollingWeekDates(selected, today)
+    val inputsByDate = strip?.takeIf { it.map { day -> day.date } == dates }?.associate { it.date to it.inputs }.orEmpty()
+    RollingWeekStrip(selected, onSelect, earliest = today.minusDays(Period.DAY.pages - 1L), dots = { date, on ->
+        val inputs = inputsByDate[date] ?: GoalInputs.EMPTY
         val met = (if (date == today) inputs.withLive(live) else inputs).progress(goals).map { it.met }
         met.map { done ->
             when {

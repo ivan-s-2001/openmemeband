@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,6 +80,7 @@ import club.touchtech.openmemeband.ui.today.DailyGoalsSheet
 import club.touchtech.openmemeband.ui.today.TodayViewModel
 import club.touchtech.openmemeband.ui.today.dayDataOf
 import club.touchtech.openmemeband.ui.today.unitLabel
+import club.touchtech.openmemeband.updater
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -113,6 +115,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
     val c = Omb.colors
     val bodyWeight = health.currentWeightKg ?: p?.weightKg?.toDouble()
     val reference = adultWeightReference(p?.heightCm, bodyWeight, ageYears(p?.birthday, LocalDate.now()), goals.bodyDirection)
+    val liteUpdates = asTab && LocalContext.current.updater.enabled
     val open: (SettingsPage) -> Unit = { navigator.push(Route.SettingsSub(it)) }
     val content: LazyListScope.() -> Unit = {
         if (asTab) item(key = "profile_header") { TabHeader(stringResource(R.string.profile_title)) }
@@ -182,8 +185,7 @@ internal fun ProfilePage(features: FeaturesViewModel = viewModel(), nutrition: N
             settingsSection(R.string.settings_structure_tracking) { row { ReminderSettingsRow() } }
             settingsSection(R.string.settings_structure_devices) { row { ScaleSettingsRow() } }
             settingsSection(R.string.settings_structure_family) { row { FamilySettingsRow() } }
-            item(key = "profile_app_title") { SectionTitle(stringResource(R.string.nutrition_profile_app)) }
-            item(key = "profile_app_settings") { NutritionAppSettingsRow() }
+            nutritionAppSettingsSections(s.themeMode, liteUpdates) { mode -> features.update { it.copy(themeMode = mode) } }
         }
     }
     if (asTab) TabScreen(content = content)

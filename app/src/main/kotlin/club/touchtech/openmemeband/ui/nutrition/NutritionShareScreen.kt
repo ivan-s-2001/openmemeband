@@ -50,6 +50,7 @@ import club.touchtech.openmemeband.health.importSharedProduct
 import club.touchtech.openmemeband.health.importSharedRecipe
 import club.touchtech.openmemeband.protocol.nutrition.BatchMass
 import club.touchtech.openmemeband.protocol.nutrition.Meal
+import club.touchtech.openmemeband.protocol.nutrition.MealPlan
 import club.touchtech.openmemeband.protocol.nutrition.Nutrients
 import club.touchtech.openmemeband.ui.components.IconTile
 import club.touchtech.openmemeband.ui.components.ListRow
@@ -201,7 +202,6 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     val navigator = nav
     val scope = rememberCoroutineScope()
     val targets by vm.effectiveTargets.collectAsStateWithLifecycle()
-    val mealPlan by vm.mealPlan.collectAsStateWithLifecycle()
     val flow: NutritionFlowViewModel = viewModel()
     val today = LocalDate.now()
     var destinationDate by remember { mutableStateOf(today) }
@@ -209,7 +209,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     val mealDay = remember(destinationDate) { vm.mealDay(destinationDate) }
     val loadedDay by mealDay.collectAsStateWithLifecycle(initialValue = null)
     val dayPlan = loadedDay?.takeIf { it.diary.date == destinationDate }?.plan
-    val destinationPlan = dayPlan ?: mealPlan
+    val destinationPlan = MealPlan.DEFAULT
     val shared by SharedToApp.pending.collectAsStateWithLifecycle()
     var payload by remember { mutableStateOf<NutritionSharePayload?>(null) }
     var meal by remember { mutableStateOf(Meal.BREAKFAST) }
@@ -240,7 +240,7 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
             payload = result
             if (result is NutritionSharePayload.MealContents) {
                 lines = initialSharedMealLines(result.portions)
-                meal = result.meal.takeIf { it in mealPlan.weights } ?: mealPlan.enabled.first()
+                meal = result.meal.takeIf { it in destinationPlan.weights } ?: Meal.SNACK
             }
             amount = "" // Never infer that the sender's full batch is present on the recipient's phone.
             error = result == null
@@ -269,10 +269,10 @@ internal fun NutritionImportScreen(vm: NutritionViewModel = viewModel()) {
     fun pickPhoto() { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val preview = payload
     LaunchedEffect(dayPlan, preview) {
-        val plan = dayPlan ?: return@LaunchedEffect
+        if (dayPlan == null) return@LaunchedEffect
         if (preview is NutritionSharePayload.MealContents) {
-            if (!userPickedMeal) meal = preview.meal.takeIf { it in plan.weights } ?: plan.enabled.first()
-            else if (meal !in plan.weights) meal = plan.enabled.first()
+            if (!userPickedMeal) meal = preview.meal.takeIf { it in destinationPlan.weights } ?: Meal.SNACK
+            else if (meal !in destinationPlan.weights) meal = Meal.SNACK
         }
     }
     val selectedEntries = (preview as? NutritionSharePayload.MealContents)?.let { selectedSharedMeal(it.portions, lines) }
