@@ -128,6 +128,7 @@ internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, on
     }
     BoxWithConstraints(Modifier.fillMaxWidth().ombSurface(c.surfaceContainer, OmbShapes.inner).padding(horizontal = 10.dp, vertical = 7.dp)) {
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val withIcons = maxWidth >= 430.dp * fontScale
         if (maxWidth < 296.dp * fontScale) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 timer(Modifier.fillMaxWidth())
@@ -136,7 +137,6 @@ internal fun ActiveWorkoutControls(draft: GymDraft, now: Long, busy: Boolean, on
                 }
             }
         } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val withIcons = maxWidth >= 430.dp * fontScale
             timer(Modifier.weight(1.25f))
             pause(Modifier.weight(1f), withIcons)
             if (!paused) rest(Modifier.weight(1f), withIcons)
