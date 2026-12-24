@@ -492,7 +492,8 @@ def component_journey():
     find("Выключено",scroll=3)
     find("Время начала",scroll=4)
     find("Время окончания",scroll=4)
-    find("22:30")
+    # The end label can be visible while its value is below the viewport.
+    find("22:30",scroll=4)
     save_step("time_fields_ru_large")
     back()
     launch();time.sleep(1)
