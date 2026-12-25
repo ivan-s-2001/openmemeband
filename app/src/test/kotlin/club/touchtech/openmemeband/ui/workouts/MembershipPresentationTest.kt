@@ -66,13 +66,13 @@ class MembershipPresentationTest {
         assertEquals(0f, membershipRemainingFraction(t, today.plusDays(6)), 0.0001f)
     }
 
-    @Test fun preexistingRenewalSuppressesOnlyMatchingTariffAndGym() {
+    @Test fun preexistingRenewalSuppressesMatchingGymEvenWithNewTerms() {
         val t = term(1, "A", -4, 5, tariffId = 8)
         val upcoming = term(2, "a", 6, 35, tariffId = 8)
         val unrelated = term(3, "B", 6, 35, tariffId = 8)
         assertTrue(membershipHasRenewal(t, listOf(t, upcoming), today))
         assertFalse(membershipHasRenewal(t, listOf(t, unrelated), today))
-        assertFalse(membershipHasRenewal(t, listOf(t, upcoming.copy(tariff = upcoming.tariff.copy(id = 9))), today))
+        assertTrue(membershipHasRenewal(t, listOf(t, upcoming.copy(tariff = upcoming.tariff.copy(id = 9))), today))
     }
 
     @Test fun backdateSkipsRealVisitsAcceptsCorrectionsAndNeverOffersInvalidTerm() {

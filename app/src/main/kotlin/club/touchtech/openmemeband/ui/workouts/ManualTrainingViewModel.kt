@@ -40,14 +40,18 @@ class ManualTrainingViewModel(application: Application) : AndroidViewModel(appli
 
     fun act(action: GymAction) = act(action) {}
 
-    fun act(action: GymAction, onSuccess: () -> Unit) {
+    fun act(action: GymAction, onSuccess: () -> Unit) = perform(action, null, onSuccess)
+
+    internal fun start(action: GymAction, inGym: Boolean, onSuccess: () -> Unit) = perform(action, inGym, onSuccess)
+
+    private fun perform(action: GymAction, inGym: Boolean?, onSuccess: () -> Unit) {
         val previous = _state.value ?: return
         if (_busy.value) return
         _busy.value = true
         _failed.value = false
         viewModelScope.launch {
             try {
-                val next = withContext(Dispatchers.IO) { store.apply(action, System.currentTimeMillis()) }
+                val next = withContext(Dispatchers.IO) { store.apply(action, System.currentTimeMillis(), inGym) }
                 _state.value = reconcileTrainingHistory(previous, next, action)
                 onSuccess()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { LogBook.w("Manual training: save failed", e); _failed.value = true } finally { _busy.value = false }

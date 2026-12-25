@@ -709,6 +709,7 @@ private fun NextExerciseFeedButton(busy: Boolean, onAdd: () -> Unit) {
 /** Empty is just the initial state of the same route, never a second navigation destination. */
 @Composable
 private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean, manual: ManualTrainingViewModel, back: () -> Unit) {
+    val startWorkout = rememberWorkoutStart(manual)
     val draft = state?.draft
     val now = workoutNow(draft)
     var adding by rememberSaveable(draft?.id) { mutableStateOf(false) }
@@ -723,7 +724,7 @@ private fun EmptyUnifiedWorkout(state: GymState?, busy: Boolean, failed: Boolean
     }, footer = {}) {
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (draft == null && state != null && !busy) item {
-            DetailCard { PillButton(stringResource(R.string.gym_start), { manual.act(GymAction.Start) }, Modifier.fillMaxWidth(), large = true) }
+            DetailCard { PillButton(stringResource(R.string.gym_start), { startWorkout(GymAction.Start) {} }, Modifier.fillMaxWidth(), large = true) }
         } else if (draft != null) {
             item {
                 DetailCard {

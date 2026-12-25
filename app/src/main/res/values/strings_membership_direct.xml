@@ -1,0 +1,16 @@
+<resources>
+    <string name="membership_where_workout">Where are you training?</string>
+    <string name="membership_in_gym">At the gym</string>
+    <string name="membership_outside_gym">Not at the gym</string>
+    <string name="membership_until_used">Until all visits are used</string>
+    <string name="membership_since">From %1$s</string>
+    <string name="membership_edit_direct">Edit membership</string>
+    <string name="membership_delete_direct">Delete membership</string>
+    <string name="membership_delete_confirm">Delete this membership?</string>
+    <string name="membership_optional_count">Number of visits</string>
+    <string name="membership_optional_days">Duration, days</string>
+    <string name="membership_optional_price">Price (optional)</string>
+    <string name="membership_limit_hint">Enter a number of visits, duration, or both.</string>
+    <string name="membership_workout_place">Workout location</string>
+    <string name="membership_place_unknown">Not specified</string>
+</resources>

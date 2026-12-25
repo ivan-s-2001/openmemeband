@@ -46,7 +46,7 @@ internal class ManualTrainingStore(private val health: HealthStore) {
      * On finish, insert the completed session and delete the draft in the same commit.
      * Returned history may be partial; removal explicitly loads the full authoritative history.
      */
-    fun apply(action: GymAction, now: Long): GymState {
+    fun apply(action: GymAction, now: Long, inGym: Boolean? = null): GymState {
         val db = health.writableDatabase
         val result: GymState
         var changed = false
@@ -61,15 +61,20 @@ internal class ManualTrainingStore(private val health: HealthStore) {
             result = current.applyAction(action, now)
             if (result != current) {
                 val draft = result.draft
+                if (current.draft == null && draft != null && inGym != null) db.setTrainingLocation(draft.id, inGym)
+                if (action == GymAction.Discard && current.draft != null && draft == null) db.removeTrainingVisit(current.draft.id)
                 if (draft != current.draft) {
                     if (draft == null) db.delete(TABLE, "id = ?", arrayOf(DRAFT_ID))
                     else db.put(DRAFT_ID, draft.startMillis, now, draft.json())
                 }
                 if (action is GymAction.RemoveSession && current.history.any { it.id == action.id } && result.history.none { it.id == action.id }) {
                     check(db.delete(TABLE, "id = ?", arrayOf("session:${action.id}")) == 1)
+                    db.removeTrainingVisit(action.id)
                 }
                 result.history.filterNot { session -> current.history.any { it == session } }.forEach { session ->
                     db.put("session:${session.id}", session.startMillis, session.endMillis, session.json())
+                    if (action == GymAction.Finish) db.finishTrainingVisit(session.id,
+                        java.time.Instant.ofEpochMilli(session.startMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                 }
                 if (result.programs != current.programs || result.appointments != current.appointments) db.writeLibrary(result)
                 if (result.exerciseAliases != current.exerciseAliases) db.writeAliases(result.exerciseAliases)

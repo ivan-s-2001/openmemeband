@@ -111,3 +111,122 @@ internal fun HealthStore.undoGymVisit(id: Long): Boolean {
     if (result) notifyChanged()
     return result
 }
+
+/** Retain legacy tariffs and visits in old backups, but new memberships are self-contained terms. */
+private fun MembershipPurchase.values() = ContentValues().apply {
+    put("gym", name.trim())
+    put("name", name.trim())
+    put("visits", visits)
+    put("price_kopecks", priceKopecks ?: 0L)
+    put("days", days ?: 1)
+    put("start_day", start.toEpochDay())
+    put("end_day", end.toEpochDay())
+}
+
+internal fun HealthStore.saveMembership(purchase: MembershipPurchase, termId: Long? = null) {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        if (termId == null) {
+            // Do not create a second usable pass over the same dates.
+            val overlaps = db.rawQuery("""SELECT 1 FROM gym_terms t WHERE t.start_day <= ? AND t.end_day >= ?
+                AND (t.visits IS NULL OR t.visits > (SELECT COUNT(*) FROM gym_visits v WHERE v.term_id=t.id AND v.voided_at IS NULL)) LIMIT 1""",
+                arrayOf(purchase.end.toEpochDay().toString(), purchase.start.toEpochDay().toString())).use { it.moveToFirst() }
+            require(!overlaps)
+            // Reserve a legacy snapshot key without creating a reusable tariff.
+            val key = db.rawQuery("SELECT MAX(COALESCE((SELECT MAX(id) FROM gym_tariffs),0),COALESCE((SELECT MAX(tariff_id) FROM gym_terms),0))+1", null).use {
+                check(it.moveToFirst())
+                it.getLong(0)
+            }
+            db.insertOrThrow("gym_terms", null, purchase.values().apply { put("tariff_id", key) })
+        } else {
+            // Corrections must not invalidate previously recorded visits or create negative credit.
+            val logs = db.rawQuery("SELECT COUNT(*),MIN(day),MAX(day) FROM gym_visits WHERE term_id=? AND voided_at IS NULL", arrayOf(termId.toString())).use {
+                check(it.moveToFirst())
+                Triple(it.getInt(0), it.getLong(1), it.getLong(2))
+            }
+            require(purchase.visits == null || purchase.visits >= logs.first)
+            require(logs.first == 0 || (logs.second >= purchase.start.toEpochDay() && logs.third <= purchase.end.toEpochDay()))
+            check(db.update("gym_terms", purchase.values(), "id=?", arrayOf(termId.toString())) == 1)
+        }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction(); notifyChanged() }
+}
+
+/** Only an unused mistaken purchase may be removed; visit history is never erased. */
+internal fun HealthStore.removeUnusedMembership(termId: Long) {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        check(db.delete("gym_terms", "id=? AND NOT EXISTS(SELECT 1 FROM gym_visits WHERE term_id=?)", arrayOf(termId.toString(), termId.toString())) == 1)
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction(); notifyChanged() }
+}
+
+/** Location is stored with the draft identity. A receipt belongs to a completed gym day, not a click. */
+internal fun createGymTrainingVisitTables(db: SQLiteDatabase) {
+    db.execSQL("CREATE TABLE IF NOT EXISTS gym_training_locations (session_id TEXT PRIMARY KEY, in_gym INTEGER NOT NULL, visit_id INTEGER)")
+    db.execSQL("CREATE TABLE IF NOT EXISTS gym_automatic_visits (visit_id INTEGER PRIMARY KEY)")
+}
+
+internal fun SQLiteDatabase.setTrainingLocation(sessionId: String, inGym: Boolean) {
+    insertOrThrow("gym_training_locations", null, ContentValues().apply {
+        put("session_id", sessionId); put("in_gym", if (inGym) 1 else 0)
+    })
+}
+
+internal fun SQLiteDatabase.finishTrainingVisit(sessionId: String, day: LocalDate) {
+    val gym = rawQuery("SELECT in_gym FROM gym_training_locations WHERE session_id=?", arrayOf(sessionId)).use { it.moveToFirst() && it.getInt(0) == 1 }
+    if (!gym || day > LocalDate.now()) return
+    // One gym visit per day: a manual mark or another completed workout already covers today.
+    val epoch = day.toEpochDay().toString()
+    val existing = rawQuery("SELECT id FROM gym_visits WHERE day=? AND voided_at IS NULL ORDER BY id LIMIT 1", arrayOf(epoch)).use {
+        if (it.moveToFirst()) it.getLong(0) else null
+    }
+    val visit = existing ?: run {
+        val term = rawQuery("""SELECT t.id FROM gym_terms t WHERE ? BETWEEN t.start_day AND t.end_day
+            AND (t.visits IS NULL OR t.visits > (SELECT COUNT(*) FROM gym_visits v WHERE v.term_id=t.id AND v.voided_at IS NULL))
+            ORDER BY t.end_day,t.id LIMIT 1""", arrayOf(epoch)).use { if (it.moveToFirst()) it.getLong(0) else null } ?: return
+        val id = insertOrThrow("gym_visits", null, ContentValues().apply { put("term_id", term); put("day", day.toEpochDay()) })
+        insertOrThrow("gym_automatic_visits", null, ContentValues().apply { put("visit_id", id) })
+        id
+    }
+    update("gym_training_locations", ContentValues().apply { put("visit_id", visit) }, "session_id=?", arrayOf(sessionId))
+}
+
+internal fun SQLiteDatabase.removeTrainingVisit(sessionId: String) {
+    val visit = rawQuery("SELECT visit_id FROM gym_training_locations WHERE session_id=?", arrayOf(sessionId)).use {
+        if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+    }
+    delete("gym_training_locations", "session_id=?", arrayOf(sessionId))
+    if (visit != null) {
+        // Only restore an automatically deducted visit if no other saved workout still uses it.
+        update("gym_visits", ContentValues().apply { put("voided_at", System.currentTimeMillis()) },
+            "id=? AND voided_at IS NULL AND EXISTS(SELECT 1 FROM gym_automatic_visits WHERE visit_id=?) AND NOT EXISTS(SELECT 1 FROM gym_training_locations WHERE visit_id=?)",
+            Array(3) { visit.toString() })
+    }
+}
+
+internal fun SQLiteDatabase.trainingLocation(sessionId: String): Boolean? =
+    rawQuery("SELECT in_gym FROM gym_training_locations WHERE session_id=?", arrayOf(sessionId)).use {
+        if (it.moveToFirst()) it.getInt(0) == 1 else null
+    }
+
+internal fun HealthStore.trainingLocation(sessionId: String): Boolean? = readableDatabase.trainingLocation(sessionId)
+
+internal fun HealthStore.correctTrainingLocation(sessionId: String, inGym: Boolean) {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val start = db.rawQuery("SELECT started_at FROM manual_training_records WHERE id=?", arrayOf("session:$sessionId")).use {
+            check(it.moveToFirst())
+            java.time.Instant.ofEpochMilli(it.getLong(0)).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        }
+        if (db.trainingLocation(sessionId) != inGym) {
+            db.removeTrainingVisit(sessionId)
+            db.setTrainingLocation(sessionId, inGym)
+            db.finishTrainingVisit(sessionId, start)
+        }
+        db.setTransactionSuccessful()
+    } finally { db.endTransaction(); notifyChanged() }
+}
