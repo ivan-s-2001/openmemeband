@@ -61,12 +61,12 @@ internal fun membershipRemainingFraction(term: GymTerm, today: LocalDate): Float
 }
 
 internal fun membershipRenewSoon(term: GymTerm, today: LocalDate): Boolean =
-    term.status(today) == GymTermStatus.ACTIVE && ((term.remaining ?: Int.MAX_VALUE) <= 2 || remainingMembershipDays(term, today) <= 7)
+    term.status(today) == GymTermStatus.ACTIVE && ((term.remaining ?: Int.MAX_VALUE) <= 2 || (term.hasEnd && remainingMembershipDays(term, today) <= 7))
 
 /** A later already-recorded term of this tariff means another renewal is not the useful action. */
 internal fun membershipHasRenewal(term: GymTerm, terms: List<GymTerm>, today: LocalDate): Boolean =
     terms.any {
-        it.id != term.id && it.tariff.id == term.tariff.id && gymKey(it.tariff.gym) == gymKey(term.tariff.gym) &&
+        it.id != term.id && gymKey(it.tariff.gym) == gymKey(term.tariff.gym) &&
             it.start > term.start && it.status(today) in setOf(GymTermStatus.ACTIVE, GymTermStatus.UPCOMING)
     }
 

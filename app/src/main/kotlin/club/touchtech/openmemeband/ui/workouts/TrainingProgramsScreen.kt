@@ -119,6 +119,7 @@ internal fun ProgramCard(program: GymProgram, state: GymState, busy: Boolean, ed
 @Composable
 fun TrainingProgramsScreen(manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
+    val startWorkout = rememberWorkoutStart(manual)
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
@@ -145,7 +146,7 @@ fun TrainingProgramsScreen(manual: ManualTrainingViewModel = viewModel()) {
             programs.sortedBy { it.name.lowercase() }.forEach { program ->
                 item(key = program.id) {
                     ProgramCard(program, s, busy, { n.push(Route.TrainingProgram(program.id)) },
-                        { manual.act(GymAction.StartProgram(program.id)) { n.push(Route.ManualWorkout) } }, { scheduling = program })
+                        { startWorkout(GymAction.StartProgram(program.id)) { n.push(Route.ManualWorkout) } }, { scheduling = program })
                 }
             }
         } else if (!failed) item {
@@ -461,6 +462,7 @@ internal fun AppointmentCard(appointment: GymAppointment, state: GymState, busy:
 @Composable
 fun TrainingScheduleScreen(initialDate: LocalDate = LocalDate.now(), manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
+    val startWorkout = rememberWorkoutStart(manual)
     val gym by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
@@ -483,7 +485,7 @@ fun TrainingScheduleScreen(initialDate: LocalDate = LocalDate.now(), manual: Man
                 item(key = appointment.id) {
                     AppointmentCard(appointment, state, busy, start = {
                         if (state.draft?.appointmentId == appointment.id) n.push(Route.ManualWorkout)
-                        else manual.act(GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
+                        else startWorkout(GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
                     }, remove = { plan.remove(appointment) }, move = { plan.move(appointment) })
                 }
             }

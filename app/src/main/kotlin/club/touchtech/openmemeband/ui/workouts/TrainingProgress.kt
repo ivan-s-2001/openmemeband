@@ -146,6 +146,7 @@ internal fun TrainingSessionSummary(session: GymSession) {
 @Composable
 fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = viewModel()) {
     val n = nav
+    val startWorkout = rememberWorkoutStart(manual)
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
@@ -177,6 +178,7 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
         if (failed) item { TrainingReadError(manual::reload, busy) }
         if (session != null) {
             item { TrainingSessionSummary(session) }
+            item { TrainingLocationRow(session.id, busy) }
             if (unresolved.isNotEmpty()) item {
                 DetailCard {
                     Text(stringResource(R.string.gym_review_title), style = Omb.text.cardTitle, color = Omb.colors.text)
@@ -206,7 +208,7 @@ fun TrainingSessionScreen(sessionId: String, manual: ManualTrainingViewModel = v
             item { MuscleSummaryCard(session.entries) }
             if (state?.draft == null) item {
                 PillButton(stringResource(R.string.gym_repeat_session), {
-                    manual.act(GymAction.RepeatSession(session.id)) { n.push(Route.ManualWorkout) }
+                    startWorkout(GymAction.RepeatSession(session.id)) { n.push(Route.ManualWorkout) }
                 }, Modifier.fillMaxWidth(), large = true, enabled = !busy)
             }
             if (programBlocks.size in 1..50) item {

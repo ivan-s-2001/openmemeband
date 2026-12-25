@@ -37,4 +37,17 @@ class GymMembershipTest {
         assertTrue(term.canVisit(start))
         assertFalse(term.canVisit(term.end.plusDays(1)))
     }
+
+    @Test fun directPurchaseSupportsVisitOnlyDateOnlyAndBoth() {
+        val visits = MembershipPurchase("Gym", 8, null, null, start)
+        assertEquals(OPEN_MEMBERSHIP_END, visits.end)
+        assertEquals(start.plusDays(29), MembershipPurchase("Gym", null, 30, null, start).end)
+        assertEquals(start.plusDays(9), MembershipPurchase("Gym", 4, 10, 1000, start).end)
+        assertTrue(runCatching { MembershipPurchase("Gym", null, null, null, start) }.isFailure)
+        assertTrue(runCatching { MembershipPurchase("Gym", 0, null, null, start) }.isFailure)
+        assertTrue(runCatching { MembershipPurchase("Gym", null, 0, null, start) }.isFailure)
+        val term = GymTerm(1, tariff, start, visits.end, 1)
+        assertFalse(term.hasEnd)
+        assertTrue(term.canVisit(start.plusYears(20)))
+    }
 }

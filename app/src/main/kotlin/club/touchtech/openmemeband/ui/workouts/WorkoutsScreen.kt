@@ -98,6 +98,7 @@ fun WorkoutsTab(
     manual: ManualTrainingViewModel = viewModel(),
 ) {
     val n = nav
+    val startWorkout = rememberWorkoutStart(manual)
     val state by manual.state.collectAsStateWithLifecycle()
     val busy by manual.busy.collectAsStateWithLifecycle()
     val failed by manual.failed.collectAsStateWithLifecycle()
@@ -158,7 +159,7 @@ fun WorkoutsTab(
                     allowFree = date == today && draft == null,
                     busy = busy,
                     programCount = gym.programs.size,
-                    free = { manual.act(club.touchtech.openmemeband.training.GymAction.Start) { n.push(Route.ManualWorkout) } },
+                    free = { startWorkout(club.touchtech.openmemeband.training.GymAction.Start) { n.push(Route.ManualWorkout) } },
                     programs = { n.push(Route.TrainingPrograms) },
                 )
             }
@@ -175,7 +176,7 @@ fun WorkoutsTab(
                 item(key = "appointment:${appointment.id}") {
                     AppointmentCard(appointment, gym, busy, start = {
                         if (draft?.appointmentId == appointment.id) n.push(Route.ManualWorkout)
-                        else manual.act(club.touchtech.openmemeband.training.GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
+                        else startWorkout(club.touchtech.openmemeband.training.GymAction.StartAppointment(appointment.id)) { n.push(Route.ManualWorkout) }
                     }, remove = { plan.remove(appointment) }, move = { plan.move(appointment) })
                 }
             }

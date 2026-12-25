@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="membership_title">Абонементы</string>
+    <string name="membership_title">Абонемент</string>
     <string name="membership_remaining">Осталось занятий: %1$d</string>
     <string name="membership_unlimited">Безлимит</string>
     <string name="membership_until">До %1$s включительно</string>

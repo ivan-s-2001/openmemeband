@@ -109,6 +109,7 @@ class HealthStore private constructor(context: Context, databaseName: String = "
         createNutritionInsightTables(db)
         createFutureMealPlanTable(db)
         createGymMembershipTables(db)
+        createGymTrainingVisitTables(db)
         createTrainingExerciseTable(db)
         createMealTemplateTables(db)
         addProductMeasureColumns(db)
@@ -173,6 +174,7 @@ class HealthStore private constructor(context: Context, databaseName: String = "
         if (oldVersion < 22) createManualShoppingTable(db)
         if (oldVersion < 23) createHealthPlanJournalTable(db)
         if (oldVersion < 24) createWaterDiaryTable(db)
+        if (oldVersion < 25) createGymTrainingVisitTables(db)
     }
 
     // --- raw files ---
@@ -1047,7 +1049,7 @@ class HealthStore private constructor(context: Context, databaseName: String = "
     }
 
     companion object {
-        private const val VERSION = 24
+        private const val VERSION = 25
 
         /** The database schema this build reads; a backup from a newer one can't be restored. */
         const val SCHEMA_VERSION = VERSION

@@ -1,0 +1,16 @@
+<resources>
+    <string name="membership_where_workout">Где тренировка?</string>
+    <string name="membership_in_gym">В зале</string>
+    <string name="membership_outside_gym">Не в зале</string>
+    <string name="membership_until_used">До последнего занятия</string>
+    <string name="membership_since">С %1$s</string>
+    <string name="membership_edit_direct">Изменить абонемент</string>
+    <string name="membership_delete_direct">Удалить абонемент</string>
+    <string name="membership_delete_confirm">Удалить этот абонемент?</string>
+    <string name="membership_optional_count">Количество занятий</string>
+    <string name="membership_optional_days">Срок, дней</string>
+    <string name="membership_optional_price">Цена, ₽ (необязательно)</string>
+    <string name="membership_limit_hint">Укажите количество занятий, срок или оба.</string>
+    <string name="membership_workout_place">Место тренировки</string>
+    <string name="membership_place_unknown">Не указано</string>
+</resources>
